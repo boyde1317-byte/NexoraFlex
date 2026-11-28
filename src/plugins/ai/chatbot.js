@@ -15,7 +15,7 @@ export default {
   name: 'chatbot',
   aliases: ['autoreply', 'aireply'],
   category: 'ai',
-  description: 'Toggle AI auto-reply for non-command messages. Usage: .chatbot on/off',
+  description: 'Toggle AI auto-replies to non-command text and stickers. Usage: .chatbot on/off',
   cooldown: 3000,
   permissions: { owner: true, admin: true },
   execute: async ({ m, args, prefix }) => {

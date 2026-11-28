@@ -576,8 +576,8 @@ try {
 
   // ── Sticker command shortcut ────────────────────────────────────────────
   // Runs before the prefix gate: sticker messages have no text body so they
-  // would always be dropped without this check. Unregistered stickers also
-  // exit here — no point running the prefix pipeline on a media message.
+  // would always be dropped without this check. Registered sticker commands
+  // keep their guarded shortcut path; unmatched stickers may reach opt-in AI.
   if (m.type === 'stickerMessage') {
     const stickerCmd = checkStickerCommand(m);
     if (stickerCmd) {
@@ -706,13 +706,13 @@ try {
         }
       }
     }
-    return;
+    if (stickerCmd) return;
   }
 
   // Active horror investigations accept a casual exact A/B/C reply. This is
   // intentionally narrow so ordinary chat messages are never intercepted.
-  if (body.trim() && !config.prefix.some(p => body.startsWith(p))) {
-    if (await handleHorrorReply(m, body)) return;
+  if ((body.trim() || m.type === 'stickerMessage') && !config.prefix.some(p => body.startsWith(p))) {
+    if (body.trim() && await handleHorrorReply(m, body)) return;
 
     // A plain reply to the bot's native AI response continues the AI
     // conversation without requiring `.ai` again. Ordinary non-command chat
@@ -751,7 +751,7 @@ try {
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;
-    if (chatbotEnabled && !m.fromMe && body.trim() && casualAiAllowed) {
+    if (chatbotEnabled && !m.fromMe && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed) {
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
         try {
@@ -761,7 +761,7 @@ try {
             sock,
             jid,
             sender,
-            args: [body.trim()],
+            args: body.trim() ? [body.trim()] : [],
             body: body.trim(),
             prefix: config.prefix[0] || '.',
             isGroup: isGroupMsg,

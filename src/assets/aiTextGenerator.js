@@ -39,7 +39,7 @@ export function getConversationInfo(conversationKey) {
 
 const CHAT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const CODE_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
-const VISION_MODEL = process.env.GROQ_VISION_MODEL || 'openai/gpt-oss-120b';
+const VISION_MODEL = process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b';
 
 function extractText(response) {
   const parts = response?.candidates?.[0]?.content?.parts || [];
@@ -53,16 +53,25 @@ export const aiTextGenerator = {
     return hasApiKey();
   },
 
-  async generateText(prompt, { senderJid, conversationKey, awareness } = {}) {
+  async generateText(prompt, { senderJid, conversationKey, awareness, imageBuffer, imageMimeType } = {}) {
     const ai = getAiClient();
     const historyKey = conversationKey || senderJid;
     console.log(`[AI TEXT GENERATOR] Generating chat response for prompt: "${prompt.slice(0, 80)}..."`);
 
     // Include prior turns for this explicit conversation scope only.
     const history = historyKey ? getHistory(historyKey) : [];
+    const currentParts = [{ text: prompt }];
+    if (Buffer.isBuffer(imageBuffer) && imageBuffer.length) {
+      currentParts.push({
+        inlineData: {
+          data: imageBuffer.toString('base64'),
+          mimeType: imageMimeType || 'image/webp',
+        },
+      });
+    }
     const contents = [
       ...history,
-      { role: 'user', parts: [{ text: prompt }] },
+      { role: 'user', parts: currentParts },
     ];
 
     // The system prompt is built per turn: with rich responses on it carries
@@ -72,7 +81,7 @@ export const aiTextGenerator = {
     if (intent.shape) console.log(`[AI TEXT GENERATOR] rich shape: ${intent.shape}`);
 
     const response = await ai.models.generateContent({
-      model: CHAT_MODEL,
+      model: imageBuffer ? VISION_MODEL : CHAT_MODEL,
       contents,
       config: {
         systemInstruction: buildAISystemPrompt(prompt, {

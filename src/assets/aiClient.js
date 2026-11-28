@@ -23,7 +23,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.groq.com/openai/v1',
     resolveKey: () => process.env.GROQ_API_KEY || '',
     textModel: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
-    visionModel: () => process.env.GROQ_VISION_MODEL || 'openai/gpt-oss-120b',
+    visionModel: () => process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
   },
 ];
 

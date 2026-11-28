@@ -13,6 +13,7 @@ import { sendAIForwardedReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
+import sharp from 'sharp';
 
 function referencedMessageText(message) {
   if (!message) return '';
@@ -105,7 +106,22 @@ export default {
       );
     }
 
-    const typedPrompt = args.join(' ').trim();
+    const stickerMessage = m.type === 'stickerMessage'
+      ? m
+      : m.quoted?.type === 'stickerMessage' ? m.quoted : null;
+    const typedPrompt = args.join(' ').trim() || (stickerMessage
+      ? 'React to this WhatsApp sticker like a friend in chat. Say what you genuinely notice, then add a short playful or funny reaction if it fits. Do not invent details.'
+      : '');
+    let stickerImage;
+    if (stickerMessage) {
+      try {
+        stickerImage = await stickerMessage.download();
+        if (!Buffer.isBuffer(stickerImage) || !stickerImage.length) throw new Error('empty sticker image');
+        stickerImage = await sharp(stickerImage).jpeg({ quality: 88 }).toBuffer();
+      } catch (_) {
+        return await m.reply.error('I could not open that sticker image. It may have expired—try sending it again.');
+      }
+    }
     const prompt = buildReferencedPrompt(m, typedPrompt);
     const { conversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
 
@@ -131,6 +147,8 @@ export default {
           senderJid: m.sender,
           conversationKey,
           awareness,
+          imageBuffer: stickerImage,
+          imageMimeType: 'image/jpeg',
         });
         await progress.done();
 
