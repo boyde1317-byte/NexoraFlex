@@ -11,6 +11,7 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { sendAIForwardedReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
+import { getDisplayName } from '../../lib/displayName.js';
 
 function referencedMessageText(message) {
   if (!message) return '';
@@ -42,6 +43,30 @@ function buildReferencedPrompt(m, prompt) {
   return context.length ? `${instruction}\n\n${context.join('\n\n')}` : instruction;
 }
 
+async function buildChatAwareness(m, sock) {
+  const context = {
+    chatType: m.isGroup ? 'WhatsApp group' : 'WhatsApp direct message',
+    senderName: (await getDisplayName(sock, m.sender).catch(() => '')) || 'Unknown participant',
+    timeUtc: new Date().toISOString(),
+  };
+  if (!m.isGroup) return { conversationKey: `dm:${m.sender}`, awareness: context };
+
+  const metadata = await m.getGroupMetadata().catch(() => null);
+  const participant = metadata?.participants?.find((item) =>
+    item.id === m.sender || item.id?.split(':')[0] === m.sender?.split(':')[0]
+  );
+  context.groupName = String(metadata?.subject || 'Unknown group').slice(0, 160);
+  context.memberCount = Number.isFinite(metadata?.participants?.length) ? metadata.participants.length : null;
+  context.senderRole = participant ? (participant.admin ? 'admin' : 'member') : 'unknown';
+  if (metadata?.desc) context.groupDescription = String(metadata.desc).slice(0, 500);
+  if (typeof metadata?.announce === 'boolean') context.adminOnlyMessaging = metadata.announce;
+  if (typeof metadata?.restrict === 'boolean') context.adminOnlyGroupInfo = metadata.restrict;
+  return {
+    conversationKey: `group:${m.from}:user:${m.sender}`,
+    awareness: context,
+  };
+}
+
 export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
@@ -59,11 +84,12 @@ export default {
 
     const typedPrompt = args.join(' ').trim();
     const prompt = buildReferencedPrompt(m, typedPrompt);
+    const { conversationKey, awareness } = await buildChatAwareness(m, sock);
 
     // ── Handle reset/clear subcommand ──────────────────────────────────
     const sub = args[0]?.toLowerCase();
     if (sub === 'reset' || sub === 'clear') {
-      clearConversation(m.sender);
+      clearConversation(conversationKey);
       return await m.reply.success('🧹 Context wiped. Fresh start — ask me anything. ✦');
     }
 
@@ -78,7 +104,11 @@ export default {
       const progress = new DownloadProgress(sock, m.from, m);
       await progress.start('Thinking');
       try {
-        const reply = await aiTextGenerator.generateText(prompt, { senderJid: m.sender });
+        const reply = await aiTextGenerator.generateText(prompt, {
+          senderJid: m.sender,
+          conversationKey,
+          awareness,
+        });
         await progress.done();
 
         // ── Single message: AI response + follow-up buttons in one card ──
@@ -86,7 +116,7 @@ export default {
           const buttonPrompt = typedPrompt || 'look at that';
           const shortPrompt = buttonPrompt.length > 80 ? buttonPrompt.slice(0, 77) + '…' : buttonPrompt;
 
-          const info = getConversationInfo(m.sender);
+          const info = getConversationInfo(conversationKey);
           const ctxNote = info.hasContext
             ? `\n💬 Context: ${info.turns} turn${info.turns !== 1 ? 's' : ''} active • I remember our conversation`
             : `\n💡 No context yet — I'll remember what we discuss`;

@@ -745,6 +745,39 @@ try {
         return;
       }
     }
+
+    // `.chatbot on` enables ambient replies in this chat. Keep it opt-in,
+    // never answer the bot's own messages, and honor private/silent mode.
+    const chatbotEnabled = isGroupMsg
+      ? db.getGroup(jid)?.chatbot
+      : db.getUser(sender)?.chatbot;
+    if (chatbotEnabled && !m.fromMe && body.trim() && casualAiAllowed) {
+      const aiCommand = client.commands.get('ai');
+      if (aiCommand) {
+        try {
+          m._activeCommand = 'ai';
+          await aiCommand.execute({
+            m,
+            sock,
+            jid,
+            sender,
+            args: [body.trim()],
+            body: body.trim(),
+            prefix: config.prefix[0] || '.',
+            isGroup: isGroupMsg,
+            rawMessage,
+            db,
+            client,
+            config,
+            reply: m.reply,
+            react: m.react,
+          });
+        } catch (err) {
+          console.error('[AI AUTOREPLY ERROR]', err.message || err);
+        }
+        return;
+      }
+    }
   }
 
   // ── First-time user onboarding removed (was spamming groups) ──
