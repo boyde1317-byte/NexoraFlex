@@ -14,6 +14,8 @@ import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
 import sharp from 'sharp';
+import saudioCommand from '../media/saudio.js';
+import aictlCommand from '../owner/aictl.js';
 
 function referencedMessageText(message) {
   if (!message) return '';
@@ -91,14 +93,116 @@ async function buildChatAwareness(m, sock, prompt) {
   };
 }
 
+function matchSoundStickerAction(prompt) {
+  const text = String(prompt || '').trim();
+  const actionMatch = text.match(/^(?:(?:please|hey|nexora)\s+)*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(make|create|convert|turn|stitch|combine|attach|put|pair|extract|get|pull|download|play)\b/i)
+    || text.match(/^i\s+(?:want|need)\s+(?:you\s+to\s+)?(make|create|convert|turn|stitch|combine|attach|put|pair|extract|get|pull|download|play)\b/i);
+  if (!actionMatch || !/\b(?:sound|audio)\b/i.test(text) || !/\bsticker\b/i.test(text)) return null;
+  return { text: text.toLowerCase(), action: actionMatch[1].toLowerCase() };
+}
+
+function quoteCommandArgument(value) {
+  return JSON.stringify(String(value || ''));
+}
+
+function matchWhatsAppControlAction(prompt) {
+  const text = String(prompt || '').trim();
+  const listMatch = text.match(/^(?:(?:please|hey|nexora)\s+)*(?:list|show|display)\s+(?:(?:all|my)\s+)?(groups|channels)(?:\s+(\d+))?[?.!]*$/i)
+    || text.match(/^(groups|channels)(?:\s+(\d+))?[?.!]*$/i);
+  if (listMatch) return { args: [listMatch[1].toLowerCase(), ...(listMatch[2] ? [listMatch[2]] : [])] };
+
+  // Require an exact quoted target; mutations still pass through aictl's owner,
+  // bot-admin and one-time confirmation checks.
+  const direct = text.match(/^(group|channel)\s+(["'])(.+?)\2\s+(info|rename|description|announce|edit|promote|demote|remove|reactions)(?:\s+([\s\S]*))?$/i);
+  const naturalInfo = text.match(/^(?:show|get|give me)\s+(?:the\s+)?(?:info|details)\s+(?:for|about)\s+(?:the\s+)?(group|channel)\s+(["'])(.+?)\2[?.!]*$/i);
+  const mutation = direct
+    ? { surface: direct[1], target: direct[3], action: direct[4], value: direct[5] || '' }
+    : naturalInfo
+      ? { surface: naturalInfo[1], target: naturalInfo[3], action: 'info', value: '' }
+      : null;
+  if (!mutation) return null;
+
+  const args = [mutation.surface.toLowerCase(), quoteCommandArgument(mutation.target), mutation.action.toLowerCase()];
+  if (mutation.value) args.push(quoteCommandArgument(mutation.value));
+  return { args };
+}
+
+async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
+  const cooldownMs = aictlCommand.cooldown || 2000;
+  const cooldownKey = `${m.sender}_aictl`;
+  const lastUsed = client?.cooldowns?.get(cooldownKey);
+  if (lastUsed && Date.now() - lastUsed < cooldownMs) {
+    const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
+    return m.reply(`WhatsApp assistant is cooling down for ${seconds}s.`);
+  }
+  if (client?.cooldowns?.set) {
+    const now = Date.now();
+    client.cooldowns.set(cooldownKey, now);
+    setTimeout(() => {
+      if (client.cooldowns.get(cooldownKey) === now) client.cooldowns.delete(cooldownKey);
+    }, cooldownMs);
+  }
+
+  m._activeCommand = 'aictl';
+  return aictlCommand.execute({ sock, m, args: action.args, prefix: prefix || '.' });
+}
+
+async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
+  const mediaType = m.quoted?.type || m.type;
+  if (!mediaType || mediaType === 'extendedTextMessage' || mediaType === 'conversation') {
+    return m.reply('I can do that—reply to a video to make a sound sticker, or send/reply to an image/sticker and audio with “pair sound sticker”.');
+  }
+
+  const extract = ['extract', 'pull', 'download', 'play'].includes(intent.action)
+    || (intent.action === 'get' && /\b(?:sound|audio)\s+(?:out|from)\b|\b(?:from|out of)\s+(?:the\s+)?(?:sound\s+)?sticker\b/i.test(intent.text));
+  let args;
+  if (extract) args = ['get'];
+  else if (mediaType === 'videoMessage') args = [];
+  else if (mediaType === 'imageMessage' && intent.action === 'stitch') args = ['stitch'];
+  else if (['imageMessage', 'stickerMessage', 'audioMessage', 'pttMessage'].includes(mediaType)) args = ['pair'];
+  else return m.reply('I can make a sound sticker from a video, or pair separate image/sticker and audio messages. Reply to the media and ask again.');
+
+  const cooldownMs = saudioCommand.cooldown || 8000;
+  const cooldownKey = `${m.sender}_saudio`;
+  const lastUsed = client?.cooldowns?.get(cooldownKey);
+  if (lastUsed && Date.now() - lastUsed < cooldownMs) {
+    const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
+    return m.reply(`Sound-sticker tool is cooling down for ${seconds}s.`);
+  }
+  if (client?.cooldowns?.set) {
+    const now = Date.now();
+    client.cooldowns.set(cooldownKey, now);
+    setTimeout(() => {
+      if (client.cooldowns.get(cooldownKey) === now) client.cooldowns.delete(cooldownKey);
+    }, cooldownMs);
+  }
+
+  m._activeCommand = 'saudio';
+  try {
+    return await saudioCommand.execute({ sock, m, args, prefix: prefix || '.' });
+  } catch (error) {
+    console.error('[AI SOUND-STICKER TOOL ERROR]', error);
+    return m.reply.error(`Sound-sticker action failed: ${error.message || error}`);
+  }
+}
+
 export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Chat with Nexora AI. Usage: .ai <message> | .ai reset',
+  description: 'Nexora AI assistant: chat, sound stickers, and owner-confirmed WhatsApp group/channel controls. Usage: .ai <message> | .ai reset',
   cooldown: 5000,
-  execute: async ({ m, sock, args, prefix }) => {
+  execute: async ({ m, sock, args, prefix, client }) => {
     const p = prefix || '.';
+    const requestText = args.join(' ').trim();
+    const controlAction = matchWhatsAppControlAction(requestText);
+    if (controlAction) {
+      return await useWhatsAppControlTool({ m, sock, client, prefix: p, action: controlAction });
+    }
+    const soundStickerIntent = matchSoundStickerAction(requestText);
+    if (soundStickerIntent) {
+      return await useSoundStickerTool({ m, sock, client, prefix: p, intent: soundStickerIntent });
+    }
 
     if (!aiTextGenerator.isEnabled()) {
       return await m.reply.error(
@@ -109,7 +213,7 @@ export default {
     const stickerMessage = m.type === 'stickerMessage'
       ? m
       : m.quoted?.type === 'stickerMessage' ? m.quoted : null;
-    const typedPrompt = args.join(' ').trim() || (stickerMessage
+    const typedPrompt = requestText || (stickerMessage
       ? 'React to this WhatsApp sticker like a friend in chat. Say what you genuinely notice, then add a short playful or funny reaction if it fits. Do not invent details.'
       : '');
     let stickerImage;
@@ -134,7 +238,7 @@ export default {
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai debug this code\` (reply to a code block)\n\n\`${p}ai reset\` — wipe context and start fresh`,
+        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai group \"Exact group name\" announce on\` (asks you to confirm before changes)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
         'NEXORA • AI Chat'
       );
     }

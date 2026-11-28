@@ -51,6 +51,9 @@ import {
 import brand from '../../../config/brand.js';
 
 const DEFAULT_CAP_SECONDS = SOUND_STICKER_LIMITS.maxSeconds;
+const pendingPairs = new Map();
+const PAIR_TTL_MS = 5 * 60 * 1000;
+const MAX_PENDING_PAIRS = 10;
 
 /** Words that force a mode. Anything numeric is still a seconds cap. */
 const MODES = {
@@ -62,6 +65,8 @@ const MODES = {
   stitch: 'stitch',
   make: 'stitch',
   image: 'stitch',
+  pair: 'pair',
+  combine: 'pair',
 };
 
 const usage = (p = '.') => (
@@ -69,8 +74,9 @@ const usage = (p = '.') => (
   `• \`${p}saudio\` — reply to a video (up to ${DEFAULT_CAP_SECONDS}s) and it comes back as a sound sticker.\n` +
   `• \`${p}saudio get\` — reply to a sound sticker and the sound comes back as audio.\n` +
   `• \`${p}saudio stitch\` — send the sound, reply to it with the image, then reply to the image with this.\n\n` +
+  `• \`${p}saudio pair\` — reply to a separate sticker/image or audio; send the other half with the same command within 5 minutes.\n` +
   `\`${p}saudio vn\` returns the sound as a voice note. Add a number to cap the track, e.g. \`${p}saudio 8\`.\n` +
-  `Alias: \`${p}audiosticker\`.`
+  `Aliases: \`${p}audiosticker\`, \`${p}asticker\`.`
 );
 
 /** Download the image half, falling back to the archived original. */
@@ -234,11 +240,64 @@ async function runStitch({ sock, m, target, selfImage, maxSeconds }) {
   return null;
 }
 
+/** Pair a standalone image/sticker and audio by the same sender in one chat. */
+async function runPair({ sock, m, target, maxSeconds }) {
+  const imagePart = ['imageMessage', 'stickerMessage'].includes(target.type);
+  const audioPart = ['audioMessage', 'pttMessage'].includes(target.type);
+  if (!imagePart && !audioPart) {
+    return m.reply('Reply to a separate image/sticker or audio with `.saudio pair`, then reply to the other half with the same command within 5 minutes.');
+  }
+
+  let media;
+  try {
+    media = await target.download();
+  } catch (error) {
+    return m.reply(`Could not download that ${imagePart ? 'image/sticker' : 'audio'}: ${error.message}`);
+  }
+  if (!media?.length) return m.reply(`That ${imagePart ? 'image/sticker' : 'audio'} is empty or could not be downloaded.`);
+  if (media.length > SOUND_STICKER_LIMITS.maxInputBytes) return m.reply('That file is too large to process. Try a smaller image or audio clip.');
+
+  const now = Date.now();
+  for (const [key, pair] of pendingPairs) {
+    if (pair.expiresAt <= now) pendingPairs.delete(key);
+  }
+  const key = `${m.from}:${m.sender}`;
+  let pair = pendingPairs.get(key) || { expiresAt: now + PAIR_TTL_MS };
+  pair.expiresAt = now + PAIR_TTL_MS;
+  if (imagePart) pair.image = media;
+  if (audioPart) pair.audio = media;
+
+  if (!pair.image || !pair.audio) {
+    pendingPairs.delete(key);
+    while (pendingPairs.size >= MAX_PENDING_PAIRS) pendingPairs.delete(pendingPairs.keys().next().value);
+    pendingPairs.set(key, pair);
+    return m.reply(`Saved the ${imagePart ? 'image/sticker' : 'audio'}. Now reply to the ${imagePart ? 'audio' : 'image/sticker'} with .saudio pair within 5 minutes.`);
+  }
+
+  // Remove before encoding/sending so retries cannot accidentally create duplicates.
+  pendingPairs.delete(key);
+  const probe = await probeMedia(pair.audio);
+  if (!probe.ok) return m.reply(probe.reason);
+  if (!probe.hasAudio) return m.reply('That file has no audio track to attach.');
+
+  const parts = await buildStickerFromParts({ image: pair.image, audio: pair.audio, maxSeconds });
+  if (!parts.ok) return m.reply(parts.reason);
+  const result = await sendSoundStickerParts(sock, m.from, {
+    webp: parts.webp,
+    audio: parts.audio,
+    seconds: parts.seconds,
+    isAnimated: false,
+    quoted: { key: target.key, message: target.content },
+  });
+  if (!result.ok) return m.reply(result.reason);
+  return m.reply(`${brand.name}: sound sticker created from the image/sticker and audio.`);
+}
+
 export default {
   name: 'saudio',
-  aliases: ['ssticker', 'soundsticker', 'audiosticker'],
+  aliases: ['ssticker', 'soundsticker', 'audiosticker', 'asticker'],
   category: 'media',
-  description: 'NEXORA sound stickers: reply to a video to make one, `.saudio get` to pull the sound out, `.saudio stitch` to put an image with a separate sound. Usage: .saudio [get|vn|stitch] [max seconds]',
+  description: 'NEXORA sound stickers: convert video, extract sound, link image/audio, or pair them in two steps. Usage: .saudio [get|vn|stitch|pair] [max seconds]',
   cooldown: 8000,
 
   execute: async ({ sock, m, args, prefix }) => {
@@ -262,6 +321,8 @@ export default {
     const isPlainSticker = target.type === 'stickerMessage' || (!!sticker && !sticker.audio);
     const isImage = target.type === 'imageMessage';
     const isAudio = target.type === 'audioMessage' || target.type === 'pttMessage';
+
+    if (mode === 'pair') return runPair({ sock, m, target, maxSeconds });
 
     // ── Extract ──────────────────────────────────────────────────────────────
     if (mode === 'extract' || mode === 'voice' || (!mode && (isSoundSticker || isPlainSticker))) {
