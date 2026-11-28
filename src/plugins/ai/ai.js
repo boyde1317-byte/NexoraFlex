@@ -12,6 +12,7 @@ import { mixedCard } from '../../lib/interactiveKit.js';
 import { sendAIForwardedReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
+import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
 
 function referencedMessageText(message) {
   if (!message) return '';
@@ -43,13 +44,35 @@ function buildReferencedPrompt(m, prompt) {
   return context.length ? `${instruction}\n\n${context.join('\n\n')}` : instruction;
 }
 
-async function buildChatAwareness(m, sock) {
+function asksForInventory(prompt) {
+  const text = String(prompt || '').trim().toLowerCase();
+  if (/^(?:all\s+)?(?:my\s+)?(?:groups?|channels?|chats?|newsletters|inventory)$/.test(text)) return true;
+  return /\b(?:groups|channels|chats|newsletters)\b/.test(text)
+    && /\b(?:all|list|show|which|what|every|inventory|enumerate|names?)\b/.test(text);
+}
+
+async function buildChatAwareness(m, sock, prompt) {
   const context = {
     chatType: m.isGroup ? 'WhatsApp group' : 'WhatsApp direct message',
     senderName: (await getDisplayName(sock, m.sender).catch(() => '')) || 'Unknown participant',
     timeUtc: new Date().toISOString(),
   };
-  if (!m.isGroup) return { conversationKey: `dm:${m.sender}`, awareness: context };
+  if (!m.isGroup) {
+    if (await m.isOwner && asksForInventory(prompt)) {
+      try {
+        const inventory = await getWhatsAppInventory(sock);
+        context.whatsappInventory = {
+          scope: 'groups the current linked account participates in and channels it follows',
+          groups: inventory.groups.map(({ name, jid, memberCount }) => ({ name, jid, memberCount })),
+          followedChannels: inventory.channels.map(({ name, jid }) => ({ name, jid })),
+          unavailable: Object.entries(inventory.errors).filter(([, error]) => error).map(([surface]) => surface),
+        };
+      } catch (error) {
+        context.whatsappInventoryError = String(error?.message || error).slice(0, 240);
+      }
+    }
+    return { conversationKey: `dm:${m.sender}`, awareness: context };
+  }
 
   const metadata = await m.getGroupMetadata().catch(() => null);
   const participant = metadata?.participants?.find((item) =>
@@ -84,7 +107,7 @@ export default {
 
     const typedPrompt = args.join(' ').trim();
     const prompt = buildReferencedPrompt(m, typedPrompt);
-    const { conversationKey, awareness } = await buildChatAwareness(m, sock);
+    const { conversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
 
     // ── Handle reset/clear subcommand ──────────────────────────────────
     const sub = args[0]?.toLowerCase();
