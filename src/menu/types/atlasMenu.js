@@ -23,7 +23,7 @@
  *   limited_time_offer        the bot name, linking to the channel, with the
  *                             creator on the copy affordance
  *   bottom_sheet              one divider between the sections picker and the
- *                             category shortcuts
+ *                             developer contact CTA
  *   tap_target_configuration  the one thing a new user needs to know
  *
  * The picker carries no extra group. Categories that hold the most-run commands
@@ -40,13 +40,11 @@ import { generateWAMessageFromContent, generateWAMessageContent } from 'baileys'
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
-import { buildGalaxyBar, BAR_ZWSP } from '../../lib/galaxyBar.js';
+import { buildGalaxyBar, BAR_ZWSP, ctaUrlButton } from '../../lib/galaxyBar.js';
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 import { getChannelPill } from '../../lib/menuContext.js';
 
-/** How many category shortcuts sit under the picker. */
-const SHORTCUTS = 6;
 /** Rows a single_select section can hold before the client truncates. */
 const ROWS_PER_SECTION = 10;
 /**
@@ -56,19 +54,14 @@ const ROWS_PER_SECTION = 10;
  * while the index still promised it sat in the picker.
  */
 const PICKER_BLOCKS = 10;
-/** quick_reply display_text is cut by the client past this width. */
-const LABEL_MAX = 20;
-
 /**
  * Glyph on the section picker. The client maps a `single_select`'s `icon` name to
  * its own glyph; DOCUMENT, REVIEW and PROMOTION are the three names this repo has
- * proven on a device (menu 19, messagebuilder). REVIEW is the thumbs up, the
- * reviewer's mark rather than the page menu 19 puts on its index, because this
- * picker browses sections the same way menu 19's review picker does. An
- * unrecognised name degrades to no icon rather than breaking the card, so nothing
- * here is load bearing.
+ * proven on a device (menu 19, messagebuilder). PROMOTION gives the section
+ * picker the same promotional cue as the menu's offer strip. An unrecognised
+ * name degrades to no icon rather than breaking the card.
  */
-const PICKER_ICON = 'REVIEW';
+const PICKER_ICON = 'PROMOTION';
 
 /** Styled bot name; a custom bot name stays plain. */
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
@@ -185,19 +178,6 @@ const rank = (i) => String(i + 1).padStart(2, '0');
  */
 const pickerLabel = (section, i) => `${rank(i)} ${section.name}`;
 
-/**
- * Shortcut label, clamped to what a quick_reply button can actually show.
- * A long category name used to overflow the label and lose the tail; the count
- * is dropped before the name is, and the rank always survives.
- */
-const catLabel = (section, i) => {
-  const full = `${rank(i)} ${section.name} (${section.count})`;
-  if (full.length <= LABEL_MAX) return full;
-  const ranked = `${rank(i)} ${section.name}`;
-  if (ranked.length <= LABEL_MAX) return ranked;
-  return ranked.slice(0, LABEL_MAX - 1).trimEnd() + '…';
-};
-
 export const atlasMenu = {
   id: 21,
   name: 'atlasMenu',
@@ -257,14 +237,7 @@ description: 'Pick a section and see what’s inside',
       },
     });
 
-    // ── Buttons: one picker with every section, then the biggest shortcuts ──
-    // No extra group: the index already lists every category, so the ones the bot
-    // is actually driven through are marked where they sit. The mark lands in the
-    // row rather than as a section pill, because `highlight_label` is a section
-    // field and a one-row group per popular category would pad the index.
-    const hot = new Set(
-      (menuData.topCommands || []).map((cmd) => cmd.category).filter(Boolean)
-    );
+    // ── Buttons: one picker with every section and a developer contact CTA ──
     const pickerSections = [];
     for (let i = 0; i < sections.length && pickerSections.length < PICKER_BLOCKS; i += ROWS_PER_SECTION) {
       pickerSections.push({
@@ -289,17 +262,10 @@ description: 'Pick a section and see what’s inside',
         }),
       },
       { name: 'call_permission_request', buttonParamsJson: JSON.stringify({ has_multiple_buttons: true }) },
-      ...sections.slice(0, SHORTCUTS).map((section, i) => ({
-        name: 'quick_reply',
-        buttonParamsJson: JSON.stringify({
-          display_text: catLabel(section, i),
-          id: `${p}help ${section.name}`,
-        }),
-      })),
+      ctaUrlButton('💬 Message Dev', `https://wa.me/${owner.ownerUsername || 'moonson3'}`),
     ];
 
-    // One divider: picker above, shortcuts below. It is the only grouping the
-    // sheet needs, so it is the only one it gets.
+    // One divider: section picker above, developer contact CTA below.
     const withDivider = JSON.parse(messageParamsJson);
     if (withDivider.bottom_sheet) withDivider.bottom_sheet.divider_indices = [2];
 
