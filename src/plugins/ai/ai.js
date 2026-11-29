@@ -126,8 +126,8 @@ function matchWhatsAppControlAction(prompt) {
     };
   }
 
-  // Require an exact quoted target; mutations still pass through aictl's owner,
-  // bot-admin and one-time confirmation checks.
+  // Require an exact quoted target; mutations still pass through aictl's owner
+  // and target bot-admin checks.
   const direct = text.match(/^(group|channel)\s+(["'])(.+?)\2\s+(info|rename|description|announce|edit|promote|demote|remove|reactions)(?:\s+([\s\S]*))?$/i);
   const naturalInfo = text.match(/^(?:show|get|give me)\s+(?:the\s+)?(?:info|details)\s+(?:for|about)\s+(?:the\s+)?(group|channel)\s+(["'])(.+?)\2[?.!]*$/i);
   const mutation = direct
@@ -205,7 +205,7 @@ export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Nexora AI assistant: chat, sound stickers, and owner-confirmed WhatsApp group/channel controls. Usage: .ai <message> | .ai reset',
+  description: 'Nexora AI assistant: chat, sound stickers, and owner-only WhatsApp group/channel controls. Usage: .ai <message> | .ai reset',
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, client }) => {
     const p = prefix || '.';
@@ -253,7 +253,7 @@ export default {
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai here announce on\` (current group; asks you to confirm before changes)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
+        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
         'NEXORA • AI Chat'
       );
     }

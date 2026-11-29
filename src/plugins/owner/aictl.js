@@ -1,10 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { getWhatsAppInventory, clearWhatsAppInventoryCache } from '../../lib/whatsappInventory.js';
 import { findParticipant } from '../../core/serializer.js';
 
-const pendingActions = new Map();
-const PENDING_TTL_MS = 2 * 60 * 1000;
-const MAX_PENDING_ACTIONS = 20;
 const PAGE_SIZE = 35;
 
 function parseTokens(input) {
@@ -185,34 +181,6 @@ function channelMutation(action, value) {
   throw new Error('Allowed channel actions: info, rename, description, reactions. Delete and ownership-transfer actions are intentionally unavailable.');
 }
 
-function prunePending() {
-  const now = Date.now();
-  for (const [token, pending] of pendingActions) {
-    if (pending.expiresAt <= now) pendingActions.delete(token);
-  }
-  while (pendingActions.size >= MAX_PENDING_ACTIONS) {
-    pendingActions.delete(pendingActions.keys().next().value);
-  }
-}
-
-function stageAction({ sock, m, surface, record, mutation, prefix }) {
-  prunePending();
-  const token = randomBytes(4).toString('hex');
-  pendingActions.set(token, {
-    sock,
-    accountJid: normalizedJid(sock.user?.id),
-    sender: m.sender,
-    requestChat: m.from,
-    surface,
-    jid: record.jid,
-    name: record.name,
-    mutation,
-    expiresAt: Date.now() + PENDING_TTL_MS,
-  });
-  const location = m.isGroup ? 'this group' : 'this DM';
-  return `Action prepared: *${mutation.summary}*\nTarget: *${record.name}* (${record.jid})\n\nNothing has changed yet. To execute this exact action, send:\n`.concat(`${prefix}aictl confirm ${token}\n\nToken expires in 2 minutes and works only in ${location}.`);
-}
-
 async function inspectGroup(sock, group) {
   const metadata = await sock.groupMetadata(group.jid);
   return `*${metadata.subject || group.name}*\nID: ${group.jid}\nMembers: ${metadata.participants?.length ?? 'unknown'}\nDescription: ${(metadata.desc || 'None').slice(0, 300)}\nMessages admin-only: ${metadata.announce ? 'yes' : 'no'}\nInfo edits admin-only: ${metadata.restrict ? 'yes' : 'no'}`;
@@ -227,58 +195,49 @@ async function inspectChannel(sock, channel) {
   return `*${channel.name}*\nID: ${channel.jid}\nDescription: ${(channel.description || '').slice(0, 300) || 'None'}\nYour role: ${String(viewer.role || viewer.admin_role || 'not reported')}`;
 }
 
-async function executePending(sock, m, token) {
-  const pending = pendingActions.get(String(token || '').toLowerCase());
-  if (!pending) throw new Error('No pending action matches that token. It may have expired or already been used.');
-  if (pending.sender !== m.sender || pending.requestChat !== m.from) throw new Error('This confirmation belongs to a different owner chat.');
-  if (pending.expiresAt <= Date.now()) {
-    pendingActions.delete(String(token).toLowerCase());
-    throw new Error('Confirmation expired. Prepare the action again.');
-  }
-  if (pending.accountJid !== normalizedJid(sock.user?.id)) throw new Error('The active WhatsApp account changed. Prepare the action again from the correct session.');
-  pendingActions.delete(String(token).toLowerCase());
-
-  const { surface, jid, mutation } = pending;
-  if (surface === 'group') {
-    const metadata = await requireGroupBotAdmin(sock, jid);
-    if (mutation.kind.startsWith('group-') && ['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
-      const target = participantByTarget(metadata.participants || [], mutation.target);
-      if (!target) throw new Error('That exact participant is no longer in the group. No action was taken.');
-      if (sameAccount(target.id || target.jid, sock.user?.id)) throw new Error('The connected bot account cannot change its own group role.');
-      if (target.admin === 'superadmin') throw new Error('The group owner/superadmin is protected from this action.');
-      if (mutation.kind === 'group-remove') await sock.groupParticipantsUpdate(jid, [target.id || target.jid], 'remove');
-      if (mutation.kind === 'group-promote') {
-        if (target.admin) throw new Error('That participant is already an admin.');
-        await sock.groupParticipantsUpdate(jid, [target.id || target.jid], 'promote');
-      }
-      if (mutation.kind === 'group-demote') {
-        if (!target.admin) throw new Error('That participant is not an admin.');
-        await sock.groupParticipantsUpdate(jid, [target.id || target.jid], 'demote');
-      }
-    } else if (mutation.kind === 'group-name') {
-      await sock.groupUpdateSubject(jid, mutation.value);
-    } else if (mutation.kind === 'group-description') {
-      await sock.groupUpdateDescription(jid, mutation.value);
-    } else if (mutation.kind === 'group-announcement') {
-      await sock.groupSettingUpdate(jid, mutation.value ? 'announcement' : 'not_announcement');
-    } else if (mutation.kind === 'group-edit') {
-      await sock.groupSettingUpdate(jid, mutation.value ? 'locked' : 'unlocked');
+async function executeGroupMutation(sock, group, mutation) {
+  const metadata = await requireGroupBotAdmin(sock, group.jid);
+  if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
+    const target = participantByTarget(metadata.participants || [], mutation.target);
+    if (!target) throw new Error('Use an exact participant phone number or JID that is currently in this group.');
+    if (sameAccount(target.id || target.jid, sock.user?.id)) throw new Error('The connected bot account cannot change its own group role.');
+    if (target.admin === 'superadmin') throw new Error('The group owner/superadmin is protected from this action.');
+    if (mutation.kind === 'group-remove') await sock.groupParticipantsUpdate(group.jid, [target.id || target.jid], 'remove');
+    if (mutation.kind === 'group-promote') {
+      if (target.admin) throw new Error('That participant is already an admin.');
+      await sock.groupParticipantsUpdate(group.jid, [target.id || target.jid], 'promote');
     }
-  } else {
-    await requireChannelAdmin(sock, jid);
-    if (mutation.kind === 'channel-name') await sock.newsletterUpdateName(jid, mutation.value);
-    else if (mutation.kind === 'channel-description') await sock.newsletterUpdateDescription(jid, mutation.value);
-    else if (mutation.kind === 'channel-reactions') await sock.newsletterReactionMode(jid, mutation.value);
+    if (mutation.kind === 'group-demote') {
+      if (!target.admin) throw new Error('That participant is not an admin.');
+      await sock.groupParticipantsUpdate(group.jid, [target.id || target.jid], 'demote');
+    }
+  } else if (mutation.kind === 'group-name') {
+    await sock.groupUpdateSubject(group.jid, mutation.value);
+  } else if (mutation.kind === 'group-description') {
+    await sock.groupUpdateDescription(group.jid, mutation.value);
+  } else if (mutation.kind === 'group-announcement') {
+    await sock.groupSettingUpdate(group.jid, mutation.value ? 'announcement' : 'not_announcement');
+  } else if (mutation.kind === 'group-edit') {
+    await sock.groupSettingUpdate(group.jid, mutation.value ? 'locked' : 'unlocked');
   }
   clearWhatsAppInventoryCache(sock);
-  return `Confirmed. *${mutation.summary}* completed for *${pending.name}*. If WhatsApp rejected it, no change was made.`;
+  return `Completed: *${mutation.summary}* for *${group.name}*.`;
+}
+
+async function executeChannelMutation(sock, channel, mutation) {
+  await requireChannelAdmin(sock, channel.jid);
+  if (mutation.kind === 'channel-name') await sock.newsletterUpdateName(channel.jid, mutation.value);
+  else if (mutation.kind === 'channel-description') await sock.newsletterUpdateDescription(channel.jid, mutation.value);
+  else if (mutation.kind === 'channel-reactions') await sock.newsletterReactionMode(channel.jid, mutation.value);
+  clearWhatsAppInventoryCache(sock);
+  return `Completed: *${mutation.summary}* for *${channel.name}*.`;
 }
 
 export default {
   name: 'aictl',
   aliases: ['aiadmin', 'chatadmin'],
   category: 'owner',
-  description: 'Privately inspect groups/channels and prepare confirmed remote actions; use `.aictl here` for the current group.',
+  description: 'Privately inspect and manage groups/channels with explicit owner commands and admin verification.',
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix }) => {
@@ -288,18 +247,11 @@ export default {
     if (!tokens) return m.reply('Unclosed quote. Put group or channel names with spaces in quotes.');
     const [surface, target, action, ...rest] = tokens;
     const command = String(surface || 'help').toLowerCase();
-    if (m.isGroup && !['here', 'confirm', 'cancel', 'help', '?'].includes(command)) {
+    if (m.isGroup && !['here', 'help', '?'].includes(command)) {
       return m.reply('In groups, use `.aictl here …` to inspect or manage only this group. Group/channel inventory and remote controls remain DM-only.');
     }
 
     try {
-      if (command === 'confirm') return m.reply(await executePending(sock, m, target));
-      if (command === 'cancel') {
-        const pending = pendingActions.get(String(target || '').toLowerCase());
-        if (!pending || pending.sender !== m.sender || pending.requestChat !== m.from) throw new Error('No matching pending action to cancel.');
-        pendingActions.delete(String(target).toLowerCase());
-        return m.reply('Pending action cancelled.');
-      }
       if (command === 'help' || command === '?') {
         if (m.isGroup) {
           return m.reply([
@@ -310,10 +262,8 @@ export default {
             `${p}aictl here announce on|off`,
             `${p}aictl here edit on|off`,
             `${p}aictl here promote|demote|remove <exact phone/JID>`,
-            `${p}aictl confirm <one-time token>`,
-            `${p}aictl cancel <one-time token>`,
             '',
-            'Only the configured owner can use these commands. Changes require bot-admin verification and a one-time confirmation in this group; group members can see the request and confirmation prompt.',
+            'Only the configured owner can use these commands. Actions run immediately after bot-admin verification.',
           ].join('\n'));
         }
         return m.reply([
@@ -328,10 +278,8 @@ export default {
           `${p}aictl group "exact group name" promote|demote|remove <exact phone/JID>`,
           `${p}aictl channel "exact followed channel name" info`,
           `${p}aictl channel "exact followed channel name" rename|description|reactions <value>`,
-          `${p}aictl confirm <one-time token>`,
-          `${p}aictl cancel <one-time token>`,
           '',
-          'Every change requires an exact, one-time confirmation in this same DM. The connected WhatsApp account must have the required admin role. Channel inventory means channels this account follows; it is not a directory of every public channel.',
+          'Only the configured owner can use these commands. Actions run immediately after bot-admin verification. Channel inventory means channels this account follows; it is not a directory of every public channel.',
         ].join('\n'));
       }
 
@@ -343,13 +291,7 @@ export default {
         const group = { jid: m.from, name: metadata.subject || m.from };
         if (verb === 'info') return m.reply(await inspectGroup(sock, group));
         const mutation = groupMutation(verb, [action, ...rest].filter(Boolean).join(' '));
-        const verified = await requireGroupBotAdmin(sock, group.jid);
-        if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
-          const participant = participantByTarget(verified.participants || [], mutation.target);
-          if (!participant) throw new Error('Use an exact participant phone number or JID that is currently in this group.');
-          mutation.target = participant.id || participant.jid;
-        }
-        return m.reply(stageAction({ sock, m, surface: 'group', record: group, mutation, prefix: p }));
+        return m.reply(await executeGroupMutation(sock, group, mutation));
       }
 
       const inventory = await getWhatsAppInventory(sock);
@@ -363,14 +305,7 @@ export default {
         const group = resolved.record;
         if (String(action || '').toLowerCase() === 'info') return m.reply(await inspectGroup(sock, group));
         const mutation = groupMutation(action, rest.join(' '));
-        await requireGroupBotAdmin(sock, group.jid);
-        if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
-          const metadata = await sock.groupMetadata(group.jid);
-          const participant = participantByTarget(metadata.participants || [], mutation.target);
-          if (!participant) throw new Error('Use an exact participant phone number or JID that is currently in the group.');
-          mutation.target = participant.id || participant.jid;
-        }
-        return m.reply(stageAction({ sock, m, surface: 'group', record: group, mutation, prefix: p }));
+        return m.reply(await executeGroupMutation(sock, group, mutation));
       }
 
       if (command === 'channel') {
@@ -380,8 +315,7 @@ export default {
         const channel = resolved.record;
         if (String(action || '').toLowerCase() === 'info') return m.reply(await inspectChannel(sock, channel));
         const mutation = channelMutation(action, rest.join(' '));
-        await requireChannelAdmin(sock, channel.jid);
-        return m.reply(stageAction({ sock, m, surface: 'channel', record: channel, mutation, prefix: p }));
+        return m.reply(await executeChannelMutation(sock, channel, mutation));
       }
 
       return m.reply(`Unknown control command. Use ${p}aictl help.`);

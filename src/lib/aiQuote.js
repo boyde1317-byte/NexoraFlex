@@ -14,8 +14,8 @@ import { buildFakeStickerPackQuote } from './waUtils.js';
 
 export function aiQuoted(m, kind = 'default') {
   return buildFakeStickerPackQuote({
-    name: '𝗡𝗘𝗫𝗢𝗥𝗔 𝗠𝗗',
-    publisher: '𝗡𝗘𝗫𝗢𝗥𝗔 𝗠𝗗',
-    description: '𝗡𝗘𝗫𝗢𝗥𝗔 𝗠𝗗',
+    name: '𝗡𝗲𝘅𝗼𝗿𝗮 𝗠𝗗',
+    publisher: '𝗡𝗲𝘅𝗼𝗿𝗮 𝗠𝗗',
+    description: '𝗡𝗲𝘅𝗼𝗿𝗮 𝗠𝗗',
   });
 }
