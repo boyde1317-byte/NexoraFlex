@@ -1,23 +1,19 @@
 /**
- * stickersearch.js — search sticker packs and send one as stickers.
+ * Search sticker packs by keyword and send one native WhatsApp pack.
  *
- *   .stickersearch <query>   pick a random matching pack, send up to
- *                            10 of its stickers
- *
- * Ported from the LUNA MD stickerpack.js plugin. The command name is
- * the LUNA alternative name `stickersearch` (the LUNA regex also matched
- * `stickerpack` and `sp`; neither is taken here).
- *
- * Differences from the LUNA MD original (luna-md/plugins/stickerpack.js):
- *   - axios is not a NexoraFlex dependency: both API calls use global
- *     fetch (POST search, GET detail) with the same headers/timeouts.
- *   - `conn` -> `sock`, `m.chat` -> `m.from`; the usage example now
- *     says `.stickersearch` instead of `.sp`.
- *   - No other behaviour change: a random pack from the first page of
- *     results, up to 10 stickers, 1s pacing between sends.
+ * Results are downloaded first and sent as one `stickerPackMessage` instead
+ * of one WhatsApp message per sticker. This keeps bulk searches useful
+ * without flooding the chat.
  */
+import brand from '../../../config/brand.js';
+import config from '../../../config/index.js';
+
 const API_BASE = 'https://getstickerpack.com/api/v1/stickerdb';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+const MAX_PACK_SIZE = 60; // WhatsApp hard limit
+const DEFAULT_PACK_SIZE = 10;
+const FETCH_TIMEOUT_MS = 15000;
+const MAX_STICKER_BYTES = 5 * 1024 * 1024;
 
 async function searchPack(query) {
   try {
@@ -36,8 +32,8 @@ async function searchPack(query) {
     const json = await res.json();
     if (Array.isArray(json?.data)) return json.data;
     return [];
-  } catch (e) {
-    console.log('[STICKERSEARCH] Search error:', e.message);
+  } catch (error) {
+    console.log('[STICKERSEARCH] Search error:', error.message);
     return [];
   }
 }
@@ -46,11 +42,8 @@ async function getDetail(slug) {
   try {
     const id = slug.includes('/') ? slug.split('/').pop() : slug;
     const res = await fetch(`${API_BASE}/stickers/${encodeURIComponent(id)}`, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0',
-        'Referer': 'https://getstickerpack.com/',
-      },
-      signal: AbortSignal.timeout(15000),
+      headers: { 'User-Agent': UA, 'Referer': 'https://getstickerpack.com/' },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`detail endpoint returned ${res.status}`);
     const json = await res.json();
@@ -60,23 +53,64 @@ async function getDetail(slug) {
       title: data.title,
       stickers: data.images.map((i) => `https://s3.getstickerpack.com/${i.url}`),
     };
-  } catch (e) {
-    console.log('[STICKERSEARCH] Detail error:', e.message);
+  } catch (error) {
+    console.log('[STICKERSEARCH] Detail error:', error.message);
     return null;
   }
+}
+
+async function downloadSticker(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, 'Referer': 'https://getstickerpack.com/' },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`sticker returned ${res.status}`);
+  const declaredLength = Number(res.headers.get('content-length') || 0);
+  if (declaredLength > MAX_STICKER_BYTES) throw new Error('sticker is too large');
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (!buffer.length || buffer.length > MAX_STICKER_BYTES) throw new Error('sticker is empty or too large');
+  return buffer;
+}
+
+function configuredPackSize() {
+  const configured = Number(config.media?.stickerPackSize || DEFAULT_PACK_SIZE);
+  return Math.max(1, Math.min(MAX_PACK_SIZE, Number.isFinite(configured) ? configured : DEFAULT_PACK_SIZE));
+}
+
+function parseRequest(args) {
+  const raw = args.join(' ').trim();
+  const countMatch = raw.match(/\s+(\d{1,2})\s*$/);
+  const requestedCount = countMatch ? Number.parseInt(countMatch[1], 10) : null;
+  const query = (countMatch ? raw.slice(0, countMatch.index) : raw).trim();
+  return {
+    query,
+    count: Math.max(1, Math.min(configuredPackSize(), requestedCount || configuredPackSize())),
+  };
+}
+
+function packName(title, query) {
+  const value = String(title || query || 'Sticker search').replace(/[\r\n]/g, ' ').trim();
+  return `NEXORA • ${value}`.slice(0, 64);
+}
+
+/** Download unique results concurrently; the send remains a single message. */
+export async function downloadStickerPack(urls, count) {
+  const uniqueUrls = [...new Set(urls)].slice(0, count);
+  const results = await Promise.allSettled(uniqueUrls.map(downloadSticker));
+  return results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
 }
 
 export default {
   name: 'stickersearch',
   aliases: ['stickers'],
   category: 'download',
-  description: 'Search sticker packs by keyword and send up to 10 stickers. Usage: .stickers <keyword>.',
+  description: 'Search sticker packs by keyword and send the results as one WhatsApp sticker pack. Usage: .stickers <keyword> [count].',
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
-    const query = args.join(' ').trim();
+    const { query, count } = parseRequest(args);
     if (!query) {
-      return m.reply(`*STICKER SEARCH*\n\nUse ${p}stickers <keyword>\nExample: ${p}stickers anime\nAlias: ${p}stickersearch`);
+      return m.reply(`*STICKER SEARCH*\n\nUse ${p}stickers <keyword> [count]\nExample: ${p}stickers anime 10\nAlias: ${p}stickersearch`);
     }
 
     await sock.sendMessage(m.from, { react: { text: '⏳', key: m.key } });
@@ -87,25 +121,37 @@ export default {
       return m.reply(`No sticker packs found for “${query}”. Try another keyword or try again later.`);
     }
 
-    const random = packs[Math.floor(Math.random() * packs.length)];
-    const detail = await getDetail(random.slug || random.title);
+    const selected = packs[Math.floor(Math.random() * packs.length)];
+    const detail = await getDetail(selected.slug || selected.title);
 
-    if (!detail || !detail.stickers.length) {
-      return m.reply(`Failed to fetch pack details for ${random.title}`);
+    if (!detail?.stickers?.length) {
+      return m.reply(`Failed to fetch pack details for ${selected.title || query}.`);
     }
 
-    await m.reply(`> Pack: *${detail.title}*\n> Sending ${Math.min(detail.stickers.length, 10)} sticker(s)...`);
-
-    let sent = 0;
-    for (const url of detail.stickers.slice(0, 10)) {
-      try {
-        await sock.sendMessage(m.from, { sticker: { url } }, { quoted: m });
-        sent++;
-        await new Promise((r) => setTimeout(r, 1000));
-      } catch { continue; }
+    const urls = detail.stickers.slice(0, count);
+    await m.reply(`> Pack: *${detail.title || query}*\n> Downloading ${urls.length} sticker(s) and preparing one pack…`);
+    const buffers = await downloadStickerPack(urls, count);
+    if (!buffers.length) {
+      await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
+      return m.reply('Could not download any stickers from that pack. The source host may be unavailable.');
     }
 
-    await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
-    if (sent === 0) m.reply('Failed to send, the s3 host may be blocked');
+    try {
+      await sock.sendMessage(m.from, {
+        stickers: buffers.map((data) => ({ data })),
+        cover: buffers[0],
+        name: packName(detail.title, query),
+        publisher: brand.name,
+        description: `Keyword: ${query} • ${buffers.length} sticker${buffers.length === 1 ? '' : 's'}`,
+      }, { quoted: m });
+      await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
+      const failed = urls.length - buffers.length;
+      const suffix = failed > 0 ? `\n⚠️ ${failed} sticker(s) could not be downloaded.` : '';
+      return m.reply(`✅ Sent one sticker pack with ${buffers.length} sticker${buffers.length === 1 ? '' : 's'} — much less chat spam.${suffix}`);
+    } catch (error) {
+      console.error('[STICKERSEARCH] Pack send error:', error);
+      await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
+      return m.reply(`Failed to send the sticker pack: ${error.message}`);
+    }
   },
 };

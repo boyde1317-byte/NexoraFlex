@@ -231,7 +231,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.shinigami` | — | Search and read manhwa/manga. Usage: .shinigami &lt;title&gt; |
 | `.sig` | iglookup, lookupig | Look up an Instagram profile. Usage: .sig &lt;username&gt; |
 | `.spotify` | sp, spdl | Downloads a Spotify track as mp3. Usage: .spotify &lt;track url&gt; |
-| `.stickersearch` | stickers | Search sticker packs by keyword and send up to 10 stickers. Usage: .stickers &lt;keyword&gt;. |
+| `.stickersearch` | stickers | Search sticker packs by keyword and send the results as one WhatsApp sticker pack, reducing bulk-message spam. Usage: .stickers &lt;keyword&gt; [count]. |
 | `.tgstickers` | tgs, tgsticker, stickerpack | Download a Telegram sticker pack as WhatsApp stickers. Usage: .tgs &lt;t.me/addstickers link or name&gt; [count] |
 | `.tiktok` | tt, ttdl | Downloads a TikTok video without the watermark. Usage: .tiktok &lt;url&gt; |
 | `.tiktokdl` | — | Download TikTok videos or search for one. Usage: .tiktokdl &lt;link&gt; \| &lt;query&gt; |
