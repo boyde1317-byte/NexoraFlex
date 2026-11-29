@@ -120,9 +120,10 @@ export async function sendBrandSheet(sock, jid, {
   const usableConfig = configNumber && !/^0+$/.test(configNumber) ? configNumber : '';
   const explicit = (phone || '').replace(/[^0-9]/g, '');
   const numbers = (explicit && !/^0+$/.test(explicit) ? explicit : '') || sessionNumber || usableConfig;
+  const contactLink = brand.contact?.link || `https://wa.me/${numbers}`;
   const siteUrl = websiteUrl
     || process.env.BRAND_WEBSITE
-    || `https://wa.me/${numbers}`;
+    || contactLink;
 
   const preset = typeof cta === 'string' ? (CTA_PRESETS[cta] || CTA_PRESETS.brand) : cta;
   const sheetDescription = description || renderSections(sections);
@@ -149,7 +150,7 @@ export async function sendBrandSheet(sock, jid, {
     location: botName,
     booking_url: siteUrl,
     phone_number: numbers,
-    booking_management_url: `https://wa.me/${numbers}`,
+    booking_management_url: contactLink,
     description: sheetDescription,
     email: '',
     display_text: preset.display_text,

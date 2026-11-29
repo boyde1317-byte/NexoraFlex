@@ -35,7 +35,7 @@ export default {
         || 'https://chat.whatsapp.com/GUgEw0Nd6CeEEmX7AQwnoQ';
       const channelLink  = process.env.BRAND_CHANNEL_LINK
         || `https://whatsapp.com/channel/${(config.channelJid || '').replace('@newsletter', '')}`;
-      const websiteLink  = process.env.BRAND_WEBSITE || `https://wa.me/${phone}`;
+      const websiteLink  = process.env.BRAND_WEBSITE || brand.contact?.link || `https://wa.me/${phone}`;
 
       // Sheet content, as data — the shared renderer turns it into the
       // sheet's » / › markdown.
@@ -72,7 +72,7 @@ export default {
         {
           heading: 'Connect With Us',
           lines: [
-            `WhatsApp: wa.me/${phone}`,
+            `WhatsApp: wa.me/${brand.contact?.username || phone}`,
             `Group: ${groupLink}`,
             `Channel: ${channelLink}`,
           ],

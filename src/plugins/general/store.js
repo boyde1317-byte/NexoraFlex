@@ -103,7 +103,7 @@ export default {
       // ── Action pills ──
       card.addReply(`⚡ ${toSmallcaps('System Info')}`, `${p}ping`);
       card.addReply(`📋 ${toSmallcaps('Main Menu')}`, `${p}menu`);
-      card.addUrl(`💬 ${toSmallcaps('Order Now')}`, `https://wa.me/${phone}`);
+      card.addUrl(`💬 ${toSmallcaps('Order Now')}`, brand.contact?.link || `https://wa.me/${phone}`);
 
       // ── Rich tier: native plan carousel (.testrich "carousel" pattern,
       //    device-verified in v0.3.18-r14) — one card per plan, tap to order.

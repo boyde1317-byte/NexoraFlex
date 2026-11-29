@@ -65,7 +65,7 @@ function superOwnerJid() {
 
 function ownerWaLink() {
   const phone = (owner.ownerNumber || config.superOwner?.[0] || '').toString().replace(/[^0-9]/g, '');
-  return phone ? `https://wa.me/${phone}` : null;
+  return brand.contact?.link || (phone ? `https://wa.me/${phone}` : null);
 }
 
 async function sendOrderCard(order) {

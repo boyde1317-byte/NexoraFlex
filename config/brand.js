@@ -13,6 +13,14 @@ export default {
   ai: "Nexora Intelligence v2",
   tagline: "Engineered for reliability, extensibility, and a polished user experience.",
 
+  // Public contact handle. Anything a person reads or taps uses the username
+  // link; the digits (OWNER_NUMBERS / the session JID) stay for WhatsApp
+  // internals only: JIDs, vCards, payment identifiers, catalog ids.
+  contact: {
+    username: "moonson3",
+    link: "https://wa.me/moonson3",
+  },
+
   // Display variants — styled Unicode for chat-facing surfaces only
   // (.brand, .about, .credits, .version, and menu surfaces through the
   // displayName guard, which keeps a custom bot name plain). The plain
