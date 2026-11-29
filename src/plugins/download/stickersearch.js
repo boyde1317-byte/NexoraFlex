@@ -32,8 +32,9 @@ async function searchPack(query) {
       body: JSON.stringify({ query, page: 1, size: 20 }),
       signal: AbortSignal.timeout(15000),
     });
+    if (!res.ok) throw new Error(`search endpoint returned ${res.status}`);
     const json = await res.json();
-    if (json?.data) return json.data;
+    if (Array.isArray(json?.data)) return json.data;
     return [];
   } catch (e) {
     console.log('[STICKERSEARCH] Search error:', e.message);
@@ -44,16 +45,17 @@ async function searchPack(query) {
 async function getDetail(slug) {
   try {
     const id = slug.includes('/') ? slug.split('/').pop() : slug;
-    const res = await fetch(`${API_BASE}/stickers/${id}`, {
+    const res = await fetch(`${API_BASE}/stickers/${encodeURIComponent(id)}`, {
       headers: {
         'User-Agent': 'Mozilla/5.0',
         'Referer': 'https://getstickerpack.com/',
       },
       signal: AbortSignal.timeout(15000),
     });
+    if (!res.ok) throw new Error(`detail endpoint returned ${res.status}`);
     const json = await res.json();
     const data = json?.data;
-    if (!data) return null;
+    if (!data || !Array.isArray(data.images)) return null;
     return {
       title: data.title,
       stickers: data.images.map((i) => `https://s3.getstickerpack.com/${i.url}`),
@@ -66,23 +68,23 @@ async function getDetail(slug) {
 
 export default {
   name: 'stickersearch',
-  aliases: [],
+  aliases: ['stickers'],
   category: 'download',
-  description: 'Search sticker packs and send one pack as stickers. Usage: .stickersearch <query>.',
+  description: 'Search sticker packs by keyword and send up to 10 stickers. Usage: .stickers <keyword>.',
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const query = args.join(' ').trim();
     if (!query) {
-      return m.reply(`*STICKER PACK*\n\nExample: ${p}stickersearch anime`);
+      return m.reply(`*STICKER SEARCH*\n\nUse ${p}stickers <keyword>\nExample: ${p}stickers anime\nAlias: ${p}stickersearch`);
     }
 
     await sock.sendMessage(m.from, { react: { text: '⏳', key: m.key } });
 
     const packs = await searchPack(query);
-    if (!packs.length) {
+    if (!Array.isArray(packs) || !packs.length) {
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      return m.reply(`API search failed. Try a different query or try again later.\nQuery: ${query}`);
+      return m.reply(`No sticker packs found for “${query}”. Try another keyword or try again later.`);
     }
 
     const random = packs[Math.floor(Math.random() * packs.length)];
