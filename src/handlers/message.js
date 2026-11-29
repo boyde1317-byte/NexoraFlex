@@ -712,7 +712,7 @@ try {
   // Active horror investigations accept a casual exact A/B/C reply. This is
   // intentionally narrow so ordinary chat messages are never intercepted.
   if ((body.trim() || m.type === 'stickerMessage') && !config.prefix.some(p => body.startsWith(p))) {
-    if (body.trim() && await handleHorrorReply(m, body)) return;
+    if (body.trim() && await handleHorrorReply(m, body, sock)) return;
 
     // A plain reply to the bot's native AI response continues the AI
     // conversation without requiring `.ai` again. Ordinary non-command chat

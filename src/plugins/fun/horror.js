@@ -13,6 +13,32 @@
  * so a group can investigate together and resume after a restart.
  */
 import { db } from '../../database/db.js';
+import { readFile } from 'node:fs/promises';
+
+const FICTIONAL_CASE_IMAGES = new Map([
+  [1, new URL('../../assets/horror/house-that-texted-back.jpg', import.meta.url)],
+  [2, new URL('../../assets/horror/last-train-black-hollow.jpg', import.meta.url)],
+  [3, new URL('../../assets/horror/voice-behind-the-wall.jpg', import.meta.url)],
+]);
+const imageCache = new Map();
+
+async function replyWithCaseImage(sock, m, story, caption) {
+  // The real-life cases remain text-only so generated art cannot be mistaken
+  // for a historical photograph or evidence.
+  const imageUrl = CASES.includes(story) ? FICTIONAL_CASE_IMAGES.get(story.id) : null;
+  if (!imageUrl || !sock?.sendMessage) return m.reply(caption);
+  try {
+    let image = imageCache.get(story.id);
+    if (!image) {
+      image = await readFile(imageUrl);
+      imageCache.set(story.id, image);
+    }
+    return await sock.sendMessage(m.from, { image, caption }, { quoted: m });
+  } catch (error) {
+    console.warn(`[HORROR] Case image unavailable for case ${story.id}:`, error.message || error);
+    return m.reply(caption);
+  }
+}
 
 const CASES = [
   {
@@ -296,7 +322,7 @@ function storyFor(game) {
   return (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId);
 }
 
-async function applyChoice(m, game, choiceKey, prefix = '.') {
+async function applyChoice(m, game, choiceKey, prefix = '.', sock) {
   const games = gamesStore();
   const story = storyFor(game);
   if (!story || game.ended) return false;
@@ -327,23 +353,23 @@ async function applyChoice(m, game, choiceKey, prefix = '.') {
       : '';
     const restart = game.mode === 'real' ? `${prefix}horror real start 1` : `${prefix}horror start 1`;
     response += `${ending.title}\n\n${ending.text}${sourceNote}\n\n🧠 Final sanity: ${game.sanity}%  •  🔎 Clues: ${game.clues}\n\n_Start a new case with ${restart}._`;
-    await m.reply(response);
+    await replyWithCaseImage(sock, m, story, response);
     return true;
   }
 
   game.step = choice.next;
   saveGames(games);
-  await m.reply(`${response}${renderScene(game, story)}`);
+  await replyWithCaseImage(sock, m, story, `${response}${renderScene(game, story)}`);
   return true;
 }
 
 /** Handle an unprefixed, exact A/B/C reply in an active investigation. */
-export async function handleHorrorReply(m, body) {
+export async function handleHorrorReply(m, body, sock) {
   const game = getGame(m.from);
   if (!game || game.ended) return false;
   const choiceKey = parseChoice([String(body || '').trim()]);
   if (!choiceKey || !/^[ABC]$/i.test(String(body || '').trim())) return false;
-  return applyChoice(m, game, choiceKey, game.prefix || '.');
+  return applyChoice(m, game, choiceKey, game.prefix || '.', sock);
 }
 
 export default {
@@ -352,7 +378,7 @@ export default {
   category: 'fun',
   description: 'Play fictional or real-life U.S. horror case files. Usage: .horror real start 1',
   cooldown: 1500,
-  execute: async ({ m, args, prefix }) => {
+  execute: async ({ m, args, prefix, sock }) => {
     const p = prefix || '.';
     const games = gamesStore();
     const jid = m.from;
@@ -376,7 +402,7 @@ export default {
     if (action === 'status') {
       if (!game) return m.reply.info(`No active case. Start one with *${p}horror start 1*.`, '🕯️ CASE FILES');
       const story = (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId);
-      return m.reply(`${story.icon} *${story.title}*\n\nMode: ${game.mode === 'real' ? 'Real-life U.S. case' : 'Fictional paranormal'}\n🧠 Sanity: ${Math.max(0, game.sanity)}%\n🔎 Clues: ${game.clues}\n📍 Scene: ${game.step + 1}/${story.scenes.length}\n👥 Investigators: ${game.players.length || 1}`);
+      return replyWithCaseImage(sock, m, story, `${story.icon} *${story.title}*\n\nMode: ${game.mode === 'real' ? 'Real-life U.S. case' : 'Fictional paranormal'}\n🧠 Sanity: ${Math.max(0, game.sanity)}%\n🔎 Clues: ${game.clues}\n📍 Scene: ${game.step + 1}/${story.scenes.length}\n👥 Investigators: ${game.players.length || 1}`);
     }
 
     let selectedMode = 'fiction';
@@ -410,7 +436,7 @@ export default {
       };
       games[jid] = nextGame;
       saveGames(games);
-      return m.reply(`${story.icon} *CASE OPENED: ${story.title}*\n\n${story.hook}\n\n${renderScene(nextGame, story)}`);
+      return replyWithCaseImage(sock, m, story, `${story.icon} *CASE OPENED: ${story.title}*\n\n${story.hook}\n\n${renderScene(nextGame, story)}`);
     }
 
     if (!game) {
@@ -426,6 +452,6 @@ export default {
       return m.reply(`${renderScene(game, (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId))}\n\n_Use ${p}horror stop to abandon this case._`);
     }
 
-    return applyChoice(m, game, choiceKey, p);
+    return applyChoice(m, game, choiceKey, p, sock);
   },
 };
