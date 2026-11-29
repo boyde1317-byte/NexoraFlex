@@ -105,11 +105,26 @@ function quoteCommandArgument(value) {
   return JSON.stringify(String(value || ''));
 }
 
+function unquoteCommandValue(value) {
+  const text = String(value || '').trim();
+  if (text.length >= 2 && ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'")))) {
+    return text.slice(1, -1).replace(/\\(["'])/g, '$1');
+  }
+  return text;
+}
+
 function matchWhatsAppControlAction(prompt) {
   const text = String(prompt || '').trim();
   const listMatch = text.match(/^(?:(?:please|hey|nexora)\s+)*(?:list|show|display)\s+(?:(?:all|my)\s+)?(groups|channels)(?:\s+(\d+))?[?.!]*$/i)
     || text.match(/^(groups|channels)(?:\s+(\d+))?[?.!]*$/i);
   if (listMatch) return { args: [listMatch[1].toLowerCase(), ...(listMatch[2] ? [listMatch[2]] : [])] };
+
+  const currentGroup = text.match(/^(?:here|this group)\s+(info|rename|description|announce|edit|promote|demote|remove)\b(?:\s+([\s\S]*))?$/i);
+  if (currentGroup) {
+    return {
+      args: ['here', currentGroup[1].toLowerCase(), ...(currentGroup[2] ? [quoteCommandArgument(unquoteCommandValue(currentGroup[2]))] : [])],
+    };
+  }
 
   // Require an exact quoted target; mutations still pass through aictl's owner,
   // bot-admin and one-time confirmation checks.
@@ -123,7 +138,7 @@ function matchWhatsAppControlAction(prompt) {
   if (!mutation) return null;
 
   const args = [mutation.surface.toLowerCase(), quoteCommandArgument(mutation.target), mutation.action.toLowerCase()];
-  if (mutation.value) args.push(quoteCommandArgument(mutation.value));
+  if (mutation.value) args.push(quoteCommandArgument(unquoteCommandValue(mutation.value)));
   return { args };
 }
 
@@ -238,7 +253,7 @@ export default {
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai group \"Exact group name\" announce on\` (asks you to confirm before changes)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
+        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai here announce on\` (current group; asks you to confirm before changes)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
         'NEXORA • AI Chat'
       );
     }

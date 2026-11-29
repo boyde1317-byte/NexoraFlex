@@ -215,7 +215,8 @@ function stageAction({ sock, m, surface, record, mutation, prefix }) {
     mutation,
     expiresAt: Date.now() + PENDING_TTL_MS,
   });
-  return `Action prepared: *${mutation.summary}*\nTarget: *${record.name}* (${record.jid})\n\nNothing has changed yet. To execute this exact action, send:\n`.concat(`${prefix}aictl confirm ${token}\n\nToken expires in 2 minutes and works only in this DM.`);
+  const location = m.isGroup ? 'this group' : 'this DM';
+  return `Action prepared: *${mutation.summary}*\nTarget: *${record.name}* (${record.jid})\n\nNothing has changed yet. To execute this exact action, send:\n`.concat(`${prefix}aictl confirm ${token}\n\nToken expires in 2 minutes and works only in ${location}.`);
 }
 
 async function inspectGroup(sock, group) {
@@ -235,7 +236,7 @@ async function inspectChannel(sock, channel) {
 async function executePending(sock, m, token) {
   const pending = pendingActions.get(String(token || '').toLowerCase());
   if (!pending) throw new Error('No pending action matches that token. It may have expired or already been used.');
-  if (pending.sender !== m.sender || pending.requestChat !== m.from) throw new Error('This confirmation belongs to a different owner DM.');
+  if (pending.sender !== m.sender || pending.requestChat !== m.from) throw new Error('This confirmation belongs to a different owner chat.');
   if (pending.expiresAt <= Date.now()) {
     pendingActions.delete(String(token).toLowerCase());
     throw new Error('Confirmation expired. Prepare the action again.');
@@ -283,17 +284,19 @@ export default {
   name: 'aictl',
   aliases: ['aiadmin', 'chatadmin'],
   category: 'owner',
-  description: 'Privately inspect participating groups/followed channels and prepare confirmed admin actions.',
+  description: 'Privately inspect groups/channels and prepare confirmed remote actions; use `.aictl here` for the current group.',
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     if (!(await m.isOwner)) return m.reply('Control actions are restricted to the configured WhatsApp owner.');
-    if (m.isGroup) return m.reply('For privacy, `.aictl` only works in a direct chat with the bot.');
     const tokens = parseTokens(args.join(' '));
     if (!tokens) return m.reply('Unclosed quote. Put group or channel names with spaces in quotes.');
     const [surface, target, action, ...rest] = tokens;
     const command = String(surface || 'help').toLowerCase();
+    if (m.isGroup && !['here', 'confirm', 'cancel', 'help', '?'].includes(command)) {
+      return m.reply('In groups, use `.aictl here …` to inspect or manage only this group. Group/channel inventory and remote controls remain DM-only.');
+    }
 
     try {
       if (command === 'confirm') return m.reply(await executePending(sock, m, target));
@@ -304,6 +307,21 @@ export default {
         return m.reply('Pending action cancelled.');
       }
       if (command === 'help' || command === '?') {
+        if (m.isGroup) {
+          return m.reply([
+            '*Current-group control*',
+            `${p}aictl here info`,
+            `${p}aictl here rename "new name"`,
+            `${p}aictl here description "text"`,
+            `${p}aictl here announce on|off`,
+            `${p}aictl here edit on|off`,
+            `${p}aictl here promote|demote|remove <exact phone/JID>`,
+            `${p}aictl confirm <one-time token>`,
+            `${p}aictl cancel <one-time token>`,
+            '',
+            'Only the configured owner can use these commands. Changes require bot-admin verification and a one-time confirmation in this group; group members can see the request and confirmation prompt.',
+          ].join('\n'));
+        }
         return m.reply([
           '*Private WhatsApp control*',
           `${p}aictl groups [page]`,
@@ -321,6 +339,23 @@ export default {
           '',
           'Every change requires an exact, one-time confirmation in this same DM. The connected WhatsApp account must have the required admin role. Channel inventory means channels this account follows; it is not a directory of every public channel.',
         ].join('\n'));
+      }
+
+      if (command === 'here') {
+        if (!m.isGroup) throw new Error('`.aictl here …` works only inside the group you want to inspect or manage.');
+        const verb = String(target || '').toLowerCase();
+        if (!verb) throw new Error(`Use ${p}aictl here info or ${p}aictl here <action> <value>.`);
+        const metadata = await sock.groupMetadata(m.from);
+        const group = { jid: m.from, name: metadata.subject || m.from };
+        if (verb === 'info') return m.reply(await inspectGroup(sock, group));
+        const mutation = groupMutation(verb, [action, ...rest].filter(Boolean).join(' '));
+        const verified = await requireGroupBotAdmin(sock, group.jid);
+        if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
+          const participant = participantByTarget(verified.participants || [], mutation.target);
+          if (!participant) throw new Error('Use an exact participant phone number or JID that is currently in this group.');
+          mutation.target = participant.id || participant.jid;
+        }
+        return m.reply(stageAction({ sock, m, surface: 'group', record: group, mutation, prefix: p }));
       }
 
       const inventory = await getWhatsAppInventory(sock);
