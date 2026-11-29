@@ -244,7 +244,7 @@ description: 'Pick a section and see what’s inside',
         title: i === 0 ? displayName(botName) : `${displayName(botName)} (cont.)`,
         rows: sections.slice(i, i + ROWS_PER_SECTION).map((section) => ({
           title: pickerLabel(section, sections.indexOf(section)),
-          description: `${section.count} to explore${hot.has(section.name) ? '' : ''}`,
+          description: `${section.count} to explore`,
           id: `${p}help ${section.name}`,
         })),
       });
