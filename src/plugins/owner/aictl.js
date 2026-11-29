@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { getWhatsAppInventory, clearWhatsAppInventoryCache } from '../../lib/whatsappInventory.js';
+import { findParticipant } from '../../core/serializer.js';
 
 const pendingActions = new Map();
 const PENDING_TTL_MS = 2 * 60 * 1000;
@@ -85,20 +86,13 @@ function participantByTarget(participants, target) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-function findBotParticipant(metadata, sock) {
-  const self = sock.user?.id;
-  const selfDigits = digits(self);
-  return (metadata?.participants || []).find((participant) =>
-    sameAccount(participant.id || participant.jid, self)
-    || (selfDigits && digits(participant.phoneNumber) === selfDigits)
-  );
-}
-
 async function requireGroupBotAdmin(sock, jid) {
   const metadata = await sock.groupMetadata(jid);
-  const botParticipant = findBotParticipant(metadata, sock);
-  if (!botParticipant || !botParticipant.admin) {
-    throw new Error('The connected WhatsApp account is not verified as a group admin there. No action was taken.');
+  const botParticipant = await findParticipant(metadata?.participants || [], sock.user?.id, sock);
+  if (!botParticipant) throw new Error('Could not match the bot account to a participant in that group. No action was taken; check that the connected bot number is still in the group.');
+  const role = botParticipant.admin;
+  if (!(role === true || ['admin', 'superadmin'].includes(String(role || '').toLowerCase()))) {
+    throw new Error('WhatsApp currently lists the connected bot account as a regular member, not a group admin. Your own admin role is separate; promote the bot account, then retry.');
   }
   return metadata;
 }

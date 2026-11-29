@@ -178,7 +178,7 @@ async function resolveLidJid(sock, jid) {
  * @param {string} targetJid     JID or LID to look up
  * @param {object} sock          Baileys socket
  */
-async function findParticipant(participants, targetJid, sock) {
+export async function findParticipant(participants, targetJid, sock) {
   const norm = normaliseJid(targetJid);
 
   // 1. Direct normalised match (fast path — works when both sides use the same format)
