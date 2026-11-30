@@ -656,18 +656,69 @@ export async function spotifyDownload(url) {
   };
 }
 
-/** Pinterest search (by query) → list of pin images. */
-export async function pinterestSearch(query) {
-  const data = await getJson(`/pinterest?url=${encodeURIComponent(query)}`, {
-    validate: (j) => !!(j?.success && (j?.result?.result || []).length),
+/**
+ * DuckDuckGo image search fallback. It is deliberately kept dependency-free:
+ * the landing page supplies a short-lived vqd token, which authorizes the
+ * public image JSON endpoint without requiring an API key.
+ */
+async function duckDuckGoImageSearch(query) {
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122 Safari/537.36',
+    Accept: 'text/html,application/xhtml+xml'
+  };
+  const landing = await fetch(`https://duckduckgo.com/?q=${encodeURIComponent(query)}&iax=images&ia=images`, {
+    headers,
+    signal: AbortSignal.timeout(12000)
   });
-  const list = data?.result?.result || [];
-  if (!data?.success || list.length === 0) throw new Error('No Pinterest results found for that search.');
-  return list.map(p => ({
-    title: p.title,
-    image: p.image_url,
-    pinUrl: p.pin_url,
-  })).filter(p => p.image);
+  if (!landing.ok) throw new Error(`DuckDuckGo returned HTTP ${landing.status}.`);
+  const html = await landing.text();
+  const vqd = html.match(/vqd=['"]?([\d-]+)/)?.[1];
+  if (!vqd) throw new Error('DuckDuckGo did not return an image-search token.');
+
+  const response = await fetch(
+    `https://duckduckgo.com/i.js?l=us-en&o=json&q=${encodeURIComponent(query)}&vqd=${vqd}&f=,,,&p=1`,
+    {
+      headers: { ...headers, Referer: 'https://duckduckgo.com/' },
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+  if (!response.ok) throw new Error(`DuckDuckGo image search returned HTTP ${response.status}.`);
+  const data = await response.json();
+  const results = Array.isArray(data?.results) ? data.results : [];
+  return results.map(item => ({
+    title: item.title || query,
+    image: item.image,
+    pinUrl: item.url
+  })).filter(item => /^https?:\/\//i.test(item.image || ''));
+}
+
+/** Pinterest search (by query) → list of pin images, with provider fallback. */
+export async function pinterestSearch(query) {
+  const pinterestProvider = getJson(`/pinterest?url=${encodeURIComponent(query)}`, {
+    validate: (j) => !!(j?.success && (j?.result?.result || []).length),
+  }).then(data => {
+    const list = data?.result?.result || [];
+    return list.map(p => ({
+      title: p.title,
+      image: p.image_url,
+      pinUrl: p.pin_url,
+    })).filter(p => p.image);
+  });
+
+  const fallbackProvider = duckDuckGoImageSearch(query).then(results => {
+    if (!results.length) throw new Error('DuckDuckGo returned no image results.');
+    console.log(`[IMAGE SEARCH] DuckDuckGo fallback returned ${results.length} result(s) for "${query}".`);
+    return results;
+  });
+
+  try {
+    return await Promise.any([pinterestProvider, fallbackProvider]);
+  } catch (error) {
+    const reasons = error instanceof AggregateError
+      ? error.errors.map(item => item?.message).filter(Boolean).join('; ')
+      : error.message;
+    throw new Error(`No image results found for that search. ${reasons || ''}`.trim());
+  }
 }
 
 /** APK search via Aptoide's public catalog search. */
