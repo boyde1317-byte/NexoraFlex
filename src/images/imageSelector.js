@@ -4,11 +4,18 @@ import { imageConfig } from './imageConfig.js';
 import { assetManager } from '../assets/assetManager.js';
 
 const FALLBACK_IMAGE_PATH = 'https://cdn.jsdelivr.net/gh/boyde1317-byte/NexoraFlex@main/media/brand/nexora-banner.jpg';
+const TIME_PERIODS = ['morning', 'afternoon', 'evening'];
+const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+
+/** Morning 05:00-11:59, afternoon 12:00-17:59, evening 18:00-04:59. */
+export function getMenuTimePeriod(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 18) return 'afternoon';
+  return 'evening';
+}
 
 export const imageSelector = {
-  /**
-   * Scans a local style directory to discover image files dynamically.
-   */
   discoverLocalImages(styleId) {
     const dirPath = path.join(process.cwd(), 'media', 'images', 'menu', `menu${styleId}`);
     try {
@@ -16,73 +23,103 @@ export const imageSelector = {
         fs.mkdirSync(dirPath, { recursive: true });
         return [];
       }
-
-      const files = fs.readdirSync(dirPath);
-      const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
-      
-      const discovered = files
-        .filter(f => imageExtensions.includes(path.extname(f).toLowerCase()))
-        .map(f => `./media/images/menu/menu${styleId}/${f}`);
-
-      return discovered;
+      return fs.readdirSync(dirPath)
+        .filter(file => IMAGE_EXTENSIONS.includes(path.extname(file).toLowerCase()))
+        .map(file => `./media/images/menu/menu${styleId}/${file}`);
     } catch (err) {
       console.error(`[IMAGE SELECTOR] Directory discovery failed for menu${styleId}:`, err);
       return [];
     }
   },
 
-  /**
-   * Selects an image source (path or url) based on styleId and mode
-   */
-  selectImage(styleId) {
-    if ([1, 2, 3, 4].includes(Number(styleId))) {
-      return assetManager.getAsset('menu' + styleId);
+  discoverTimeImages(styleId) {
+    const dirPath = path.join(process.cwd(), 'media', 'images', 'menu', `menu${styleId}`);
+    try {
+      if (!fs.existsSync(dirPath)) return {};
+      const files = fs.readdirSync(dirPath)
+        .filter(file => IMAGE_EXTENSIONS.includes(path.extname(file).toLowerCase()))
+        .sort((a, b) => a.localeCompare(b));
+      const result = {};
+      for (const period of TIME_PERIODS) {
+        const match = files.find(file => {
+          const stem = path.basename(file, path.extname(file)).toLowerCase();
+          return stem === period || stem.startsWith(`${period}-`) || stem.startsWith(`${period}_`);
+        });
+        if (match) result[period] = `./media/images/menu/menu${styleId}/${match}`;
+      }
+      return result;
+    } catch (err) {
+      console.error(`[IMAGE SELECTOR] Time image discovery failed for menu${styleId}:`, err);
+      return {};
     }
+  },
 
+  isUsableSource(source) {
+    if (typeof source !== 'string' || !source.trim()) return false;
+    if (/^https?:\/\//i.test(source)) return true;
+    const resolved = path.isAbsolute(source) ? source : path.resolve(process.cwd(), source);
+    try {
+      return fs.existsSync(resolved) && fs.statSync(resolved).isFile();
+    } catch {
+      return false;
+    }
+  },
+
+  selectTimeImage(styleId, period = getMenuTimePeriod(), fallback = null) {
+    const styleConf = imageConfig.getStyleConfig(styleId);
+    const configured = styleConf.timeAware?.[period];
+    if (this.isUsableSource(configured)) return configured;
+
+    const discovered = this.discoverTimeImages(styleId);
+    if (this.isUsableSource(discovered[period])) return discovered[period];
+
+    // Evening is the canonical current-image slot. Use it whenever a
+    // morning/afternoon image has not been configured.
+    if (period !== 'evening') {
+      const eveningConfigured = styleConf.timeAware?.evening;
+      if (this.isUsableSource(eveningConfigured)) return eveningConfigured;
+      if (this.isUsableSource(discovered.evening)) return discovered.evening;
+    }
+    return fallback;
+  },
+
+  selectImage(styleId) {
     const mode = imageConfig.getMenuMode();
     const styleConf = imageConfig.getStyleConfig(styleId);
-    
-    // Discover dynamic files from disk to stay perfectly in-sync
+    const builtIn = [1, 2, 3, 4].includes(Number(styleId));
+    const defaultSource = builtIn ? assetManager.getAsset(`menu${styleId}`) : null;
+
+    const configuredForPeriod = styleConf.timeAware?.[getMenuTimePeriod()];
+    if (this.isUsableSource(configuredForPeriod)) return configuredForPeriod;
+
+    const configuredFallback = this.selectTimeImage(styleId, getMenuTimePeriod());
+    if (configuredFallback) return configuredFallback;
+
+    // Built-in styles keep their existing asset as the evening/default image,
+    // while still accepting time-aware local files or configured URLs.
+    if (defaultSource) return this.selectTimeImage(styleId, getMenuTimePeriod(), defaultSource) || defaultSource;
+
     const diskImages = this.discoverLocalImages(styleId);
-    
-    // Merge database registered list with actual disk files to avoid desync
     const allImages = Array.from(new Set([...(styleConf.images || []), ...diskImages]));
 
-    // Update config dynamically if we discovered new files
     if (allImages.length !== (styleConf.images || []).length) {
       imageConfig.setStyleConfig(styleId, { images: allImages });
     }
+    if (allImages.length === 0) return FALLBACK_IMAGE_PATH;
 
-    if (allImages.length === 0) {
-      // Return absolute fallback url if no image exists anywhere for this style
-      return FALLBACK_IMAGE_PATH;
-    }
-
+    let normalSource;
     if (mode === 'static') {
-      // Static Mode: Always return the first discovered image
-      return allImages[0];
+      normalSource = allImages[0];
     } else if (mode === 'random') {
-      // Random Mode: Select randomly
-      const randomIndex = Math.floor(Math.random() * allImages.length);
-      return allImages[randomIndex];
+      normalSource = allImages[Math.floor(Math.random() * allImages.length)];
     } else if (mode === 'rotate') {
-      // Rotation Mode: Cycle index, save, and return
-      let nextIndex = (styleConf.currentIndex || 0);
-      if (nextIndex >= allImages.length) {
-        nextIndex = 0;
-      }
-      
-      const selected = allImages[nextIndex];
-      
-      // Advance index for the next call
-      const advancedIndex = (nextIndex + 1) % allImages.length;
-      imageConfig.setStyleConfig(styleId, { currentIndex: advancedIndex });
-      
-      return selected;
+      let nextIndex = styleConf.currentIndex || 0;
+      if (nextIndex >= allImages.length) nextIndex = 0;
+      normalSource = allImages[nextIndex];
+      imageConfig.setStyleConfig(styleId, { currentIndex: (nextIndex + 1) % allImages.length });
     }
 
-    // Default Fallback
-    return allImages[0] || FALLBACK_IMAGE_PATH;
+    return this.selectTimeImage(styleId, getMenuTimePeriod(), normalSource) || normalSource || FALLBACK_IMAGE_PATH;
   }
 };
 

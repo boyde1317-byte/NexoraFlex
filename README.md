@@ -620,7 +620,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.setimagemode` | imgmode, imode | Configure the dynamic image selection mode (static, random, or rotate). |
 | `.setmenu` | changestyle, setmenustyle | Changes the global active menu presentation style (Owner Only). |
 | `.setmenuaudio` | menuaudio, maudio | Enable or disable the background menu audio message playback. |
-| `.setmenuimage` | setimage, setimg | Saves the replied image as background/banner for the currently active menu style. |
+| `.setmenuimage` | setimage, setimg | Saves a menu image, or configures a morning/afternoon/evening image from a URL or local path. See `docs/time-aware-menu-images.md`. |
 | `.setmenumedia` | media | Ingest or update background media files (audio, image, thumbnail) for the menu system. |
 | `.setprefix` | prefix | Set custom command prefix(es). Usage: .setprefix &lt;prefix&gt; \| .setprefix reset |
 | `.settheme` | theme | Changes the global active bot design theme (Owner Only). |

@@ -3,68 +3,44 @@ import path from 'node:path';
 
 const DB_PATH = path.join(process.cwd(), 'database', 'images.json');
 
+const defaultStyleConfig = () => ({ images: [], currentIndex: 0, timeAware: {} });
+
 const ensureDatabaseAndDirs = () => {
   const dbDir = path.dirname(DB_PATH);
   if (!fs.existsSync(dbDir)) {
     fs.mkdirSync(dbDir, { recursive: true });
   }
 
-  // Ensure high-level folders exist
   const baseFolders = [
-    './media/images/menu/menu1',
-    './media/images/menu/menu2',
-    './media/images/menu/menu3',
-    './media/images/menu/menu4',
-    './media/images/menu/menu5',
-    './media/images/menu/menu6',
-    './media/images/menu/menu7',
-    './media/images/menu/menu8',
-    './media/images/menu/menu9',
-    './media/images/menu/menu10',
-    './media/images/menu/menu11',
-    './media/images/menu/menu12',
-    './media/images/commands',
-    './media/images/profile',
-    './media/images/banners',
-    './media/thumbnails'
+    './media/images/menu/menu1', './media/images/menu/menu2',
+    './media/images/menu/menu3', './media/images/menu/menu4',
+    './media/images/menu/menu5', './media/images/menu/menu6',
+    './media/images/menu/menu7', './media/images/menu/menu8',
+    './media/images/menu/menu9', './media/images/menu/menu10',
+    './media/images/menu/menu11', './media/images/menu/menu12',
+    './media/images/commands', './media/images/profile',
+    './media/images/banners', './media/thumbnails'
   ];
 
   baseFolders.forEach(folder => {
     const fullPath = path.join(process.cwd(), folder);
-    if (!fs.existsSync(fullPath)) {
-      fs.mkdirSync(fullPath, { recursive: true });
-    }
+    if (!fs.existsSync(fullPath)) fs.mkdirSync(fullPath, { recursive: true });
   });
 
   const defaultConfig = {
     menu: {
-      style: "1",
-      mode: "random",
-      menu1: { images: [], currentIndex: 0 },
-      menu2: { images: [], currentIndex: 0 },
-      menu3: { images: [], currentIndex: 0 },
-      menu4: { images: [], currentIndex: 0 },
-      menu5: { images: [], currentIndex: 0 },
-      menu6: { images: [], currentIndex: 0 },
-      menu7: { images: [], currentIndex: 0 },
-      menu8: { images: [], currentIndex: 0 },
-      menu9: { images: [], currentIndex: 0 },
-      menu10: { images: [], currentIndex: 0 },
-      menu11: { images: [], currentIndex: 0 },
-      menu12: { images: [], currentIndex: 0 }
+      style: '1',
+      mode: 'random',
+      ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`menu${i + 1}`, defaultStyleConfig()]))
     }
   };
 
   if (!fs.existsSync(DB_PATH)) {
     fs.writeFileSync(`${DB_PATH}.tmp`, JSON.stringify(defaultConfig, null, 2), 'utf-8');
-      fs.renameSync(`${DB_PATH}.tmp`, DB_PATH);
+    fs.renameSync(`${DB_PATH}.tmp`, DB_PATH);
     return;
   }
 
-  // File exists but may be empty/corrupt (e.g. an empty file committed to the
-  // repo, or a crash mid-write) — without this check, load() would silently
-  // re-fall-back to defaults and log a JSON parse error on every single call
-  // forever, since existsSync() alone can't tell a valid file from a blank one.
   try {
     const raw = fs.readFileSync(DB_PATH, 'utf-8');
     if (!raw.trim()) {
@@ -76,7 +52,7 @@ const ensureDatabaseAndDirs = () => {
   } catch (err) {
     console.error('[IMAGE CONFIG] Corrupt config detected, resetting to defaults:', err.message);
     fs.writeFileSync(`${DB_PATH}.tmp`, JSON.stringify(defaultConfig, null, 2), 'utf-8');
-      fs.renameSync(`${DB_PATH}.tmp`, DB_PATH);
+    fs.renameSync(`${DB_PATH}.tmp`, DB_PATH);
   }
 };
 
@@ -86,16 +62,10 @@ export const imageConfig = {
   load() {
     try {
       ensureDatabaseAndDirs();
-      const content = fs.readFileSync(DB_PATH, 'utf-8');
-      return JSON.parse(content);
+      return JSON.parse(fs.readFileSync(DB_PATH, 'utf-8'));
     } catch (err) {
       console.error('[IMAGE CONFIG] Failed to load config:', err);
-      return {
-        menu: {
-          style: "1",
-          mode: "random"
-        }
-      };
+      return { menu: { style: '1', mode: 'random' } };
     }
   },
 
@@ -112,8 +82,7 @@ export const imageConfig = {
   },
 
   getMenuMode() {
-    const data = this.load();
-    return data.menu?.mode || 'random';
+    return this.load().menu?.mode || 'random';
   },
 
   setMenuMode(mode) {
@@ -127,17 +96,20 @@ export const imageConfig = {
     const data = this.load();
     const key = `menu${styleId}`;
     if (!data.menu) data.menu = {};
-    if (!data.menu[key]) {
-      data.menu[key] = { images: [], currentIndex: 0 };
-    }
-    return data.menu[key];
+    if (!data.menu[key]) data.menu[key] = defaultStyleConfig();
+    return { ...defaultStyleConfig(), ...data.menu[key], timeAware: { ...(data.menu[key].timeAware || {}) } };
   },
 
   setStyleConfig(styleId, updates) {
     const data = this.load();
     const key = `menu${styleId}`;
     if (!data.menu) data.menu = {};
-    data.menu[key] = { ...(data.menu[key] || { images: [], currentIndex: 0 }), ...updates };
+    data.menu[key] = {
+      ...defaultStyleConfig(),
+      ...(data.menu[key] || {}),
+      ...updates,
+      timeAware: { ...(data.menu[key]?.timeAware || {}), ...(updates.timeAware || {}) }
+    };
     this.save(data);
   }
 };
