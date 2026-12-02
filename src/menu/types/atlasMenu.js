@@ -45,8 +45,6 @@ import { BAR_ZWSP } from '../../lib/galaxyBar.js';
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 import { getChannelPill } from '../../lib/menuContext.js';
 
-/** How many category shortcuts sit under the picker. */
-const SHORTCUTS = 6;
 /** Rows a single_select section can hold before the client truncates. */
 const ROWS_PER_SECTION = 10;
 /**
@@ -56,9 +54,6 @@ const ROWS_PER_SECTION = 10;
  * while the index still promised it sat in the picker.
  */
 const PICKER_BLOCKS = 10;
-/** quick_reply display_text is cut by the client past this width. */
-const LABEL_MAX = 20;
-
 /**
  * Glyph on the section picker. The client maps a `single_select`'s `icon` name to
  * its own glyph; DOCUMENT, REVIEW and PROMOTION are the three names this repo has
@@ -184,19 +179,6 @@ const rank = (i) => String(i + 1).padStart(2, '0');
  */
 const pickerLabel = (section, i) => `${rank(i)} ${section.name}`;
 
-/**
- * Shortcut label, clamped to what a quick_reply button can actually show.
- * A long category name used to overflow the label and lose the tail; the count
- * is dropped before the name is, and the rank always survives.
- */
-const catLabel = (section, i) => {
-  const full = `${rank(i)} ${section.name} (${section.count})`;
-  if (full.length <= LABEL_MAX) return full;
-  const ranked = `${rank(i)} ${section.name}`;
-  if (ranked.length <= LABEL_MAX) return ranked;
-  return ranked.slice(0, LABEL_MAX - 1).trimEnd() + '…';
-};
-
 export const atlasMenu = {
   id: 21,
   name: 'atlasMenu',
@@ -227,8 +209,8 @@ export const atlasMenu = {
       header = { hasMediaAttachment: false };
     }
 
-    // ── Buttons: standard native-flow actions only ──
-    // Keep the category actions, but do not attach the experimental Galaxy bar
+    // ── Button: standard native-flow section picker only ──
+    // Keep the category picker, but do not attach the experimental Galaxy bar
     // or call-permission opener. Those fields can make WhatsApp reject the whole
     // card as an unsupported message on otherwise capable clients.
     // No extra group: the index already lists every category, so the ones the bot
@@ -260,13 +242,6 @@ export const atlasMenu = {
           has_multiple_buttons: true,
         }),
       },
-      ...sections.slice(0, SHORTCUTS).map((section, i) => ({
-        name: 'quick_reply',
-        buttonParamsJson: JSON.stringify({
-          display_text: catLabel(section, i),
-          id: `${p}help ${section.name}`,
-        }),
-      })),
     ];
 
     const interactiveMessage = {
