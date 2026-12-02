@@ -5,7 +5,7 @@ import brand from '../../../config/brand.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { buildFakeNewsletterQuote } from '../../lib/waUtils.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { buildPillButton, buildPillUrlButton, buildNavigationButton, buildCtaReplyButton, buildCtaUrlButton, buildCtaCopyButton } from './buttonsCard.js';
+import { buildPillButton, buildCtaReplyButton } from './buttonsCard.js';
 
 // Display name: the styled brand name when the bot runs under the brand
 // name, plain otherwise — a custom bot name stays exactly as configured.
@@ -34,15 +34,9 @@ export const newsletterMenu = {
   renderer: async ({ sock, m, menuData }) => {
     const imgData = (await imageManager.getMenuImage(7).catch(() => null)) || {};
 
+    const prefix = menuData.prefix || '.';
     const textContent = buildTextMenu(menuData);
-    const bodyText =
-      `` +
-      `*${toSmallcaps('System Brief')}*\n` +
-      ` *${toSmallcaps('Status')}:* Optimal\n` +
-      `*${toSmallcaps('Framework')}:* Baileys\n` +
-      ` *${toSmallcaps('Total Commands')}:* ${menuData.totalCommands}\n` +
-      `*${toSmallcaps('System Uptime')}:* ${menuData.uptime}\n\n` +
-      textContent;
+    const bodyText = textContent;
 
     const footerText = `Fun All Day 🪸`;
 
@@ -86,10 +80,10 @@ export const newsletterMenu = {
           subtitle:   `${toSmallcaps('Commands')}: ${menuData.totalCommands} ${toSmallcaps('Uptime')}: ${menuData.uptime}`,
           thumbnail:  imagePayload,
           buttons: [
-            buildPillButton(` ${toSmallcaps('Ping Speed')}`,        `${menuData.prefix}ping`),
-            buildPillButton(` ${toSmallcaps('Command List')}`,       `${menuData.prefix}help`),
-            buildPillButton(`${toSmallcaps('System Stats')}`,       `${menuData.prefix}menu aiDynamic`),
-            buildCtaReplyButton(`${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
+            buildPillButton(` ${toSmallcaps('Ping Speed')}`,        `${prefix}ping`),
+            buildPillButton(` ${toSmallcaps('Command List')}`,       `${prefix}help`),
+            buildPillButton(`${toSmallcaps('System Stats')}`,       `${prefix}menu aiDynamic`),
+            buildCtaReplyButton(`${toSmallcaps('All Commands')}`, `${prefix}help`),
           ],
           contextInfo: { externalAdReply: adReply },
         }, { quoted: newsletterQuote });
@@ -106,7 +100,7 @@ export const newsletterMenu = {
         if (imgData.buffer) {
           await sock.sendMessage(m.from, {
             image:    imgData.buffer,
-            mimetype: imgData.mimetype,
+            mimetype: imgData.mimetype || 'image/jpeg',
             caption:  `\u{1F4E1} ${displayName(menuData.botName)} \u2014 ${toSmallcaps('Broadcasting now')}`,
           }, { quoted: newsletterQuote });
         } else if (imgData.source?.startsWith('http')) {
@@ -132,7 +126,7 @@ export const newsletterMenu = {
       if (imgData.buffer) {
         return await sock.sendMessage(m.from, {
           image:    imgData.buffer,
-          mimetype: imgData.mimetype,
+          mimetype: imgData.mimetype || 'image/jpeg',
           caption:   bodyText,
         }, { quoted: newsletterQuote });
       } else if (imgData.source?.startsWith('http')) {
