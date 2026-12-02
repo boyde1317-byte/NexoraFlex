@@ -40,7 +40,7 @@ import { generateWAMessageFromContent, generateWAMessageContent } from 'baileys'
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
-import { buildGalaxyBar, BAR_ZWSP } from '../../lib/galaxyBar.js';
+import { BAR_ZWSP } from '../../lib/galaxyBar.js';
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 import { getChannelPill } from '../../lib/menuContext.js';
@@ -141,9 +141,9 @@ const CATCH_LINE = 'Just hanging out here. What’s up?';
  * of rendering them. The columns are padded, not formatted.
  */
 export const buildMenuCopy = (
-  sections = [],
+  _sections = [],
   {
-    totalCommands = 0,
+    _totalCommands = 0,
     creator = '',
     greeting = '',
     description = CATCH_LINE,
@@ -228,36 +228,10 @@ export const atlasMenu = {
       header = { hasMediaAttachment: false };
     }
 
-    // ── Slots: the bar carries what the index cannot say in a column ──
-    const midnight = new Date();
-    midnight.setUTCHours(24, 0, 0, 0);
-
-    const messageParamsJson = buildGalaxyBar({
-      offer: {
-        text: displayName(botName),
-        copy_code: creator,
-        url: CHANNEL_URL,
-        expiration_time: midnight.getTime(),
-      },
-      sheet: {
-        in_thread_buttons_limit: 0,
-        divider_indices: [],
-        list_title: 'Take a look around',
-        // No blank trigger: a single space here paints an unlabelled button on
-        // the sheet, and `null` is dropped by the builder, so the client falls
-        // back to its own label instead.
-        button_title: null,
-      },
-      tap: {
-        title: 'Need a little help?',
-description: 'Pick a section and see what’s inside',
-        canonical_url: '',
-        domain: '',
-        button_index: 0,
-      },
-    });
-
-    // ── Buttons: one picker with every section, then the biggest shortcuts ──
+    // ── Buttons: standard native-flow actions only ──
+    // Keep the category actions, but do not attach the experimental Galaxy bar
+    // or call-permission opener. Those fields can make WhatsApp reject the whole
+    // card as an unsupported message on otherwise capable clients.
     // No extra group: the index already lists every category, so the ones the bot
     // is actually driven through are marked where they sit. The mark lands in the
     // row rather than as a section pill, because `highlight_label` is a section
@@ -278,7 +252,6 @@ description: 'Pick a section and see what’s inside',
     }
 
     const buttons = [
-      // Opener pair: unlocks more than three buttons on clients that gate them.
       {
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
@@ -288,7 +261,6 @@ description: 'Pick a section and see what’s inside',
           has_multiple_buttons: true,
         }),
       },
-      { name: 'call_permission_request', buttonParamsJson: JSON.stringify({ has_multiple_buttons: true }) },
       ...sections.slice(0, SHORTCUTS).map((section, i) => ({
         name: 'quick_reply',
         buttonParamsJson: JSON.stringify({
@@ -297,11 +269,6 @@ description: 'Pick a section and see what’s inside',
         }),
       })),
     ];
-
-    // One divider: picker above, shortcuts below. It is the only grouping the
-    // sheet needs, so it is the only one it gets.
-    const withDivider = JSON.parse(messageParamsJson);
-    if (withDivider.bottom_sheet) withDivider.bottom_sheet.divider_indices = [2];
 
     const interactiveMessage = {
       header,
@@ -320,15 +287,13 @@ description: 'Pick a section and see what’s inside',
         }),
       },
       nativeFlowMessage: {
-        messageParamsJson: JSON.stringify(withDivider),
         buttons,
-        messageVersion: 1,
       },
     };
 
     const generated = generateWAMessageFromContent(
       jid,
-      { viewOnceMessage: { message: { interactiveMessage } } },
+      { interactiveMessage },
       {
         ...(sock.user?.id ? { userJid: sock.user.id } : {}),
         ...(pill ? { contextInfo: pill } : {}),
