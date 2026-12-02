@@ -62,13 +62,12 @@ const LABEL_MAX = 20;
 /**
  * Glyph on the section picker. The client maps a `single_select`'s `icon` name to
  * its own glyph; DOCUMENT, REVIEW and PROMOTION are the three names this repo has
- * proven on a device (menu 19, messagebuilder). REVIEW is the thumbs up, the
- * reviewer's mark rather than the page menu 19 puts on its index, because this
- * picker browses sections the same way menu 19's review picker does. An
+ * proven on a device (menu 19, messagebuilder). DOCUMENT gives the section
+ * picker the familiar document/list glyph. An
  * unrecognised name degrades to no icon rather than breaking the card, so nothing
  * here is load bearing.
  */
-const PICKER_ICON = 'REVIEW';
+const PICKER_ICON = 'DOCUMENT';
 
 /** Styled bot name; a custom bot name stays plain. */
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
