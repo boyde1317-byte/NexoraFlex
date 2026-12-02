@@ -35,7 +35,7 @@ export const menuTemplate = (menuData) => {
     '{version}': brand.version,
     '{date}': now.toLocaleDateString(),
     '{time}': now.toLocaleTimeString(),
-    '{prefix}': menuData.prefix || '.'
+    '{prefix}': menuData.prefix || '.',
   };
 
   const parseText = (rawText) => {
@@ -50,28 +50,30 @@ export const menuTemplate = (menuData) => {
 
   // ── Header: slim-box title + stat lines ──────────────────────────────
   formattedLines.push(`╭─「 {botName} 」`);
-  formattedLines.push(`│ 👑 ${toSmallcaps('Owner')}: *{owner}*  ·  v{version}  ·  ⏱ ${toSmallcaps('Up')}: *{runtime}*`);
-  formattedLines.push(`│ ⚡ ${toSmallcaps('Prefix')}: *{prefix}*  ·  *{commands}* ${toSmallcaps('commands')}`);
+  formattedLines.push(`│ 👑 ${toSmallcaps('Owner')}: *{owner}*
+│ 📦 ${toSmallcaps('Version')}: *v{version}*
+│ ⏱ ${toSmallcaps('Up')}: *{runtime}*
+│ ⚡ ${toSmallcaps('Prefix')}: *{prefix}*
+│ 📚 *{commands}* ${toSmallcaps('commands')}`);
+  formattedLines.push(`╰─────────────`);
 
   // ── Categories: divider + one command per line ───────────────────────
   const sortedCategories = Object.keys(menuData.categories).sort();
-  let catIndex = 0;
   for (const cat of sortedCategories) {
-    catIndex++;
     const cmds = menuData.categories[cat];
-    const names = cmds.map(c => `${menuData.prefix || '.'}${c.name}`);
+    const names = cmds.map((c) => `${menuData.prefix || '.'}${c.name}`);
     const header = cat.toUpperCase();
 
     formattedLines.push(`╭─⭑ ${header} ⭑`);
-    names.forEach(n => formattedLines.push(`│ ${n}`));
+    names.forEach((name) => formattedLines.push(`│ ${name}`));
   }
 
   // ── Footer ───────────────────────────────────────────────────────────
   formattedLines.push('│');
   const circleLine = channelPrivilegeLine(menuData.prefix || '.');
   formattedLines.push(`│ ${circleLine}`);
-  formattedLines.push(`│ ${toSmallcaps('Powered by')} {botName}`);
-  formattedLines.push(`╰────────────────────`);
+  formattedLines.push(`│ ${toSmallcaps('Powered by')} 〽️oonson`);
+  formattedLines.push(`╰─────────────────`);
 
   // Apply placeholders and clean anti-spam spacing/broken characters
   return parseText(formattedLines.join('\n'));
