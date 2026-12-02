@@ -81,7 +81,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 - Welcome/goodbye cards (`.welcome`, `.goodbye`, `.greetings`), anti-link, anti-tag-spam, warns, timeouts, hidetag, sticker-pack theft (`.takeall`), Group Stories, polls, and events
 
 ### 📥 Downloaders
-- 43 commands: YouTube (audio + video, with thumbnail pickers), TikTok, Facebook, Instagram, X, Spotify, Pinterest, APKs, Threads, Douyin, MediaFire, Telegram sticker packs — plus `.download`, a smart auto-detecting downloader that routes any pasted URL to the right handler
+- 44 commands: YouTube (audio + video, with thumbnail pickers), TikTok, Facebook, Instagram, X, Spotify, Pinterest, APKs, Threads, Douyin, MediaFire, Telegram sticker packs — plus `.download`, a smart auto-detecting downloader that routes any pasted URL to the right handler
 
 ### 🗂️ CRM & Message Archive
 - Every inbound message can be archived to SQLite (`better-sqlite3`): `src/lib/crmStore.js` (contacts, threads, media blobs), `src/lib/retrieveStore.js`, `src/lib/richSniffer.js`
@@ -102,7 +102,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 |----------|---------:|
 | ⚙️ **General** | 53 |
 | 🧠 **AI** | 16 |
-| ⬇️ **Downloaders** | 43 |
+| ⬇️ **Downloaders** | 44 |
 | 🌐 **Web & Search** | 15 |
 | 🖼️ **Media & Stickers** | 26 |
 | 🎨 **Logo Maker** | 8 |
@@ -198,7 +198,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.translate2` | — | Translate text with Groq. Usage: .translate2 &lt;lang&gt; &lt;text&gt;, or reply to a message. |
 | `.vision` | analyze, imageai | Analyzes an image using AI. Reply to an image with .vision [prompt]. |
 
-#### ⬇️ Downloaders (43)
+#### ⬇️ Downloaders (44)
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
@@ -224,6 +224,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.play` | yta, ytmp3, yts, ytsearch, youtubesearch | Search & download YouTube audio. Usage: .play &lt;song name or YouTube URL&gt; |
 | `.play2` | ytm, ytmusic | YouTube audio with synced lyrics in a music player. Usage: .play2 &lt;song name or YouTube URL&gt; |
 | `.play3` | yta2, ytmp32, ytmp42, ytmp5, ytmp6, ytv2 | YouTube audio/video downloader (alt). Usage: .play3 &lt;title or URL&gt; — .ytmp32/.ytmp42 for audio, .ytv2/.ytmp5/.ytmp6 for video. |
+| `.splay` | splayer, spotifyplayer, spotifyplay | Search YouTube and send an interactive rich music player. Usage: .splay &lt;song title or URL&gt; |
 | `.pornhub` | ph, pornhubsearch | Search Pornhub or download a video. Usage: .ph &lt;query&gt; or .ph &lt;url&gt; (owner only) |
 | `.pornhubdl` | phub, porn | Search Pornhub and list video links (no download). NSFW — off in groups unless enabled. Usage: .pornhubdl &lt;query&gt; |
 | `.pull` | codebase, srcpull | Download a repository/archive as a ZIP or upload it to Catbox/MediaFire (owner only). |
