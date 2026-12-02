@@ -40,7 +40,7 @@ import { generateWAMessageFromContent, generateWAMessageContent } from 'baileys'
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
-import { buildGalaxyBar, BAR_ZWSP, ctaUrlButton } from '../../lib/galaxyBar.js';
+import { BAR_ZWSP, ctaUrlButton } from '../../lib/galaxyBar.js';
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 import { getChannelPill } from '../../lib/menuContext.js';
@@ -54,15 +54,6 @@ const ROWS_PER_SECTION = 10;
  * while the index still promised it sat in the picker.
  */
 const PICKER_BLOCKS = 10;
-/**
- * Glyph on the section picker. The client maps a `single_select`'s `icon` name to
- * its own glyph; DOCUMENT, REVIEW and PROMOTION are the three names this repo has
- * proven on a device (menu 19, messagebuilder). PROMOTION gives the section
- * picker the same promotional cue as the menu's offer strip. An unrecognised
- * name degrades to no icon rather than breaking the card.
- */
-const PICKER_ICON = 'PROMOTION';
-
 /** Styled bot name; a custom bot name stays plain. */
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
@@ -134,9 +125,9 @@ const CATCH_LINE = 'Just hanging out here. What’s up?';
  * of rendering them. The columns are padded, not formatted.
  */
 export const buildMenuCopy = (
-  sections = [],
+  _sections = [],
   {
-    totalCommands = 0,
+    _totalCommands = 0,
     creator = '',
     greeting = '',
     description = CATCH_LINE,
@@ -208,36 +199,10 @@ export const atlasMenu = {
       header = { hasMediaAttachment: false };
     }
 
-    // ── Slots: the bar carries what the index cannot say in a column ──
-    const midnight = new Date();
-    midnight.setUTCHours(24, 0, 0, 0);
-
-    const messageParamsJson = buildGalaxyBar({
-      offer: {
-        text: displayName(botName),
-        copy_code: creator,
-        url: CHANNEL_URL,
-        expiration_time: midnight.getTime(),
-      },
-      sheet: {
-        in_thread_buttons_limit: 0,
-        divider_indices: [],
-        list_title: 'Take a look around',
-        // No blank trigger: a single space here paints an unlabelled button on
-        // the sheet, and `null` is dropped by the builder, so the client falls
-        // back to its own label instead.
-        button_title: null,
-      },
-      tap: {
-        title: 'Need a little help?',
-description: 'Pick a section and see what’s inside',
-        canonical_url: '',
-        domain: '',
-        button_index: 0,
-      },
-    });
-
-    // ── Buttons: one picker with every section and a developer contact CTA ──
+    // ── Buttons: use only the long-established native-flow primitives ──
+    // Do not add Galaxy bottom-sheet metadata, call-permission requests, or a
+    // view-once carrier here. Some WhatsApp clients accept those fields on the
+    // wire but render the entire message as “your version doesn't support it”.
     const pickerSections = [];
     for (let i = 0; i < sections.length && pickerSections.length < PICKER_BLOCKS; i += ROWS_PER_SECTION) {
       pickerSections.push({
@@ -251,23 +216,15 @@ description: 'Pick a section and see what’s inside',
     }
 
     const buttons = [
-      // Opener pair: unlocks more than three buttons on clients that gate them.
       {
         name: 'single_select',
         buttonParamsJson: JSON.stringify({
-          icon: PICKER_ICON,
           title: toSmallcaps('Browse sections'),
           sections: pickerSections,
-          has_multiple_buttons: true,
         }),
       },
-      { name: 'call_permission_request', buttonParamsJson: JSON.stringify({ has_multiple_buttons: true }) },
       ctaUrlButton('💬 Message Dev', `https://wa.me/${owner.ownerUsername || 'moonson3'}`),
     ];
-
-    // One divider: section picker above, developer contact CTA below.
-    const withDivider = JSON.parse(messageParamsJson);
-    if (withDivider.bottom_sheet) withDivider.bottom_sheet.divider_indices = [2];
 
     const interactiveMessage = {
       header,
@@ -286,15 +243,13 @@ description: 'Pick a section and see what’s inside',
         }),
       },
       nativeFlowMessage: {
-        messageParamsJson: JSON.stringify(withDivider),
         buttons,
-        messageVersion: 1,
       },
     };
 
     const generated = generateWAMessageFromContent(
       jid,
-      { viewOnceMessage: { message: { interactiveMessage } } },
+      { interactiveMessage },
       {
         ...(sock.user?.id ? { userJid: sock.user.id } : {}),
         ...(pill ? { contextInfo: pill } : {}),
