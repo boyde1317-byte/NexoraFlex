@@ -25,12 +25,12 @@ const slimBox = (title, lines = [], opts = {}) => {
   const accent = opts.accent || '';
   const label = title ? `${accent} ${toSmallcaps(title)} ${accent}`.trim() : '';
   const out = [];
-  out.push(title ? `╭─「 ${label} 」` : '╭────────────────────────╮');
+  out.push(title ? `╭─「 ${label} 」` : '╭─────────────────────╮');
   for (const line of lines) {
     const s = String(line);
     out.push(s.trim().length ? `│ ${s}` : '│');
   }
-  out.push('╰────────────────────────╯');
+  out.push('╰────────────────────╯');
   return out.join('\n');
 };
 
@@ -40,11 +40,11 @@ export const asciiBuilder = {
   },
 
   list(title, items = []) {
-    return slimBox(title, items.map((item) => `✦ ${item}`));
+    return slimBox(title, items.map((item) => `🍟 ${item}`));
   },
 
   card(title, entries = []) {
-    return slimBox(title, entries.map((entry) => `• ${entry}`));
+    return slimBox(title, entries.map((entry) => `✒️ ${entry}`));
   },
 
   /**

@@ -52,7 +52,7 @@ export const locationMenu = {
     const footerText = `🪸 Your Guardian`;
 
     const locationQuote = buildFakeLiveLocationQuote({
-      caption: `🕸 ${displayName(menuData.botName || brand.name)} — Alive`,
+      caption: `ボ N e x o r a  M D`,
     });
 
     // Resolve image payload: prefer the { url } form — WA fetches it directly,
@@ -68,12 +68,12 @@ export const locationMenu = {
         dim: true,
         body:       menuText,
         footer:     footerText,
-        title:      `✦ ${displayName(menuData.botName)} ✦`,
+        title:      `${displayName(menuData.botName)}`,
         thumbnail:  imagePayload,
         buttons: [
-          buildPillButton(`📋 ${toSmallcaps('Command List')}`, `${menuData.prefix}menulist`),
-          buildPillButton(`🤖 ${toSmallcaps('System Stats')}`, `${menuData.prefix}menu aiDynamic`),
-          buildCtaReplyButton(`\u2630 ${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
+          buildPillButton(`${toSmallcaps('Command List')}`, `${menuData.prefix}menulist`),
+          buildPillButton(` ${toSmallcaps('System Stats')}`, `${menuData.prefix}ping`),
+          buildCtaReplyButton(`${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
         ],
       }, { quoted: locationQuote });
     } catch (err) {

@@ -34,7 +34,7 @@ import { buildFakeGalaxyQuote } from '../../lib/waUtils.js';
 const ZWSP = '\u200b';
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 const GITHUB_URL = 'https://github.com/boyde1317-byte/NEXORA-MD';
-const PANEL_URL = 'https://nexora-telegram.fly.dev';
+const PANEL_URL = 'https://fly.monsoon.us.ci';
 
 // Math-alphanumeric mapper — must be code-point aware (surrogate pairs!)
 const FANCY_UPPER = Array.from('𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙');
@@ -63,7 +63,7 @@ const infoBlock = (p) =>
  │
  ├─./ThàñkTó.js_
  │  ├─ ./#Aizen
- │  └─ ./NexoraGraphiq ⚡
+ │  └─ ./N E X O R A ⚡
  └─ ${brand.name} ⚡`;
 
 /**
@@ -147,8 +147,8 @@ export const galaxyMenu = {
     const preferred = ['owner', 'downloader', 'media', 'games', 'economy', 'ai', 'fun', 'group', 'general'];
     const picked = preferred.filter((c) => cats.includes(c)).slice(0, 5);
     const categorySection = {
-      title: `⭑̤⟅̊༑ ▾⿻ ${fancy(brand.name)} ⿻ ▾ ༑̴⟆̊⭑̤`,
-      highlight_label: fancy('Nexora') + ' ' + fancy('Crasher'),
+      title: `⭑༑ ${fancy(brand.name)} ⭑༑`,
+      highlight_label: fancy('N E X O R A') + ' ' + fancy('⭑༑'),
       rows: picked.map((c) => ({
         title: fancy(c.charAt(0).toUpperCase() + c.slice(1)) + ' ' + '📖',
         description: `${(menuData.categories[c] || []).length} commands`,
@@ -161,13 +161,13 @@ export const galaxyMenu = {
       limited_time_offer: {
         text: `⟅̊ ▾⿻ ${fancy(brand.name)} ⿻ ▾ ⟆̊`,
         url: CHANNEL_URL,
-        copy_code: '( 𖥂 ) - Nexora ',
+        copy_code: '( 𖥂 ) - N E X O R A ',
         expiration_time: Date.now() * 999,
       },
       bottom_sheet: {
         in_thread_buttons_limit: 0,
         divider_indices: [1, 2, 3, 4, 5, 999],
-        list_title: `⭑̤⟅̊༑ ▾⿻ ${fancy(brand.name)} ⿻ ▾ ༑̴⟆̊⭑̤`,
+        list_title: `⭑༑ ${fancy(brand.name)} ༑̴⭑̤`,
         button_title: ' ',
       },
       tap_target_configuration: {
@@ -207,12 +207,12 @@ export const galaxyMenu = {
         sections: [
           {
             title: fancy(brand.name),
-            highlight_label: fancy('Nexora') + ' ' + fancy('Crasher'),
+            highlight_label: fancy('N E X O R A') + ' ' + fancy('⭑༑'),
             rows: [
               { title: fancy('All') + ' ' + fancy('menu') + '〽️', description: '', id: `${prefix}menu` },
               { title: fancy('Command') + ' ' + fancy('list') + ' 📚', description: '', id: `${prefix}help` },
-              { title: fancy('Bot') + ' ' + fancy('status') + ' 📊', description: '', id: `${prefix}status` },
-              { title: fancy('Menu') + ' ' + fancy('styles') + ' 🎨', description: '', id: `${prefix}menulist` },
+              { title: fancy('Bot') + ' ' + fancy('status') + ' ', description: '', id: `${prefix}status` },
+              { title: fancy('Menu') + ' ' + fancy('styles') + ' ', description: '', id: `${prefix}menulist` },
             ],
           },
           categorySection,
@@ -225,8 +225,8 @@ export const galaxyMenu = {
         title: fancy('Periview') + '💞',
         sections: [
           {
-            title: `⭑̤⟅̊༑ ▾⿻ ${fancy(brand.name)} ⿻ ▾ ༑̴⟆̊⭑̤`,
-            highlight_label: fancy('Nexora') + ' ' + fancy('Crasher'),
+            title: `⭑༑ ${fancy(brand.name)} ⭑༑`,
+            highlight_label: fancy('N E X O R A') + ' ' + fancy('⭑༑'),
             rows: [
               {
                 title: fancy('About') + ' 💞',
@@ -243,8 +243,8 @@ export const galaxyMenu = {
         title: fancy('Get') + ' ' + fancy('Script') + '🐉',
         sections: [
           {
-            title: `⭑̤⟅̊༑ ▾⿻ ${fancy(brand.name)} ⿻ ▾ ༑̴⟆̊⭑̤`,
-            highlight_label: fancy('Nexora') + ' ' + fancy('Crasher'),
+            title: `⭑༑ ${fancy(brand.name)} ⭑༑`,
+            highlight_label: fancy('N E X O R A') + ' ' + fancy('⭑༑'),
             rows: [
               {
                 title: fancy('Get') + ' ' + fancy('Script') + '🐉',
@@ -256,8 +256,8 @@ export const galaxyMenu = {
         ],
         has_multiple_buttons: true,
       }),
-      gx('╰────────────────────────╯', `${prefix}menu`),
-      gx(`╭───「 ${fancy('Action')} ${fancy('The')} ${fancy('Script')} 」───╮`, '.x7'),
+      gx('╰─────────────────────╯', `${prefix}menu`),
+      gx(`╭───「 ${fancy('Action')} ${fancy(' ')} ${fancy(' ')} 」───╮`, '.x7'),
       {
         name: 'cta_call',
         buttonParamsJson: JSON.stringify({ display_text: `Call ${brand.creator}`, id: `call_${owner.ownerNumber}` }),
@@ -270,14 +270,14 @@ export const galaxyMenu = {
       { name: 'cta_reminder', buttonParamsJson: JSON.stringify({ display_text: 'Reminder', id: 'message' }) },
       { name: 'cta_cancel_reminder', buttonParamsJson: JSON.stringify({ display_text: 'cta_cancel_reminder', id: 'message' }) },
       { name: 'send_location', buttonParamsJson: '' },
-      gx('╰────────────────────────╯', `${prefix}menu`),
+      gx('╰─────────────────────╯', `${prefix}menu`),
       ctaUrl('# ./NexoraEngine', GITHUB_URL),
       ctaUrl('# ./NexoraPanel', PANEL_URL),
       ctaUrl('# ./NexoraChannel', CHANNEL_URL),
-      gx('╰────────────────────────╯', `${prefix}menu`),
+      gx('╰─────────────────────╯', `${prefix}menu`),
       gx(`╭───「 ${fancy('Made')} ${fancy('By')} ${fancy('Aizen')} 」───╮`, '.x7'),
       gx('› # Aizen', '.x7'),
-      gx('› # NexoraGraphiq', '.x7'),
+      gx('› # N E X O R A', '.x7'),
       gx(`╰───「 ${fancy(brand.name)} ${fancy('v') + brand.version} 」───╯`, `${prefix}menu`),
     ];
 

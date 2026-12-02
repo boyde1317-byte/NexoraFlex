@@ -34,7 +34,7 @@ export const nativeFlowMenu = {
   renderer: async ({ sock, m, menuData }) => {
     const imgData    = await imageManager.getMenuImage(4);
     const bodyText   = `${toSmallcaps('Menu')}\n\n` + buildTextMenu(menuData);
-    const footerText = `${toSmallcaps('I am here!🕸')}`;
+    const footerText = `${toSmallcaps('I\'m here!🕸')}`;
 
     // Resolve image payload
     const imagePayload = imgData.source?.startsWith('http')
@@ -44,7 +44,7 @@ export const nativeFlowMenu = {
     // Build embedded externalAdReply for the interactive card
     const adReply = {
       title:                 `${displayName(menuData.botName)}`,
-      body:                  `${menuData.totalCommands} ${toSmallcaps('commands')} \u2502 ${toSmallcaps('Prefix')}: ${menuData.prefix}`,
+      body:                  `${menuData.totalCommands} ${toSmallcaps('commands')} ${toSmallcaps('Prefix')}: ${menuData.prefix}`,
       sourceUrl:             'https://wa.me/moonson3',
       mediaType:             1,
       renderLargerThumbnail: true,
@@ -64,8 +64,8 @@ export const nativeFlowMenu = {
           dim: true,
           body:       bodyText,
           footer:     footerText,
-          title:      `N E X O R A  M D`,
-          subtitle:   `moonson made it ⚡ `,
+          title:      `N e x o r a  M D`,
+          subtitle:   `by 〽️oonson`,
           thumbnail:  imagePayload,
           buttons: [
             buildPillButton(`${toSmallcaps('System Stats')}`,       `${menuData.prefix}ping`),

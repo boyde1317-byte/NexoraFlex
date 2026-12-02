@@ -92,12 +92,12 @@ export const orderMessageMenu = {
           body:       bodyText,
           footer:     footerText,
           title:      ``,
-          subtitle:   `${menuData.totalCommands} ${toSmallcaps('commands')} \u2502 ${toSmallcaps('Prefix')}: ${menuData.prefix}`,
+          subtitle:   `${menuData.totalCommands} ${toSmallcaps('commands')} ${toSmallcaps('Prefix')}: ${menuData.prefix}`,
           thumbnail:  imagePayload,
           buttons: [
-            buildPillButton(`\u{1F3A8} ${toSmallcaps('Browse Menu Styles')}`, `${menuData.prefix}menulist`),
-            buildPillButton(`\u{1F916} ${toSmallcaps('System Stats')}`,       `${menuData.prefix}menu aiDynamic`),
-            buildCtaReplyButton(`\u2630 ${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
+            buildPillButton(`${toSmallcaps('Browse Menu Styles')}`, `${menuData.prefix}menulist`),
+            buildPillButton(`${toSmallcaps('System Stats')}`,       `${menuData.prefix}menu aiDynamic`),
+            buildCtaReplyButton(` ${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
           ],
           contextInfo: { externalAdReply: adReply },
         }, { quoted: orderQuote });

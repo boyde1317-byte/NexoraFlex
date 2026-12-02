@@ -6,7 +6,7 @@ import { buildFakeImageQuote } from '../../lib/waUtils.js';
 import brand from '../../../config/brand.js';
 
 // Maximum carousel cards sent in a single batch.
-const MAX_CAROUSEL_CARDS = 10;
+const MAX_CAROUSEL_CARDS = 15;
 
 // Category-specific emoji mapping for richer card headers
 const CATEGORY_EMOJIS = {

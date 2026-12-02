@@ -49,7 +49,7 @@ export const documentInteractiveMenu = {
     // Build the embedded externalAdReply for double visual impact
     const adReply = {
       title:                 ` ${displayName(menuData.botName)}`,
-      body:                  `${menuData.totalCommands} ${toSmallcaps('commands')} \u2502 ${toSmallcaps('Interactive Card')}`,
+      body:                  `${menuData.totalCommands} ${toSmallcaps('commands')}`,
       sourceUrl:             'https://wa.me/moonson3',
       mediaType:             1,
       renderLargerThumbnail: true,
@@ -76,8 +76,7 @@ export const documentInteractiveMenu = {
           thumbnail:  imagePayload,
           buttons: [
             buildPillButton(` ${toSmallcaps('Switch Menu Style')}`, `${menuData.prefix}menulist`),
-            buildPillButton(`${toSmallcaps('System Info')}`,        `${menuData.prefix}menu aiDynamic`),
-            buildPillButton(`${toSmallcaps('Ping Bot')}`,           `${menuData.prefix}ping`),
+            buildPillButton(`${toSmallcaps('System Info')}`,        `${menuData.prefix}ping`),
             buildNavigationButton(menuData.prefix),
           ],
           contextInfo: { externalAdReply: adReply },

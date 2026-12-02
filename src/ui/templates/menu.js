@@ -49,7 +49,7 @@ export const menuTemplate = (menuData) => {
   const formattedLines = [];
 
   // ── Header: slim-box title + stat lines ──────────────────────────────
-  formattedLines.push(`╭─「 ✦ {botName} ✦ 」`);
+  formattedLines.push(`╭─「 {botName} 」`);
   formattedLines.push(`│ 👑 ${toSmallcaps('Owner')}: *{owner}*  ·  v{version}  ·  ⏱ ${toSmallcaps('Up')}: *{runtime}*`);
   formattedLines.push(`│ ⚡ ${toSmallcaps('Prefix')}: *{prefix}*  ·  *{commands}* ${toSmallcaps('commands')}`);
 
@@ -62,7 +62,7 @@ export const menuTemplate = (menuData) => {
     const names = cmds.map(c => `${menuData.prefix || '.'}${c.name}`);
     const header = cat.toUpperCase();
 
-    formattedLines.push(`├─✦ ${String(catIndex).padStart(2, '0')} · ${header} · ${cmds.length}`);
+    formattedLines.push(`╭─⭑ ${header} ⭑`);
     names.forEach(n => formattedLines.push(`│ ${n}`));
   }
 
@@ -70,8 +70,8 @@ export const menuTemplate = (menuData) => {
   formattedLines.push('│');
   const circleLine = channelPrivilegeLine(menuData.prefix || '.');
   formattedLines.push(`│ ${circleLine}`);
-  formattedLines.push(`│ ${toSmallcaps('Powered by')} ✦ {botName} ✦`);
-  formattedLines.push(`╰────────────────────────╯`);
+  formattedLines.push(`│ ${toSmallcaps('Powered by')} {botName}`);
+  formattedLines.push(`╰────────────────────`);
 
   // Apply placeholders and clean anti-spam spacing/broken characters
   return parseText(formattedLines.join('\n'));

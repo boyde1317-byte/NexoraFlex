@@ -51,7 +51,7 @@ function loadCertificateChain() {
 // ─── Primitive builders ────────────────────────────────────────────────────
 
 /** Fake product card repurposed as a branded status banner. */
-export function productItemCard({ title, brand = 'NEXORA', price, salePrice, productUrl, imageUrl, additionalImages = [], image = null }) {
+export function productItemCard({ title, brand = 'N E X O R A', price, salePrice, productUrl, imageUrl, additionalImages = [], image = null }) {
   const candidateImage = image && typeof image === 'object'
     ? image
     : (typeof imageUrl === 'string' && /^https?:\/\//.test(imageUrl)

@@ -54,7 +54,7 @@ export const greetingManager = {
       const groupName = metadata.subject || 'this group';
       for (const userJid of userJids) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const text = `⚠️ ${mentionLabel(resolvedJid)} is no longer a *Group Admin* in *${groupName}*.\n\n_They have returned to being a regular member._`;
+        const text = `🫨 an admin in *${groupName}* has been demoted. he's a regular member now.`;
         await sendAdminAlert(sock, jid, {
           text: messageFormatter.info(text, 'DEMOTION NOTICE'),
           resolvedJid,

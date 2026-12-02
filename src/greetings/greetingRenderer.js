@@ -159,7 +159,7 @@ export const greetingRenderer = {
         const resolvedUsers = await Promise.all(users.map(u => resolveMentionJid(sock, u, jid)));
         const nameList = resolvedUsers.map(mentionLabel).join(', ');
         const text = isWelcome
-          ? `👋 Welcome ${nameList} to *${groupName}* — you are member #${memberCount}! (${users.length} joined together)`
+          ? `👋 Welcome ${nameList} to *${groupName}*.`
           : `👋 ${nameList} left *${groupName}*.`;
         await sock.sendMessage(jid, { text, mentions: resolvedUsers });
         console.log(`[GREETING RENDERER] Batched ${users.length} users into one greeting for ${jid}`);

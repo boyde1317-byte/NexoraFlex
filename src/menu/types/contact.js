@@ -75,8 +75,8 @@ export const contactMenu = {
         title: `Hey, welcome in 👋`,
         thumbnail:  imagePayload,
         buttons: [
-          buildPillButton(`📋 ${toSmallcaps('Command List')}`, `${menuData.prefix}menulist`),
-          buildPillButton(`🤖 ${toSmallcaps('System Stats')}`, `${menuData.prefix}ping`),
+          buildPillButton(` ${toSmallcaps('Command List')}`, `${menuData.prefix}menulist`),
+          buildPillButton(` ${toSmallcaps('System Stats')}`, `${menuData.prefix}ping`),
           buildCtaReplyButton(`\u2630 ${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
         ],
       }, { quoted: contactQuote });

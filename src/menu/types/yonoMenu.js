@@ -83,7 +83,7 @@ export function buildReceiptCard({ categories = {}, botName = '', ownerNumber = 
       messageSecret: crypto.randomBytes(32),
     },
     interactiveMessage: {
-      body: { text: `🗼${name} Categories🗼` },
+      body: { text: `〽️${name} Categories` },
       footer: { text: footer },
       nativeFlowMessage: {
         buttons: [{

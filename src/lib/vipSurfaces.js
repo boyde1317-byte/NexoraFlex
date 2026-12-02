@@ -20,7 +20,7 @@ import { ASSET_URLS } from '../assets/assetUrls.js';
 import brand from '../../config/brand.js';
 
 export const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
-export const SUPPORT_URL = 'https://chat.whatsapp.com/GUgEw0Nd6CeEEmX7AQwnoQ';
+export const SUPPORT_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 export const GITHUB_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
 
 const BOT = brand.name || 'NEXORA MD';
@@ -33,16 +33,15 @@ const chips = (items) => items.map((c) => ({
 
 /** Shared tail: channel + support chips, used by every surface below. */
 const linkSection = () => singleSection(markdownText(
-  `📢 *Channel:* ${CHANNEL_URL}\n💬 *Support:* ${SUPPORT_URL}`,
+  `📢 *Channel:* ${CHANNEL_URL}`,
   chips([
     { url: CHANNEL_URL, displayName: '📢 Channel' },
-    { url: SUPPORT_URL, displayName: '💬 Support' },
   ])
 ));
 
 const startShelf = (p) => hScrollSection([
   extWidget({
-    title: '⚡ Try next',
+    title: '🍁Try next',
     ctas: [
       { label: 'Menu', toast: `Type ${p}menu`, toolCallId: '01' },
       { label: 'Stats', toast: `Type ${p}stats`, toolCallId: '02' },

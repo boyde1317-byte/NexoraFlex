@@ -32,7 +32,7 @@ export const messageFormatter = {
     if (trimmed === 'Done.' || trimmed === 'Success.' || trimmed === 'Command executed.') {
       return getRandomResponse('success');
     }
-    return `✦ ${message}`;
+    return `🪺 ${message}`;
   },
 
   error(message) {
@@ -47,7 +47,7 @@ export const messageFormatter = {
 
   warn(message) {
     if (!message) return getRandomResponse('warning');
-    return `⚆ ${boldLead(message)}`;
+    return `❌️ ${boldLead(message)}`;
   },
 
   info(message, title = '') {

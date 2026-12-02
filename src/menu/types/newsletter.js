@@ -38,10 +38,10 @@ export const newsletterMenu = {
     const bodyText =
       `` +
       `*${toSmallcaps('System Brief')}*\n` +
-      `\u2022 *${toSmallcaps('Status')}:* Optimal\n` +
-      `\u2022 *${toSmallcaps('Framework')}:* Baileys\n` +
-      `\u2022 *${toSmallcaps('Total Commands')}:* ${menuData.totalCommands}\n` +
-      `\u2022 *${toSmallcaps('System Uptime')}:* ${menuData.uptime}\n\n` +
+      ` *${toSmallcaps('Status')}:* Optimal\n` +
+      `*${toSmallcaps('Framework')}:* Baileys\n` +
+      ` *${toSmallcaps('Total Commands')}:* ${menuData.totalCommands}\n` +
+      `*${toSmallcaps('System Uptime')}:* ${menuData.uptime}\n\n` +
       textContent;
 
     const footerText = `Fun All Day 🪸`;
@@ -55,7 +55,7 @@ export const newsletterMenu = {
     const newsletterQuote = buildFakeNewsletterQuote({
       newsletterJid:   menuData.channelJid || '120363406397452589@newsletter',
       newsletterName:  `${brand.name} Updates`,
-      caption:         `Moonson made this with \u2665\uFE0F`,
+      caption:         `🌾  N e x o r a  MD`,
       // Galaxy-style strip: thumbnail + title card, not the plain invite.
     });
 
@@ -83,13 +83,13 @@ export const newsletterMenu = {
           body:       bodyText,
           footer:     footerText,
           title:      `Feel The Breeze 🌬`,
-          subtitle:   `${toSmallcaps('Commands')}: ${menuData.totalCommands} \u2502 ${toSmallcaps('Uptime')}: ${menuData.uptime}`,
+          subtitle:   `${toSmallcaps('Commands')}: ${menuData.totalCommands} ${toSmallcaps('Uptime')}: ${menuData.uptime}`,
           thumbnail:  imagePayload,
           buttons: [
             buildPillButton(` ${toSmallcaps('Ping Speed')}`,        `${menuData.prefix}ping`),
             buildPillButton(` ${toSmallcaps('Command List')}`,       `${menuData.prefix}help`),
             buildPillButton(`${toSmallcaps('System Stats')}`,       `${menuData.prefix}menu aiDynamic`),
-            buildCtaReplyButton(`\u2630 ${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
+            buildCtaReplyButton(`${toSmallcaps('All Commands')}`, `${menuData.prefix}help`),
           ],
           contextInfo: { externalAdReply: adReply },
         }, { quoted: newsletterQuote });

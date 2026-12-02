@@ -1,9 +1,9 @@
 /**
- * ai.js — Nexora AI chat (Groq).
+ * ai.js — Nexora AI chat (Ai).
  *
  * Improvements:
  *  - Handles `.ai reset` / `.ai clear` to clear conversation context
- *  - DownloadProgress feedback during Groq API call
+ *  - DownloadProgress feedback during Ai API call
  *  - Follow-up card with context info and action buttons
  */
 import { aiTextGenerator, clearConversation, getConversationInfo } from '../../assets/aiTextGenerator.js';
@@ -288,14 +288,14 @@ export default {
             markdown: reply,
             tips:     [`${ctxNote.slice(2)} • ${depthBadge}`],
             suggest:  [`.ai ${shortPrompt}`, `.brainstorm ${shortPrompt}`, '.ai reset', '.menu'],
-            footer:   'NEXORA • Groq ✦',
+            footer:   'NEXORA • Ai ✦',
           });
           if (richSent) return;
 
           // ── Fallback: plain interactive card ──
           await mixedCard(sock, m.from, {
             text:   `${reply}\n\n---\n🤖 *What next?*${ctxNote}\n📊 ${depthBadge}`,
-            footer: 'NEXORA • Groq ✦',
+            footer: 'NEXORA • Ai ✦',
           }, [
             { kind: 'action', label: '🔁 Ask Again',      cmd: `${p}ai ${shortPrompt}` },
             { kind: 'copy',   label: '📋 Copy My Prompt',  value: prompt },

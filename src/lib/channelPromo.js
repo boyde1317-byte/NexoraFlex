@@ -33,7 +33,7 @@ export function getChannelContext() {
 /** One-line CTA for menu footers — short, no link spam. */
 export function channelPrivilegeLine(prefix = '.') {
   const c = getChannelContext();
-  return `👑 ${toSmallcaps('Inner Circle')} — ${prefix}channel`;
+  return `ボ fly.monsoon.us.ci `;
 }
 
 /** Full privilege block for welcome texts and info cards. */

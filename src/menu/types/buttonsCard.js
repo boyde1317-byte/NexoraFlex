@@ -1,12 +1,5 @@
 /**
- * Buttons Card Menu (id: 5) — buttonsMessage format.
- *
- * This is the "grey text" card style: the body is wrapped in monospace
- * (triple backticks) so WhatsApp renders it in a muted/grey color.
- * The header uses a locationMessage with a high-quality thumbnail (300x300),
- * and the subtitle shows live time + status — exactly like the look from
- * BIGST4CK's ButtonV2 builder.
- *
+
  * Two modes:
  *   • Main menu (no args) → greeting body + system stats footer + Store + Navigation
  *   • Category menu (args) → monospace command list (grey) + simple footer + Main Menu + Navigation

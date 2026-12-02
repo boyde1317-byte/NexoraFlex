@@ -50,9 +50,9 @@ export const AI_JIDS = [
  * defaults to an AI author (vcard FN + contactMessage.displayName).
  */
 export const AI_NAMES = {
-  [META_AI_JID]:                 'Meta AI',
-  '18002428478@s.whatsapp.net':  'ChatGPT',
-  '18334363285@s.whatsapp.net':  'Perplexity',
+  [META_AI_JID]:                 'N E X O R A',
+  '18002428478@s.whatsapp.net':  'N E  X O R A',
+  '18334363285@s.whatsapp.net':  'N E X O R A',
 }
 
 /**
@@ -745,7 +745,7 @@ export function buildFakeNewsletterFollowerQuote({ newsletterJid, newsletterName
     },
     message: {
       newsletterFollowerInviteMessageV2: {
-        newsletterJid: newsletterJid || '120363293577041544@newsletter',
+        newsletterJid: newsletterJid || '120363406397452589@newsletter',
         newsletterName: newsletterName || 'NEXORA MD Updates',
         caption: caption || 'Follow NEXORA MD for updates',
         jpegThumbnail: jpegThumbnail || undefined,
@@ -1272,7 +1272,7 @@ export function buildAboutButtons(prefix = '.', customButtons) {
   if (customButtons && Array.isArray(customButtons)) return customButtons;
   return [
     { displayText: '📋 All Commands', id: `${prefix}menu all`, type: 1 },
-    { displayText: '🤖 System Info',  id: `${prefix}about`,     type: 1 },
+    { displayText: ' System Info',  id: `${prefix}about`,     type: 1 },
   ];
 }
 
