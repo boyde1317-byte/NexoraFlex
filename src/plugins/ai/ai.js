@@ -74,7 +74,7 @@ function targetRawWebMessage(rawMessage, m) {
 function asksForRawProto(prompt) {
   const text = String(prompt || '').toLowerCase();
   return /\b(?:raw\s+(?:whatsapp\s+)?message\s+proto|message\s+proto|webmessageinfo|protobuf)\b/.test(text)
-    && /\b(?:read|inspect|show|send|give|dump|decode|analy[sz]e|extract)\b/.test(text);
+    && /\b(?:read|see|view|look\s+at|check|inspect|show|send|give|dump|decode|understand|explain|analy[sz]e|extract)\b/.test(text);
 }
 
 function rawProtoRelayInstruction(prompt) {
