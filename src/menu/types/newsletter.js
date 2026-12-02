@@ -5,7 +5,7 @@ import brand from '../../../config/brand.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { buildFakeNewsletterQuote } from '../../lib/waUtils.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { buildPillButton, buildCtaReplyButton } from './buttonsCard.js';
+import { buildPillButton } from './buttonsCard.js';
 
 // Display name: the styled brand name when the bot runs under the brand
 // name, plain otherwise — a custom bot name stays exactly as configured.
@@ -80,10 +80,7 @@ export const newsletterMenu = {
           subtitle:   `${toSmallcaps('Commands')}: ${menuData.totalCommands} ${toSmallcaps('Uptime')}: ${menuData.uptime}`,
           thumbnail:  imagePayload,
           buttons: [
-            buildPillButton(` ${toSmallcaps('Ping Speed')}`,        `${prefix}ping`),
-            buildPillButton(` ${toSmallcaps('Command List')}`,       `${prefix}help`),
-            buildPillButton(`${toSmallcaps('System Stats')}`,       `${prefix}menu aiDynamic`),
-            buildCtaReplyButton(`${toSmallcaps('All Commands')}`, `${prefix}help`),
+            buildPillButton(` ${toSmallcaps('Command List')}`, `${prefix}help`),
           ],
           contextInfo: { externalAdReply: adReply },
         }, { quoted: newsletterQuote });
