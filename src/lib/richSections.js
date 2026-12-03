@@ -17,6 +17,7 @@
  */
 import crypto from 'crypto';
 import { generateWAMessageFromContent, generateMessageIDV2 } from 'baileys';
+import { VERIFICATION_SIGNATURE, loadCertificateChain } from './htmlGames.js';
 
 /** Forwarded-as-AI-bot context; the same id our html game cards use. */
 const BOT_JID = '867051314767696@bot';
@@ -258,6 +259,8 @@ export class RichSections {
       }
       : {};
     const sections = this.getSections();
+    const responseId = crypto.randomUUID();
+    const chain = loadCertificateChain();
     const submessages = this.sections.map((s) => s.sub).filter(Boolean);
     // A rich response with no submessage has nothing to draw on a client that
     // cannot render `unifiedResponse` — the bubble arrives blank ("silent").
@@ -272,9 +275,20 @@ export class RichSections {
         deviceListMetadataVersion: 2,
         // Same 32-byte secret every card that renders on device carries.
         messageSecret: crypto.randomBytes(32),
+        // Same fields the HTML games ship, and they render on every device: a
+        // response id plus the scene verification blob. Without them a client
+        // accepts the relay and paints nothing, which is the menu 12 silence.
         botMetadata: {
           messageDisclaimerText: this.title,
+          botResponseId: responseId,
           richResponseSourcesMetadata: { sources: this.sources },
+          ...(chain.length
+            ? {
+              verificationMetadata: {
+                proofs: [{ version: 1, useCase: 1, signature: VERIFICATION_SIGNATURE, certificateChain: chain }],
+              },
+            }
+            : {}),
         },
       },
       botForwardedMessage: {
@@ -284,7 +298,7 @@ export class RichSections {
             submessages,
             unifiedResponse: {
               data: Buffer.from(JSON.stringify({
-                response_id: crypto.randomUUID(),
+                response_id: responseId,
                 sections,
               })).toString('base64'),
             },

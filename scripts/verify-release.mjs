@@ -1885,7 +1885,14 @@ await check('rich cards never ship an empty bubble', async () => {
   assert(menuCard?.submessages?.length >= 1, 'menu 12 shipped an empty bubble');
   assert(menuCard.submessages[0].messageText.includes('NEXORA'), 'menu 12 lost its fallback copy');
   assert(payload.messageContextInfo?.messageSecret?.length === 32, 'menu 12 shipped no message secret');
-  return 'fallback + secret on every rich card';
+  // A card also needs the same botMetadata the HTML games ship, or the client
+  // accepts the relay and paints nothing.
+  for (const [label, card] of [['a built card', built.message], ['menu 12', payload]]) {
+    const meta = card.messageContextInfo?.botMetadata || {};
+    assert(meta.botResponseId, `${label} has no botResponseId`);
+    assert((meta.verificationMetadata?.proofs || []).length, `${label} has no verification proof`);
+  }
+  return 'fallback + secret + responseId + proof on every rich card';
 });
 
 await check('crm archive is wired and owner-only', async () => {

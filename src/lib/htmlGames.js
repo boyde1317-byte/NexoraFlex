@@ -41,10 +41,10 @@ const payloadCache = new Map();
 let certificateChainCache;
 
 // Scene-proven static verification blob (same data every scene bot ships).
-const VERIFICATION_SIGNATURE =
+export const VERIFICATION_SIGNATURE =
   'TklYRUwuTWVzc2FnZUJ1aWxkZXJWNC43LVZlcmlmaWNhdGlvblNpZ25hdHVyZS5NZXRhZGF0YeN55YRyad2+ZA==';
 
-function loadCertificateChain() {
+export function loadCertificateChain() {
   if (certificateChainCache) return certificateChainCache;
   try {
     const raw = fs.readFileSync(path.join(GAMES_DIR, 'certificate.json'), 'utf-8');
@@ -111,6 +111,7 @@ export const HTML_GAMES = {
   // Akoya engine — one runtime, 15 configs (assembled by buildAkoyaPayload)
   pool:        { file: 'pool.html', title: '8 Ball Pool 🎱', desc: 'Wide arena, small pockets, drag to aim' },
   piano:       { file: 'piano.html', title: 'Piano Composer 🎹', desc: 'Tap notes, build a track, replay it' },
+  blackjack:   { file: 'blackjack.html', title: 'Blackjack 🃏', desc: 'Beat the house bot, dealer stands on 17', alias: 'bj' },
   doom:        { file: 'doom.html', title: 'Doom Strike 👹', desc: 'Top-down shooter, survive the waves' },
   dashwide:    { file: 'dashwide.html', title: 'Geometry Dash Wide 🔺', desc: 'Jump the spikes in widescreen' },
   "angrybirds": { file: 'akoya-games.json', title: "Angry Birds 🐦", desc: "Pull back, let go, flatten the pigs", engine: true },
