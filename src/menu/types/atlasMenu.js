@@ -16,8 +16,7 @@
  *
  * Two deliberate silences: no prefix is printed anywhere in the interface (an
  * owner knows their own prefix, and a printed one goes stale the moment it
- * changes), and no rule lines or box art (a row of dashes reads as noise at
- * footer size, which is the opposite of what this menu is for).
+ * changes), and no decorative box art beyond the compact CONTACT block.
  *
  * The bar is filled rather than decorative:
  *   limited_time_offer        the bot name, linking to the channel, with the
@@ -33,8 +32,8 @@
  *
  * What it borrows from menu 15 (technique, not layout): the viewOnce carrier,
  * the opener pair that unlocks more than three buttons, the banner header.
- * What it does not borrow: the decorative button stack, the ASCII frame art,
- * the hand-written info block.
+ * What it does not borrow: the decorative button stack or the larger ASCII
+ * frame art used by older menu styles.
  */
 import { generateWAMessageFromContent, generateWAMessageContent } from 'baileys';
 import brand from '../../../config/brand.js';
@@ -153,12 +152,18 @@ export const buildMenuCopy = (
 
   // Owner details as rows: label padded so the values line up under each other.
   const fields = [
-  ['Made by', creator],
-  ['DM', ownerUsername ? `wa.me/@${ownerUsername}` : ''],
-  ['Our channel', String(channelUrl || '').replace(/^https?:\/\//, '')],
-].filter(([, value]) => Boolean(value));
+    ['Made by', creator],
+    ['DM', ownerUsername ? `wa.me/@${ownerUsername}` : ''],
+    ['Our channel', String(channelUrl || '').replace(/^https?:\/\//, '')],
+  ].filter(([, value]) => Boolean(value));
   const labelWidth = Math.max(...fields.map(([label]) => label.length), 0);
-  const ownerRows = fields.map(([label, value]) => dim(`${toSmallcaps(label.padEnd(labelWidth))}  ${value}`));
+  const ownerRows = [
+    dim('┌─「 CONTACT 」'),
+    ...fields.map(([label, value]) =>
+      dim(`│ ${toSmallcaps(label.padEnd(labelWidth))} : ${value}`)
+    ),
+    dim('└──────────────'),
+  ];
 
   const blocks = [
     greeting ? [dim(greeting)] : [],
