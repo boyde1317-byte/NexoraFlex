@@ -21,7 +21,7 @@
 
 **NEXORA MD** is a production WhatsApp multi-device bot platform — **468 commands** across **16 categories** and **715 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
 
-Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r25`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
+Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r26`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
 
 Under the hood: 470 registered commands (468 user-facing) loaded from 478 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
 
@@ -687,7 +687,7 @@ cd NexoraFlex
 npm install
 ```
 
-`npm install` runs `scripts/patch-libsignal.js` as a postinstall step, and resolves `baileys` deterministically to the pinned fork tag `v0.3.18-r25` over HTTPS — no SSH keys needed in CI.
+`npm install` runs `scripts/patch-libsignal.js` as a postinstall step, and resolves `baileys` deterministically to the pinned fork tag `v0.3.18-r26` over HTTPS — no SSH keys needed in CI.
 
 ### Configure
 
@@ -937,7 +937,7 @@ Then `.reload greet` (owner command) loads it live without a restart. `.reload` 
 
 | Package | Why |
 |---------|-----|
-| `baileys` (pinned fork `#v0.3.18-r25`) | WhatsApp multi-device socket + rich message generators (keyless git install via Dockerfile `insteadOf`) |
+| `baileys` (pinned fork `#v0.3.18-r26`) | WhatsApp multi-device socket + rich message generators (keyless git install via Dockerfile `insteadOf`) |
 | NIXCODE rich-message builder | Native cards, buttons, carousels (vendored `src/lib/NIXCODE.js`, attribution preserved) |
 | `better-sqlite3` | CRM, retrieve and rich-sniffer archives |
 | `sharp` | Image processing for thumbnails and stickers |
