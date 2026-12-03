@@ -11,10 +11,10 @@ import { config } from '../../../config/index.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Product / Offer Overlay Menu (id: 17) — rewritten for itsliaaa 0.3.18-final fork.
+ * Product / Offer Overlay Menu (id: 20) — rewritten for itsliaaa 0.3.18-final fork.
  *
  * NOTE: was previously id 5, which collided with buttonsCard.js (also id 5).
- * Renumbered to 17 (next free slot) to fix silent menu-lookup conflicts —
+ * Renumbered to 20 (next free slot) to fix silent menu-lookup conflicts —
  * `.menu 5` and `.menulist`'s id column were pointing to different menus
  * depending on module registration order.
  *

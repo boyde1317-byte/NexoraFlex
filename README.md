@@ -10,7 +10,7 @@
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Multi--Device-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://www.whatsapp.com)
 [![Baileys](https://img.shields.io/badge/Baileys-v0.3.18--r25-FF6B35?style=for-the-badge)](https://github.com/boyde1317-byte/baileys)
 [![Commands](https://img.shields.io/badge/Commands-468-purple?style=for-the-badge)](#-command-reference)
-[![Menu styles](https://img.shields.io/badge/Menu_styles-21-blueviolet?style=for-the-badge)](#-rich-native-messaging-default-on)
+[![Menu styles](https://img.shields.io/badge/Menu_styles-25-blueviolet?style=for-the-badge)](#-rich-native-messaging-default-on)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
 </div>
@@ -23,7 +23,7 @@
 
 Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r25`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
 
-Under the hood: 470 registered commands (468 user-facing) loaded from 478 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
+Under the hood: 470 registered commands (468 user-facing) loaded from 478 files under `src/plugins/`, 25 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
 
 ---
 
@@ -31,7 +31,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 
 ### 🎨 Rich-Native Messaging (default ON)
 - **Proven native-flow primitives only**: `quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `single_select`, `cta_reminder`, `cta_cancel_reminder`, `send_location`, `address_message` — button taps dispatch their commands automatically
-- **21 menu renderers** in `src/menu/types/`: document interactive, native flow, bottom sheet, product, carousel, newsletter, location, contact, order message, rich card, buttons card, Moonson card, galaxy, command directory, A2UI surface, atlas, yono, A2UI widget, zapo, Airich, photo flow — switch with `.menulist` / `.setmenu`
+- **25 menu renderers** in `src/menu/types/`: document interactive, event message, media, reaction, AI dynamic, native flow, bottom sheet, product, carousel, newsletter, location, contact, order message, rich card, buttons card, Moonson card, galaxy, command directory, A2UI surface, atlas, yono, A2UI widget, zapo, Airich, photo flow — switch with `.menulist` / `.setmenu`
 - **Tappable command directory**: `.menu` → category picker → `.help <category>` → command picker → detail card with a copy-command button
 - **Media pickers with thumbnails**: `.play` / `.ytmp4` single-selects show the YouTube thumbnail as the card header
 - **Interactive approval cards**: pairing requests and server orders land in the super owner's DM with native Approve / Deny buttons
