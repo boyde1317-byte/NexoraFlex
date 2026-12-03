@@ -13,6 +13,7 @@ import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
+import { isCodebaseRequest, runCodebaseRequest } from '../../lib/codebaseAgent.js';
 import { proto } from 'baileys';
 import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
@@ -307,11 +308,24 @@ export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Nexora AI assistant: chat, sound stickers, and owner-only WhatsApp group/channel controls. Usage: .ai <message> | .ai reset',
+  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and owner-only repository/runtime diagnostics. Usage: .ai <message> | .ai reset',
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
+    if (isCodebaseRequest(requestText)) {
+      if (!(await m.isOwner)) return m.reply('Codebase and runtime access is restricted to the configured owner.');
+      try {
+        const result = await runCodebaseRequest(requestText, { client });
+        const title = result.kind === 'runtime' ? 'LIVE BOT RUNTIME'
+          : result.kind === 'logs' ? 'RECENT BOT LOGS'
+            : `CODEBASE ${result.kind.toUpperCase()}`;
+        const fence = result.kind === 'runtime' ? 'json' : '';
+        return m.reply(`*NEXORA • ${title}*\n\n_${result.label}_\n\n\`\`\`${fence}\n${result.output}\n\`\`\``);
+      } catch (error) {
+        return m.reply(`Codebase request blocked: ${error.message || error}`);
+      }
+    }
     const controlAction = matchWhatsAppControlAction(requestText);
     if (controlAction) {
       return await useWhatsAppControlTool({ m, sock, client, prefix: p, action: controlAction });

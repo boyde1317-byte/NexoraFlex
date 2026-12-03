@@ -51,6 +51,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 - **Groq is the model backend** for text and vision (`GROQ_API_KEY`, model overridable with `GROQ_MODEL`); the internal call surface keeps a Gemini-shaped API so older consumers did not have to change, but no Gemini or secondary-provider key is consulted
 - **Pollinations** (`POLLINATIONS_TOKEN`) is the free image-generation fallback for `.logo` / `.generateimage`; disable with `POLLINATIONS_ENABLED=false`, override the model with `POLLINATIONS_MODEL`
 - Chat, code, debug, proofread, translate, brainstorm, vision, step-by-step math with native LaTeX, songwriting, Islamic Q&A, and a supportive listener (`.feelbetter`)
+- Owner-only `.ai` codebase agent: inspect repository files, search source, run approved tests/lint/build/verify tasks, view live process status and memory, and inspect the bounded recent runtime-log buffer. Destructive commands, credentials, sessions, and secret files are blocked.
 - `.remix` — reply to a voice note: whisper-large-v3 transcription → style rewrite (corporate, Shakespeare, Gen Z, pirate, Yoda, Gordon Ramsay) → synthesized back as a voice note
 - The format follows the task, not the other way round: each AI turn is built with a rendering contract plus per-turn shape detection. "Compare iPhone 15 vs Galaxy S24" comes back as a native pipe table with a one-line verdict; "who is Kwame Nkrumah" comes back as a titled bullet profile and is explicitly forbidden from becoming a table; "how do I deploy this" becomes numbered steps; a haiku gets no directive at all. Code renders as a code card, math as LaTeX, and `**bold**` is folded to WhatsApp markup. `.aiformat <prompt>` shows which shape a prompt maps to before you send it
 - AI auto-reply mode (`.chatbot`) for non-command messages, with per-chat memory (`src/lib/chatMemory.js`)
@@ -181,7 +182,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
-| `.ai` | gpt, ask, chat | Chat with Nexora AI. Usage: .ai &lt;message&gt; \| .ai reset |
+| `.ai` | gpt, ask, chat | Chat with Nexora AI; owner-only repository/runtime diagnostics such as `.ai run tests`, `.ai git status`, `.ai read src/plugins/ai/ai.js`, `.ai show runtime`, or `.ai show recent logs`. |
 | `.brainstorm` | ideas, ideate | Generates creative ideas on a topic. Usage: .brainstorm &lt;topic&gt; |
 | `.chatbot` | autoreply, aireply | Toggle AI auto-reply for non-command messages. Usage: .chatbot on/off |
 | `.code` | codegen, coder | Generate code with Nexora AI. Usage: .code &lt;what to build&gt; |

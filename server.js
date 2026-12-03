@@ -5,6 +5,7 @@
 // above, causing env-dependent modules (e.g. config/index.js) to load
 // before .env is actually read.
 import 'dotenv/config';
+import './src/lib/runtimeDiagnostics.js';
 
 import express from 'express';
 import helmet from 'helmet';
