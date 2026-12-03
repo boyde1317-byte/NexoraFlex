@@ -3,7 +3,6 @@ import { buildTextMenu } from '../formatter.js';
 import { imageManager } from '../../images/imageManager.js';
 import { buildFakeOrderQuote } from '../../lib/waUtils.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
-import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { buildNavigationButton, buildPillButton, buildPillUrlButton, buildPillCopyButton, buildCtaReplyButton, buildCtaUrlButton, buildCtaCopyButton } from './buttonsCard.js';
 import brand from '../../../config/brand.js';
 import { config } from '../../../config/index.js';
@@ -34,17 +33,10 @@ export const orderMessageMenu = {
     const imgData = (await imageManager.getMenuImage(14).catch(() => null)) || {};
 
 
-    // Build richer body text with visual stat rows
-    const statBlock = [
-      ``,
-      '',
-      asciiBuilder.statRow('Total Commands', menuData.totalCommands),
-      asciiBuilder.statRow('Prefix', menuData.prefix),
-      asciiBuilder.statRow('Uptime', menuData.uptime),
-      '',
-    ].join('\n');
-
-    const bodyText = statBlock + buildTextMenu(menuData);
+    // Stat rows removed by hand in the uploaded snapshot; the body is the plain
+    // command list now. That edit left `statBlock` referenced after deleting its
+    // definition, which would throw on every render, so the concatenation goes too.
+    const bodyText = buildTextMenu(menuData);
     const footerText = `Stay Alive 🦕`;
 
     // ── Resolve image payload once ─────────────────────────────────────────
@@ -60,9 +52,9 @@ export const orderMessageMenu = {
     try {
       orderQuote = buildFakeOrderQuote({
         orderId:    'NEXORA-CMD-PACK',
-        itemCount:  menuData.totalCommands,
+        itemCount:  '999',
         thumbnail:  imgData.thumbnail || undefined,
-        title:      menuData.botName,
+        title:      'N e x o r a  M D',
       });
     } catch (_) {
       orderQuote = menuData.audioQuote || m;

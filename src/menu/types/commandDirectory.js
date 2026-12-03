@@ -69,7 +69,7 @@ export const commandDirectoryMenu = {
 
         return await selectMenu(sock, m.from, {
           text:     DIM_BODY,
-          title:    ` ${toSmallcaps('I am Alive')}`,
+          title:    `${displayName(menuData.botName)}`,
           subtitle: ``,
           footer:   greyCopy(bodyText, `🐶Having fun?`).footer,
         }, `${toSmallcaps('Browse Categories')}`, [

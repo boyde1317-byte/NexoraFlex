@@ -51,7 +51,7 @@ export const contactMenu = {
     const ownerName    = menuData.ownerName || brand.creator || 'Monsoon';
 
     const menuText   = buildTextMenu(menuData);
-    const footerText = `🪶 Wandering Lately?`;
+    const footerText = `🥠 Ready when you are.`;
 
     // Contact card in the reply bar — tappable vCard showing the owner's name.
     const contactQuote = buildFakeContactQuote({
@@ -81,7 +81,7 @@ export const contactMenu = {
         ],
       }, { quoted: contactQuote });
     } catch (err) {
-      console.warn('[MENU contact] Tier 1 (nativeFlow + image + contact quote) failed, trying adReply:', err.message);
+      console.warn('[MENU contact] Tier 1 (nativeFlow + contact quote) failed, trying adReply:', err.message);
     }
 
     // ── Tier 2: text + externalAdReply banner + contact badge ─────────────
