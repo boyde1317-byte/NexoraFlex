@@ -128,11 +128,18 @@ export class RichSections {
     this.sources = [];
     this.lastKey = null;
     this.lastJid = null;
+    // Shown as the card's own text fallback when a client cannot paint the
+    // unified response. Without one, a card whose sections carry no `sub`
+    // ships `submessages: []` and lands as an empty bubble.
+    this.fallbackText = '';
   }
 
   setTitle(text) { this.title = String(text || ''); return this; }
 
   setFooter(text) { this.footer = String(text || ''); return this; }
+
+  /** Plain-text fallback carried inside the card. */
+  setFallback(text) { this.fallbackText = String(text || ''); return this; }
 
   setContextInfo(info) { this.contextInfo = info || {}; return this; }
 
@@ -252,10 +259,19 @@ export class RichSections {
       : {};
     const sections = this.getSections();
     const submessages = this.sections.map((s) => s.sub).filter(Boolean);
+    // A rich response with no submessage has nothing to draw on a client that
+    // cannot render `unifiedResponse` — the bubble arrives blank ("silent").
+    // Always ship one, using the caller's fallback copy.
+    if (!submessages.length) {
+      const fallback = this.fallbackText || this.footer || this.title;
+      if (fallback) submessages.push({ messageType: 2, messageText: fallback });
+    }
     const message = {
       messageContextInfo: {
         deviceListMetadata: {},
         deviceListMetadataVersion: 2,
+        // Same 32-byte secret every card that renders on device carries.
+        messageSecret: crypto.randomBytes(32),
         botMetadata: {
           messageDisclaimerText: this.title,
           richResponseSourcesMetadata: { sources: this.sources },

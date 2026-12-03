@@ -1858,6 +1858,36 @@ section('Docs');
 
 const brand = (await import(join(root, 'config/brand.js'))).default;
 
+await check('rich cards never ship an empty bubble', async () => {
+  // A rich response with submessages: [] and no messageSecret arrives silent on
+  // clients that cannot paint unifiedResponse. Menu 12 did exactly that.
+  const { RichSections } = await import(join(root, 'src/lib/richSections.js'));
+  const card = new RichSections({ user: { id: '233:1@s.whatsapp.net' } })
+    .setTitle('T')
+    .addText('hello')
+    .setFallback('fallback line');
+  const built = card.build('233@s.whatsapp.net');
+  const rrm = built.message.botForwardedMessage.message.richResponseMessage;
+  assert(rrm.submessages.length >= 1, 'a rich card shipped no submessage');
+  assert(built.message.messageContextInfo.messageSecret?.length === 32, 'a rich card shipped no 32-byte message secret');
+
+  // Menu 12 in particular must carry its own compact fallback.
+  const { a2uiSurfaceMenu } = await import(join(root, 'src/menu/types/a2uiSurface.js'));
+  const sent = [];
+  const sock = { user: { id: '233:1@s.whatsapp.net' }, relayMessage: async (_j, msg) => sent.push(msg), waUploadToServer: async () => { throw new Error('no upload'); } };
+  await a2uiSurfaceMenu.renderer({
+    sock,
+    m: { from: '233@s.whatsapp.net', pushName: 'S' },
+    menuData: { prefix: '.', botName: 'NEXORA MD', totalCommands: 20, uptime: '1h', categories: { core: [{ name: 'menu' }] } },
+  });
+  const payload = sent[0];
+  const menuCard = payload?.botForwardedMessage?.message?.richResponseMessage;
+  assert(menuCard?.submessages?.length >= 1, 'menu 12 shipped an empty bubble');
+  assert(menuCard.submessages[0].messageText.includes('NEXORA'), 'menu 12 lost its fallback copy');
+  assert(payload.messageContextInfo?.messageSecret?.length === 32, 'menu 12 shipped no message secret');
+  return 'fallback + secret on every rich card';
+});
+
 await check('crm archive is wired and owner-only', async () => {
   // .crm / .insp / .adn / .relay dump raw protos, other people's messages and
   // recovered edits, so the plugin must stay owner-gated and the store must

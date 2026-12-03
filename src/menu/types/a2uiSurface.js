@@ -198,6 +198,14 @@ export const sendRichMenu = async (sock, jid, menuData = {}) => {
   const card = buildRichMenu(menuData);
   const rich = new RichSections(sock)
     .setTitle(card.title)
+    // If the client cannot paint the surface it shows this instead, so menu 12
+    // never arrives as an empty bubble. Kept short like menu 25's fallback: a
+    // full text menu here would double the message on clients that do paint it.
+    .setFallback([
+      `✦ ${menuData.botName || 'NEXORA MD'} ✦`,
+      `${menuData.totalCommands ?? '—'} commands • ${Object.keys(menuData.categories || {}).length} categories`,
+      `${menuData.prefix || '.'}help <category> for one • ${menuData.prefix || '.'}menulist for styles`,
+    ].join('\n'))
     .addText(card.text, { id: 'intro' })
     .addTable(card.table, { id: 'categories', insertAt: 'intro' })
     .addSuggest(card.suggest, { id: 'picks', insertAt: 'categories' })
