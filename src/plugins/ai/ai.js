@@ -13,7 +13,7 @@ import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
-import { isCodebaseRequest, runCodebaseRequest } from '../../lib/codebaseAgent.js';
+import { isRuntimeRequest, inspectRuntime } from '../../lib/runtimeAgent.js';
 import { proto } from 'baileys';
 import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
@@ -308,18 +308,17 @@ export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and owner-only repository/runtime diagnostics. Usage: .ai <message> | .ai reset',
+  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and read-only live-runtime diagnostics. Usage: .ai <message> | .ai reset',
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
-    if (isCodebaseRequest(requestText)) {
-      if (!(await m.isOwner)) return m.reply('Codebase and runtime access is restricted to the configured owner.');
+    if (isRuntimeRequest(requestText)) {
+      if (!(await m.isOwner)) return m.reply('Live runtime and log access is restricted to the configured owner.');
       try {
-        const result = await runCodebaseRequest(requestText, { client });
+        const result = inspectRuntime(requestText, { client });
         const title = result.kind === 'runtime' ? 'LIVE BOT RUNTIME'
-          : result.kind === 'logs' ? 'RECENT BOT LOGS'
-            : `CODEBASE ${result.kind.toUpperCase()}`;
+          : 'RECENT BOT LOGS';
         const fence = result.kind === 'runtime' ? 'json' : '';
         return m.reply(`*NEXORA • ${title}*\n\n_${result.label}_\n\n\`\`\`${fence}\n${result.output}\n\`\`\``);
       } catch (error) {
