@@ -377,7 +377,7 @@ export default {
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group \"Exact group name\"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
+        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group "Exact group name"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
         'NEXORA • AI Chat'
       );
     }

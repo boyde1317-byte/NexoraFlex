@@ -1148,7 +1148,7 @@ class AIRich extends BaseBuilder {
 	 * Wire name and field set confirmed 2026-11-22 against a live capture of
 	 * GenAICompactEntityPrimitive and against elaina-baileys' registry.
 	 */
-	addEntity(data = {}) {
+	addEntityCard(data = {}) {
 		if (!data || typeof data !== 'object' || Array.isArray(data)) {
 			throw new TypeError('Entity data must be a plain object');
 		}
