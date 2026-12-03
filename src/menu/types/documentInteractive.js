@@ -71,7 +71,7 @@ export const documentInteractiveMenu = {
           dim: true,
           body:       bodyText,
           footer:     footerText,
-          title:      `${toSmallcaps('Menu')}`,
+          title:      `${displayName(menuData.botName)}`,
           subtitle:   `${toSmallcaps('Uptime')}: ${menuData.uptime}`,
           thumbnail:  imagePayload,
           buttons: [

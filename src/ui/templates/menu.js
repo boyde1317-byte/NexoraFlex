@@ -49,7 +49,7 @@ export const menuTemplate = (menuData) => {
   const formattedLines = [];
 
   // ── Header: slim-box title + stat lines ──────────────────────────────
-  formattedLines.push(`╭─「 {botName} 」`);
+  formattedLines.push(`╭─「 𝗜 𝗡 𝗙 𝗢 」`);
   formattedLines.push(`│ 👑 ${toSmallcaps('Owner')}: *{owner}*
 │ 📦 ${toSmallcaps('Version')}: *v{version}*
 │ ⏱ ${toSmallcaps('Up')}: *{runtime}*

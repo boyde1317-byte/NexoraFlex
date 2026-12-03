@@ -123,7 +123,7 @@ const rawConfig = {
   superOwner: parseSuperOwnerNumbers(parseOwnerNumbers()),
 
   // ── Command prefix ────────────────────────────────────────────────────────
-  prefix: ["!", ".", "/"],
+  prefix: ["."],
 
   // ── Pairing configuration ─────────────────────────────────────────────────
   pairing: {
@@ -152,7 +152,7 @@ const rawConfig = {
   },
 
   // ── Behavior toggles ──────────────────────────────────────────────────────
-  autoRead: parseBool(process.env.AUTO_READ, true),
+  autoRead: parseBool(process.env.AUTO_READ, false),
   publicMode: parseBool(process.env.PUBLIC_MODE, true),
   autoStatusView: parseBool(process.env.AUTO_STATUS_VIEW, false),
 

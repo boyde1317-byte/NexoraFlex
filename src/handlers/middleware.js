@@ -352,10 +352,10 @@ export async function commandResolver(ctx, next) {
       try {
         await actionCard(ctx.sock, ctx.jid, {
           text: `${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nDid you mean: *${p}${suggestion}*?`,
-          footer: `${ctx.config?.botName || config.botName} • Did you mean?`,
+          footer: `${ctx.config?.botName || config.botName}`,
         }, [
-          { label: `▶️ Run ${p}${suggestion}`, cmd: `${p}${suggestion}` },
-          { label: '📖 View Help', cmd: `${p}help` },
+          { label: `🐙Run ${p}${suggestion}`, cmd: `${p}${suggestion}` },
+          { label: '🕯 View Help', cmd: `${p}help` },
         ], { quoted: ctx.rawMessage || ctx.m });
       } catch (_) {
         const replyFn = ctx.reply || ctx.m?.reply;
@@ -363,7 +363,7 @@ export async function commandResolver(ctx, next) {
       }
     } else {
       const replyFn = ctx.reply || ctx.m?.reply;
-      if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nType *${p}help* to see all commands, or *${p}menu* for the interactive console.`);
+      if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nType *${p}help* to see all commands, or *${p}menu* for info.`);
     }
     // Do not call next() as command was not found
   }

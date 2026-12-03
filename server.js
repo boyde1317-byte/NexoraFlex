@@ -267,14 +267,14 @@ function formatUptime(seconds) {
 
 // ─── Start ─────────────────────────────────────────────────────────────────────
 httpServer = app.listen(PORT, HOST, async () => {
-  console.log(`╭───────────────────────────────────╮`);
+  console.log(`╭──────────────────────────╮`);
   console.log(`│         ${brand.name} v${brand.version}         │`);
-  console.log(`├───────────────────────────────────┤`);
+  console.log(`├─────────────────────────┤`);
   console.log(`│ Developer  : ${brand.creator}              │`);
   console.log(`│ Engine     : ${brand.core}          │`);
   console.log(`│ Version    : v${brand.version}                  │`);
   console.log(`│ Status     : Starting              │`);
-  console.log(`╰───────────────────────────────────╯`);
+  console.log(`╰─────────────────────────╯`);
   console.log(`[INFO] Web server listening on ${HOST}:${PORT}...`);
 
   if (configValidation.warnings.length > 0) {

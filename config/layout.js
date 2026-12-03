@@ -9,7 +9,7 @@ export const layoutConfig = {
     warn: '⚠️',
     info: 'ℹ️',
     loading: '⏳',
-    bullet: '◦',
+    bullet: '☘️',
     arrow: '↳'
   },
   borders: {

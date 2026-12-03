@@ -1,7 +1,7 @@
 {
   "name": "nexora-md",
   "description": "Next Generation WhatsApp Multi Device Framework",
-  "author": "Aizen",
+  "author": "moonson",
   "private": true,
   "version": "2.2.2",
   "type": "module",

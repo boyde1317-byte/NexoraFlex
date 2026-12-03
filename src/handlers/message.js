@@ -135,11 +135,7 @@ export async function awardMessageXp(m, sock) {
     try { ppUrl = await sock.profilePictureUrl(m.sender, 'image'); } catch (_) {}
 
     const bodyLines = [
-      `✨ _${name} just reached Level ${level}_`,
-      '',
-      `${badge}`,
-      `${bar}`,
-      `_${progress.xpToNextLevel.toLocaleString()} XP to the next level${coinBonus > 0 ? ` · 🪙 +${coinBonus.toLocaleString()} coins` : ''}_`,
+      `🍻 _${name} Leveled up`,
     ];
     // Fork quirk: the native-flow header title only renders when header media
     // is attached. Without a profile picture the 🎉 line must live in the body.
@@ -153,7 +149,7 @@ export async function awardMessageXp(m, sock) {
       });
       await sock.sendMessage(m.from, {
         image: cardBuf,
-        caption: `✨ _${name} just hit Level ${level}_ ${badge}\n🪙 +${coinBonus.toLocaleString()} coins\n_Keep going — the next rank is waiting_`,
+        caption: `✨ _${name} just hit Level ${level}_`,
       }, { quoted: m });
       return;
     } catch (err) {
@@ -183,8 +179,7 @@ export async function awardMessageXp(m, sock) {
     const levelChip = levelId.number ? `@${levelId.number}` : levelId.label;
     await m.reply(
       [
-        `🎉 _${levelChip} hit Level ${level}!_ ${badge}`,
-        `${bar}${coinBonus > 0 ? ` · 🪙 +${coinBonus.toLocaleString()} coins` : ''}`,
+        `🎉 _${levelChip} hit Level ${level}!_`,
       ].join('\n'),
       { mentions: [m.sender] }
     );
@@ -677,8 +672,7 @@ try {
             const charge = chargeCoins(db, sender, cost);
             if (!charge.ok) {
               await m.reply.error(
-                `Not enough coins for \`${command.name}\`.\n\n` +
-                `🪙 Cost: **${cost}** — your balance: **${charge.balance}**\n\n${EARN_HINT}`
+                `Not enough coins 🌵\n> Type .claim`
               );
               return;
             }
@@ -836,10 +830,10 @@ try {
       try {
         await actionCard(sock, jid, {
           text:   `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nDid you mean: *${prefix}${suggestion}*?`,
-          footer: `${config.botName} • Did you mean?`,
+          footer: `${config.botName}`,
         }, [
-          { label: `▶️ Run ${prefix}${suggestion}`, cmd: `${prefix}${suggestion}` },
-          { label: '📖 View Help',                      cmd: `${prefix}help` },
+          { label: `🧧Run ${prefix}${suggestion}`, cmd: `${prefix}${suggestion}` },
+          { label: '🉐️View Help',                      cmd: `${prefix}help` },
         ], { quoted: rawMessage });
       } catch (_) {
         await m.reply(
@@ -848,7 +842,7 @@ try {
       }
     } else {
       await m.reply(
-        `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nType *${prefix}help* to see all commands, or *${prefix}menu* for the interactive console.`
+        `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nType *${prefix}help* to see all commands, or *${prefix}menu* for info.`
       );
     }
     return;
@@ -959,7 +953,7 @@ try {
       try {
         await actionCard(sock, jid, {
           text:   `${cooldownMsg}\n\nWhile you wait, try:`,
-          footer: `${config.botName} • Cooldown`,
+          footer: `Relax 🍺`,
         }, sameCategory.map(c => ({ label: `▶️ ${prefix}${c}`, cmd: `${prefix}${c}` })), { quoted: rawMessage });
       } catch (_) {
         await m.reply(cooldownMsg);
@@ -995,8 +989,7 @@ try {
       const charge = chargeCoins(db, sender, cost);
       if (!charge.ok) {
         await m.reply.error(
-          `Not enough coins for \`${prefix}${command.name}\`.\n\n` +
-          `🪙 Cost: **${cost}** — your balance: **${charge.balance}**\n\n${EARN_HINT}`
+          `Not enough coins🍺\nType .claim to continue`
         );
         return;
       }

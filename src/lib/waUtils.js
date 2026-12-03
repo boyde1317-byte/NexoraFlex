@@ -84,7 +84,7 @@ export function pickAiContact() {
   return {
     jid,
     number: jid.split('@')[0],
-    name:   AI_NAMES[jid] || 'Meta AI',
+    name:   AI_NAMES[jid] || 'N E X O R A',
   }
 }
 
@@ -208,7 +208,7 @@ export function buildFakeContactQuote({ displayName, _phoneNumber, vcard, ai } =
   // Pin a specific account with `ai` (a JID from AI_JIDS), e.g.
   //   buildFakeContactQuote({ ai: META_AI_JID })
   const { number: aiNumber, name: aiName } = ai
-    ? { number: ai.split('@')[0], name: AI_NAMES[ai] || 'Meta AI' }
+    ? { number: ai.split('@')[0], name: AI_NAMES[ai] || 'N E X O R A' }
     : pickAiContact()
 
   const vcardStr = vcard || [
@@ -727,7 +727,7 @@ export function buildFakeNewsletterQuote({ newsletterJid, newsletterName, captio
     },
     message: {
       newsletterAdminInviteMessage: {
-        newsletterJid:    newsletterJid || '120363293577041544@newsletter',
+        newsletterJid:    newsletterJid || '120363406397452589@newsletter',
         newsletterName:   newsletterName || 'NEXORA MD Updates',
         caption:          caption || 'Made with ♥️ By Aizen',
         inviteExpiration: Math.floor(Date.now() / 1000) + 86400 * 7,
