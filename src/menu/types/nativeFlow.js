@@ -33,7 +33,7 @@ export const nativeFlowMenu = {
 
   renderer: async ({ sock, m, menuData }) => {
     const imgData    = await imageManager.getMenuImage(4);
-    const bodyText   = `${toSmallcaps('Menu')}\n\n` + buildTextMenu(menuData);
+    const bodyText   = `${toSmallcaps('Hey there!🌾 I\'m nexora, your friendly WhatsApp assistant.\n Scroll below and view my capabilities *↓*')}\n\n` + buildTextMenu(menuData);
     const footerText = `${toSmallcaps('I\'m here!🕸')}`;
 
     // Resolve image payload
