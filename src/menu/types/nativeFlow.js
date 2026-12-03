@@ -12,7 +12,7 @@ import brand from '../../../config/brand.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Native Flow Menu (id: 4) \u2014 enhanced for rich-messages.
+ * Native Flow Menu (id: 3) \u2014 enhanced for rich-messages.
  *
  * Upgraded to use sendInteractive (full proto control) as Tier 1:
  *   - Image header with title AND subtitle
@@ -26,7 +26,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   3 \u2192 text with externalAdReply banner
  */
 export const nativeFlowMenu = {
-  id: 4,
+  id: 3,
   name: 'nativeFlow',
   description: 'Advanced Native Flow \u2014 interactive card.',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

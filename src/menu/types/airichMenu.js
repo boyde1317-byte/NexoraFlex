@@ -8,7 +8,7 @@
  *
  * Ported from LUNA MD plugins/menu3.js (the "menu3 / menugp" card) as a
  * NexoraFlex menu TYPE: renderer({ sock, m, menuData }) instead of a
- * plugin handler. Pick it with `.setmenu 23` / `.menu airichMenu`.
+ * plugin handler. Pick it with `.setmenu 19` / `.menu airichMenu`.
  *
  * What it shows: the requester's picture on top, the developer entity
  * card underneath, product cards for You / NEXORA MD / Developer, a
@@ -42,7 +42,7 @@ import { getChannelContext } from '../../lib/channelPromo.js';
 import { getDisplayName } from '../../lib/displayName.js';
 
 export const airichMenu = {
-  id: 23,
+  id: 19,
   name: 'airichMenu',
   description: 'AIRich developer card — requester photo, developer entity, product cards, command table, widget sheets',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

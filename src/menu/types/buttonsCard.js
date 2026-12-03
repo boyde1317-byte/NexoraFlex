@@ -81,7 +81,7 @@ export function buildNavigationButton(prefix) {
 }
 
 export const buttonsCardMenu = {
-  id: 5,
+  id: 4,
   name: 'buttonsCard',
   description: 'Grey-text buttons card.',
   supportedMessages: ['buttonsMessage'],

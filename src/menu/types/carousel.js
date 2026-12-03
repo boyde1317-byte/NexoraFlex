@@ -16,7 +16,7 @@ const CATEGORY_EMOJIS = {
 };
 
 /**
- * Carousel Menu (id: 6) \u2014 enhanced for rich-messages.
+ * Carousel Menu (id: 5) \u2014 enhanced for rich-messages.
  *
  * Enhanced card content with:
  *   - Category-specific emoji icons per card header
@@ -36,7 +36,7 @@ const CATEGORY_EMOJIS = {
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 export const carouselMenu = {
-  id: 6,
+  id: 5,
   name: 'carousel',
   description: 'Swipeable category cards rich per-card headers.',
   supportedMessages: ['interactiveMessage', 'carouselMessage'],

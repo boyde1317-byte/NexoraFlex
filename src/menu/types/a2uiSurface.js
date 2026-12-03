@@ -6,7 +6,7 @@ import { buildTextMenu } from '../formatter.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 
 /**
- * Menu 20 — the rich card menu (pick it with `.setmenu 20`).
+ * Menu 12 — the rich card menu (pick it with `.setmenu 12`).
  *
  * NOTE ON NAMING: this started as an A2UI v0.9 BloksWidget menu. That slot is
  * not part of WhatsApp's protocol — `InteractiveMessage.bloksWidget` (tag 66)
@@ -23,7 +23,7 @@ import { ASSET_URLS } from '../../assets/assetUrls.js';
  * what carries the menu. If the card send throws, the plain-text menu is the
  * fallback, so a menu is never left empty.
  *
- * Pick it with `.setmenu 20` / `.menu a2uiSurface`.
+ * Pick it with `.setmenu 12` / `.menu a2uiSurface`.
  */
 
 const PANEL_URL = 'https://nexora-telegram.fly.dev';
@@ -114,7 +114,7 @@ export const buildA2uiMenuComponents = (menuData = {}) => {
 };
 
 /**
- * The exact card payload for menu 20 — the surface plus the native-flow CTAs
+ * The exact card payload for menu 12 — the surface plus the native-flow CTAs
  * that keep it visible on every client. Exported so the release gate can
  * assert the CTAs are present (a widget-only envelope renders as nothing).
  *
@@ -206,7 +206,7 @@ export const sendRichMenu = async (sock, jid, menuData = {}) => {
 };
 
 export const a2uiSurfaceMenu = {
-  id: 16,
+  id: 12,
   name: 'a2uiSurface',
   description: 'Rich card menu — banner, category picker and tap-to-open links',
   supportedMessages: ['interactiveMessage', 'buttonsMessage', 'extendedTextMessage'],

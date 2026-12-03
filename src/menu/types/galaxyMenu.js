@@ -7,7 +7,7 @@ import { getChannelPill } from '../../lib/menuContext.js';
 import { buildFakeGalaxyQuote } from '../../lib/waUtils.js';
 
 /**
- * Galaxy Menu (id: 19) — full Moongod .menu port.
+ * Galaxy Menu (id: 15) — full Moongod .menu port.
  *
  * Replicates Moongod's flagship menu envelope:
  *   - viewOnceMessage + interactiveMessage, sent via relayMessage
@@ -104,7 +104,7 @@ export const buildA2uiSpec = (uuid, bannerUrl) => {
 };
 
 export const galaxyMenu = {
-  id: 19,
+  id: 15,
   name: 'galaxyMenu',
   description: 'Galaxy menu — relayed viewOnce envelope, galaxy bar, 24-button native-flow stack, BloksWidget card',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage', 'bloksWidget'],

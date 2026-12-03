@@ -1,5 +1,5 @@
 /**
- * Atlas Menu (id: 21) — a menu computed from the live registry instead of written by hand.
+ * Atlas Menu (id: 17) — a menu computed from the live registry instead of written by hand.
  *
  * Every other style in this folder carries a fixed catalogue: the same ASCII
  * block, the same button wall, the same count on line 3, whether the bot has 12
@@ -8,7 +8,7 @@
  * count. Nothing here is a hand-written list, so a new plugin appears in the
  * menu the moment it loads.
  *
- * The dim look comes from the same place it comes from in menu 19: the copy
+ * The dim look comes from the same place it comes from in menu 15: the copy
  * lives in `footer.text`, which the client paints small and grey, while the body
  * carries a single zero-width space. Every line goes out bare: the footer is
  * painted as plain text, so single backticks there are not formatting, they are
@@ -31,7 +31,7 @@
  * are marked where they already sit, so the index stays as long as the registry
  * says and a row still opens a category rather than jumping into a command.
  *
- * What it borrows from menu 19 (technique, not layout): the viewOnce carrier,
+ * What it borrows from menu 15 (technique, not layout): the viewOnce carrier,
  * the opener pair that unlocks more than three buttons, the banner header.
  * What it does not borrow: the decorative button stack, the ASCII frame art,
  * the hand-written info block.
@@ -57,7 +57,7 @@ const PICKER_BLOCKS = 10;
 /**
  * Glyph on the section picker. The client maps a `single_select`'s `icon` name to
  * its own glyph; DOCUMENT, REVIEW and PROMOTION are the three names this repo has
- * proven on a device (menu 19, messagebuilder). DOCUMENT gives the section
+ * proven on a device (menu 15, messagebuilder). DOCUMENT gives the section
  * picker the familiar document/list glyph. An
  * unrecognised name degrades to no icon rather than breaking the card, so nothing
  * here is load bearing.
@@ -118,7 +118,7 @@ const CATCH_LINE = 'Just hanging out here. What’s up?';
 /**
  * The menu copy.
  *
- * The copy lives in `footer.text`, the same field menu 19 uses and the same
+ * The copy lives in `footer.text`, the same field menu 15 uses and the same
  * reason: the client paints it small and grey, so the menu reads as quiet
  * information rather than a wall of body text. The body keeps a single
  * zero-width space, which is what keeps the bubble this size at all.
@@ -131,7 +131,7 @@ const CATCH_LINE = 'Just hanging out here. What’s up?';
  * link and the channel each sit on their own line.
  *
  * No backtick wrapping and no fenced block: WhatsApp paints `footer.text` as
- * plain text, so menu 19's per-line monospace trick prints the backticks instead
+ * plain text, so menu 15's per-line monospace trick prints the backticks instead
  * of rendering them. The columns are padded, not formatted.
  */
 export const buildMenuCopy = (
@@ -180,7 +180,7 @@ const rank = (i) => String(i + 1).padStart(2, '0');
 const pickerLabel = (section, i) => `${rank(i)} ${section.name}`;
 
 export const atlasMenu = {
-  id: 21,
+  id: 17,
   name: 'atlasMenu',
   description: 'Atlas — your little corner of WhatsApp.',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

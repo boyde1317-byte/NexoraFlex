@@ -1,7 +1,7 @@
 /**
- * a2uiWidgetMenu.js — menu 25, the A2UI widget card (ALYA BOT's level card shape).
+ * a2uiWidgetMenu.js — menu 17, the A2UI widget card (ALYA BOT's level card shape).
  *
- * What makes this different from menu 16: the surface is ONE `createSurface`
+ * What makes this different from menu 12: the surface is ONE `createSurface`
  * message with its components inline, handed to `interactiveMessage.bloksWidget`
  * as `type: 'im_a2ui'`. Menu 16 used to send createSurface followed by
  * updateComponents, and a client that only reads createSurface paints an empty
@@ -16,8 +16,8 @@
  *     bloksWidget: { uuid, type: 'im_a2ui', data: JSON, fallback: text }
  *   }
  *
- * Pick it with `.setmenu 25`. If the card ever comes up blank again, the rich
- * card in menu 16 is the fallback that is known to paint.
+ * Pick it with `.setmenu 17`. If the card ever comes up blank again, the rich
+ * card in menu 12 is the fallback that is known to paint.
  */
 import crypto from 'crypto';
 import { generateWAMessageFromContent } from 'baileys';
@@ -98,7 +98,7 @@ const renderer = async ({ sock, m, menuData }) => {
     interactiveMessage: {
       header: { title: '', hasMediaAttachment: false },
       // House style: the copy rides in the footer (small, grey) and the body is a
-      // single zero-width space, exactly like menu 21.
+      // single zero-width space, exactly like menu 17.
       body: { text: DIM_BODY },
       footer: { text: greyCopy(name, `Send ${p}help <category> to drill in`).footer },
       nativeFlowMessage: {},
@@ -122,7 +122,7 @@ const renderer = async ({ sock, m, menuData }) => {
 };
 
 export const a2uiWidgetMenu = {
-  id: 25,
+  id: 21,
   name: 'a2uiWidget',
   description: 'A2UI widget card — one inline createSurface inside bloksWidget (ALYA BOT shape)',
   supportedMessages: ['interactiveMessage'],

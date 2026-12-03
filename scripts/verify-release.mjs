@@ -301,7 +301,7 @@ await check('A2UI shape variants stay available for A/B', () => {
 // ── Regression: an A2UI card must never be widget-only ──────────────────────
 // A widget-only interactiveMessage relays fine and then renders as an empty
 // bubble on any client that does not paint the BloksWidget slot — the exact
-// "menu 20 does nothing / .testa2ui shows nothing" report. Every spec that
+// "menu 12 does nothing / .testa2ui shows nothing" report. Every spec that
 // reaches sendA2uiSurface has to resolve to at least one native-flow button.
 await check('A2UI envelope always carries a native-flow CTA', () => {
   const noButtons = kit.a2uiEnvelopeSpec({ components: [{ id: 'root', component: 'Text', text: 'hi' }], text: 'x' });
@@ -317,12 +317,12 @@ await check('A2UI envelope always carries a native-flow CTA', () => {
 
 await check('A2UI menu card ships CTAs', () => {
   const spec = menuModule.buildA2uiMenuSpec(fakeMenuData);
-  assert(Array.isArray(spec.buttons) && spec.buttons.length >= 1, 'menu 20 spec has no buttons');
+  assert(Array.isArray(spec.buttons) && spec.buttons.length >= 1, 'menu 12 spec has no buttons');
   const envelope = kit.a2uiEnvelopeSpec(spec);
-  assert(envelope.buttons.length >= 1, 'menu 20 envelope has no buttons');
-  assert(envelope.components.length > 0, 'menu 20 envelope lost the surface');
-  assert(envelope.bloksWidget !== false, 'menu 20 dropped its surface');
-  assert(typeof envelope.text === 'string' && envelope.text.length > 0, 'menu 20 envelope has no body text');
+  assert(envelope.buttons.length >= 1, 'menu 12 envelope has no buttons');
+  assert(envelope.components.length > 0, 'menu 12 envelope lost the surface');
+  assert(envelope.bloksWidget !== false, 'menu 12 dropped its surface');
+  assert(typeof envelope.text === 'string' && envelope.text.length > 0, 'menu 12 envelope has no body text');
   return `${spec.buttons.length} buttons, ${envelope.components.length} nodes`;
 });
 
@@ -1277,7 +1277,7 @@ await check('a2ui widget card carries the surface inline', async () => {
   return `${data.createSurface.components.length} components inline`;
 });
 
-await check('menu 24 builds the receipt card', async () => {
+await check('menu 20 builds the receipt card', async () => {
   // The YONO-style card: one interactiveMessage, a review_and_pay button, and the
   // whole listing in the footer. Checked pure so no socket is involved.
   const { buildReceiptCard, buildReceiptListing } = await import(join(root, 'src/menu/types/yonoMenu.js'));
@@ -1324,7 +1324,7 @@ await check('akoya engine builds every game from one runtime', async () => {
   return `${engine.length} games, ${mechs.size} mechanics`;
 });
 
-await check('menu 16 rides the AI rich response card', async () => {
+await check('menu 12 rides the AI rich response card', async () => {
   // The BloksWidget surface never renders on a real client; the AI rich response
   // does. Menu 16 now sends that card first: markdown intro, category table,
   // follow-up pills, metadata footer, all inside botForwardedMessage.
@@ -1340,7 +1340,7 @@ await check('menu 16 rides the AI rich response card', async () => {
     prefix: '.', botName: 'NEXORA MD', totalCommands: 13, uptime: '1h', categories: cats,
   });
   const card = wire[0];
-  assert(card?.botForwardedMessage?.message?.richResponseMessage, 'menu 16 did not send a botForwardedMessage rich response');
+  assert(card?.botForwardedMessage?.message?.richResponseMessage, 'menu 12 did not send a botForwardedMessage rich response');
   const decoded = decodeRichCard(card);
   assert(decoded.sections.length === 4, `expected 4 sections, got ${decoded.sections.length}`);
   assert(decoded.primitives.includes('GenATableUXPrimitive'), 'no category table');
@@ -1359,7 +1359,7 @@ await check('menu 16 rides the AI rich response card', async () => {
   return '4 sections, editable in place';
 });
 
-await check('menu 21 points at the owner username, not the number', async () => {
+await check('menu 17 points at the owner username, not the number', async () => {
   // The DM row used to print the owner's phone number. It now shows the
   // WhatsApp username instead, so the menu never exposes the number.
   const { buildMenuCopy } = await import(join(root, 'src/menu/types/atlasMenu.js'));
@@ -1370,13 +1370,13 @@ await check('menu 21 points at the owner username, not the number', async () => 
     channelUrl: 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326',
     botName: 'NEXORA MD',
   });
-  assert(copy.includes('wa.me/@moonson3'), 'menu 21 does not print the owner username');
-  assert(!/wa\.me\/\d/.test(copy), 'menu 21 still prints the owner phone number');
+  assert(copy.includes('wa.me/@moonson3'), 'menu 17 does not print the owner username');
+  assert(!/wa\.me\/\d/.test(copy), 'menu 17 still prints the owner phone number');
   return 'username only';
 });
 
 await check('every menu style keeps its copy in the grey footer', async () => {
-  // Menu 21's look, now the house style: the copy sits in footer.text, which
+  // Menu 17's look, now the house style: the copy sits in footer.text, which
   // WhatsApp paints small and grey, and the body is a zero-width space. Long
   // footers render whole on device, so nothing is trimmed. Menu 19 and 21 are
   // the two that already did this by hand; every other style has to opt in.

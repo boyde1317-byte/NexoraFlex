@@ -14,7 +14,7 @@ import brand from '../../../config/brand.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Rich Card Menu (id: 15) — .about-style rendering.
+ * Rich Card Menu (id: 11) — .about-style rendering.
  *
  * Primary tier uses sendButtonsCard (thumbnail header + product catalog quote
  * + pill buttons), matching the .about command's visual style.
@@ -28,7 +28,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   5 → guaranteed plain text
  */
 export const richCardMenu = {
-  id: 15,
+  id: 11,
   name: 'richCard',
   description: 'About-style buttons card with thumbnail header + catalog quote + table fallback',
   supportedMessages: ['buttonsMessage', 'richResponseMessage', 'interactiveMessage', 'nativeFlowMessage', 'extendedTextMessage'],

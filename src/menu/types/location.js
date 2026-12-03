@@ -12,7 +12,7 @@ import { config } from '../../../config/index.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Location Menu (id: 8) — rewritten for itsliaaa 0.3.18-final fork.
+ * Location Menu (id: 7) — rewritten for itsliaaa 0.3.18-final fork.
  *
  * ONE message: CTA interactive card (body + buttons + image header) quoted
  * inside a fake liveLocationMessage so the reply bar shows the distinctive pulsing
@@ -40,7 +40,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   3 → guaranteed plain text + live location in reply bar
  */
 export const locationMenu = {
-  id: 8,
+  id: 7,
   name: 'location',
   description: 'CTA card with image header + live location badge in the reply bar',
   supportedMessages: ['interactiveMessage', 'liveLocationMessage'],

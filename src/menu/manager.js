@@ -28,7 +28,7 @@ class MenuManager {
   }
 
   /**
-   * Get the active menu style. Defaults to style ID '19' (galaxyMenu —
+   * Get the active menu style. Defaults to style ID '15' (galaxyMenu —
    * Moongod-style full button-stack menu). Owner-directed 2026-10-22:
    * full command directory: every command on its own line, grouped under
    * UPPERCASE category headers, inside the interactive menu card).
@@ -38,7 +38,7 @@ class MenuManager {
    * deliberately picked a style keep it.
    */
   getActiveMenu() {
-    const activeId = db.data.settings?.activeMenu || '19';
+    const activeId = db.data.settings?.activeMenu || '15';
     return this.getMenu(activeId) || this.getMenu('1') || this.getMenu('17');
   }
 

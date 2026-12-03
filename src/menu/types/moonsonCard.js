@@ -11,7 +11,7 @@ import brand from '../../../config/brand.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Moonson-style Menu (id: 18) — NIXCODE Button card.
+ * Moonson-style Menu (id: 14) — NIXCODE Button card.
  *
  * Full port of Moonson's .menu look, built on moonsonKit.Button
  * (NIXCODE v4.5, routed through baileysBridge):
@@ -25,7 +25,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  * all modern clients, no bot-certificate envelope involved.
  */
 export const moonsonCardMenu = {
-  id: 18,
+  id: 14,
   name: 'nixcodeCard',
   description: 'NIXCODE Galaxy card — image header, category navigation sheet, pill buttons',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

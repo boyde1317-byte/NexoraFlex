@@ -12,7 +12,7 @@ import { buildPillButton } from './buttonsCard.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Newsletter Menu (id: 7)
+ * Newsletter Menu (id: 6)
  *
  * Uses sendCtaCard (interactiveMessage with CTA rows) as Tier 1 for universal
  * WhatsApp client compatibility. A fake newsletterAdminInviteMessage quote
@@ -26,7 +26,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   4 → Guaranteed plain text
  */
 export const newsletterMenu = {
-  id: 7,
+  id: 6,
   name: 'newsletter',
   description: 'Channel-style CTA card with newsletter quote + optional native invite fallback',
   supportedMessages: ['interactiveMessage', 'buttonsMessage', 'newsletterAdminInviteMessage'],

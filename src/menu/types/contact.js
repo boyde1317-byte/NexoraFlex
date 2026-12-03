@@ -12,7 +12,7 @@ import { buildNavigationButton, buildPillButton, buildPillUrlButton, buildPillCo
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Contact Menu (id: 9) — rewritten for itsliaaa 0.3.18-final fork.
+ * Contact Menu (id: 8) — rewritten for itsliaaa 0.3.18-final fork.
  *
  * ONE message: CTA interactive card (image header + body + buttons) quoted
  * inside a fake contactMessage so the reply bar shows a tappable vCard for the owner.
@@ -39,7 +39,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   3 → guaranteed plain text + owner contact card in reply bar
  */
 export const contactMenu = {
-  id: 9,
+  id: 8,
   name: 'contact',
   description: 'CTA card with image header.',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

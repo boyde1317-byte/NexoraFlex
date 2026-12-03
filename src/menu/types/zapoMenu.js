@@ -3,7 +3,7 @@ import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 import { getDisplayName } from '../../lib/displayName.js';
 
 /**
- * Menu 22 — zapo menu (pick it with `.setmenu 22` / `.menu zapoMenu`).
+ * Menu 18 — zapo menu (pick it with `.setmenu 18` / `.menu zapoMenu`).
  *
  * Ported from the LUNA MD menu5.js plugin: a zapo-style A2UI card — video
  * header, native-flow category picker, and a BloksWidget card tree.
@@ -14,7 +14,7 @@ import { getDisplayName } from '../../lib/displayName.js';
  * actually sees is the native-flow envelope (video header + single-select
  * buttons + URL button); the widget tree below is still built and sent
  * because a forked client may paint it, but nothing in the renderer
- * depends on it for content. Same situation as menu 20 (a2uiSurface.js),
+ * depends on it for content. Same situation as menu 12 (a2uiSurface.js),
  * same conclusion: the native flow carries the menu.
  *
  * Differences from the LUNA MD original:
@@ -168,7 +168,7 @@ async function fetchVideoBuffer() {
 }
 
 export const zapoMenu = {
-  id: 22,
+  id: 18,
   name: 'zapoMenu',
   description: 'Zapo-style menu — video header, native-flow category picker, A2UI widget card',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

@@ -8,7 +8,7 @@ import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import brand from '../../../config/brand.js';
 
 /**
- * Bottom Sheet Menu (id: 13) \u2014 enhanced for rich-messages.
+ * Bottom Sheet Menu (id: 9) \u2014 enhanced for rich-messages.
  *
  * Enhanced with:
  *   - Richer body text using stat rows and visual dividers
@@ -29,7 +29,7 @@ import brand from '../../../config/brand.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 export const bottomSheetMenu = {
-  id: 13,
+  id: 9,
   name: 'bottomSheet',
   description: 'Bottom sheet modal \u2014 optionText on nativeFlow collapses rows into a native WA sheet with rich visuals',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

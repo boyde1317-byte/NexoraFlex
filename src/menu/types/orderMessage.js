@@ -13,7 +13,7 @@ import { config } from '../../../config/index.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Order Message Menu (id: 14) — enhanced for rich-messages.
+ * Order Message Menu (id: 10) — enhanced for rich-messages.
  *
  * Uses sendCtaCard (interactiveMessage with CTA rows) as Tier 1 for universal
  * WhatsApp client compatibility. A fake orderMessage quote is used for
@@ -25,7 +25,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   3 → guaranteed plain text
  */
 export const orderMessageMenu = {
-  id: 14,
+  id: 10,
   name: 'orderMessage',
   description: 'Interactive card.',
   supportedMessages: ['interactiveMessage', 'buttonsMessage', 'orderMessage'],
