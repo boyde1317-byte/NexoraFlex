@@ -76,7 +76,7 @@ export const newsletterMenu = {
           dim: true,
           body:       bodyText,
           footer:     footerText,
-          title:      `Feel The Breeze 🌬`,
+          title:      `Hey there!🌾 I\'m *\`nexora\`*, your friendly WhatsApp assistant.\n Scroll below and view my capabilities *↓*`,
           subtitle:   `${toSmallcaps('Commands')}: ${menuData.totalCommands} ${toSmallcaps('Uptime')}: ${menuData.uptime}`,
           thumbnail:  imagePayload,
           buttons: [

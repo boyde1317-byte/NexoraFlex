@@ -57,7 +57,7 @@ export const commandDirectoryMenu = {
         }));
 
         const bodyText = [
-  `${displayName(menuData.botName)}`,
+  `Hey there!🌾 I\'m *\`nexora\`*, your friendly WhatsApp assistant.\n Scroll below and view my capabilities *↓*`,
   ``,
   `👑 ${toSmallcaps('Owner')}: *Monsoon*`,
   `⏱ ${toSmallcaps('Uptime')}: *${menuData.uptime}*`,

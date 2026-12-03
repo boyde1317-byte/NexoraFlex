@@ -68,7 +68,7 @@ export const locationMenu = {
         dim: true,
         body:       menuText,
         footer:     footerText,
-        title:      `${displayName(menuData.botName)}`,
+        title:      `Hey there!🌾 I\'m *\`nexora\`*, your friendly WhatsApp assistant.\n Scroll below and view my capabilities *↓*`,
         thumbnail:  imagePayload,
         buttons: [
           buildPillButton(`${toSmallcaps('Command List')}`, `${menuData.prefix}menulist`),
