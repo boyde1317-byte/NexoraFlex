@@ -336,7 +336,7 @@ await check('A2UI menu picker carries every category', () => {
       assert(row.id.startsWith(fakeMenuData.prefix || '.'), `row id ${row.id} is not a command`);
     }
   }
-  assert(menuModule.MENU_LINKS.length === 3, 'menu 20 lost a link button');
+  assert(menuModule.MENU_LINKS.length === 3, 'menu 12 lost a link button');
   return `${sections.length} sections, ${sections.reduce((n, s2) => n + s2.rows.length, 0)} rows, ${menuModule.MENU_LINKS.length} links`;
 });
 
@@ -763,7 +763,7 @@ await check('atlas menu indexes the live registry', async () => {
   const { toSmallcaps } = await import(join(root, 'src/lib/smallcaps.js'));
   const { default: brand } = await import(join(root, `config/brand.js?t=${Date.now()}`));
 
-  assert(atlas.atlasMenu.id === 21, `atlas id is ${atlas.atlasMenu.id}`);
+  assert(atlas.atlasMenu.id === 17, `atlas id is ${atlas.atlasMenu.id}`);
   assert(typeof atlas.atlasMenu.renderer === 'function', 'atlas has no renderer');
 
   const categories = {
