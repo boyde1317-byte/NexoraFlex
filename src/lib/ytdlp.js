@@ -106,14 +106,20 @@ function classify(output) {
 
 async function run(args, { timeoutMs = 90000 } = {}) {
   const stdout = await new Promise((resolve, reject) => {
-    execFile(
+    let child;
+    child = execFile(
       ytdlpBin(),
       args,
-      { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs },
+      // yt-dlp may spawn ffmpeg for muxing/transcoding. A detached process
+      // group lets the timeout cleanup kill both processes, not just yt-dlp.
+      { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, detached: true },
       (err, out, stderr) => {
         if (err) {
           if (err.code === 'ENOENT') return reject(tagged('NO_BINARY', 'yt-dlp is not installed'));
-          if (err.killed) return reject(tagged('TIMEOUT', 'yt-dlp timed out'));
+          if (err.killed) {
+            try { process.kill(-child.pid, 'SIGKILL'); } catch (_) { /* already gone */ }
+            return reject(tagged('TIMEOUT', 'yt-dlp timed out'));
+          }
           return reject(classify(`${stderr || ''}\n${out || ''}\n${err.message || ''}`));
         }
         resolve(out);

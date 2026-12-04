@@ -31,37 +31,65 @@ function detectPlatform(url) {
   return null;
 }
 
+const MAX_GENERIC_BYTES = 50 * 1024 * 1024;
+const SEND_TIMEOUT_MS = 180000;
+let genericDownloadBusy = false;
+
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(message);
+      error.code = 'SEND_TIMEOUT';
+      reject(error);
+    }, timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** Download any yt-dlp-supported URL and buffer it before deleting its temp dir. */
 async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
+  if (genericDownloadBusy) {
+    throw new Error('another media download is already in progress; please wait for it to finish');
+  }
+  genericDownloadBusy = true;
   const attempts = mode === 'audio' ? ['audio'] : mode === 'video' ? ['video'] : ['video', 'audio'];
   let lastError;
 
-  for (const attempt of attempts) {
-    let download;
-    try {
-      download = await ytdlpDownload(url, { mode: attempt, maxHeight: 720 });
-      const payload = await readFile(download.file);
-      await progress.done(`✅ ${download.title || (attempt === 'audio' ? 'Audio' : 'Video')} ready!`);
+  try {
+    for (const attempt of attempts) {
+      let download;
+      try {
+        download = await ytdlpDownload(url, { mode: attempt, maxHeight: 720 });
+        if (download.sizeBytes > MAX_GENERIC_BYTES) {
+          throw new Error(`the file is ${(download.sizeBytes / 1024 / 1024).toFixed(0)} MB; the .dl limit is 50 MB`);
+        }
+        const payload = await readFile(download.file);
 
-      if (attempt === 'audio') {
-        await sock.sendMessage(m.from, {
-          audio: payload,
-          mimetype: download.mimetype || 'audio/mpeg',
-          ptt: false,
-        }, { quoted: m });
-      } else {
-        await sock.sendMessage(m.from, {
-          video: payload,
-          mimetype: download.mimetype || 'video/mp4',
-          caption: `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`,
-        }, { quoted: m });
+        if (attempt === 'audio') {
+          await withTimeout(sock.sendMessage(m.from, {
+            audio: payload,
+            mimetype: download.mimetype || 'audio/mpeg',
+            ptt: false,
+          }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the audio');
+        } else {
+          await withTimeout(sock.sendMessage(m.from, {
+            video: payload,
+            mimetype: download.mimetype || 'video/mp4',
+            caption: `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`,
+          }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the video');
+        }
+        await progress.done(`✅ ${download.title || (attempt === 'audio' ? 'Audio' : 'Video')} ready!`);
+        return;
+      } catch (err) {
+        if (err.code === 'SEND_TIMEOUT') throw err;
+        lastError = err;
+      } finally {
+        if (download?.dir) await cleanupDownload(download.dir);
       }
-      return;
-    } catch (err) {
-      lastError = err;
-    } finally {
-      if (download?.dir) await cleanupDownload(download.dir);
     }
+  } finally {
+    genericDownloadBusy = false;
   }
 
   throw lastError || new Error('yt-dlp could not download that URL');
