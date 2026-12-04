@@ -4,17 +4,20 @@
  * Paste any social media URL and the bot figures out which platform it's from
  * and downloads it automatically. No need to remember which command to use.
  *
- * Supported: YouTube, TikTok, Instagram, Facebook, Twitter/X, Spotify, Pinterest
+ * Specialized routes: YouTube, TikTok, Instagram, Facebook, Twitter/X, Spotify, Pinterest.
+ * Other public URLs fall through to yt-dlp's full extractor catalog.
  *
  * Usage:
- *   .download <url>        — auto-detect and download
- *   .media audio <url>     — force audio-only (for YouTube)
- *   .media video <url>     — force video (for YouTube)
+ *   .dl <url>              — auto-detect and download
+ *   .dl audio <url>        — force audio-only
+ *   .dl video <url>        — force video
  */
+import { readFile } from 'node:fs/promises';
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
 import { youtubeDownload, youtubeVideoBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
 import { DownloadProgress} from '../../lib/progress.js';
+import { ytdlpDownload, cleanupDownload } from '../../lib/ytdlp.js';
 
 function detectPlatform(url) {
   const lower = url.toLowerCase();
@@ -28,11 +31,47 @@ function detectPlatform(url) {
   return null;
 }
 
+/** Download any yt-dlp-supported URL and buffer it before deleting its temp dir. */
+async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
+  const attempts = mode === 'audio' ? ['audio'] : mode === 'video' ? ['video'] : ['video', 'audio'];
+  let lastError;
+
+  for (const attempt of attempts) {
+    let download;
+    try {
+      download = await ytdlpDownload(url, { mode: attempt, maxHeight: 720 });
+      const payload = await readFile(download.file);
+      await progress.done(`✅ ${download.title || (attempt === 'audio' ? 'Audio' : 'Video')} ready!`);
+
+      if (attempt === 'audio') {
+        await sock.sendMessage(m.from, {
+          audio: payload,
+          mimetype: download.mimetype || 'audio/mpeg',
+          ptt: false,
+        }, { quoted: m });
+      } else {
+        await sock.sendMessage(m.from, {
+          video: payload,
+          mimetype: download.mimetype || 'video/mp4',
+          caption: `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`,
+        }, { quoted: m });
+      }
+      return;
+    } catch (err) {
+      lastError = err;
+    } finally {
+      if (download?.dir) await cleanupDownload(download.dir);
+    }
+  }
+
+  throw lastError || new Error('yt-dlp could not download that URL');
+}
+
 export default {
   name: 'download',
   aliases: ['dl', 'autodl'],
   category: 'download',
-  description: 'Smart downloader — paste any URL and it auto-detects the platform. Usage: .download <url>',
+  description: 'Smart downloader — paste any public URL; specialized routes and yt-dlp handle supported platforms. Usage: .dl <url>',
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -48,23 +87,24 @@ export default {
 
     if (!url) {
       return await m.reply.info(
-        `Usage: \`${p}media <url>\`\n\nAuto-detects: YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, Pinterest\n\nExamples:\n• \`${p}media https://youtu.be/dQw4w9WgXcQ\`\n• \`${p}media audio https://youtube.com/watch?v=xxx\` — force audio\n• \`${p}media https://vt.tiktok.com/xxx\``,
+        `Usage: \`${p}dl <url>\`\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. Every other public URL is passed to yt-dlp's supported-site catalog.\n\nExamples:\n• \`${p}dl https://youtu.be/dQw4w9WgXcQ\`\n• \`${p}dl audio https://youtube.com/watch?v=xxx\` — force audio\n• \`${p}dl https://example-video-site.com/video\` — generic yt-dlp fallback`,
         'SMART DOWNLOADER'
       );
     }
 
-    const platform = detectPlatform(url);
-    if (!platform) {
-      return await m.reply.error(
-        `Could not detect the platform from that URL.\n\nSupported: YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, Pinterest\n\nOr use a specific command: \`${p}play\`, \`${p}tiktok\`, \`${p}ig\`, etc.`
-      );
-    }
+    const platform = detectPlatform(url) || 'generic';
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
       await progress.start(`Downloading from ${platform}`);
       try {
         switch (platform) {
+          // ── Generic yt-dlp catalog ─────────────────────────────────────
+          case 'generic': {
+            await sendGenericYtdlp({ sock, m, url, mode, progress });
+            break;
+          }
+
           // ── YouTube ──────────────────────────────────────────────────
           case 'youtube': {
             // Video first (auto/video): download the file, don't hand
@@ -188,7 +228,16 @@ export default {
           }
         }
       } catch (err) {
-        await progress.fail(`${platform} download failed: ${err.message}`);
+        if (platform !== 'generic') {
+          try {
+            await sendGenericYtdlp({ sock, m, url, mode, progress });
+            return;
+          } catch (fallbackError) {
+            await progress.fail(`${platform} download failed; generic yt-dlp fallback also failed: ${fallbackError.message}`);
+            return;
+          }
+        }
+        await progress.fail(`generic yt-dlp download failed: ${err.message}`);
       }
     });
   }
