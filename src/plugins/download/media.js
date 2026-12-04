@@ -12,7 +12,6 @@
  *   .dl audio <url>        — force audio-only
  *   .dl video <url>        — force video
  */
-import { readFile } from 'node:fs/promises';
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
 import { youtubeDownload, youtubeVideoBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
@@ -64,17 +63,15 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
         if (download.sizeBytes > MAX_GENERIC_BYTES) {
           throw new Error(`the file is ${(download.sizeBytes / 1024 / 1024).toFixed(0)} MB; the .dl limit is 50 MB`);
         }
-        const payload = await readFile(download.file);
-
         if (attempt === 'audio') {
           await withTimeout(sock.sendMessage(m.from, {
-            audio: payload,
+            audio: { url: download.file },
             mimetype: download.mimetype || 'audio/mpeg',
             ptt: false,
           }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the audio');
         } else {
           await withTimeout(sock.sendMessage(m.from, {
-            video: payload,
+            video: { url: download.file },
             mimetype: download.mimetype || 'video/mp4',
             caption: `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`,
           }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the video');
