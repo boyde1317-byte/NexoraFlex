@@ -20,6 +20,7 @@
  *     session state is kept.
  *   - `conn` -> `sock`, `m.chat` -> `m.from`; English only.
  */
+import { adultApiSearch } from '../../lib/adultFallback.js';
 async function xvideosSearch(query) {
   try {
     const url = `https://www.xvideos.com/?k=${encodeURIComponent(query)}`;
@@ -64,7 +65,8 @@ export default {
 
     try {
       try { await m.react('🔍'); } catch (_) {}
-      const results = await xvideosSearch(args.join(' '));
+      let results = await xvideosSearch(args.join(' '));
+      if (results.length === 0) results = await adultApiSearch(args.join(' '), { site: 'xvideos' });
       if (results.length === 0) {
         return m.reply(`❌ No results found for: *${args.join(' ')}*`);
       }

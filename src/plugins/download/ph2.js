@@ -20,6 +20,7 @@
  * parsing (cheerio/axios are not NexoraFlex dependencies — the original
  * used them, this port does not).
  */
+import { adultApiSearch } from '../../lib/adultFallback.js';
 async function fetchText(url) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
@@ -80,6 +81,9 @@ export default {
 
     try {
       const searchResults = await searchPornhub(args.join(' '));
+      if (!searchResults.result.length) {
+        searchResults.result = await adultApiSearch(args.join(' '), { site: 'pornhub' });
+      }
       let teks = searchResults.result.map((v, i) =>
         `「 *P O R N H U B - S E A R C H* 」\n🎞️ *Title:* ${v.title}\n🕒 *Duration:* ${v.duration}\n👀 *Views:* ${v.views}\n🔗 *Link:* ${v.url}\n---------------------------------------------------\n`).join('\n\n');
 

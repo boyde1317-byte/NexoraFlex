@@ -23,6 +23,8 @@
  *   - English only (the original already was, apart from one Spanish
  *     example link in the error text, kept as an example).
  */
+import { readFile } from 'node:fs/promises';
+import { adultYtdlpDownload, cleanupDownload } from '../../lib/adultFallback.js';
 async function xnxxdl(URL) {
   const res = await fetch(URL, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
@@ -99,17 +101,30 @@ export default {
 
       if (!xnxxLink) throw 'Invalid link';
 
-      const res = await xnxxdl(xnxxLink);
-      const json = res.result.files;
-      if (!json.high && !json.low) throw 'Could not extract the video';
-
-      const videoUrl = json.high || json.low;
-      await sock.sendMessage(m.from, {
-        document: { url: videoUrl },
-        mimetype: 'video/mp4',
-        fileName: `${res.result.title}.mp4`,
-        caption: `*${res.result.title}*`,
-      }, { quoted: m });
+      let tempDir;
+      try {
+        const res = await xnxxdl(xnxxLink);
+        const json = res.result.files;
+        if (!json.high && !json.low) throw new Error('Could not extract the video');
+        await sock.sendMessage(m.from, {
+          document: { url: json.high || json.low },
+          mimetype: 'video/mp4',
+          fileName: `${res.result.title}.mp4`,
+          caption: `*${res.result.title}*`,
+        }, { quoted: m });
+      } catch (nativeError) {
+        const dl = await adultYtdlpDownload(xnxxLink);
+        tempDir = dl.dir;
+        await sock.sendMessage(m.from, {
+          video: await readFile(dl.file),
+          mimetype: dl.mimetype,
+          fileName: `${dl.title || 'xnxx'}.mp4`,
+          caption: `*${dl.title || 'XNXX video'}*`,
+        }, { quoted: m });
+        void nativeError;
+      } finally {
+        if (tempDir) await cleanupDownload(tempDir);
+      }
 
       try { await m.react('✅'); } catch (_) {}
     } catch (error) {

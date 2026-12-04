@@ -20,6 +20,8 @@
  *     `m.chat` -> `m.from`.
  *   - English only.
  */
+import { readFile } from 'node:fs/promises';
+import { adultYtdlpDownload, cleanupDownload } from '../../lib/adultFallback.js';
 async function xvideosdl(url) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
@@ -64,15 +66,29 @@ export default {
         '⏳ The video is being processed, please wait a moment...\n- The sending time depends on the size and duration of the video.'
       );
 
-      const res = await xvideosdl(args[0]);
-      if (!res.result.url) throw 'Could not get the direct link, Xvideos changed its structure';
-
-      await sock.sendMessage(m.from, {
-        document: { url: res.result.url },
-        mimetype: 'video/mp4',
-        fileName: `${res.result.title || 'xvideos'}.mp4`,
-        caption: `*${res.result.title}*`,
-      }, { quoted: m });
+      let tempDir;
+      try {
+        const res = await xvideosdl(args[0]);
+        if (!res.result.url) throw new Error('Could not get the direct link');
+        await sock.sendMessage(m.from, {
+          document: { url: res.result.url },
+          mimetype: 'video/mp4',
+          fileName: `${res.result.title || 'xvideos'}.mp4`,
+          caption: `*${res.result.title}*`,
+        }, { quoted: m });
+      } catch (nativeError) {
+        const dl = await adultYtdlpDownload(args[0]);
+        tempDir = dl.dir;
+        await sock.sendMessage(m.from, {
+          video: await readFile(dl.file),
+          mimetype: dl.mimetype,
+          fileName: `${dl.title || 'xvideos'}.mp4`,
+          caption: `*${dl.title || 'XVideos video'}*`,
+        }, { quoted: m });
+        void nativeError;
+      } finally {
+        if (tempDir) await cleanupDownload(tempDir);
+      }
 
       try { await m.react('✅'); } catch (_) {}
     } catch (e) {

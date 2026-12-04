@@ -24,6 +24,7 @@
  *     original.
  *   - `conn.reply(m.chat, ...)` -> `m.reply(...)`; English only.
  */
+import { adultApiSearch } from '../../lib/adultFallback.js';
 async function xnxxsearch(query) {
   const baseurl = 'https://www.xnxx.com';
   const page = Math.floor(Math.random() * 3) + 1;
@@ -73,8 +74,14 @@ export default {
       const existing = globalThis.__nxVideoListXXX.findIndex((v) => v.from === m.sender);
       if (existing >= 0) globalThis.__nxVideoListXXX.splice(existing, 1);
 
-      const res = await xnxxsearch(text);
-      const json = res.result;
+      let json = [];
+      try {
+        const res = await xnxxsearch(text);
+        json = res.result;
+      } catch (nativeError) {
+        console.warn('[xnxxsearch] native search failed, trying Apify:', nativeError.message);
+      }
+      if (!json.length) json = await adultApiSearch(text, { site: 'xnxx' });
       if (!json.length) return m.reply(`❌ No results for: *${text}*`);
 
       let cap = `*🔍 Search results:* ${text.toUpperCase()}\n\n`;

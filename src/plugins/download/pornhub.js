@@ -28,6 +28,8 @@
  *   - `conn` -> `sock`, `m.chat` -> `m.from`, `m.react` kept (house).
  *   - English only (the original already was).
  */
+import { readFile } from 'node:fs/promises';
+import { adultApiSearch, adultYtdlpDownload, cleanupDownload } from '../../lib/adultFallback.js';
 const PH_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -155,19 +157,36 @@ export default {
           try { await m.react('✅'); } catch (_) {}
           return;
         }
-        const hls = data.videoUrls.find((v) => v.type === 'HLS');
-        return m.reply(
-          `*${data.title}*\nUploader: ${data.uploader}\n\nOnly an HLS stream was found for this video, and this bot cannot convert it — open it here:\n${hls ? hls.link : text.trim()}`
-        );
+        throw new Error('Only an HLS stream was found');
       } catch (e) {
-        return m.reply(`⚠️ Failed: ${e.message}`);
+        try {
+          const dl = await adultYtdlpDownload(text.trim());
+          try {
+            await sock.sendMessage(m.from, {
+              video: await readFile(dl.file),
+              mimetype: dl.mimetype,
+              fileName: `${dl.title || 'pornhub'}.mp4`,
+              caption: `*${dl.title || 'Adult video'}*`,
+            }, { quoted: m });
+            try { await m.react('✅'); } catch (_) {}
+          } finally {
+            await cleanupDownload(dl.dir);
+          }
+          return;
+        } catch (fallbackError) {
+          return m.reply(`⚠️ Failed: ${fallbackError.message || e.message}`);
+        }
       }
     }
 
     // A query -> search and list links (run `.ph <url>` to download one).
     try { await m.react('🔍'); } catch (_) {}
     try {
-      const results = await searchPornhub(text);
+      let results = [];
+      try { results = await searchPornhub(text); } catch (nativeError) {
+        console.warn('[pornhub] native search failed, trying Apify:', nativeError.message);
+      }
+      if (!results.length) results = await adultApiSearch(text, { site: 'pornhub' });
       if (!results.length) return m.reply(`❌ No results for: *${text}*`);
       let teks = `「 *P O R N H U B - S E A R C H* 」\n*Query:* ${text}\n\n`;
       teks += results

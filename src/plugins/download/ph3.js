@@ -29,6 +29,7 @@
  *     fields: title, duration, views, url; top 10).
  *   - Branding: NEXORA MD. No owner numbers, keys, or channel links.
  */
+import { adultApiSearch } from '../../lib/adultFallback.js';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
 
 async function searchPornhub(search) {
@@ -83,7 +84,8 @@ export default {
     if (!args[0]) {
       return await m.reply(`Example: ${p}ph3 mia khalifa`);
     }
-    const results = await searchPornhub(args.join(' '));
+    let results = await searchPornhub(args.join(' '));
+    if (!results.length) results = await adultApiSearch(args.join(' '), { site: 'pornhub' });
     if (!results.length) return await m.reply('No results');
     let text = 'PORNHUB SEARCH - NEXORA MD\n\n';
     text += results.map((v, i) => `${i + 1}. ${v.title}\n${v.duration} | ${v.views}\n${v.url}\n`).join('\n');
