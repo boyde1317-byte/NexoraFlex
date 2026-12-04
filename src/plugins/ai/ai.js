@@ -18,6 +18,7 @@ import { proto } from 'baileys';
 import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
 import aictlCommand from '../owner/aictl.js';
+import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -386,13 +387,54 @@ export default {
       const progress = new DownloadProgress(sock, m.from, m);
       await progress.start('Thinking');
       try {
-        const reply = await aiTextGenerator.generateText(prompt, {
-          senderJid: m.sender,
-          conversationKey,
-          awareness,
-          imageBuffer: stickerImage,
-          imageMimeType: 'image/jpeg',
-        });
+        // Tool-enabled chat: the model can search the web, read a page, pull a
+        // download, or run one of the bot's own utility/download/search commands.
+        // Heavy tools stay owner-only; search and reading are open to everyone.
+        const isOwner = await m.isOwner;
+        const heavyAllowed = !!isOwner;
+        const tools = stickerImage
+          ? []
+          : TOOL_DECLARATIONS.filter((t) => heavyAllowed || !['download_media', 'run_bot_tool'].includes(t.function.name));
+
+        const toolCtx = {
+          sock,
+          m,
+          client,
+          rawMessage,
+          prefix: p,
+          allowHeavy: heavyAllowed,
+          registry: { find: (name) => client?.commands?.get?.(name) || null },
+        };
+
+        const result = stickerImage
+          ? { text: await aiTextGenerator.generateText(prompt, {
+            senderJid: m.sender,
+            conversationKey,
+            awareness,
+            imageBuffer: stickerImage,
+            imageMimeType: 'image/jpeg',
+          }), usedTools: [], media: [] }
+          : await aiTextGenerator.generateWithTools(prompt, {
+            senderJid: m.sender,
+            conversationKey,
+            awareness,
+            tools,
+            execute: (call) => executeToolCall(call, toolCtx),
+          });
+
+        const reply = result.text;
+
+        // Anything a tool actually downloaded goes out as media before the prose.
+        for (const media of result.media || []) {
+          try {
+            await sock.sendMessage(m.from, media.mode === 'audio'
+              ? { audio: { url: media.file }, mimetype: media.mimetype || 'audio/mpeg', ptt: false }
+              : { video: { url: media.file }, mimetype: media.mimetype || 'video/mp4', caption: `🎬 *${media.title || 'Video'}*` },
+            { quoted: m });
+          } catch (err) {
+            console.warn('[ai] tool media send failed:', err.message);
+          }
+        }
         await progress.done();
 
         // ── Single message: AI response + follow-up buttons in one card ──

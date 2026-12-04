@@ -42,7 +42,10 @@ export function getActiveProviderName() {
 // [{role, parts:[...]}] multi-turn, or a bare array of raw parts.
 function normalizeContents(contents) {
   const turns = [];
-  const pushTurn = (role, parts) => turns.push({ role, parts: parts.filter((p) => p?.text || p?.inlineData) });
+  const pushTurn = (role, parts) => turns.push({
+    role,
+    parts: parts.filter((p) => p?.text || p?.inlineData || p?.functionCall || p?.functionResponse),
+  });
 
   if (typeof contents === 'string') {
     pushTurn('user', [{ text: contents }]);
@@ -74,6 +77,30 @@ function toOpenAiMessages(contents, systemInstruction) {
 
   let hasImage = false;
   for (const turn of normalizeContents(contents)) {
+    // Tool traffic: an assistant turn carrying calls, then one 'tool' turn per
+    // result. OpenAI-shaped, so no schema translation is needed.
+    const calls = turn.parts.filter((p) => p.functionCall).map((p, i) => ({
+      id: p.functionCall.id || `call_${i}`,
+      type: 'function',
+      function: { name: p.functionCall.name, arguments: JSON.stringify(p.functionCall.args || {}) },
+    }));
+    if (calls.length) {
+      messages.push({ role: 'assistant', content: null, tool_calls: calls });
+      continue;
+    }
+    const results = turn.parts.filter((p) => p.functionResponse);
+    if (results.length) {
+      for (const r of results) {
+        messages.push({
+          role: 'tool',
+          tool_call_id: r.functionResponse.id || 'call_0',
+          content: typeof r.functionResponse.response === 'string'
+            ? r.functionResponse.response
+            : JSON.stringify(r.functionResponse.response ?? {}),
+        });
+      }
+      continue;
+    }
     const parts = [];
     for (const p of turn.parts) {
       if (p.text) parts.push({ type: 'text', text: p.text });
@@ -101,9 +128,18 @@ function toGeminiShape(openaiResponse) {
   const text = typeof choice?.content === 'string' ? choice.content
     : Array.isArray(choice?.content) ? choice.content.map((c) => c?.text).filter(Boolean).join('\n')
     : '';
+  const toolCalls = Array.isArray(choice?.tool_calls) ? choice.tool_calls : [];
+  const parts = [];
+  if (text) parts.push({ text });
+  for (const call of toolCalls) {
+    let args = {};
+    try { args = JSON.parse(call?.function?.arguments || '{}'); } catch { args = {}; }
+    parts.push({ functionCall: { name: call?.function?.name, args, id: call?.id } });
+  }
   return {
     text,
-    candidates: [{ content: { parts: text ? [{ text }] : [] }, role: 'model' }],
+    functionCalls: parts.filter((p) => p.functionCall).map((p) => p.functionCall),
+    candidates: [{ content: { parts }, role: 'model' }],
   };
 }
 
@@ -124,6 +160,10 @@ function buildOpenAiCompatClient(provider) {
         const body = { model: mappedModel, messages };
         if (config?.maxOutputTokens) body.max_tokens = config.maxOutputTokens;
         if (typeof config?.temperature === 'number') body.temperature = config.temperature;
+        if (Array.isArray(config?.tools) && config.tools.length) {
+          body.tools = config.tools;
+          body.tool_choice = config.toolChoice || 'auto';
+        }
 
         const res = await fetch(`${provider.baseUrl}/chat/completions`, {
           method: 'POST',
