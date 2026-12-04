@@ -30,7 +30,9 @@ function detectPlatform(url) {
   return null;
 }
 
-const MAX_GENERIC_BYTES = 50 * 1024 * 1024;
+// No size cap by default: 60 MB+ sends go through fine on device. Set
+// DL_MAX_MB to impose a ceiling (0 or unset means unlimited).
+const MAX_GENERIC_BYTES = Number(process.env.DL_MAX_MB || 0) * 1024 * 1024;
 const SEND_TIMEOUT_MS = 180000;
 let genericDownloadBusy = false;
 
@@ -60,8 +62,8 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
       let download;
       try {
         download = await ytdlpDownload(url, { mode: attempt, maxHeight: 720 });
-        if (download.sizeBytes > MAX_GENERIC_BYTES) {
-          throw new Error(`the file is ${(download.sizeBytes / 1024 / 1024).toFixed(0)} MB; the .dl limit is 50 MB`);
+        if (MAX_GENERIC_BYTES && download.sizeBytes > MAX_GENERIC_BYTES) {
+          throw new Error(`the file is ${(download.sizeBytes / 1024 / 1024).toFixed(0)} MB; DL_MAX_MB is ${MAX_GENERIC_BYTES / 1024 / 1024} MB`);
         }
         if (attempt === 'audio') {
           await withTimeout(sock.sendMessage(m.from, {
@@ -70,11 +72,25 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
             ptt: false,
           }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the audio');
         } else {
-          await withTimeout(sock.sendMessage(m.from, {
-            video: { url: download.file },
-            mimetype: download.mimetype || 'video/mp4',
-            caption: `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`,
-          }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the video');
+          const caption = `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`;
+          try {
+            await withTimeout(sock.sendMessage(m.from, {
+              video: { url: download.file },
+              mimetype: download.mimetype || 'video/mp4',
+              caption,
+            }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the video');
+          } catch (err) {
+            // Large videos can be refused on the video channel; the document
+            // channel takes the same file with a far higher ceiling.
+            if (err.code === 'SEND_TIMEOUT') throw err;
+            console.warn('[dl] video send failed, retrying as document:', err.message);
+            await withTimeout(sock.sendMessage(m.from, {
+              document: { url: download.file },
+              mimetype: download.mimetype || 'video/mp4',
+              fileName: `${(download.title || 'video').slice(0, 60)}.mp4`,
+              caption,
+            }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the file');
+          }
         }
         await progress.done(`✅ ${download.title || (attempt === 'audio' ? 'Audio' : 'Video')} ready!`);
         return;
