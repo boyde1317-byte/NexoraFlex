@@ -1895,6 +1895,19 @@ await check('rich cards never ship an empty bubble', async () => {
   return 'fallback + secret + responseId + proof on every rich card';
 });
 
+await check('download children cannot starve the health check', async () => {
+  const yt = readFileSync(join(root, 'src/lib/ytdlp.js'), 'utf8');
+  const dl = readFileSync(join(root, 'src/lib/downloader.js'), 'utf8');
+  const fly = readFileSync(join(root, 'fly.toml'), 'utf8');
+  assert(yt.includes("['-n', '19', ytdlpBin()"), 'yt-dlp is not niced');
+  assert(dl.includes("['-n', '19', bin, ...args]"), 'ffmpeg is not niced');
+  assert(dl.includes("'-preset', 'ultrafast'"), 'the re-encode is not on ultrafast');
+  assert(!dl.includes('512 * 1024 * 1024'), 'the 512 MB exec buffer is back');
+  const timeout = Number((fly.match(/timeout = '(\d+)s'/) || [])[1] || 0);
+  assert(timeout >= 10, `health check timeout is ${timeout}s, too tight for a transcode`);
+  return `niced children, ${timeout}s health check`;
+});
+
 await check('crm archive is wired and owner-only', async () => {
   // .crm / .insp / .adn / .relay dump raw protos, other people's messages and
   // recovered edits, so the plugin must stay owner-gated and the store must

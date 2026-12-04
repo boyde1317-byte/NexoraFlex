@@ -31,9 +31,11 @@ primary_region = 'lhr'
     soft_limit = 50
 
   [[http_service.checks]]
+    # A generic download runs yt-dlp and ffmpeg on one shared vCPU; 5s was tight
+    # enough that a transcode could fail the check and restart the machine.
     interval = '30s'
-    timeout = '5s'
-    grace_period = '15s'
+    timeout = '15s'
+    grace_period = '30s'
     method = 'GET'
     path = '/api/health'
 

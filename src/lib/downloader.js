@@ -903,10 +903,12 @@ export async function whatsappVideoBuffer(buffer, mimetype = 'video/mp4') {
   const { join } = await import('node:path');
 
   const run = (bin, args) => new Promise((resolve, reject) => {
+    // nice keeps ffmpeg from starving the event loop; the buffer ceiling drops
+    // from 512 MB to 160 MB so a runaway re-encode cannot OOM a 1 GB box.
     execFile(
-      bin,
-      args,
-      { encoding: 'buffer', maxBuffer: 512 * 1024 * 1024, timeout: 240000 },
+      'nice',
+      ['-n', '19', bin, ...args],
+      { encoding: 'buffer', maxBuffer: 160 * 1024 * 1024, timeout: 240000 },
       (err, stdout) => (err ? reject(err) : resolve(stdout)),
     );
   });
@@ -937,7 +939,7 @@ export async function whatsappVideoBuffer(buffer, mimetype = 'video/mp4') {
 
     await run('ffmpeg', [
       '-hide_banner', '-loglevel', 'error', '-y', '-i', src,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23', '-pix_fmt', 'yuv420p',
       '-vf', 'scale=min(1280\\,iw):-2',
       '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', dst,
     ]);

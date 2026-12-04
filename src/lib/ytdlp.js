@@ -107,15 +107,21 @@ function classify(output) {
 async function run(args, { timeoutMs = 90000 } = {}) {
   const stdout = await new Promise((resolve, reject) => {
     let child;
+    // nice: yt-dlp and the ffmpeg it spawns must never starve the event loop,
+    // or /api/health misses its window and Fly restarts the machine mid-download.
     child = execFile(
-      ytdlpBin(),
-      args,
+      'nice',
+      ['-n', '19', ytdlpBin(), ...args],
       // yt-dlp may spawn ffmpeg for muxing/transcoding. A detached process
       // group lets the timeout cleanup kill both processes, not just yt-dlp.
       { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, detached: true },
       (err, out, stderr) => {
         if (err) {
-          if (err.code === 'ENOENT') return reject(tagged('NO_BINARY', 'yt-dlp is not installed'));
+          if (err.code === 'ENOENT') {
+            // 'nice' missing is not fatal: fall back to a direct run.
+            if (String(err.path || '').endsWith('nice')) return run(args, { timeoutMs }).then(resolve, reject);
+            return reject(tagged('NO_BINARY', 'yt-dlp is not installed'));
+          }
           if (err.killed) {
             try { process.kill(-child.pid, 'SIGKILL'); } catch (_) { /* already gone */ }
             return reject(tagged('TIMEOUT', 'yt-dlp timed out'));
