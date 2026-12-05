@@ -47,6 +47,7 @@ import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isKnownAIResponseId } from '../lib/aiRichReply.js';
 import { isUrl } from '../lib/downloader.js';
+import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
 
 // ── Hoisted regexes (compiled once, not on every message) ─────────────────────
 // Anti-link pattern: matches URLs and known social/messaging platform links.
@@ -331,6 +332,15 @@ try {
     : (autoReadSettings.autoRead ?? config.autoRead);
   if (shouldAutoRead) {
     await sock.readMessages([rawMessage.key]).catch(() => {});
+  }
+
+  // AI group automations are owner-configured, allowlisted rules. Evaluation
+  // is fire-and-forget so a leave/autoread action can never block moderation
+  // or ordinary command handling for the current message.
+  if (isGroupMsg) {
+    evaluateGroupRules({ db, sock, jid }).catch((error) => {
+      console.error('[AI GROUP RULE] evaluator error:', error.message || error);
+    });
   }
 
   // ── Anti-link enforcement ───────────────────────────────────────────────

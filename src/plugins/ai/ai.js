@@ -19,6 +19,8 @@ import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
 import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
+import { db } from '../../database/db.js';
+import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/aiGroupAutomation.js';
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -223,7 +225,18 @@ function matchWhatsAppControlAction(prompt) {
     || text.match(/^(groups|channels)(?:\s+(\d+))?[?.!]*$/i);
   if (listMatch) return { args: [listMatch[1].toLowerCase(), ...(listMatch[2] ? [listMatch[2]] : [])] };
 
-  const currentGroup = text.match(/^(?:here|this group)\s+(info|rename|description|announce|edit|promote|demote|remove)\b(?:\s+([\s\S]*))?$/i);
+  const naturalGroupMode = text.match(/^(?:make|set)\s+(?:this|the)\s+group\s+(admin[- ]only|members?[- ]only|open)\s*[?.!]*$/i);
+  if (naturalGroupMode) return { args: ['here', 'announce', naturalGroupMode[1].toLowerCase().includes('admin') ? 'on' : 'off'] };
+  const naturalGroupLink = text.match(/^(?:(?:get|show|give me)\s+)?(?:the\s+)?(?:group\s+)?(?:invite\s+)?link\s*[?.!]*$/i);
+  if (naturalGroupLink) return { args: ['here', 'link'] };
+  const naturalGroupRevoke = text.match(/^(?:revoke|reset)\s+(?:the\s+)?(?:group\s+)?(?:invite\s+)?link\s*[?.!]*$/i);
+  if (naturalGroupRevoke) return { args: ['here', 'revoke'] };
+  const naturalGroupText = text.match(/^(?:rename|change the name of)\s+(?:this|the)\s+group\s+(?:to\s+)?([\s\S]+)$/i)
+    || text.match(/^(?:set|change)\s+(?:this|the)\s+group\s+description\s+(?:to\s+)?([\s\S]+)$/i);
+  if (naturalGroupText) return { args: ['here', text.toLowerCase().includes('description') ? 'description' : 'rename', quoteCommandArgument(unquoteCommandValue(naturalGroupText[1]))] };
+  const naturalParticipant = text.match(/^(add|invite|promote|demote|remove|kick)\s+(?:participant\s+)?(.+)$/i);
+  if (naturalParticipant) return { args: ['here', naturalParticipant[1].toLowerCase() === 'kick' ? 'remove' : naturalParticipant[1].toLowerCase(), quoteCommandArgument(unquoteCommandValue(naturalParticipant[2]))] };
+  const currentGroup = text.match(/^(?:here|this group)\s+(info|rename|description|announce|edit|promote|demote|remove|add|open|close|mute|unmute|link|revoke)\b(?:\s+([\s\S]*))?$/i);
   if (currentGroup) {
     return {
       args: ['here', currentGroup[1].toLowerCase(), ...(currentGroup[2] ? [quoteCommandArgument(unquoteCommandValue(currentGroup[2]))] : [])],
@@ -244,6 +257,54 @@ function matchWhatsAppControlAction(prompt) {
   const args = [mutation.surface.toLowerCase(), quoteCommandArgument(mutation.target), mutation.action.toLowerCase()];
   if (mutation.value) args.push(quoteCommandArgument(unquoteCommandValue(mutation.value)));
   return { args };
+}
+
+function matchGroupAutomationAction(prompt) {
+  const text = String(prompt || '').trim();
+  if (/^(?:show|list|what are)\s+(?:my\s+)?(?:group\s+)?automations?\s*[?.!]*$/i.test(text)
+    || /^(?:show|list)\s+(?:the\s+)?rules\s*[?.!]*$/i.test(text)) return { kind: 'status' };
+  if (/^(?:clear|delete|remove|reset)\s+(?:all\s+)?(?:group\s+)?automations?|^(?:clear|reset)\s+(?:the\s+)?rules?\s*[?.!]*$/i.test(text)) {
+    return { kind: 'clear' };
+  }
+  if (/^(?:please\s+)?(?:leave|exit|quit)\s+(?:this|the)\s+group\s*[?.!]*$/i.test(text)) {
+    return { kind: 'now', action: 'leave' };
+  }
+  const nowAutoRead = text.match(/^(?:please\s+)?(?:turn|switch|set|enable|disable)\s+(?:the\s+)?auto[- ]?read\s+(on|off|enabled|disabled)\s*(?:for\s+(?:this|the)\s+(?:chat|group))?[?.!]*$/i);
+  if (nowAutoRead) {
+    return { kind: 'now', action: 'autoread', value: ['on', 'enabled'].includes(nowAutoRead[1].toLowerCase()) };
+  }
+  const threshold = text.match(/\b(?:when|after|once|at)\s+(?:this\s+group\s+)?(?:reaches?|hits?|gets? to|has|passes?)\s+(\d+)\s+(?:new\s+)?messages?\b/i)
+    || text.match(/\b(?:after|at)\s+(\d+)\s+messages?\b/i);
+  if (!threshold) return null;
+  const count = Number(threshold[1]);
+  if (!Number.isSafeInteger(count) || count < 1) return null;
+  if (/\b(?:leave|exit|quit|remove yourself from)\b/i.test(text)) return { kind: 'add', threshold: count, action: 'leave' };
+  const autoRead = text.match(/\b(?:turn|switch|set|enable|disable)\s+(?:the\s+)?auto[- ]?read\s+(on|off|enabled|disabled)\b/i)
+    || text.match(/\bauto[- ]?read\s+(on|off|enabled|disabled)\b/i);
+  if (autoRead) return { kind: 'add', threshold: count, action: 'autoread', value: ['on', 'enabled'].includes(autoRead[1].toLowerCase()) };
+  return null;
+}
+
+async function useGroupAutomationTool({ m, sock, action }) {
+  if (!m.isGroup) return m.reply('Group automations must be configured from inside the target group.');
+  if (!(await m.isOwner)) return m.reply('Only the configured owner can create or change AI group automations.');
+  if (action.kind === 'status') return m.reply(`🤖 *AI group automations*\n\n${formatGroupRules(db, m.from)}`);
+  if (action.kind === 'clear') {
+    clearGroupRules(db, m.from);
+    return m.reply('🧹 All AI group automations were cleared for this group.');
+  }
+  if (action.kind === 'now') {
+    try {
+      const result = await applyGroupAction({ db, sock, jid: m.from, action: action.action, value: action.value });
+      return m.reply(`✅ Done — ${result}.`);
+    } catch (error) {
+      return m.reply(`Could not complete that group action: ${error.message || error}`);
+    }
+  }
+  const result = addGroupRule(db, m.from, action);
+  if (!result.ok) return m.reply(`Could not create the automation: ${result.error}`);
+  const description = action.action === 'leave' ? 'leave this group' : `turn auto-read ${action.value ? 'on' : 'off'} for this group`;
+  return m.reply(`✅ AI group automation armed. At ${action.threshold} messages, I will ${description}.\n\nThis is a one-shot rule; use “show my group automations” to inspect it.`);
 }
 
 async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
@@ -326,6 +387,8 @@ export default {
         return m.reply(`Codebase request blocked: ${error.message || error}`);
       }
     }
+    const groupAutomation = matchGroupAutomationAction(requestText);
+    if (groupAutomation) return await useGroupAutomationTool({ m, sock, action: groupAutomation });
     const controlAction = matchWhatsAppControlAction(requestText);
     if (controlAction) {
       return await useWhatsAppControlTool({ m, sock, client, prefix: p, action: controlAction });

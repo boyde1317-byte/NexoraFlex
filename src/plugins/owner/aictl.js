@@ -146,10 +146,17 @@ function groupMutation(action, value) {
   if (['description', 'desc', 'set-description'].includes(verb)) {
     return { kind: 'group-description', value: cleanValue(value, 'new group description', 500), summary: 'change the group description' };
   }
-  if (['announce', 'mute', 'unmute'].includes(verb)) {
-    const mode = verb === 'mute' ? 'on' : verb === 'unmute' ? 'off' : String(value || '').toLowerCase();
+  if (['announce', 'mute', 'unmute', 'open', 'close'].includes(verb)) {
+    const mode = ['mute', 'close'].includes(verb) ? 'on' : ['unmute', 'open'].includes(verb) ? 'off' : String(value || '').toLowerCase();
     if (!['on', 'off'].includes(mode)) throw new Error('Use announce on or announce off.');
     return { kind: 'group-announcement', value: mode === 'on', summary: `${mode === 'on' ? 'restrict messages to admins in' : 'allow all members to message in'} the group` };
+  }
+  if (['link', 'invite'].includes(verb)) return { kind: 'group-link', summary: 'show the group invite link' };
+  if (['revoke', 'reset-link', 'resetlink'].includes(verb)) return { kind: 'group-revoke-link', summary: 'revoke and reset the group invite link' };
+  if (['add', 'invite-member'].includes(verb)) {
+    const target = cleanValue(value, 'participant phone number', 40);
+    if (!digits(target)) throw new Error('Provide a participant phone number for add.');
+    return { kind: 'group-add', target: digits(target), summary: `add participant ${digits(target)}` };
   }
   if (['edit', 'lock-info'].includes(verb)) {
     const mode = String(value || '').toLowerCase();
@@ -160,7 +167,7 @@ function groupMutation(action, value) {
     const target = cleanValue(value, 'exact participant JID or phone number', 100);
     return { kind: `group-${verb}`, target, summary: `${verb} participant ${target}` };
   }
-  throw new Error('Allowed group actions: info, rename, description, announce, edit, remove, promote, demote.');
+  throw new Error('Allowed group actions: info, add, link, revoke, open, close, rename, description, announce, edit, remove, promote, demote.');
 }
 
 function channelMutation(action, value) {
@@ -197,7 +204,14 @@ async function inspectChannel(sock, channel) {
 
 async function executeGroupMutation(sock, group, mutation) {
   const metadata = await requireGroupBotAdmin(sock, group.jid);
-  if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
+  if (mutation.kind === 'group-add') {
+    await sock.groupParticipantsUpdate(group.jid, [`${mutation.target}@s.whatsapp.net`], 'add');
+  } else if (mutation.kind === 'group-link') {
+    const code = await sock.groupInviteCode(group.jid);
+    return `Group invite link: https://chat.whatsapp.com/${code}`;
+  } else if (mutation.kind === 'group-revoke-link') {
+    await sock.groupRevokeInvite(group.jid);
+  } else if (['group-remove', 'group-promote', 'group-demote'].includes(mutation.kind)) {
     const target = participantByTarget(metadata.participants || [], mutation.target);
     if (!target) throw new Error('Use an exact participant phone number or JID that is currently in this group.');
     if (sameAccount(target.id || target.jid, sock.user?.id)) throw new Error('The connected bot account cannot change its own group role.');
@@ -261,7 +275,8 @@ export default {
             `${p}aictl here description "text"`,
             `${p}aictl here announce on|off`,
             `${p}aictl here edit on|off`,
-            `${p}aictl here promote|demote|remove <exact phone/JID>`,
+            `${p}aictl here add|promote|demote|remove <phone/JID>`,
+            `${p}aictl here open|close|link|revoke`,
             '',
             'Only the configured owner can use these commands. Actions run immediately after bot-admin verification.',
           ].join('\n'));
@@ -275,7 +290,8 @@ export default {
           `${p}aictl group "exact group name" description "text"`,
           `${p}aictl group "exact group name" announce on|off`,
           `${p}aictl group "exact group name" edit on|off`,
-          `${p}aictl group "exact group name" promote|demote|remove <exact phone/JID>`,
+          `${p}aictl group "exact group name" add|promote|demote|remove <phone/JID>`,
+          `${p}aictl group "exact group name" open|close|link|revoke`,
           `${p}aictl channel "exact followed channel name" info`,
           `${p}aictl channel "exact followed channel name" rename|description|reactions <value>`,
           '',
