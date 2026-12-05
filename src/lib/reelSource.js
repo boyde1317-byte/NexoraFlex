@@ -67,7 +67,7 @@ const creatorFromIgPath = (url) => {
  * only place a canonical /reel/<id>/ link names the uploader at all.
  */
 const parseIgTitle = (title) => {
-	const m = String(title || '').match(/^(.*?)\s+on Instagram(?:\s*[:\-]\s*["\u201c]?(.*?)["\u201d]?)?\s*$/s);
+	const m = String(title || '').match(/^(.*?)\s+on Instagram(?:\s*[:,-]?\s*["\u201c]?(.*?)["\u201d]?)?\s*$/s);
 	if (!m) return { creator: '', caption: '' };
 	return { creator: cleanCreator(m[1]), caption: decodeEntities(m[2] || '').trim() };
 };
