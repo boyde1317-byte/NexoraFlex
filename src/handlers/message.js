@@ -46,6 +46,7 @@ import { toSmallcaps } from '../lib/smallcaps.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isKnownAIResponseId } from '../lib/aiRichReply.js';
+import { isUrl } from '../lib/downloader.js';
 
 // ── Hoisted regexes (compiled once, not on every message) ─────────────────────
 // Anti-link pattern: matches URLs and known social/messaging platform links.
@@ -54,6 +55,17 @@ import { isKnownAIResponseId } from '../lib/aiRichReply.js';
 // like "hello.world" or "version 1.2" or "awesome.io" while still catching
 // real links like "example.com/page", "t.me/groupname", "bit.ly/abc".
 const LINK_RE = /https?:\/\/\S+|www\.\S+|\b[a-z0-9-]+\.(?:com|net|org|io|gg|me|be|ly|app|dev|co|xyz|info|biz|tv|fm|sh)\/\S+/i;
+
+/**
+ * Automatic media downloads are intentionally limited to a message that is
+ * only one public URL. This avoids stealing links from normal conversation,
+ * commands, AI prompts, and messages containing several unrelated links.
+ */
+function standaloneDownloadUrl(body) {
+  const text = String(body || '').trim();
+  if (!text || /\s/.test(text) || !isUrl(text)) return null;
+  return text;
+}
 
 function isReplyToAiResponse(message) {
   const quoted = message?.quoted;
@@ -566,6 +578,54 @@ try {
       }
     } catch (err) {
       console.error('[AFK] Error handling AFK notification:', err.message);
+    }
+  }
+
+  // ── Automatic media download ────────────────────────────────────────────
+  // A message containing only a public URL behaves like `.dl <url>`. Keep
+  // this before casual AI so an enabled chatbot cannot consume media links,
+  // but after moderation so group link policies still win.
+  if (!m.fromMe && !config.prefix.some(p => body.startsWith(p))) {
+    const downloadUrl = standaloneDownloadUrl(body);
+    const downloadCommand = downloadUrl && client.commands.get('download');
+    if (downloadCommand) {
+      const isOwner = await m.isOwner;
+      const publicMode = db.getSettings().publicMode ?? config.publicMode;
+      const userBanned = db.getUser(sender)?.banned;
+      const groupBanned = isGroupMsg && db.getGroup(jid)?.isBanned;
+      const cooldownKey = `${sender}_${downloadCommand.name}`;
+      const lastUsed = client.cooldowns.get(cooldownKey);
+      const cooldownMs = downloadCommand.cooldown ?? DEFAULT_COOLDOWN_MS;
+
+      if (userBanned || (groupBanned && !isOwner)) return;
+      if (!publicMode && !isOwner && !downloadCommand.requestable) return;
+      if (lastUsed && Date.now() - lastUsed < cooldownMs) return;
+
+      client.cooldowns.set(cooldownKey, Date.now());
+      setTimeout(() => client.cooldowns.delete(cooldownKey), cooldownMs);
+      try {
+        m._activeCommand = downloadCommand.name;
+        await downloadCommand.execute({
+          m,
+          sock,
+          jid,
+          sender,
+          args: [downloadUrl],
+          body,
+          prefix: config.prefix[0] || '.',
+          isGroup: isGroupMsg,
+          isOwner,
+          rawMessage,
+          db,
+          client,
+          config,
+          reply: m.reply,
+          react: m.react,
+        });
+      } catch (err) {
+        console.error('[AUTO-DL ERROR]', err.message || err);
+      }
+      return;
     }
   }
 

@@ -11,6 +11,7 @@
  *   .dl <url>              — auto-detect and download
  *   .dl audio <url>        — force audio-only
  *   .dl video <url>        — force video
+ *   <url>                  — same as .dl <url>
  */
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
@@ -112,7 +113,7 @@ export default {
   name: 'download',
   aliases: ['dl', 'autodl'],
   category: 'download',
-  description: 'Smart downloader — paste any public URL; specialized routes and yt-dlp handle supported platforms. Usage: .dl <url>',
+  description: 'Smart downloader — send a public URL by itself or use .dl <url>; specialized routes and yt-dlp handle supported platforms.',
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -128,7 +129,7 @@ export default {
 
     if (!url) {
       return await m.reply.info(
-        `Usage: \`${p}dl <url>\`\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. Every other public URL is passed to yt-dlp's supported-site catalog.\n\nExamples:\n• \`${p}dl https://youtu.be/dQw4w9WgXcQ\`\n• \`${p}dl audio https://youtube.com/watch?v=xxx\` — force audio\n• \`${p}dl https://example-video-site.com/video\` — generic yt-dlp fallback`,
+        `Usage: \`${p}dl <url>\` or send a URL by itself\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. Every other public URL is passed to yt-dlp's supported-site catalog.\n\nExamples:\n• \`${p}dl https://youtu.be/dQw4w9WgXcQ\`\n• Send \`https://youtu.be/dQw4w9WgXcQ\` by itself\n• \`${p}dl audio https://youtube.com/watch?v=xxx\` — force audio\n• \`${p}dl https://example-video-site.com/video\` — generic yt-dlp fallback`,
         'SMART DOWNLOADER'
       );
     }
