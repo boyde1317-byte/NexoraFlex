@@ -17,6 +17,7 @@ import { isRuntimeRequest, inspectRuntime } from '../../lib/runtimeAgent.js';
 import { proto } from 'baileys';
 import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
+import delallCommand from '../group/delall.js';
 import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
@@ -269,6 +270,12 @@ function matchGroupAutomationAction(prompt) {
   if (/^(?:please\s+)?(?:leave|exit|quit)\s+(?:this|the)\s+group\s*[?.!]*$/i.test(text)) {
     return { kind: 'now', action: 'leave' };
   }
+  if (/^(?:please\s+)?(?:pin|unpin)\s+(?:this|that|the)\s+(?:message|one)\s*[?.!]*$/i.test(text)) {
+    return { kind: 'message', action: text.toLowerCase().includes('unpin') ? 'unpin' : 'pin' };
+  }
+  if (/^(?:please\s+)?(?:clear|clean|sweep)\s+(?:this|the)?\s*(?:chat|conversation)\s*[?.!]*$/i.test(text)) {
+    return { kind: 'clear-chat' };
+  }
   const nowAutoRead = text.match(/^(?:please\s+)?(?:turn|switch|set|enable|disable)\s+(?:the\s+)?auto[- ]?read\s+(on|off|enabled|disabled)\s*(?:for\s+(?:this|the)\s+(?:chat|group))?[?.!]*$/i);
   if (nowAutoRead) {
     return { kind: 'now', action: 'autoread', value: ['on', 'enabled'].includes(nowAutoRead[1].toLowerCase()) };
@@ -286,8 +293,27 @@ function matchGroupAutomationAction(prompt) {
 }
 
 async function useGroupAutomationTool({ m, sock, action }) {
-  if (!m.isGroup) return m.reply('Group automations must be configured from inside the target group.');
   if (!(await m.isOwner)) return m.reply('Only the configured owner can create or change AI group automations.');
+  if (action.kind === 'message') {
+    if (!m.quoted?.key?.id) return m.reply('Reply to the message you want to pin or unpin, then ask me again.');
+    try {
+      await sock.sendMessage(m.from, {
+        pin: m.quoted.key,
+        type: action.action,
+        time: action.action === 'pin' ? 86400 : undefined,
+      }, { quoted: m });
+      return m.reply(`✅ Message ${action.action === 'pin' ? 'pinned for 24 hours' : 'unpinned'}.`);
+    } catch (error) {
+      return m.reply(`Could not ${action.action} that message: ${error.message || error}`);
+    }
+  }
+  if (action.kind === 'clear-chat') {
+    // Keep the established .delall safety scope: only recent messages sent by
+    // the bot are removed; member messages are never mass-deleted by .ai.
+    m._activeCommand = 'delall';
+    return delallCommand.execute({ sock, m, args: [] });
+  }
+  if (!m.isGroup) return m.reply('Group automations must be configured from inside the target group.');
   if (action.kind === 'status') return m.reply(`🤖 *AI group automations*\n\n${formatGroupRules(db, m.from)}`);
   if (action.kind === 'clear') {
     clearGroupRules(db, m.from);
