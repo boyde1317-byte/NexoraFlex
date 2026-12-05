@@ -360,6 +360,11 @@ function matchGroupAutomationAction(prompt) {
   if (nowAutoRead) {
     return { kind: 'now', action: 'autoread', value: ['on', 'enabled'].includes(nowAutoRead[1].toLowerCase()) };
   }
+  if (/\b(?:leave|exit|quit)\b/i.test(text)
+    && /\b(?:when|if|once|whenever)\b/i.test(text)
+    && /\b(?:spammy|spam|spamming|flooding|flood|repeated|abusive)\b/i.test(text)) {
+    return { kind: 'add', condition: 'spam', threshold: 1, action: 'leave' };
+  }
   const threshold = text.match(/\b(?:when|after|once|at)\s+(?:this\s+group\s+)?(?:reaches?|hits?|gets? to|has|passes?)\s+(\d+)\s+(?:new\s+)?messages?\b/i)
     || text.match(/\b(?:after|at)\s+(\d+)\s+messages?\b/i);
   if (!threshold) return null;
@@ -409,6 +414,9 @@ async function useGroupAutomationTool({ m, sock, action }) {
   }
   const result = addGroupRule(db, m.from, action);
   if (!result.ok) return m.reply(`Could not create the automation: ${result.error}`);
+  if (action.condition === 'spam') {
+    return m.reply('✅ Spam-behavior rule armed. If one participant shows clear flooding (5 messages in 8 seconds or 3 identical messages in 20 seconds), I will leave this group once. This uses fixed safety signals, not arbitrary AI guesses.');
+  }
   const description = action.action === 'leave' ? 'leave this group' : `turn auto-read ${action.value ? 'on' : 'off'} for this group`;
   return m.reply(`✅ AI group automation armed. At ${action.threshold} messages, I will ${description}.\n\nThis is a one-shot rule; use “show my group automations” to inspect it.`);
 }

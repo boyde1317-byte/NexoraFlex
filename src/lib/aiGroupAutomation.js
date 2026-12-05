@@ -9,6 +9,8 @@ const RULES_KEY = 'aiGroupRules';
 const MAX_RULES_PER_GROUP = 8;
 const MAX_THRESHOLD = 1_000_000;
 const ACTIONS = new Set(['leave', 'autoread']);
+const CONDITIONS = new Set(['message-count', 'spam']);
+const spamTracker = new Map();
 
 function cleanJid(jid) {
   return typeof jid === 'string' && jid.endsWith('@g.us') ? jid : null;
@@ -18,12 +20,16 @@ function normalizeRule(rule) {
   if (!rule || typeof rule !== 'object') return null;
   const threshold = Number(rule.threshold);
   const action = String(rule.action || '').toLowerCase();
-  if (!Number.isInteger(threshold) || threshold < 1 || threshold > MAX_THRESHOLD) return null;
+  const condition = String(rule.condition || 'message-count').toLowerCase();
+  const normalizedThreshold = condition === 'spam' && rule.threshold === undefined ? 1 : threshold;
+  if (!Number.isInteger(normalizedThreshold) || normalizedThreshold < 1 || normalizedThreshold > MAX_THRESHOLD) return null;
   if (!ACTIONS.has(action)) return null;
+  if (!CONDITIONS.has(condition)) return null;
   return {
     id: String(rule.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
-    threshold,
+    threshold: normalizedThreshold,
     action,
+    condition,
     value: action === 'autoread' ? rule.value !== false : undefined,
     count: Math.max(0, Number.isInteger(Number(rule.count)) ? Number(rule.count) : 0),
     enabled: rule.enabled !== false,
@@ -53,9 +59,9 @@ export function getGroupRules(db, jid) {
   return readRules(db)[groupJid] || [];
 }
 
-export function addGroupRule(db, jid, { threshold, action, value = true }) {
+export function addGroupRule(db, jid, { threshold, action, value = true, condition = 'message-count' }) {
   const groupJid = cleanJid(jid);
-  const rule = normalizeRule({ threshold, action, value, count: 0, enabled: true, fired: false });
+  const rule = normalizeRule({ threshold, action, value, condition, count: 0, enabled: true, fired: false });
   if (!groupJid || !rule) return { ok: false, error: 'Invalid group rule.' };
   const rules = readRules(db);
   const current = rules[groupJid] || [];
@@ -84,8 +90,9 @@ export function formatGroupRules(db, jid) {
     const action = rule.action === 'leave'
       ? 'leave the group'
       : `turn auto-read ${rule.value ? 'on' : 'off'}`;
+    const trigger = rule.condition === 'spam' ? 'when spam-like flooding is detected' : `at ${rule.threshold} messages`;
     const state = rule.fired ? 'fired' : rule.enabled ? 'armed' : 'disabled';
-    return `${index + 1}. At ${rule.threshold} messages: ${action} — ${rule.count}/${rule.threshold} (${state})`;
+    return `${index + 1}. ${trigger}: ${action} — ${rule.count}/${rule.threshold} (${state})`;
   }).join('\n');
 }
 
@@ -112,8 +119,32 @@ export async function applyGroupAction({ db, sock, jid, action, value = true }) 
   throw new Error(`Unsupported group action: ${action}`);
 }
 
+function normalizeSpamText(body) {
+  return String(body || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+function detectsSpam(jid, sender, body, now = Date.now()) {
+  const key = `${jid}:${sender}`;
+  const text = normalizeSpamText(body);
+  const prior = spamTracker.get(key) || { times: [], messages: [] };
+  prior.times = prior.times.filter((timestamp) => now - timestamp < 8_000);
+  prior.messages = prior.messages.filter((item) => now - item.at < 20_000);
+  prior.times.push(now);
+  if (text) prior.messages.push({ text, at: now });
+  spamTracker.set(key, prior);
+  if (spamTracker.size > 500) {
+    for (const [entryKey, entry] of spamTracker) {
+      if (!entry.times.length && !entry.messages.length) spamTracker.delete(entryKey);
+    }
+  }
+  const sameMessageCount = text
+    ? prior.messages.filter((item) => item.text === text).length
+    : 0;
+  return prior.times.length >= 5 || sameMessageCount >= 3;
+}
+
 /** Evaluate one incoming group message. Safe to call fire-and-forget. */
-export async function evaluateGroupRules({ db, sock, jid }) {
+export async function evaluateGroupRules({ db, sock, jid, sender, body, fromMe = false }) {
   const groupJid = cleanJid(jid);
   if (!groupJid || !sock) return;
   const rules = getGroupRules(db, groupJid);
@@ -124,7 +155,12 @@ export async function evaluateGroupRules({ db, sock, jid }) {
   let changed = false;
   for (const rule of liveRules) {
     if (!rule.enabled || rule.fired) continue;
-    rule.count += 1;
+    if (rule.condition === 'spam') {
+      if (fromMe || !sender || !detectsSpam(groupJid, sender, body)) continue;
+      rule.count += 1;
+    } else {
+      rule.count += 1;
+    }
     changed = true;
     if (rule.count < rule.threshold) continue;
 
