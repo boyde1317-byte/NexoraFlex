@@ -182,7 +182,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
-| `.ai` | gpt, ask, chat | Chat with Nexora AI; owner-only runtime diagnostics and on-demand actions such as pin/unpin a replied message, safely clear the bot's recent messages, leave, auto-read, add/invite, promote, demote, remove/kick, rename, description, open/close, invite link, and revoke link. Also supports persistent rules such as `.ai when this group reaches 100 messages, turn auto-read on`, `.ai after 500 messages, leave`, `show my group automations`, and `clear group automations`. |
+| `.ai` | gpt, ask, chat | Chat with Nexora AI; owner-only runtime diagnostics, full current-group metadata and participant records on explicit request, and on-demand actions such as pin/unpin a replied message, safely clear the bot's recent messages, leave, auto-read, add/invite, promote, demote, remove/kick, rename, description, open/close, invite link, and revoke link. Also supports persistent rules such as `.ai when this group reaches 100 messages, turn auto-read on`, `.ai after 500 messages, leave`, `show my group automations`, and `clear group automations`. |
 | `.brainstorm` | ideas, ideate | Generates creative ideas on a topic. Usage: .brainstorm &lt;topic&gt; |
 | `.chatbot` | autoreply, aireply | Toggle AI auto-reply for non-command messages. Usage: .chatbot on/off |
 | `.code` | codegen, coder | Generate code with Nexora AI. Usage: .code &lt;what to build&gt; |
