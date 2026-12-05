@@ -415,6 +415,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.timeout` | muteuser, tempmute, shh | Temporarily lock the group to admins. Usage: .timeout @user &lt;duration&gt; (e.g. 5m, 1h, 30s) |
 | `.totag` | mentionall | Reply to a message with .totag to forward it while mentioning everyone. |
 | `.unmute` | opengroup | Unmutes the group so all participants can send messages. |
+| `.vcf` | vcard, savecontacts, exportcontacts | Exports every group member as a `.vcf` contact file, linked to their WhatsApp accounts via `waid`. Admin only. |
 | `.warn` | warning | Warn a user. 3 warnings = auto-removal. Usage: .warn @user [reason] |
 | `.warns` | — | View or forgive protection strikes: .warns [@user] • .warns reset @user |
 | `.welcome2` | — | Turn the welcome message on or off for this group (admin only). Usage: .welcome2 on / off |
