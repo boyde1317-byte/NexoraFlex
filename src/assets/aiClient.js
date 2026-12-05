@@ -147,6 +147,18 @@ function toGeminiShape(openaiResponse) {
 
 const providerClients = new Map();
 
+/**
+ * Models to try after the primary one. Groq meters per model, so a separate
+ * model usually still has headroom when the primary is rate limited.
+ */
+function fallbackModels(primary, hasImage) {
+  const configured = String(process.env.GROQ_FALLBACK_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
+  const defaults = hasImage
+    ? ['qwen/qwen3.8-27b', 'meta-llama/llama-4-scout-17b-16e-instruct']
+    : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+  return [...new Set([...configured, ...defaults])].filter((m) => m !== primary);
+}
+
 function buildOpenAiCompatClient(provider) {
   return {
     models: {
@@ -157,31 +169,46 @@ function buildOpenAiCompatClient(provider) {
           ? (hasImage ? provider.visionModel() : provider.textModel())
           : (model || provider.textModel());
 
-        const body = { model: mappedModel, messages };
-        if (config?.maxOutputTokens) body.max_tokens = config.maxOutputTokens;
-        if (typeof config?.temperature === 'number') body.temperature = config.temperature;
-        if (Array.isArray(config?.tools) && config.tools.length) {
-          body.tools = config.tools;
-          body.tool_choice = config.toolChoice || 'auto';
-        }
+        const buildBody = (modelName) => {
+          const body = { model: modelName, messages };
+          if (config?.maxOutputTokens) body.max_tokens = config.maxOutputTokens;
+          if (typeof config?.temperature === 'number') body.temperature = config.temperature;
+          if (Array.isArray(config?.tools) && config.tools.length) {
+            body.tools = config.tools;
+            body.tool_choice = config.toolChoice || 'auto';
+          }
+          return body;
+        };
 
-        const res = await fetch(`${provider.baseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${provider.resolveKey()}`,
-          },
-          body: JSON.stringify(body),
-          // Hard timeout: a hung provider otherwise pends this promise
-          // forever and locks the whole message handler chain.
-          signal: AbortSignal.timeout(30000),
-        });
+        // Groq meters rate limits per model, so a 429 on the primary model is
+        // recoverable: retry once on each fallback model before giving up.
+        const models = [mappedModel, ...fallbackModels(mappedModel, hasImage)];
+        let lastError;
+        for (const modelName of models) {
+          const res = await fetch(`${provider.baseUrl}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${provider.resolveKey()}`,
+            },
+            body: JSON.stringify(buildBody(modelName)),
+            // Hard timeout: a hung provider otherwise pends this promise
+            // forever and locks the whole message handler chain.
+            signal: AbortSignal.timeout(30000),
+          });
 
-        if (!res.ok) {
+          if (res.ok) {
+            if (modelName !== mappedModel) console.warn(`[aiClient] ${mappedModel} unavailable, answered with ${modelName}`);
+            return toGeminiShape(await res.json());
+          }
+
           const detail = await res.text().catch(() => '');
-          throw new Error(`${provider.name} API error ${res.status}: ${String(detail).slice(0, 300)}`);
+          lastError = new Error(`${provider.name} API error ${res.status}: ${String(detail).slice(0, 300)}`);
+          // Only a rate limit or an overloaded model is worth another model;
+          // a bad request or auth failure fails the same way everywhere.
+          if (![429, 503, 502, 500].includes(res.status)) break;
         }
-        return toGeminiShape(await res.json());
+        throw lastError;
       },
     },
   };
