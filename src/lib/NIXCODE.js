@@ -929,22 +929,58 @@ class AIRich extends BaseBuilder {
 			reelsItems = [reelsItems];
 		}
 
+		// An item with no playable URL renders as an empty tile, so it is
+		// dropped here instead of being sent as a blank reel.
+		const playable = reelsItems.filter((item) => /^https?:\/\//.test(String(item?.videoUrl ?? item?.url ?? '')));
+
+		if (!playable.length) {
+			console.warn('[AIRich] addReels: no item carried a video URL, section skipped');
+			return this;
+		}
+
+		const reelItems = playable.map((item) => ({
+			title: item.reels_title ?? item.title ?? item.username ?? '',
+			profileIconUrl: item.profileIconUrl ?? item.profile_url ?? '',
+			thumbnailUrl: item.thumbnailUrl ?? item.thumbnail ?? '',
+			videoUrl: item.videoUrl ?? item.url ?? '',
+		}));
+
 		this._submessages.push({
 			messageType: 9,
 			contentItemsMetadata: {
 				contentType: 1,
-				itemsMetadata: reelsItems.map((item) => ({
-					reelItem: {
-						title: item.username ?? '',
-						profileIconUrl: item.profileIconUrl ?? item.profile_url ?? '',
-						thumbnailUrl: item.thumbnailUrl ?? item.thumbnail ?? '',
-						videoUrl: item.videoUrl ?? item.url ?? '',
-					},
-				})),
+				itemsMetadata: reelItems.map((reelItem) => ({ reelItem })),
 			},
 		});
 
-		reelsItems.forEach((item, idx) => {
+		const sectionItems = playable.map((item) => ({
+			reels_url: item.videoUrl ?? item.url ?? '',
+			thumbnail_url: item.thumbnailUrl ?? item.thumbnail ?? '',
+			creator: item.username ?? '',
+			avatar_url: item.profileIconUrl ?? item.profile_url ?? '',
+			reels_title: item.reels_title ?? item.title ?? item.username ?? '',
+			likes_count: item.likes_count ?? item.like ?? 0,
+			shares_count: item.shares_count ?? item.share ?? 0,
+			view_count: item.view_count ?? item.view ?? 0,
+			reel_source: item.reel_source ?? item.source ?? 'IG',
+			is_verified: !!(item.is_verified || item.verified),
+			__typename: 'GenAIReelPrimitive',
+		}));
+
+		// The on-device client fetches the card's media itself, so a third-party
+		// URL (IG/TikTok CDN, hotlink walls, mime drift) lands as a dead tile or
+		// a reel that never plays. Real Meta AI reel cards carry mmg.whatsapp.net
+		// URLs *with* their query params, which is exactly what
+		// prepareWAMessageMedia hands back, so rehost all three assets. Same
+		// contract as addImage: send() flushes these, and a failure keeps the
+		// original URL rather than breaking the send.
+		this._pendingMedia = this._pendingMedia || [];
+
+		for (let i = 0; i < reelItems.length; i++) {
+			this._pendingMedia.push(AIRich.rehostReelMedia(this.#client, reelItems[i], sectionItems[i]));
+		}
+
+		playable.forEach((item, idx) => {
 			this._richResponseSources.push({
 				provider: '\u004E\u0049\u0058\u0045\u004C',
 				thumbnailCDNURL: item.thumbnailUrl ?? item.thumbnail ?? '',
@@ -952,28 +988,11 @@ class AIRich extends BaseBuilder {
 				sourceQuery: '',
 				faviconCDNURL: item.profileIconUrl ?? item.profile_url ?? '',
 				citationNumber: idx + 1,
-				sourceTitle: item.username ?? '',
+				sourceTitle: item.username ?? item.title ?? '',
 			});
 		});
 
-		this._sections.push(
-			AIRich.newLayout(
-				'HScroll',
-				reelsItems.map((item) => ({
-					reels_url: item.videoUrl ?? item.url ?? '',
-					thumbnail_url: item.thumbnailUrl ?? item.thumbnail ?? '',
-					creator: item.username ?? item.title ?? '',
-					avatar_url: item.profileIconUrl ?? item.profile_url ?? '',
-					reels_title: item.reels_title ?? item.title ?? '',
-					likes_count: item.likes_count ?? item.like ?? 0,
-					shares_count: item.shares_count ?? item.share ?? 0,
-					view_count: item.view_count ?? item.view ?? 0,
-					reel_source: item.reel_source ?? item.source ?? 'IG',
-					is_verified: !!(item.is_verified || item.verified),
-					__typename: 'GenAIReelPrimitive',
-				}))
-			)
-		);
+		this._sections.push(AIRich.newLayout('HScroll', sectionItems));
 
 		return this;
 	}
@@ -1065,6 +1084,88 @@ class AIRich extends BaseBuilder {
 			}
 		} catch (e) {
 			console.warn('[AIRich] imagine rehost failed, keeping original URL:', e?.message || e);
+		}
+	}
+
+	/**
+	 * Rehost a reel's video, thumbnail and avatar onto WhatsApp's media CDN.
+	 * Mutates the submessage reelItem and its matching section primitive in
+	 * place, so whichever of the two the client renders carries a hosted URL.
+	 * Never throws: an asset that cannot be rehosted keeps its original URL.
+	 */
+	static async rehostReelMedia(client, reelItem, sectionItem = null) {
+		const [videoUrl, thumbnailUrl, profileIconUrl] = await Promise.all([
+			AIRich.rehostVideoOnWhatsapp(client, reelItem.videoUrl),
+			AIRich.rehostImageUrl(client, reelItem.thumbnailUrl),
+			AIRich.rehostImageUrl(client, reelItem.profileIconUrl),
+		]);
+
+		reelItem.videoUrl = videoUrl;
+		reelItem.thumbnailUrl = thumbnailUrl;
+		reelItem.profileIconUrl = profileIconUrl;
+
+		if (sectionItem) {
+			sectionItem.reels_url = videoUrl;
+			sectionItem.thumbnail_url = thumbnailUrl;
+			sectionItem.avatar_url = profileIconUrl;
+		}
+	}
+
+	static isAlreadyHosted(url) {
+		return /^https?:\/\/[^/]*(mmg|media)\.whatsapp\.net/.test(String(url));
+	}
+
+	/**
+	 * Video variant of rehostOnWhatsapp. The hand-built
+	 * 'mmg.whatsapp.net + directPath' form carries no query params and Meta's
+	 * own rich media always does, so prepareWAMessageMedia's own mediaUrl is
+	 * the only form worth putting in a card.
+	 */
+	static async rehostVideoOnWhatsapp(client, sourceUrl) {
+		if (!sourceUrl || !/^https?:\/\//.test(sourceUrl) || AIRich.isAlreadyHosted(sourceUrl)) return sourceUrl;
+		if (typeof client?.waUploadToServer !== 'function') return sourceUrl;
+
+		try {
+			const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(120000), redirect: 'follow' });
+			if (!res.ok) throw new Error('fetch ' + res.status);
+			const buffer = Buffer.from(await res.arrayBuffer());
+			if (!buffer.length) throw new Error('empty body');
+			if (buffer.length > 80 * 1024 * 1024) throw new Error('too large to rehost');
+			const media = await prepareWAMessageMedia(
+				{ video: buffer, mimetype: 'video/mp4' },
+				{ upload: client.waUploadToServer }
+			);
+			const vm = media?.videoMessage;
+			const hosted = vm?.url || vm?.mediaUrl || (vm?.directPath ? 'https://mmg.whatsapp.net' + vm.directPath : null);
+			if (!hosted) throw new Error('upload returned no url');
+			console.log('[AIRich] reel video rehosted (' + Math.round(buffer.length / 1024) + ' KB, params=' + /[?&](oh|oe|ccb)=/.test(hosted) + ')');
+			return hosted;
+		} catch (e) {
+			console.warn('[AIRich] reel video rehost failed, keeping original URL:', e?.message || e);
+			return sourceUrl;
+		}
+	}
+
+	/** Image variant of the same, returning a URL instead of mutating a primitive. */
+	static async rehostImageUrl(client, sourceUrl) {
+		if (!sourceUrl || !/^https?:\/\//.test(sourceUrl) || AIRich.isAlreadyHosted(sourceUrl)) return sourceUrl;
+		if (typeof client?.waUploadToServer !== 'function') return sourceUrl;
+
+		try {
+			const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(15000) });
+			if (!res.ok) throw new Error('fetch ' + res.status);
+			const buffer = Buffer.from(await res.arrayBuffer());
+			if (!buffer.length) throw new Error('empty body');
+			const mime = (res.headers.get('content-type') || '').split(';')[0] || AIRich.guessImageMime(sourceUrl);
+			if (!/^image\//.test(mime)) throw new Error('not an image: ' + mime);
+			const fileEncSha256B64 = crypto.createHash('sha256').update(buffer).digest('base64');
+			const up = await client.waUploadToServer(buffer, { mediaType: 'image', fileEncSha256B64, timeoutMs: 15000 });
+			const hosted = up?.mediaUrl || up?.url || (up?.directPath ? 'https://mmg.whatsapp.net' + up.directPath : null);
+			if (!hosted) throw new Error('no upload url in ' + Object.keys(up || {}).join(','));
+			return hosted;
+		} catch (e) {
+			console.warn('[AIRich] reel image rehost failed, keeping original URL:', e?.message || e);
+			return sourceUrl;
 		}
 	}
 

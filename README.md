@@ -647,6 +647,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.testmessage` | testmsg, msgdebug, tesbtn, testbtn, btnnoxm, tesbtnflow | Test all interactive message types via a native WA list picker. |
 | `.testptvquote` | ptvquote | Test the decorative fake PTV quote. Usage: .testptvquote [seconds] |
 | `.testrich` | testrichmsg, richdebug | 🧪 Test party for OURIN-baileys rich message generators (V1 + V2). |
+| `.testreel` | reeltest, testreels | 🧪 Render one NIXCODE reel card from a video URL (video + thumbnail + avatar rehosted to WhatsApp CDN). Usage: .testreel &lt;videoUrl&gt; [thumbnailUrl] [creator] [title] |
 | `.unban` | pardon | Unban a user. Usage: .unban @user |
 | `.unbanchat` | ubnc | Unban this group so it can use the bot again (owner only, group only). |
 | `.unbanuser2` | — | Unban a user. Usage: .unbanuser2 @user (or reply to their message). Owner only. |
