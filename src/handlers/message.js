@@ -71,14 +71,21 @@ function standaloneDownloadUrl(body) {
 function isReplyToAiResponse(message) {
   const quoted = message?.quoted;
   if (isKnownAIResponseId(message?.from, quoted?.key?.id)) return true;
-  const forwarded = quoted?.message?.botForwardedMessage;
-  const rich = forwarded?.message?.richResponseMessage;
+  const rich = quoted?.message?.botForwardedMessage?.message?.richResponseMessage
+    || quoted?.message?.richResponseMessage
+    || quoted?.msg?.botForwardedMessage?.message?.richResponseMessage
+    || quoted?.msg?.richResponseMessage;
   // Do not require quoted.fromBot/fromMe or one exact metadata location here:
   // WhatsApp LID normalization and the fork's proto decoder can hide the
   // sender marker or lift forwardedAiBotMessageInfo one level in the quote.
   // The botForwardedMessage + richResponseMessage pair is the distinctive
   // native AI response envelope we emit.
-  return Boolean(quoted && rich);
+  if (quoted && rich) return true;
+  // Rich fallbacks can be decoded as ordinary text cards. Keep the shortcut
+  // available for the AI card we emit, without turning every bot message into
+  // an AI prompt.
+  const quotedText = [quoted?.text, quoted?.caption, quoted?.body].filter(Boolean).join('\n');
+  return /NEXORA\s*[•·-]\s*Ai\b/i.test(quotedText);
 }
 
 function isDirectBotMention(message, sock) {
@@ -86,11 +93,14 @@ function isDirectBotMention(message, sock) {
     ...(Array.isArray(message?.mentionedJid) ? message.mentionedJid : []),
     ...(Array.isArray(message?.msg?.contextInfo?.mentionedJid) ? message.msg.contextInfo.mentionedJid : []),
   ];
-  const botJid = String(sock?.user?.id || '');
-  if (!mentioned.length || !botJid) return false;
-  const numberOf = (jid) => String(jid).split('@')[0].split(':')[0];
-  const botNumber = numberOf(botJid);
-  return mentioned.some((jid) => String(jid) === botJid || numberOf(jid) === botNumber);
+  const botIds = [sock?.user?.id, sock?.user?.jid].filter(Boolean);
+  if (!mentioned.length || !botIds.length) return false;
+  const comparable = (jid) => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@|$)/, '');
+  const numberOf = (jid) => comparable(jid).split('@')[0].replace(/\D/g, '');
+  return mentioned.some((jid) => botIds.some((botJid) => (
+    comparable(jid) === comparable(botJid)
+      || (numberOf(jid) && numberOf(botJid) && numberOf(jid) === numberOf(botJid))
+  )));
 }
 
 
