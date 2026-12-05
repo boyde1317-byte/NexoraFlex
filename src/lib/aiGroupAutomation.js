@@ -8,9 +8,11 @@
 const RULES_KEY = 'aiGroupRules';
 const MAX_RULES_PER_GROUP = 8;
 const MAX_THRESHOLD = 1_000_000;
-const ACTIONS = new Set(['leave', 'autoread']);
+const MAX_SWEEP = 200;
+const ACTIONS = new Set(['leave', 'autoread', 'clear-chat']);
 const CONDITIONS = new Set(['message-count', 'spam']);
 const spamTracker = new Map();
+import { getOutgoingKeys, dropOutgoing } from './outgoingCache.js';
 
 function cleanJid(jid) {
   return typeof jid === 'string' && jid.endsWith('@g.us') ? jid : null;
@@ -89,7 +91,7 @@ export function formatGroupRules(db, jid) {
   return rules.map((rule, index) => {
     const action = rule.action === 'leave'
       ? 'leave the group'
-      : `turn auto-read ${rule.value ? 'on' : 'off'}`;
+      : rule.action === 'clear-chat' ? 'clear my recent messages' : `turn auto-read ${rule.value ? 'on' : 'off'}`;
     const trigger = rule.condition === 'spam' ? 'when spam-like flooding is detected' : `at ${rule.threshold} messages`;
     const state = rule.fired ? 'fired' : rule.enabled ? 'armed' : 'disabled';
     return `${index + 1}. ${trigger}: ${action} — ${rule.count}/${rule.threshold} (${state})`;
@@ -116,6 +118,18 @@ export async function applyGroupAction({ db, sock, jid, action, value = true }) 
     await sock.groupLeave(groupJid);
     return 'left the group';
   }
+  if (action === 'clear-chat') {
+    const batch = getOutgoingKeys(groupJid).slice(-MAX_SWEEP);
+    const deleted = [];
+    for (const key of batch) {
+      try {
+        await sock.sendMessage(groupJid, { delete: key });
+        deleted.push(key.id);
+      } catch (_) { /* too old, already gone, or unavailable */ }
+    }
+    dropOutgoing(groupJid, deleted);
+    return `cleared ${deleted.length} recent bot message${deleted.length === 1 ? '' : 's'}`;
+  }
   throw new Error(`Unsupported group action: ${action}`);
 }
 
@@ -123,7 +137,18 @@ function normalizeSpamText(body) {
   return String(body || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 500);
 }
 
-function detectsSpam(jid, sender, body, now = Date.now()) {
+function looksLikeMalformedPayload(rawMessage) {
+  if (!rawMessage || typeof rawMessage !== 'object') return false;
+  try {
+    // Oversized envelopes are a useful defensive signal for crash-payload
+    // floods, while normal text/media messages remain far below this bound.
+    return JSON.stringify(rawMessage).length > 120_000;
+  } catch (_) {
+    return true;
+  }
+}
+
+function detectsSpam(jid, sender, body, rawMessage, now = Date.now()) {
   const key = `${jid}:${sender}`;
   const text = normalizeSpamText(body);
   const prior = spamTracker.get(key) || { times: [], messages: [] };
@@ -140,11 +165,11 @@ function detectsSpam(jid, sender, body, now = Date.now()) {
   const sameMessageCount = text
     ? prior.messages.filter((item) => item.text === text).length
     : 0;
-  return prior.times.length >= 5 || sameMessageCount >= 3;
+  return prior.times.length >= 5 || sameMessageCount >= 3 || looksLikeMalformedPayload(rawMessage);
 }
 
 /** Evaluate one incoming group message. Safe to call fire-and-forget. */
-export async function evaluateGroupRules({ db, sock, jid, sender, body, fromMe = false }) {
+export async function evaluateGroupRules({ db, sock, jid, sender, body, rawMessage, fromMe = false }) {
   const groupJid = cleanJid(jid);
   if (!groupJid || !sock) return;
   const rules = getGroupRules(db, groupJid);
@@ -156,7 +181,7 @@ export async function evaluateGroupRules({ db, sock, jid, sender, body, fromMe =
   for (const rule of liveRules) {
     if (!rule.enabled || rule.fired) continue;
     if (rule.condition === 'spam') {
-      if (fromMe || !sender || !detectsSpam(groupJid, sender, body)) continue;
+      if (fromMe || !sender || !detectsSpam(groupJid, sender, body, rawMessage)) continue;
       rule.count += 1;
     } else {
       rule.count += 1;

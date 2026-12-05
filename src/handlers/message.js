@@ -348,7 +348,7 @@ try {
   // is fire-and-forget so a leave/autoread action can never block moderation
   // or ordinary command handling for the current message.
   if (isGroupMsg) {
-    evaluateGroupRules({ db, sock, jid, sender, body, fromMe: m.fromMe }).catch((error) => {
+    evaluateGroupRules({ db, sock, jid, sender, body, rawMessage, fromMe: m.fromMe }).catch((error) => {
       console.error('[AI GROUP RULE] evaluator error:', error.message || error);
     });
   }
