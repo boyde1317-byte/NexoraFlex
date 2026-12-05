@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- The reel card rendered as a dead white tile with an x in the corner whenever it
+  was handed a *share link* instead of a media file. `.testreel` passed
+  `instagram.com/reel/...` straight to `addReels`, which fetched that page,
+  uploaded the HTML document as `video/mp4` (nothing checked the bytes), and put
+  the resulting WhatsApp-hosted text file in the card. `rehostVideoOnWhatsapp`
+  now sniffs the container before uploading and refuses anything that is not
+  real video, and `src/lib/reelSource.js` resolves a page link to a direct video
+  URL plus thumbnail and creator first. `addReels` also accepts raw bytes
+  (`videoBuffer` + `videoMime`), because an extractor with a spent quota can
+  hand back the video but no link.
+- `.instagramdl` was not a command. The bot answered nothing at all, because an
+  unknown command is dropped silently. `igdl`, `instagramdl`, `instadl` and
+  `igdownload` all resolve to the same downloader now.
+- Instagram downloads died with "the shared scraper is rate-limited (HTTP 401)"
+  for most of the day. The tioo `/igdl` allowance is shared across everyone
+  using it, and the only fallback was yt-dlp, which is not installed in the
+  image. `src/lib/insgetInstagram.js` is a second, independently-quota'd route
+  (insget.net: cookie jar + CSRF, tokenised POST per item, buffers back) and
+  both `.ig` and the reel resolver fall back to it. It returns bytes rather than
+  URLs, which is why `addReels` grew the buffer path above.
+
 - View-once reveal never worked. `.vv` / `.reveal` / `.readonce` and
   `.readviewonce` / `.read` / `.rvo` each carried their own copy of a walker that
   took `Object.keys(node)[0]` as the content type — and a real quoted view-once

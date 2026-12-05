@@ -929,12 +929,18 @@ class AIRich extends BaseBuilder {
 			reelsItems = [reelsItems];
 		}
 
-		// An item with no playable URL renders as an empty tile, so it is
-		// dropped here instead of being sent as a blank reel.
-		const playable = reelsItems.filter((item) => /^https?:\/\//.test(String(item?.videoUrl ?? item?.url ?? '')));
+		// An item with no playable media renders as an empty tile, so it is
+		// dropped here instead of being sent as a blank reel. "Playable" is a
+		// URL or raw bytes: extractors whose quota died hand back a buffer
+		// instead of a link, and those are just as good once rehosted.
+		const playable = reelsItems.filter(
+			(item) =>
+				/^https?:\/\//.test(String(item?.videoUrl ?? item?.url ?? '')) ||
+				Buffer.isBuffer(item?.videoBuffer ?? item?.video ?? null)
+		);
 
 		if (!playable.length) {
-			console.warn('[AIRich] addReels: no item carried a video URL, section skipped');
+			console.warn('[AIRich] addReels: no item carried a video URL or buffer, section skipped');
 			return this;
 		}
 
@@ -943,6 +949,8 @@ class AIRich extends BaseBuilder {
 			profileIconUrl: item.profileIconUrl ?? item.profile_url ?? '',
 			thumbnailUrl: item.thumbnailUrl ?? item.thumbnail ?? '',
 			videoUrl: item.videoUrl ?? item.url ?? '',
+			videoBuffer: Buffer.isBuffer(item.videoBuffer) ? item.videoBuffer : null,
+			videoMime: item.videoMime ?? item.mimetype ?? '',
 		}));
 
 		this._submessages.push({
@@ -1095,7 +1103,7 @@ class AIRich extends BaseBuilder {
 	 */
 	static async rehostReelMedia(client, reelItem, sectionItem = null) {
 		const [videoUrl, thumbnailUrl, profileIconUrl] = await Promise.all([
-			AIRich.rehostVideoOnWhatsapp(client, reelItem.videoUrl),
+			AIRich.rehostVideoOnWhatsapp(client, reelItem.videoUrl, reelItem.videoBuffer, reelItem.videoMime),
 			AIRich.rehostImageUrl(client, reelItem.thumbnailUrl),
 			AIRich.rehostImageUrl(client, reelItem.profileIconUrl),
 		]);
@@ -1121,18 +1129,58 @@ class AIRich extends BaseBuilder {
 	 * own rich media always does, so prepareWAMessageMedia's own mediaUrl is
 	 * the only form worth putting in a card.
 	 */
-	static async rehostVideoOnWhatsapp(client, sourceUrl) {
-		if (!sourceUrl || !/^https?:\/\//.test(sourceUrl) || AIRich.isAlreadyHosted(sourceUrl)) return sourceUrl;
+	/**
+	 * True content-type for a downloaded video buffer, or null when the bytes
+	 * are not a video at all. Content-type alone is not enough: CDNs serve
+	 * application/octet-stream, and HTML pages claim text/html but some hosts
+	 * mislabel them as video/*. The container signature decides.
+	 */
+	static sniffVideoMime(buffer, headerType = '') {
+		const head = buffer.subarray(0, 12);
+		const ascii = head.toString('latin1');
+		// ISO-BMFF (mp4/m4v/mov): 'ftyp' box at offset 4
+		if (ascii.slice(4, 8) === 'ftyp') return 'video/mp4';
+		// Matroska / WebM
+		if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return 'video/webm';
+		// MPEG-TS
+		if (head[0] === 0x47 && buffer.length > 189 && buffer[188] === 0x47) return 'video/mp2t';
+		// HTML/JSON/text never gets through, even if the header lied about it.
+		if (/^\s*</.test(buffer.subarray(0, 64).toString('utf8'))) return null;
+		// No container signature and an opaque content-type: not something the
+		// client can decode, so do not pretend it is a video.
+		const ct = String(headerType || '').split(';')[0].trim().toLowerCase();
+		if (/^video\/(mp4|quicktime|x-m4v|webm|mp2t)$/.test(ct)) return ct;
+		return null;
+	}
+
+	static async rehostVideoOnWhatsapp(client, sourceUrl, bufferIn = null, mimeHint = '') {
+		const hasBuffer = Buffer.isBuffer(bufferIn) && bufferIn.length > 0;
+		if (!hasBuffer && (!sourceUrl || !/^https?:\/\//.test(sourceUrl) || AIRich.isAlreadyHosted(sourceUrl))) return sourceUrl;
 		if (typeof client?.waUploadToServer !== 'function') return sourceUrl;
 
 		try {
-			const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(120000), redirect: 'follow' });
-			if (!res.ok) throw new Error('fetch ' + res.status);
-			const buffer = Buffer.from(await res.arrayBuffer());
+			let buffer = hasBuffer ? bufferIn : null;
+			let headerType = mimeHint;
+			if (!buffer) {
+				const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(120000), redirect: 'follow' });
+				if (!res.ok) throw new Error('fetch ' + res.status);
+				buffer = Buffer.from(await res.arrayBuffer());
+				headerType = res.headers.get('content-type');
+			}
 			if (!buffer.length) throw new Error('empty body');
 			if (buffer.length > 80 * 1024 * 1024) throw new Error('too large to rehost');
+
+			// A page link (instagram.com/reel/..., fb.watch/...) answers 200 with
+			// an HTML document. Uploading that as video/mp4 succeeded and handed
+			// the client a WhatsApp-hosted *text file*, which paints as the dead
+			// white tile with an x. Only real video bytes go up.
+			const mime = AIRich.sniffVideoMime(buffer, headerType);
+			if (!mime) {
+				throw new Error('not a video (content-type ' + (headerType || 'none') + ') — resolve the page URL first');
+			}
+
 			const media = await prepareWAMessageMedia(
-				{ video: buffer, mimetype: 'video/mp4' },
+				{ video: buffer, mimetype: mime },
 				{ upload: client.waUploadToServer }
 			);
 			const vm = media?.videoMessage;
@@ -1142,7 +1190,9 @@ class AIRich extends BaseBuilder {
 			return hosted;
 		} catch (e) {
 			console.warn('[AIRich] reel video rehost failed, keeping original URL:', e?.message || e);
-			return sourceUrl;
+			// With a buffer there is no fallback URL: the card gets an empty
+			// reels_url and the caller's text fallback is what the user sees.
+			return hasBuffer ? '' : sourceUrl;
 		}
 	}
 

@@ -557,6 +557,10 @@ export async function instagramDownload(url) {
       thumbnail: item.thumbnail,
       url: item.url,
       resolution: item.resolution,
+      // Kept so a reel card can credit the uploader and caption the tile;
+      // both were being dropped here, which left callers with a bare URL.
+      creator: item.creator,
+      title: item.title,
     })).filter(i => i.url);
     if (mapped.length) return mapped;
     primaryError = new Error('the scraper returned no media');

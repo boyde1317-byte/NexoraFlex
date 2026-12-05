@@ -11,6 +11,7 @@ import { withReactionStatus} from '../../lib/cosmetics.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
 import { instagramDownload, isUrl} from '../../lib/downloader.js';
+import { insgetInstagramMedia } from '../../lib/insgetInstagram.js';
 
 /**
  * Sniff the real media type of a direct URL by fetching its first bytes.
@@ -43,9 +44,9 @@ import { DownloadProgress} from '../../lib/progress.js';
 
 export default {
   name: 'ig',
-  aliases: ['instagram', 'igdl'],
+  aliases: ['instagram', 'igdl', 'instagramdl', 'instadl', 'igdownload'],
   category: 'download',
-  description: 'Downloads Instagram posts, reels, and stories. Usage: .ig <url>',
+  description: 'Downloads Instagram posts, reels, and stories. Usage: .ig <url> (also .igdl / .instagramdl)',
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p   = prefix || '.';
@@ -61,7 +62,40 @@ export default {
       const progress = new DownloadProgress(sock, m.from, m);
       await progress.start('Fetching Instagram media');
       try {
-        const items = await instagramDownload(url);
+        let items;
+        try {
+          items = await instagramDownload(url);
+        } catch (primaryErr) {
+          // The tioo /igdl allowance is shared and usually spent (HTTP 401).
+          // insget.net keeps its own quota and hands back the bytes, so a dead
+          // primary stops being a dead command.
+          console.warn('[ig] scraper route failed, trying insget:', primaryErr.message);
+          let media;
+          try {
+            media = await insgetInstagramMedia(url);
+          } catch (secondErr) {
+            throw new Error(`${primaryErr.message} (backup extractor: ${secondErr.message})`);
+          }
+          await progress.done(`✅ Found ${media.length} item${media.length !== 1 ? 's' : ''}. Sending...`);
+          let sent = 0;
+          for (const item of media.slice(0, 10)) {
+            if (item.isVideo) {
+              await sock.sendMessage(m.from, {
+                video: item.buffer,
+                mimetype: item.mimetype,
+                caption: `🎬 *Instagram Video* (${sent + 1} of ${Math.min(media.length, 10)})`,
+              }, { quoted: sent === 0 ? m : undefined });
+            } else {
+              await sock.sendMessage(m.from, {
+                image: item.buffer,
+                mimetype: item.mimetype,
+                caption: '📥 *Instagram Download*',
+              }, { quoted: sent === 0 ? m : undefined });
+            }
+            sent++;
+          }
+          return;
+        }
         const batch = items.slice(0, 10);
         await progress.done(`✅ Found ${batch.length} item${batch.length !== 1 ? 's' : ''}. Sending...`);
 
