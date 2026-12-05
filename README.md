@@ -159,7 +159,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.product` | productcard, ordercard, pollresult, invoice, requestpayment, payreq, catalog | Native WA commerce cards: .product (product card), .ordercard (order bubble), .pollresult (result snapshot). |
 | `.recipe` | cook, howtocook, make | Full recipe card — photo, ingredients table, steps and video. Usage: .recipe &lt;dish&gt; |
 | `.retrieve` | getdeleted, recoverdeleted | Retrieve the latest deleted message in this chat. |
-| `.sc` | script | Buy the NEXORA MD script — 200 MAD. Usage: .sc [item name] |
+| `.sc` | script | Buy the NEXORA MD script — 200 GHS. Usage: .sc [item name] |
 | `.series` | tv, show, tvshow | TV series info — poster, info table, episodes. Usage: .series &lt;name&gt; |
 | `.server` | m, stat, infobot, serverstatus | Shows the short server and bot status report. |
 | `.server2` | — | Show live server and bot status (uptime, CPU, RAM, Node). |

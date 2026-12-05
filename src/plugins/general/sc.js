@@ -3,49 +3,61 @@
  *
  * Ported from the LUNA MD sc plugin (luna-md/plugins/sc.js).
  *
- * PRICE AS WRITTEN IN THE ORIGINAL: 200 MAD (Moroccan dirham), fixed.
- * The payment card charges priceMAD * 100 = 20000 (offset 100), i.e.
- * 200.00 MAD. That price is kept exactly as written; only the bot
- * name is rebranded (LUNA MD -> NEXORA MD).
+ * PRICE: 200 GHS (Ghana cedis), fixed. The card charges
+ * priceGHS * 100 = 20000 (offset 100), i.e. 200.00 GHS.
  *
- * What changed besides the brand:
- *   - Dev phone 212674375708 (old owner, Morocco) -> moonson's
- *     233554213856.
+ * What changed from the original LUNA MD plugin:
+ *   - Brand: LUNA MD -> NEXORA MD.
+ *   - Currency: MAD (Moroccan dirham) -> GHS (Ghana cedis).
+ *   - Dev phone 212674375708 (old owner, Morocco) -> the Ghana
+ *     mobile-money number below.
  *   - messageSecret was a hand-rolled random byte array; it is now a
  *     fresh crypto.randomBytes(32) per send.
- *   - The MoPay digital-wallet entry (a Moroccan wallet) is now a
- *     generic 'Mobile Money' entry for the Ghana number.
- *   - PLACEHOLDERS STILL TO FILL — the original shipped with
- *     myPayPal = 'your-paypal@email.com' and myBank = '0'; those are
- *     kept verbatim as clearly-marked placeholders. The card will not
- *     collect a real payment until moonson replaces them with his own
- *     PayPal email and bank account number. Do not ship real money
- *     through this until those two values are set.
- *   - The LUNA 'buy' alias is dropped: only .sc and .script are kept
- *     (the batch spec fixes the aliases to [script]).
+ *   - The MoPay digital-wallet entry (a Moroccan wallet) is now the
+ *     Ghana 'Mobile Money' entry.
+ *   - The two placeholder accounts (myPayPal = 'your-paypal@email.com',
+ *     myBank = '0') and the Wafacash entry are gone. The card now
+ *     carries the three real receiving accounts below.
+ *
+ * PAYMENT ACCOUNTS (all three pay the same beneficiary):
+ *   1. EUR  — IBAN at Clear Junction Limited
+ *   2. USD  — bank account number at Lead Bank
+ *   3. GHS  — Mobile Money on the dev phone number
+ *
+ * The two account identifiers can be overridden by the Fly app's
+ * secrets of the same name (NEXORA_EUR_IBAN / NEXORA_US_BANK_ACCOUNT),
+ * so the deployed app and this file stay in step. The literals below
+ * are the live values; the env vars only replace them when set.
  */
 import crypto from 'crypto';
 
-const DEV_PHONE = '233554213856';
-// ── PLACEHOLDERS — replace with moonson's real details before use ──
-const MY_PAYPAL = 'your-paypal@email.com'; // TODO: moonson's PayPal email
-const MY_BANK = '0'; // TODO: moonson's bank account number
+// ── Live receiving accounts — all under the same beneficiary ──
+const BENEFICIARY = 'Samuel Nkansah Antwi';
+
+const EUR_IBAN = process.env.NEXORA_EUR_IBAN || 'GB37CLJU04130744591886';
+const EUR_INSTITUTION = 'Clear Junction Limited';
+
+const US_BANK_ACCOUNT = process.env.NEXORA_US_BANK_ACCOUNT || '214464022748';
+const US_INSTITUTION = 'Lead Bank';
+
+const MM_PHONE = process.env.NEXORA_MOBILE_MONEY || '233554213856';
+const MM_INSTITUTION = 'Mobile Money';
 
 export default {
   name: 'sc',
   aliases: ['script'],
   category: 'general',
-  description: 'Buy the NEXORA MD script — 200 MAD. Usage: .sc [item name]',
+  description: 'Buy the NEXORA MD script — 200 GHS. Usage: .sc [item name]',
   cooldown: 3000,
   execute: async ({ m, sock, args }) => {
     try {
       const itemName = args.join(' ') || 'NEXORA MD - SC';
-      const priceMAD = 200; // fixed price, as in the original
-      const priceValue = priceMAD * 100;
+      const priceGHS = 200; // fixed price
+      const priceValue = priceGHS * 100;
       const refId = `PAY-${Date.now()}`;
 
       const paymentJson = {
-        currency: 'MAD',
+        currency: 'GHS',
         payment_configuration: '',
         payment_type: 'upr',
         total_amount: { value: priceValue, offset: 100 },
@@ -66,20 +78,10 @@ export default {
             type: 'payment_account',
             payment_account: {
               account_type: 'bank_account',
-              identifier_type: 'email',
-              identifier_value: MY_PAYPAL,
-              institution_name: 'PayPal',
-              beneficiary_name: 'moonson',
-            },
-          },
-          {
-            type: 'payment_account',
-            payment_account: {
-              account_type: 'digital_wallet',
-              identifier_type: 'phone_number',
-              identifier_value: DEV_PHONE,
-              institution_name: 'Mobile Money',
-              beneficiary_name: 'moonson',
+              identifier_type: 'iban',
+              identifier_value: EUR_IBAN,
+              institution_name: EUR_INSTITUTION,
+              beneficiary_name: BENEFICIARY,
             },
           },
           {
@@ -87,9 +89,19 @@ export default {
             payment_account: {
               account_type: 'bank_account',
               identifier_type: 'id_account_number',
-              identifier_value: MY_BANK,
-              institution_name: 'Wafacash',
-              beneficiary_name: 'moonson',
+              identifier_value: US_BANK_ACCOUNT,
+              institution_name: US_INSTITUTION,
+              beneficiary_name: BENEFICIARY,
+            },
+          },
+          {
+            type: 'payment_account',
+            payment_account: {
+              account_type: 'digital_wallet',
+              identifier_type: 'phone_number',
+              identifier_value: MM_PHONE,
+              institution_name: MM_INSTITUTION,
+              beneficiary_name: BENEFICIARY,
             },
           },
         ],
@@ -112,7 +124,7 @@ export default {
               hasMediaAttachment: false,
             },
             body: {
-              text: `*${itemName}*\n\n💰 Amount: ${priceMAD} MAD\n\nDev: moonson - NEXORA MD\nSecure payment 💳`,
+              text: `*${itemName}*\n\n💰 Amount: ${priceGHS} GHS\n\nDev: ${BENEFICIARY} - NEXORA MD\nSecure payment 💳`,
             },
             footer: { text: 'NEXORA MD - whatsapp-bot' },
             nativeFlowMessage: {
