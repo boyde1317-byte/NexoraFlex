@@ -1368,12 +1368,12 @@ function formatTimestamp(timestamp) {
 		return '--:--:--';
 	}
 
-	return new Intl.DateTimeFormat('id-ID', {
+	return new Intl.DateTimeFormat('en-GB', {
 		hour: '2-digit',
 		minute: '2-digit',
 		second: '2-digit',
 		hour12: false,
-		timeZone: 'Asia/Jakarta',
+		timeZone: 'Africa/Accra',
 	}).format(date);
 }
 
