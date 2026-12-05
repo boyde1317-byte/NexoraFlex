@@ -231,7 +231,6 @@ export const db = {
         createdAt: Date.now(),
         // ── Bulk port (2026-11-20) ──
         isBanned: false, // .banchat/.unbanchat; enforced in src/handlers/message.js
-        nsfw: false, // adult search/download gates (ph2/ph3/phsearch/pornhubdl); no .nsfw toggle yet
         welcomeEnabled: true, // .welcome2 toggle; the greeting renderer does not read it yet (follow-up)
         byeText: null, // .setbye; the greeting renderer does not read it yet (follow-up)
         promoteText: null, // .setpromote; same

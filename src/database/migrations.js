@@ -274,7 +274,6 @@ export const migrations = [
       }
       const groupDefaults = {
         isBanned: false,
-        nsfw: false,
         welcomeEnabled: true,
         byeText: null,
         promoteText: null,
