@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- A reel card is only ever a *promise* the receiving client keeps or drops: the
+  primitive carries a video URL, and the phone fetches and decodes it on its own.
+  WhatsApp Desktop, older Android builds and anything that already cached a
+  failure for that URL simply do not, so the person who typed the command could
+  stare at an empty tile while everyone else in the group watched the reel — and
+  the bot hears nothing either way, because a tap on card media produces no
+  receipt, no error and no retry. `.testreel` now sends the same bytes as a real
+  video message right after the card, which every client plays; `cardonly` keeps
+  the card-only form for primitive testing. `.ig` never had this problem: it
+  sends real media.
+- Long dead waits on a bad day. Every hop of a download command carried its own
+  generous timeout and they stacked — four tioo hosts x 12s, then a 60s insget
+  exchange, then a 120s video rehost — so a failing command could spin for
+  minutes before saying anything. `src/lib/deadline.js` gives the whole command
+  one wall-clock budget (45s to resolve a reel, 75s for `.ig`, 90s for
+  `.testreel`, all overridable by env) and each hop is clamped to what is left.
+  The error now names the stage that ran out ("gave up after 45s — the backup
+  extractor was still not done") instead of leaking "The operation was aborted
+  due to timeout".
+- The Instagram scraper burned two full failover cycles retrying a verdict that
+  cannot change: all four tioo hosts share one allowance, so an HTTP 401 is
+  final. `getJson` grew `abortOn` and `maxRetries`; `/igdl` now makes one 9s pass
+  over the hosts and moves to the backup extractor. `.ig` on a spent quota went
+  from 3.4s to 1.5s.
+
 - The reel card rendered as a dead white tile with an x in the corner whenever it
   was handed a *share link* instead of a media file. `.testreel` passed
   `instagram.com/reel/...` straight to `addReels`, which fetched that page,

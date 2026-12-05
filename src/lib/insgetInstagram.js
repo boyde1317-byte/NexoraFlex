@@ -37,7 +37,7 @@ function createJar() {
 	};
 }
 
-async function call(jar, method, path, { form, xhr = false, binary = false } = {}) {
+async function call(jar, method, path, { form, xhr = false, binary = false, timeoutMs = 60000 } = {}) {
 	const headers = {
 		'User-Agent': UA,
 		'Accept-Language': 'en-US,en;q=0.9',
@@ -60,7 +60,7 @@ async function call(jar, method, path, { form, xhr = false, binary = false } = {
 		method,
 		headers,
 		body: form ? new URLSearchParams(form).toString() : undefined,
-		signal: AbortSignal.timeout(60000),
+		signal: AbortSignal.timeout(Math.max(1500, Math.min(60000, timeoutMs))),
 	});
 	jar.update(res.headers);
 	const data = binary ? await res.arrayBuffer() : await res.text();
@@ -92,11 +92,14 @@ function pickBest(opts) {
  * @param {string} url public instagram post / reel / story link
  * @returns {Promise<Array<{buffer: Buffer, mimetype: string, isVideo: boolean, username: string}>>}
  */
-export async function insgetInstagramMedia(url) {
+export async function insgetInstagramMedia(url, { timeoutMs = 60000 } = {}) {
 	if (!IG_URL.test(String(url || ''))) throw new Error('that is not an Instagram link');
+	// One request budget for the whole exchange (page, token, fetch, media), so a
+	// caller with a deadline can hand over only what it has left.
+	const perCall = Math.max(1500, Math.min(60000, Math.round(timeoutMs)));
 
 	const jar = createJar();
-	const page = await call(jar, 'GET', '/nl');
+	const page = await call(jar, 'GET', '/nl', { timeoutMs: perCall });
 	if (page.status >= 400) throw new Error(`insget returned ${page.status}`);
 
 	const csrf =
@@ -105,7 +108,7 @@ export async function insgetInstagramMedia(url) {
 	const form = { url };
 	if (csrf) form._token = csrf;
 
-	const fetched = await call(jar, 'POST', '/fetch', { form, xhr: true });
+	const fetched = await call(jar, 'POST', '/fetch', { form, xhr: true, timeoutMs: perCall });
 	let json;
 	try {
 		json = JSON.parse(fetched.data);
@@ -122,6 +125,7 @@ export async function insgetInstagramMedia(url) {
 		const opt = pickBest(it.opts);
 		const media = await call(jar, 'POST', '/media-download', {
 			binary: true,
+			timeoutMs: perCall,
 			form: { _token: it.token, action_type: 'download', username: it.username, url: opt.value },
 		});
 		const type = String(media.headers.get('content-type') || '').split(';')[0].trim();

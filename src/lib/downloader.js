@@ -89,8 +89,12 @@ export const isUrl = (s) => {
  * cached extraction. validate(body) → false now counts as a backend
  * failure so the loop walks to the next host before giving up.
  */
-async function getJson(path, { timeout = DEFAULT_TIMEOUT, validate } = {}) {
-  const MAX_RETRIES = 2;  // try each backend up to 2 times (2 × hosts attempts)
+async function getJson(path, { timeout = DEFAULT_TIMEOUT, validate, maxRetries = 2, abortOn } = {}) {
+  // Retrying a host that already answered "quota spent" is pure dead waiting:
+  // all four tioo hosts share one allowance, so a 401 is a verdict, not a blip.
+  // abortOn lets a caller say which errors are final; maxRetries lets a caller
+  // trade resilience for latency when the whole command has a budget.
+  const MAX_RETRIES = Math.max(1, maxRetries);  // try each backend up to N times
   const RETRY_DELAY = 1500;  // ms between retries
   // Wall-clock ceiling for the whole call. Without it, 4 hosts x 2 attempts x
   // a slow timeout stacks into minutes of dead waiting on a real outage.
@@ -128,9 +132,11 @@ async function getJson(path, { timeout = DEFAULT_TIMEOUT, validate } = {}) {
         return body;
       } catch (err) {
         lastError = err;
+        if (abortOn && abortOn(err)) break;
         // Try next backend immediately, then retry cycle after delay
       }
     }
+    if (abortOn && abortOn(lastError)) break;
     // All backends failed this attempt — wait before retrying
     if (attempt < MAX_RETRIES - 1) {
       await new Promise(r => setTimeout(r, RETRY_DELAY));
@@ -548,10 +554,17 @@ export async function tiktokDownload(url) {
  * shared upstream answers 401 once spent) and does not recover by switching
  * hosts, which is why it needs a real second source rather than more retries.
  */
-export async function instagramDownload(url) {
+export async function instagramDownload(url, { maxRetries = 1, timeout = 9000 } = {}) {
   let primaryError;
   try {
-    const data = await getJson(`/igdl?url=${encodeURIComponent(url)}`);
+    // One pass over the hosts, 9s each: the allowance is shared, so the common
+    // failure is an instant 401 on every host and the rare one is a dead host.
+    // Two full cycles bought nothing but ~27s of extra waiting.
+    const data = await getJson(`/igdl?url=${encodeURIComponent(url)}`, {
+      timeout,
+      maxRetries,
+      abortOn: (err) => /401|plain-text failure|empty extraction/i.test(err?.message || ''),
+    });
     const list = Array.isArray(data) ? data : (data?.data || []);
     const mapped = list.map(item => ({
       thumbnail: item.thumbnail,

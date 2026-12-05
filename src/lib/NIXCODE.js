@@ -1162,7 +1162,9 @@ class AIRich extends BaseBuilder {
 			let buffer = hasBuffer ? bufferIn : null;
 			let headerType = mimeHint;
 			if (!buffer) {
-				const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(120000), redirect: 'follow' });
+				// 60s: a CDN video is a single transfer, and the caller's budget is
+				// already ticking. 120s here let one dead URL stall the whole card.
+				const res = await fetch(sourceUrl, { signal: AbortSignal.timeout(60000), redirect: 'follow' });
 				if (!res.ok) throw new Error('fetch ' + res.status);
 				buffer = Buffer.from(await res.arrayBuffer());
 				headerType = res.headers.get('content-type');

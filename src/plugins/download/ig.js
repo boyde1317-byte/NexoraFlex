@@ -12,6 +12,7 @@ import { baileysBridge } from '../../core/baileysBridge.js';
 
 import { instagramDownload, isUrl} from '../../lib/downloader.js';
 import { insgetInstagramMedia } from '../../lib/insgetInstagram.js';
+import { startDeadline } from '../../lib/deadline.js';
 
 /**
  * Sniff the real media type of a direct URL by fetching its first bytes.
@@ -58,13 +59,18 @@ export default {
       );
     }
 
+    // Bounded command: the two routes together get 75s, then the user hears
+    // which route ran out instead of watching reactions spin for minutes.
+    const deadline = startDeadline(Number(process.env.IG_COMMAND_BUDGET_MS) || 75000);
+
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
       await progress.start('Fetching Instagram media');
       try {
         let items;
         try {
-          items = await instagramDownload(url);
+          deadline.assert('the scraper route');
+          items = await instagramDownload(url, { timeout: Math.max(4000, Math.min(9000, deadline.remaining())) });
         } catch (primaryErr) {
           // The tioo /igdl allowance is shared and usually spent (HTTP 401).
           // insget.net keeps its own quota and hands back the bytes, so a dead
@@ -72,7 +78,8 @@ export default {
           console.warn('[ig] scraper route failed, trying insget:', primaryErr.message);
           let media;
           try {
-            media = await insgetInstagramMedia(url);
+            deadline.assert('the backup extractor');
+            media = await insgetInstagramMedia(url, { timeoutMs: deadline.left(45000) });
           } catch (secondErr) {
             throw new Error(`${primaryErr.message} (backup extractor: ${secondErr.message})`);
           }
