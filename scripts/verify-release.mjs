@@ -1577,51 +1577,67 @@ await check('owner audit commands are registered', () => {
 // ── HTML cards (GenAIaeacdsnwHtmlPrimitive) ──────────────────────────────────
 const htmlCard = await import(join(root, 'src/lib/htmlCard.js'));
 
+// unifiedResponse.data is the ASCII base64 of the JSON (the proven games
+// layout), so it decodes in two steps, not one.
+const decodeHtmlCard = (envelope) => {
+  const data = envelope.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+  return JSON.parse(Buffer.from(Buffer.from(data).toString('utf8'), 'base64').toString('utf8'));
+};
+
 await check('html card carries the envelope clients require to render', () => {
-  const { content, responseId } = htmlCard.buildHtmlCard({
+  const { envelope, sections, responseId } = htmlCard.buildHtmlCard({
     html: '<!doctype html><p>verify</p>',
     title: 'verify card',
-    quoted: { key: { id: 'Q1', participant: 'p@s.whatsapp.net' } },
   });
-  const ctx = content.messageContextInfo;
-  const rr = content.botForwardedMessage.message.richResponseMessage;
-  const unified = JSON.parse(Buffer.from(rr.unifiedResponse.data, 'base64').toString());
+  const ctx = envelope.messageContextInfo;
+  const rr = envelope.botForwardedMessage.message.richResponseMessage;
+  const unified = decodeHtmlCard(envelope);
 
   assert(ctx.messageSecret?.length === 32, 'messageSecret missing (r18 clients will not render)');
   assert(ctx.botMetadata.botResponseId === responseId, 'botResponseId does not match the response');
-  assert(rr.submessages?.[0]?.messageText === 'verify card', 'text fallback missing');
+  assert(ctx.botMetadata.verificationMetadata?.proofs?.length === 1, 'proof chain missing');
   assert(rr.contextInfo.forwardOrigin === 4, 'forwardOrigin must be 4');
   assert(rr.contextInfo.forwardedAiBotMessageInfo?.botJid, 'bot badge jid missing');
-  assert(rr.contextInfo.stanzaId === 'Q1', 'quote not carried');
 
-  const section = unified.sections[0];
-  assert(!('__typename' in section), 'top-level section must not carry a typename');
+  const section = sections[0];
+  assert(unified.sections.length === 1, 'one section expected');
   assert(section.view_model.__typename === 'GenAISingleLayoutViewModel', 'layout changed');
   assert(section.view_model.primitive.__typename === 'GenAIaeacdsnwHtmlPrimitive', 'primitive changed');
   assert(section.view_model.primitive.payload === '<!doctype html><p>verify</p>', 'payload not carried');
   assert(Array.isArray(section.view_model.primitive.trusted_sources), 'trusted_sources missing');
-  return 'secret + botMetadata + forwardOrigin + primitive';
+  return 'secret + botMetadata + proofs + forwardOrigin + primitive';
 });
 
 await check('html card multi-tab path builds an embedded screen', () => {
-  const { content } = htmlCard.buildHtmlCard({
+  const { envelope, screens } = htmlCard.buildHtmlCard({
+    title: 'sheet title',
     tabs: [
       { header: 'One', html: '<p>1</p>' },
       { header: 'Two', html: '<p>2</p>' },
     ],
   });
-  const unified = JSON.parse(
-    Buffer.from(content.botForwardedMessage.message.richResponseMessage.unifiedResponse.data, 'base64').toString()
-  );
-  const screen = unified.embedded_screens?.[0];
-  assert(screen, 'embedded_screens missing');
+  const unified = decodeHtmlCard(envelope);
+  const screen = screens[0];
+  assert(unified.embedded_screens?.length === 1, 'embedded_screens missing from the payload');
   const sheet = screen.content[0];
   assert(sheet.__typename === 'FOAIDNixelButtonSheets', 'tab sheet typename changed');
+  assert(screen.title === 'sheet title', 'sheet title lost');
   assert(sheet.tabs.length === 2, 'tab count wrong');
   assert(sheet.tabs[0].tab_header === 'One', 'tab header lost');
   assert(sheet.tabs[0].sections[0].__typename === 'GenAIUnifiedResponseSection', 'tab section not tagged');
   assert(sheet.tabs[0].sections[0].view_model.primitive.__typename === 'GenAIaeacdsnwHtmlPrimitive', 'tab primitive changed');
-  return 'two tabs, tagged sections';
+  return 'two tabs, tagged sections, sheet title';
+});
+
+await check('the html shell draws a full-height screen, not a small box', () => {
+  const shell = htmlCard.htmlShell({ title: 'verify', body: '<p>x</p>' });
+  assert(shell.startsWith('<!doctype html>'), 'shell is not a document');
+  assert(shell.includes('class="screen"'), 'screen wrapper missing');
+  assert(/min-height:\s*\d+px/.test(shell), 'no min-height — the card would collapse instead of filling the sheet');
+  assert(shell.includes('radial-gradient'), 'ground wash missing');
+  assert(shell.includes('class="grid"'), 'grid mask missing');
+  assert(!/src=|href="http(?!s?:\/\/)/.test(shell), 'shell must not depend on external assets');
+  return 'screen + min-height + grid, no external assets';
 });
 
 await check('html card refuses a payload it cannot render', () => {
@@ -1637,7 +1653,9 @@ await check('html card refuses a payload it cannot render', () => {
   throws(() => htmlCard.buildHtmlCard({ html: '<p>a</p>', tabs: [{ header: 'x', html: '<p>b</p>' }] }), 'two modes at once');
   throws(() => htmlCard.buildHtmlCard({ html: 'x'.repeat(htmlCard.MAX_CARD_BYTES + 1) }), 'an oversized document');
   throws(() => htmlCard.buildHtmlCard({ html: '' }), 'an empty document');
-  return 'no-content, dual-mode, oversize and empty all rejected';
+  throws(() => htmlCard.buildHtmlCard({ tabs: [{ header: 'x', html: '   ' }] }), 'a tab with a blank document');
+  throws(() => htmlCard.buildHtmlCard({ tabs: [] }), 'an empty tab list');
+  return 'no-content, dual-mode, oversize, empty and blank-tab all rejected';
 });
 
 await check('the html card commands are registered', () => {

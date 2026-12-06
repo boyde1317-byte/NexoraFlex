@@ -1,163 +1,181 @@
 /**
- * htmlmenu.js — .htmlmenu — the command menu as an in-chat HTML card.
+ * htmlmenu.js — .htmlmenu — the command index as an ALPHA-style HTML sheet.
  *
- * Third caller of `sendHtmlCard()` and the multi-tab path of the transport:
- * one tab per view, each its own sandboxed document, so the tab strip is the
- * navigation and the card never grows a wall of text.
+ * Same chrome as .alpha (src/lib/htmlCard.js → htmlShell): a full-height
+ * #08090b screen with the emerald/amber wash, the 36px grid mask and the
+ * oversized headline, so the card fills the sheet instead of sitting in it as
+ * a small box. Three tabs ride a button sheet: the category index, what people
+ * actually run, and the build itself.
  *
- * Public on purpose — it is a menu. `.dashboardhtml` is the owner-only one.
+ * Public on purpose — a menu is for everyone. Owner-only commands are filtered
+ * out of the index, so the card never advertises a command that will refuse
+ * the reader.
  *
- * Usage: .htmlmenu
+ * Usage: .htmlmenu            → the card
+ *        .htmlmenu <category> → jump straight to one category's commands
  */
-import crypto from 'crypto';
 import { client } from '../../core/client.js';
-import { buildCategoryIndex, categoryEmoji, titleize } from '../../lib/commandDirectory.js';
-import { sendHtmlCard } from '../../lib/htmlCard.js';
 import brand from '../../../config/brand.js';
+import { buildCategoryIndex, categoryEmoji, titleize } from '../../lib/commandDirectory.js';
+import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
+import { formatUptime } from '../../lib/utils.js';
 
 const esc = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
-const SHELL = (title, body) => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
-<style>
-  :root{--bg:#0b0d12;--panel:#12151d;--line:#222834;--ink:#e8ecf3;--dim:#8b95a7;--brand:#7dd3fc;--accent:#34d399}
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-  .wrap{padding:14px 13px 18px}
-  .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
-  .title{font-size:14px;font-weight:700;letter-spacing:.02em}
-  .title span{color:var(--brand)}
-  .count{font-size:10px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-  .cards{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
-  .card .emo{font-size:15px;line-height:1}
-  .card .name{font-size:12px;font-weight:600;margin-top:6px}
-  .card .num{font-size:10px;color:var(--dim);margin-top:2px}
-  .row{display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);
-    border-radius:10px;padding:9px 11px;margin-bottom:7px}
-  .row .emo{font-size:14px}
-  .row .body{min-width:0}
-  .row .name{font-size:12px;font-weight:600}
-  .row .desc{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .row .uses{margin-left:auto;font-size:10px;color:var(--accent);font-variant-numeric:tabular-nums}
-  .hint{margin-top:10px;font-size:10px;color:var(--dim)}
-  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--brand)}
-</style>
-</head>
-<body><div class="wrap">${body}</div></body>
-</html>`;
+/** Everything a card needs, read once so the tabs cannot disagree. */
+function readRegistry() {
+  const byCat = buildCategoryIndex();
+  const cats = [];
+  let total = 0;
 
-function categoriesTab(byCat, prefix) {
-  const cards = [...byCat.entries()]
-    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
-    .map(
-      ([cat, cmds]) => `
-      <div class="card">
-        <div class="emo">${esc(categoryEmoji(cat))}</div>
-        <div class="name">${esc(titleize(cat))}</div>
-        <div class="num">${cmds.length} command${cmds.length === 1 ? '' : 's'}</div>
-      </div>`
-    )
-    .join('');
+  for (const [cat, list] of byCat) {
+    if (cat === 'owner') continue; // owner commands are not for the reader
+    const visible = list.filter((c) => !c.ownerOnly);
+    if (!visible.length) continue;
+    cats.push({ cat, list: visible });
+    total += visible.length;
+  }
 
-  return SHELL(
-    `${brand.name} · categories`,
-    `<div class="head">
-      <div class="title">${esc(brand.name.split(' ')[0])} <span>${esc(brand.name.split(' ').slice(1).join(' '))}</span></div>
-      <div class="count">${byCat.size} categories</div>
-    </div>
-    <div class="cards">${cards}</div>
-    <div class="hint">Open a category with <code>${esc(prefix)}help &lt;category&gt;</code> · every command also answers <code>${esc(prefix)}help &lt;command&gt;</code></div>`
-  );
-}
+  cats.sort((a, b) => b.list.length - a.list.length);
 
-function popularTab(prefix) {
-  const pluginStats = client.getPluginStats ? client.getPluginStats() : {};
-  const rows = Object.entries(pluginStats)
-    .filter(([, s]) => (s?.executions || 0) > 0)
-    .sort((a, b) => (b[1].executions || 0) - (a[1].executions || 0))
+  const stats = client.getPluginStats?.() || {};
+  const used = Object.entries(stats)
+    .map(([name, s]) => ({ name, runs: s?.executions || 0, errors: s?.errors || 0 }))
+    .filter((c) => c.runs > 0)
+    .sort((a, b) => b.runs - a.runs)
     .slice(0, 8);
 
-  // A fresh deployment has no counters yet; fall back to a starter set so the
-  // tab is never empty.
-  const entries = rows.length
-    ? rows.map(([name, s]) => ({ name, uses: s.executions, desc: client.commands.get(name)?.description || '' }))
-    : [...client.commands.entries()]
-        .filter(([, cmd]) => cmd.category && cmd.category !== 'owner')
-        .slice(0, 8)
-        .map(([name, cmd]) => ({ name, uses: null, desc: cmd.description || '' }));
+  return { cats, total, used, aliases: client.aliases?.size || 0 };
+}
 
-  const list = entries
+function categoriesHTML({ cats, total }, prefix) {
+  const widest = cats[0]?.list.length || 1;
+
+  const rows = cats
+    .map(({ cat, list }) => {
+      const preview = list.slice(0, 3).map((c) => c.name).join(' · ');
+      const more = list.length > 3 ? ` +${list.length - 3}` : '';
+      return `<div class="cat"><span class="ico">${categoryEmoji(cat)}</span><div class="meta"><div class="name">${esc(titleize(cat))}</div><div class="sub">${esc(prefix)}${esc(preview)}${esc(more)}</div></div><span class="n">${list.length}</span></div>`;
+    })
+    .join('');
+
+  return htmlShell({
+    eyebrow: 'Command index · live registry',
+    title: 'Everything<br>you can run.',
+    lead: `<em>${total}</em> commands across <em>${cats.length}</em> categories, straight from the running registry — not a hardcoded list. Tap a tab for what people actually use.`,
+    live: `${total} LIVE`,
+    body: `<section class="panel"><h2>Categories</h2>${rows}</section>
+      <div class="barRow"><span>Largest category</span><b>${esc(titleize(cats[0]?.cat || '—'))}</b></div>
+      <div class="bar"><div class="fill" style="width:${Math.round(((cats[0]?.list.length || 0) / widest) * 100)}%"></div></div>`,
+    footerLeft: `prefix ${esc(prefix)} · ${total} commands`,
+    footerRight: `${brand.name} v${brand.version}`,
+    minHeight: 680,
+  });
+}
+
+function mostUsedHTML({ used, total }, prefix) {
+  if (!used.length) {
+    return htmlShell({
+      eyebrow: 'Usage · since this boot',
+      title: 'No runs<br>yet.',
+      lead: 'Nothing has been executed on this instance so far. The index tab still has every command that is loaded.',
+      live: 'IDLE',
+      liveTone: 'warn',
+      body: `<section class="panel"><div class="row"><span>Commands available</span><b>${total}</b></div><div class="row"><span>Executions recorded</span><b>0</b></div></section>`,
+      footerLeft: `prefix ${esc(prefix)}`,
+      footerRight: `${brand.name} v${brand.version}`,
+      minHeight: 680,
+    });
+  }
+
+  const top = used[0].runs || 1;
+  const rows = used
     .map(
-      (e) => `
-      <div class="row">
-        <div class="emo">${esc(categoryEmoji(client.commands.get(e.name)?.category))}</div>
-        <div class="body">
-          <div class="name">${esc(prefix)}${esc(e.name)}</div>
-          <div class="desc">${esc(String(e.desc).replace(/\s+/g, ' ').slice(0, 70))}</div>
-        </div>
-        ${e.uses === null ? '' : `<div class="uses">${esc(e.uses)}×</div>`}
-      </div>`
+      (c) =>
+        `<div class="cat"><span class="ico">▸</span><div class="meta"><div class="name">${esc(prefix)}${esc(c.name)}</div><div class="sub">${c.errors ? `${c.errors} error${c.errors === 1 ? '' : 's'}` : 'no errors'}</div></div><span class="n">${c.runs}</span></div>`
     )
     .join('');
 
-  return SHELL(
-    `${brand.name} · ${rows.length ? 'most used' : 'starter set'}`,
-    `<div class="head">
-      <div class="title">${rows.length ? 'Most used' : 'Start here'}</div>
-      <div class="count">${client.commands.size} commands</div>
-    </div>
-    ${list}
-    <div class="hint">Full list: <code>${esc(prefix)}menu</code> · search: <code>${esc(prefix)}help &lt;word&gt;</code></div>`
-  );
+  return htmlShell({
+    eyebrow: 'Usage · since this boot',
+    title: 'What people<br>actually run.',
+    lead: `Measured on this instance only, so a fresh deploy starts empty. <em>${used.length}</em> command${used.length === 1 ? '' : 's'} have been used at least once.`,
+    live: `${used[0].runs} TOP`,
+    body: `<section class="panel"><h2>Most executed</h2>${rows}</section>
+      <div class="barRow"><span>${esc(prefix)}${esc(used[0].name)} vs the rest</span><b>${used[0].runs}</b></div>
+      <div class="bar"><div class="fill" style="width:${Math.round((used[0].runs / top) * 100)}%"></div></div>`,
+    footerLeft: `${total} commands loaded`,
+    footerRight: `${brand.name} v${brand.version}`,
+    minHeight: 680,
+  });
+}
+
+function aboutHTML({ total, aliases }, prefix) {
+  return htmlShell({
+    eyebrow: 'Build · this instance',
+    title: 'One registry,<br>no stale list.',
+    lead: 'The menu reads the same registry the dispatcher resolves against, so a command that is loaded is a command that runs.',
+    live: 'HEALTHY',
+    body: `<section class="panel"><h2>Runtime</h2>
+        <div class="row"><span>Brand</span><b>${esc(brand.name)}</b></div>
+        <div class="row"><span>Version</span><b>v${esc(brand.version)}</b></div>
+        <div class="row"><span>Commands</span><b>${total}</b></div>
+        <div class="row"><span>Aliases</span><b>${aliases}</b></div>
+        <div class="row"><span>Uptime</span><b>${esc(formatUptime(process.uptime()))}</b></div>
+        <div class="row"><span>Node</span><b>${esc(process.version)}</b></div>
+      </section>
+      <div class="chips"><span class="chip"><b>${esc(prefix)}</b> prefix</span><span class="chip">HTML card</span><span class="chip">GenAIaeacdsnwHtmlPrimitive</span></div>`,
+    footerLeft: esc(brand.signature || brand.creator || ''),
+    footerRight: 'Open the index',
+    footerHref: brand.contact?.link || '',
+    minHeight: 680,
+  });
 }
 
 export default {
   name: 'htmlmenu',
-  aliases: ['menuhtml', 'htmlhelp'],
+  aliases: ['menuhtml', 'htmlhelp', 'hmenu'],
   category: 'general',
-  description: '🧩 The command menu as an in-chat HTML card (GenAIaeacdsnwHtmlPrimitive). Usage: .htmlmenu',
+  description: '🧩 The command index as a full-height HTML sheet (categories, usage, build).',
   cooldown: 6000,
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
-    const byCat = buildCategoryIndex();
-
-    if (!byCat.size) {
-      return await m.reply.error('No commands are loaded — check the bot state with .menu.');
-    }
 
     try {
+      const registry = readRegistry();
+      if (!registry.total) {
+        return await m.reply.error('No commands are loaded — check the bot state with .menu.');
+      }
+
       const result = await sendHtmlCard(sock, m.from, {
+        title: 'Command index',
+        screenTitle: `${brand.name} · index`,
         tabs: [
-          { id: 'tab_categories', header: 'Categories', html: categoriesTab(byCat, p) },
-          { id: 'tab_popular', header: 'Commands', html: popularTab(p) },
+          { id: 'categories', header: 'Categories', html: categoriesHTML(registry, p) },
+          { id: 'usage', header: 'Most used', html: mostUsedHTML(registry, p) },
+          { id: 'about', header: 'Build', html: aboutHTML(registry, p) },
         ],
-        title: `${brand.name} · Menu`,
         fallbackText: [
           `🧩 *${brand.name} — menu*`,
-          ``,
-          ...[...byCat.entries()]
-            .sort((a, b) => b[1].length - a[1].length)
-            .slice(0, 8)
-            .map(([cat, cmds]) => `${categoryEmoji(cat)} *${titleize(cat)}* — ${cmds.length}`),
-          ``,
-          `_${p}help <category> for the commands inside one._`,
+          '',
+          ...registry.cats.slice(0, 10).map(({ cat, list }) => `${categoryEmoji(cat)} *${titleize(cat)}* — ${list.length}`),
+          '',
+          `${registry.total} commands · prefix ${p} · v${brand.version}`,
         ].join('\n'),
-        quoted: m,
-        responseId: crypto.randomUUID(),
       });
 
-      console.log(
-        `[htmlmenu] ${result.plain ? 'plain fallback' : 'html tabs'} ${Math.round(result.bytes / 1024)} KB id=${result.responseId}`
-      );
+      if (!result.ok) {
+        console.warn('[htmlmenu] card relay failed, text fallback sent:', result.error);
+      }
+      return result;
     } catch (err) {
-      await m.reply.error(`Menu card failed: ${err.message}`);
+      console.error('[htmlmenu]', err.message);
+      return await m.reply.error(`Could not build the menu card: ${err.message}`);
     }
   },
 };

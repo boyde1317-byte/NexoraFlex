@@ -172,6 +172,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `.sticker`, `.take`) had to work around it.
 
 ### Changed
+- The HTML cards now wear the ALPHA chrome. `.htmlmenu` and `.dashboardhtml` draw
+  the full-height screen `.alpha` uses — #08090b ground, emerald/amber wash, 36px
+  grid mask, brand row, live pill, oversized headline, panel, pressure bar —
+  instead of the small floating box they shipped with. The chrome is one
+  function, `htmlShell()`, so the next mini-app gets it by passing a body.
+- `sendHtmlCard()` is an adapter again, not a second transport. It validates the
+  payload (one mode only, non-empty, 96 KB ceiling) and hands the sections and
+  tab screens to `src/lib/genaiRich.js`, which owns the only
+  `botForwardedMessage` envelope in the repo. The duplicate envelope this
+  morning's commit introduced is gone; `dataEncoding: 'base64'` is pinned to the
+  layout the games path was proven with, because genaiRich otherwise defaults to
+  raw bytes.
+
 - Pinned fork moved to `v0.3.18-r23`, which declares the two sound-sticker
   fields (`StickerMessage.audioMessage` 26, `Message.audioStickerMessage` 134)
   in the proto itself. They were previously added by monkey-patching the

@@ -1,276 +1,221 @@
 /**
  * @file src/lib/htmlCard.js
- * One transport for every in-chat HTML card: `GenAIaeacdsnwHtmlPrimitive`.
+ * The house way to put an HTML mini-app on the wire.
  *
- * Why a transport and not another builder: the envelope that makes this
- * primitive render is not obvious and it is not the same as the rest of the
- * rich-response surface. It needs a `messageSecret` (r18 clients refuse to
- * render the sandbox without one), a `botResponseId`, the certificate proof
- * chain, `forwardOrigin: 4` and `forwardedAiBotMessageInfo` — miss any of them
- * and the card silently degrades to the submessage text. Eight plugins had
- * hand-rolled copies of that envelope, each with its own drift. This module is
- * the single copy: mini-apps, dashboards and menus call `sendHtmlCard()`.
+ * Two halves, on purpose:
  *
- * Wire shape (device-proven, matches the scene relays 1:1):
- *   messageContextInfo { messageSecret, deviceListMetadata, botMetadata {
- *     botResponseId, verificationMetadata { proofs [{ version, useCase,
- *       signature, certificateChain }] } } }
- *   botForwardedMessage { message: { richResponseMessage {
- *     messageType: 1,
- *     submessages: [{ messageType: 2, messageText: <fallback> }],
- *     unifiedResponse: { data: base64({ response_id, sections }) },
- *     contextInfo: { forwardingScore, isForwarded, forwardedAiBotMessageInfo,
- *       forwardOrigin: 4 } } } }
+ *   htmlShell()    the ALPHA chrome — the full-height screen that fills the
+ *                  sheet instead of floating as a small box: #08090b ground,
+ *                  emerald/amber radial wash, 36px grid mask, brand row, live
+ *                  pill, eyebrow, oversized headline, panel, footer.
+ *   sendHtmlCard() the transport — validates the payload, builds the sections
+ *                  and tab screens, and hands them to src/lib/genaiRich.js,
+ *                  which owns the only botForwardedMessage envelope in the
+ *                  repo (messageSecret, botResponseId, proof chain,
+ *                  forwardOrigin 4, bot badge).
  *
- * Payload safety: `payload` is a full HTML document that the recipient's client
- * executes inside its sandboxed webview. Only pass markup this bot authored or
- * vendored — never a third-party page.
+ * That split is the whole point: a new mini-app supplies HTML and nothing else,
+ * and there is exactly one envelope implementation to keep correct.
+ *
+ * Wire notes that cost real device testing to learn:
+ *  - the payload goes in as base64 of the UTF-8 JSON (the form the proven
+ *    games path sends), so `dataEncoding: 'base64'` is not optional here;
+ *  - an empty or oversized payload must never reach the socket: a card with a
+ *    blank webview is worse than a text reply.
  */
 
-import crypto from 'crypto';
-import { generateWAMessageFromContent } from 'baileys';
-import { loadCertificateChain, VERIFICATION_SIGNATURE } from './htmlGames.js';
+import {
+  sendGenAICard,
+  buildUnifiedResponse,
+  buildBotForwardedEnvelope,
+  buttonSheetScreen,
+  tabbedScreen,
+  tab,
+  section,
+  primitives,
+} from './genaiRich.js';
 
-/** The typename every client keys the sandboxed webview on. */
 export const HTML_CARD_TYPENAME = 'GenAIaeacdsnwHtmlPrimitive';
 
-/** Bot JID the rich surfaces carry. Clients use it for the bot badge. */
-const BOT_JID = '867051314767696@bot';
-
-/** Default attribution written into the primitive. */
-export const DEFAULT_SOURCE = 'nexora.dev';
-
-/**
- * Cap on one HTML document. The whole card is base64'd inside a protobuf and
- * relayed through the socket, so an oversized payload fails at the wire, not at
- * a helpful place. 96 KB is well past a real mini-app (the vendored games run
- * 8-40 KB) and still leaves room for the envelope.
- */
+/** The webview payload rides inside the stanza, so it has a real ceiling. */
 export const MAX_CARD_BYTES = 96 * 1024;
 
-const byteLength = (s) => Buffer.byteLength(String(s || ''), 'utf8');
+export const DEFAULT_SOURCE = 'nexora.dev';
+
+const bytes = (s) => Buffer.byteLength(String(s ?? ''), 'utf8');
 
 function assertHtml(html, label = 'html') {
   if (typeof html !== 'string' || !html.trim()) {
     throw new TypeError(`${label} must be a non-empty HTML string`);
   }
-  const bytes = byteLength(html);
-  if (bytes > MAX_CARD_BYTES) {
-    throw new Error(`${label} is ${Math.round(bytes / 1024)} KB, over the ${Math.round(MAX_CARD_BYTES / 1024)} KB card limit`);
+  const size = bytes(html);
+  if (size > MAX_CARD_BYTES) {
+    throw new RangeError(`${label} is ${Math.round(size / 1024)} KB, over the ${MAX_CARD_BYTES / 1024} KB card limit`);
   }
-  return bytes;
+  return html;
 }
 
 /**
- * Wrap one HTML document in the section shape the card expects.
- * Exported because callers that assemble their own tab strips still want the
- * primitive built the one correct way.
+ * The ALPHA screen chrome. Returns a complete document; `body` is whatever
+ * sits between the header row and the footer.
+ *
+ * Everything is inline and self-contained — the webview has no network worth
+ * relying on, and a stylesheet that fails to load leaves a naked page.
  */
-export function htmlSection(
-  html,
-  { url = `https://${DEFAULT_SOURCE}`, trustedSources = [DEFAULT_SOURCE], typename, tagged = false } = {}
-) {
-  assertHtml(html);
-  return {
-    // The top-level sections array carries no typename in the proven single-card
-    // shape; a tab strip's entries do. `tagged` picks which.
-    ...(tagged ? { __typename: 'GenAIUnifiedResponseSection' } : {}),
-    view_model: {
-      __typename: 'GenAISingleLayoutViewModel',
-      primitive: {
-        __typename: typename || HTML_CARD_TYPENAME,
-        payload: html,
-        ...(url ? { url } : {}),
-        trusted_sources: Array.isArray(trustedSources) ? trustedSources : [],
-      },
-    },
-  };
+export function htmlShell({
+  eyebrow = '',
+  title = '',
+  lead = '',
+  body = '',
+  brand = 'nexora',
+  mark = '◈',
+  live = '',
+  liveTone = 'ok',
+  footerLeft = '',
+  footerRight = '',
+  footerHref = '',
+  minHeight = 640,
+  font = 13,
+} = {}) {
+  const tone = {
+    ok: ['rgba(52,211,153,.26)', '#6ee7b7', 'rgba(52,211,153,.07)', '#34d399'],
+    warn: ['rgba(245,176,76,.3)', '#f5b04c', 'rgba(245,176,76,.08)', '#f5b04c'],
+    bad: ['rgba(248,113,113,.3)', '#fca5a5', 'rgba(248,113,113,.08)', '#f87171'],
+  }[liveTone] || ['rgba(52,211,153,.26)', '#6ee7b7', 'rgba(52,211,153,.07)', '#34d399'];
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+*{box-sizing:border-box}body{margin:0;background:#08090b;color:#eef1f0;font:${font}px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.screen{position:relative;max-width:640px;min-height:${minHeight}px;margin:auto;padding:22px 18px 18px;overflow:hidden;background:radial-gradient(ellipse at 82% 0%,rgba(52,211,153,.16),transparent 42%),radial-gradient(ellipse at 8% 82%,rgba(245,176,76,.07),transparent 40%),#08090b}
+.grid{position:absolute;inset:0;pointer-events:none;opacity:.22;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to bottom,black,transparent 92%)}
+.content{position:relative;z-index:1}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px}
+.mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(52,211,153,.4);border-radius:11px;color:#34d399;background:rgba(52,211,153,.08);font-size:17px}
+.live{display:flex;align-items:center;gap:7px;padding:5px 11px;border:1px solid ${tone[0]};border-radius:99px;color:${tone[1]};background:${tone[2]};font-size:10px;font-weight:800}
+.dot{width:7px;height:7px;border-radius:50%;background:${tone[3]};box-shadow:0 0 10px ${tone[3]}}
+.eyebrow{color:#6ee7b7;font:10px/1.4 ui-monospace,monospace;letter-spacing:1.8px;text-transform:uppercase}
+h1{margin:6px 0 14px;font-size:30px;line-height:1.05;letter-spacing:-1px}
+.lead{margin:0 0 16px;color:#a7b0ac;font-size:12.5px;line-height:1.6}
+.lead em{font-style:normal;color:#34d399}
+.panel{padding:15px;border:1px solid rgba(255,255,255,.09);border-radius:15px;background:linear-gradient(145deg,rgba(20,24,27,.96),rgba(12,14,16,.96));box-shadow:0 12px 30px rgba(0,0,0,.24)}
+.panel+.panel{margin-top:10px}
+.panel h2{margin:0 0 9px;font-size:14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px}
+.row:last-child{border-bottom:0}
+.row span{color:#89938e}
+.row b{color:#eef1f0;font-weight:800;text-align:right}
+.cat{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.cat:last-child{border-bottom:0}
+.cat .ico{width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.18);font-size:13px;flex:none}
+.cat .meta{flex:1;min-width:0}
+.cat .name{font-weight:800;font-size:12px}
+.cat .sub{color:#7d8984;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .n{color:#6ee7b7;font:11px ui-monospace,monospace;font-weight:800;flex:none}
+.barRow{display:flex;justify-content:space-between;margin:14px 0 5px;font-size:11px;font-weight:800;color:#d1d8d4}
+.bar{height:7px;border-radius:20px;background:rgba(255,255,255,.08);overflow:hidden}
+.fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#34d399,#6ee7b7);box-shadow:0 0 12px rgba(52,211,153,.5)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 0}
+.chip{padding:6px 9px;border:1px solid rgba(255,255,255,.1);border-radius:8px;color:#d1d8d4;background:rgba(255,255,255,.035);font-size:10px}
+.chip b{color:#6ee7b7}
+.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:20px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);color:#7d8984;font-size:10px}
+.link{color:#34d399;text-decoration:none;font-weight:700}
+</style></head><body><main class="screen"><div class="grid"></div><div class="content"><header class="top"><div class="brand"><span class="mark">${mark}</span><span>${brand}</span></div>${live ? `<span class="live"><span class="dot"></span>${live}</span>` : ''}</header>${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}${title ? `<h1>${title}</h1>` : ''}${lead ? `<p class="lead">${lead}</p>` : ''}${body}<footer class="footer"><span>${footerLeft}</span>${footerRight ? (footerHref ? `<a class="link" href="${footerHref}" target="_blank" rel="noopener">${footerRight}</a>` : `<span>${footerRight}</span>`) : ''}</footer></div></main></body></html>`;
 }
 
-/**
- * Multi-tab card. Each tab is its own HTML document; the client paints a tab
- * strip above the webview. Shape taken from the live `.ping` galaxy surface.
- */
-export function htmlTabScreens(tabs, { url, trustedSources } = {}) {
-  if (!Array.isArray(tabs) || !tabs.length) throw new TypeError('tabs must be a non-empty array');
-  const entries = tabs.map((tab, i) => {
-    if (!tab || typeof tab !== 'object') throw new TypeError(`tab ${i} must be an object`);
-    const header = String(tab.header || tab.tab_header || `Tab ${i + 1}`).trim();
-    const html = tab.html ?? tab.payload;
-    assertHtml(html, `tab "${header}"`);
-    return {
-      id: String(tab.id || `tab_${i}`),
-      tab_header: header,
-      sections: [htmlSection(html, { url, trustedSources, tagged: true })],
-    };
+/** One tab holding one HTML payload. */
+export function htmlTab({ id, header, html, url = `https://${DEFAULT_SOURCE}`, trustedSources = [DEFAULT_SOURCE] }) {
+  return tab({
+    id,
+    header,
+    sections: [htmlSection(html, { url, trustedSources })],
   });
+}
 
-  return [
-    {
-      title: String(tabs.title || 'NEXORA MD'),
-      content: [
-        {
-          __typename: 'FOAIDNixelButtonSheets',
-          tabs: entries,
-          step_entries: [],
-        },
-      ],
-    },
-  ];
+/** A section wrapping one HTML payload in the Single layout. */
+export function htmlSection(html, { url = `https://${DEFAULT_SOURCE}`, trustedSources = [DEFAULT_SOURCE] } = {}) {
+  assertHtml(html);
+  return section(primitives.html({ payload: html, url, trustedSources }));
 }
 
 /**
- * Build the relayable content object without touching the socket. Split out so
- * the release gate can assert the envelope offline, and so a caller can inspect
- * what it is about to send.
+ * Validate a spec and return the envelope genaiRich would relay.
  *
- * Exactly one of `html`, `tabs`, `sections` is required.
- *
- * @returns {{ content: object, responseId: string, bytes: number, fallbackText: string }}
+ * Exactly one payload mode: `html` (single card), `tabs` (button sheet),
+ * `screens` (prebuilt), or `sections` (raw). Anything else is a caller bug and
+ * throws before a byte is sent.
  */
 export function buildHtmlCard({
   html,
   tabs,
+  screens,
   sections,
-  embeddedScreens,
-  title = 'NEXORA MD',
-  fallbackText,
+  title,
+  screenTitle,
   url,
   trustedSources,
-  quoted,
-  forwarded = true,
-  responseId = crypto.randomUUID(),
-  disclaimer,
+  fallbackText,
+  responseId,
 } = {}) {
-  const modes = [html, tabs, sections, embeddedScreens].filter((v) => v !== undefined && v !== null);
-  if (modes.length !== 1) {
-    throw new TypeError('pass exactly one of html, tabs, sections or embeddedScreens');
+  const modes = [html, tabs, screens, sections].filter((v) => v != null).length;
+  if (modes !== 1) {
+    throw new TypeError('pass exactly one of html, tabs, screens or sections');
   }
 
-  let builtSections = [];
-  let screens = null;
-  let bytes = 0;
+  let resolvedSections = sections || [];
+  let resolvedScreens = screens || [];
 
-  if (html !== undefined) {
-    bytes = assertHtml(html);
-    builtSections = [htmlSection(html, { url, trustedSources })];
-  } else if (tabs !== undefined) {
-    screens = htmlTabScreens(tabs, { url, trustedSources });
-    bytes = tabs.reduce((sum, t) => sum + byteLength(t?.html ?? t?.payload), 0);
-  } else if (sections !== undefined) {
-    if (!Array.isArray(sections) || !sections.length) throw new TypeError('sections must be a non-empty array');
-    builtSections = sections;
-    bytes = byteLength(JSON.stringify(sections));
-  } else {
-    if (!Array.isArray(embeddedScreens) || !embeddedScreens.length) {
-      throw new TypeError('embeddedScreens must be a non-empty array');
-    }
-    screens = embeddedScreens;
-    bytes = byteLength(JSON.stringify(embeddedScreens));
+  if (html != null) {
+    resolvedSections = [htmlSection(html, { url, trustedSources })];
+  } else if (tabs != null) {
+    if (!Array.isArray(tabs) || !tabs.length) throw new TypeError('tabs must be a non-empty array');
+    resolvedScreens = [
+      buttonSheetScreen({
+        title: screenTitle || title || 'Details',
+        tabs: tabs.map((t, i) =>
+          t?.sections ? tab(t) : htmlTab({ id: t?.id || `tab_${i}`, header: t?.header || `Tab ${i + 1}`, html: assertHtml(t?.html, `tabs[${i}].html`), url, trustedSources })
+        ),
+      }),
+    ];
   }
 
-  if (bytes > MAX_CARD_BYTES * 2) {
-    throw new Error(`card is ${Math.round(bytes / 1024)} KB, over the multi-card limit`);
-  }
+  const unified = buildUnifiedResponse({ responseId, sections: resolvedSections, screens: resolvedScreens });
+  const envelope = buildBotForwardedEnvelope({ unified, dataEncoding: 'base64' });
 
-  const responsePayload = {
-    response_id: responseId,
-    sections: builtSections,
-    ...(screens ? { embedded_screens: screens } : {}),
+  return {
+    envelope,
+    unified,
+    sections: resolvedSections,
+    screens: resolvedScreens,
+    responseId: unified.response_id,
+    fallbackText,
   };
-
-  const unified = Buffer.from(JSON.stringify(responsePayload)).toString('base64');
-  const certificateChain = loadCertificateChain();
-  const fallback = String(fallbackText || title || 'NEXORA');
-
-  const forward = forwarded
-    ? {
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedAiBotMessageInfo: { botJid: BOT_JID },
-        forwardOrigin: 4,
-      }
-    : {};
-
-  const quote = quoted
-    ? {
-        stanzaId: quoted?.key?.id || quoted?.id,
-        participant: quoted?.key?.participant || quoted?.participant || quoted?.key?.remoteJid,
-        quotedMessage: quoted?.message ?? quoted,
-      }
-    : {};
-
-  const content = {
-    messageContextInfo: {
-      // r18 clients require this to render the sandboxed webview at all.
-      messageSecret: crypto.randomBytes(32),
-      deviceListMetadata: {},
-      deviceListMetadataVersion: 2,
-      botMetadata: {
-        messageDisclaimerText: String(disclaimer ?? ''),
-        botResponseId: responseId,
-        ...(certificateChain.length
-          ? {
-              verificationMetadata: {
-                proofs: [
-                  {
-                    version: 1,
-                    useCase: 1,
-                    signature: VERIFICATION_SIGNATURE,
-                    certificateChain,
-                  },
-                ],
-              },
-            }
-          : {}),
-      },
-    },
-    botForwardedMessage: {
-      message: {
-        richResponseMessage: {
-          messageType: 1,
-          submessages: [{ messageType: 2, messageText: fallback }],
-          unifiedResponse: { data: unified },
-          contextInfo: { ...forward, ...quote },
-        },
-      },
-    },
-  };
-
-  return { content, responseId, bytes, fallbackText: fallback };
 }
 
 /**
- * Send an HTML card. Throws on invalid input; returns the relay result on
- * success, including the `plain` flag when rich responses are disabled.
+ * Send one HTML card. Returns genaiRich's result, plus the responseId.
  *
- * @param {object} sock baileys socket
- * @param {string} jid destination
- * @param {object} options see buildHtmlCard, plus `send = false` to build only
+ * `NEXORA_RICH_RESPONSE=0` keeps the plain-text rollback honest: the card is
+ * never built and the caller's fallbackText is what the chat receives.
  */
-export async function sendHtmlCard(sock, jid, options = {}) {
-  const { quoted, ...rest } = options;
-  const built = buildHtmlCard({ ...rest, quoted });
+export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
+  const { fallbackText, ...rest } = spec;
 
-  // NEXORA_RICH_RESPONSE=0 is the documented rollback: every rich surface keeps
-  // a plain-text path, and this one is the card's own fallback string.
   if (process.env.NEXORA_RICH_RESPONSE === '0') {
-    const sent = await sock.sendMessage(jid, { text: built.fallbackText }, { quoted });
-    return { ok: true, plain: true, key: sent?.key, responseId: built.responseId, bytes: built.bytes };
+    const text = fallbackText || 'Rich content is disabled on this deployment.';
+    await sock.sendMessage(jid, { text }, options.quoted ? { quoted: options.quoted } : {});
+    return { ok: true, plain: true, responseId: null };
   }
 
-  const message = await generateWAMessageFromContent(jid, built.content, {
-    userJid: sock.user?.id || '0@s.whatsapp.net',
-  });
-  await sock.relayMessage(jid, message.message, { messageId: message.key.id });
-
-  return {
-    ok: true,
-    plain: false,
-    key: message.key,
-    responseId: built.responseId,
-    bytes: built.bytes,
-  };
+  const { sections, screens, responseId, fallbackText: fallback } = buildHtmlCard(rest);
+  // dataEncoding is passed explicitly: genaiRich defaults to 'raw' bytes, and
+  // this transport keeps the base64 layout the games path was proven with.
+  const result = await sendGenAICard(
+    sock,
+    jid,
+    { sections, screens, fallbackText: fallback, responseId, dataEncoding: 'base64' },
+    options
+  );
+  return { ...result, responseId: result.responseId || responseId };
 }
 
-export default { sendHtmlCard, buildHtmlCard, htmlSection, htmlTabScreens, HTML_CARD_TYPENAME, MAX_CARD_BYTES };
+export { tabbedScreen };
