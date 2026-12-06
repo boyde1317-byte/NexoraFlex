@@ -498,6 +498,7 @@ export async function sendSoundStickerParts(sock, jid, {
   audio,
   seconds = null,
   isAnimated = false,
+  parentKey = null,
   quoted,
 } = {}) {
   if (!installAudioStickerExtension()) {
@@ -545,7 +546,15 @@ export async function sendSoundStickerParts(sock, jid, {
 
   const payload = {
     audioStickerMessage: { message: { stickerMessage: stickerNode } },
-    messageContextInfo: { messageSecret: crypto.randomBytes(32) },
+    messageContextInfo: {
+      messageSecret: crypto.randomBytes(32),
+      ...(parentKey?.id ? {
+        messageAssociation: {
+          associationType: 11,
+          parentMessageKey: parentKey,
+        },
+      } : {}),
+    },
   };
 
   const messageId = generateMessageIDV2();

@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import { generateWAMessageContent, generateWAMessageFromContent } from 'baileys';
 
 /**
@@ -31,6 +30,7 @@ export const STICKER_ANNOTATION = 11;
  */
 export async function toStickerWebp(input) {
   if (!input || !input.length) throw new TypeError('Sticker source image is required');
+  const { default: sharp } = await import('sharp');
   return await sharp(Buffer.from(input))
     .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .webp({ quality: 80 })
@@ -69,11 +69,21 @@ export function buildAnnotationMessage({ stickerMessage, parentKey, associationT
  */
 export async function annotateWithSticker(sock, jid, { parentKey, image, quoted } = {}) {
   const webp = await toStickerWebp(image);
+  return annotateSticker(sock, jid, { parentKey, sticker: webp, quoted });
+}
+
+/**
+ * Send an already encoded WebP as a sticker annotation. Keeping this separate
+ * from annotateWithSticker means a stored sticker can be replayed without
+ * needlessly changing its pixels or animation container.
+ */
+export async function annotateSticker(sock, jid, { parentKey, sticker, quoted } = {}) {
+  if (!sticker?.length) throw new TypeError('Sticker bytes are required');
 
   // The sticker still has to be uploaded: relayMessage alone cannot encrypt or
   // host media, which is why the sample's plain `url` never renders.
   const content = await generateWAMessageContent(
-    { sticker: webp, mimetype: 'image/webp' },
+    { sticker: Buffer.from(sticker), mimetype: 'image/webp' },
     { upload: sock.waUploadToServer }
   );
   if (!content?.stickerMessage) throw new Error('Sticker upload produced no stickerMessage');
