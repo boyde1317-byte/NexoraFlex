@@ -598,7 +598,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.pairrequests` | pairlist, pairqueue | SUPER OWNER — list pending pairing requests. Usage: .pairrequests |
 | `.pptag` | ppprivate | Send each group member their own profile picture (owner + group admin only). |
 | `.privatemode` | silent, silentmode | Toggle private (silent) mode. Usage: .privatemode on \| .privatemode off |
-| `.proto` | resend, dump | Inspect, mutate, or resend a quoted proto payload. Usage: `.proto inspect` or `.proto mutate <path> <value>`. |
+| `.proto` | resend, dump | Inspect, mutate, resend, or test experimental proto envelopes. Usage: `.proto inspect`, `.proto mutate <path> <value>`, or `.proto test <shape>`. |
 | `.proto2` | — | Resend the raw payload of a quoted message. Owner only. |
 | `.ptv` | videonote, roundvideo | 🔵 Send a round video note (ptvMessage). Reply to a video with .ptv [-u username] [@user] |
 | `.ptvchan` | ptvch, ptvchanel | Send a round PTV video to the NEXORA channel. Usage: reply to a video with .ptvchan |

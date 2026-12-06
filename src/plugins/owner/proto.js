@@ -11,6 +11,9 @@ import {
   proto,
   inspectProto,
   decodeExperimentalMessage,
+  encodeExperimentalMessage,
+  encodeProtoFields,
+  createExperimentalMessage,
 } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 
@@ -49,6 +52,95 @@ export function mutateProtoPath(content, path, value) {
   return proto.Message.fromObject(clone);
 }
 
+const EXPERIMENTAL_TESTS = {
+  album: {
+    messageType: 'albumMessage',
+    value: { expectedImageCount: 2, expectedVideoCount: 0 },
+    label: 'albumMessage count envelope',
+  },
+  stickerpack: {
+    messageType: 'stickerPackMessage',
+    value: {
+      stickerPackId: 'nexora-experimental-pack',
+      name: 'NEXORA Experimental',
+      publisher: 'NEXORA MD',
+      packDescription: 'Experimental protobuf test shape',
+      stickers: [{ fileName: 'experimental-1.webp', emojis: ['🧪'], mimetype: 'image/webp' }],
+      stickerPackSize: 1,
+      stickerPackOrigin: 0,
+    },
+    label: 'stickerPackMessage metadata envelope',
+  },
+  lottie: {
+    messageType: 'lottieStickerMessage',
+    value: { message: { conversation: 'NEXORA experimental lottie wrapper' } },
+    label: 'lottieStickerMessage wrapper',
+  },
+  groupstatus: {
+    messageType: 'groupStatusMessageV2',
+    value: { message: { conversation: 'NEXORA experimental group-status wrapper' } },
+    label: 'groupStatusMessageV2 wrapper',
+  },
+  spoiler: {
+    messageType: 'spoilerMessage',
+    value: { message: { conversation: 'NEXORA experimental spoiler wrapper' } },
+    label: 'spoilerMessage wrapper',
+  },
+};
+
+function experimentalHelp(prefix = '.') {
+  return [
+    '*NEXORA EXPERIMENTAL PROTO LAB*',
+    '',
+    `${prefix}proto test list`,
+    `${prefix}proto test <album|stickerpack|lottie|groupstatus|spoiler>`,
+    `${prefix}proto test wire`,
+    '',
+    'These owner-only commands send fork-supported experimental envelopes or inspect unknown-field preservation.',
+  ].join('\n');
+}
+
+async function runExperimentalTest({ sock, m, name }) {
+  if (name === 'wire') {
+    const baseline = createExperimentalMessage('albumMessage', EXPERIMENTAL_TESTS.album.value);
+    const unknown = encodeProtoFields([{ fieldNumber: 1999, wireType: 2, value: 'nexora-experimental' }]);
+    const input = new Uint8Array(baseline.encoded.length + unknown.length);
+    input.set(baseline.encoded);
+    input.set(unknown, baseline.encoded.length);
+    const envelope = decodeExperimentalMessage(proto.Message, input);
+    const roundTrip = encodeExperimentalMessage(envelope);
+    const preserved = roundTrip.slice(-unknown.length).every((byte, index) => byte === unknown[index]);
+    return m.reply([
+      '*NEXORA EXPERIMENTAL WIRE TEST*',
+      `input bytes: ${input.length}`,
+      `unknown fields detected: ${envelope.unknownFields.length}`,
+      `unknown field numbers: ${envelope.fieldNumbers().join(', ') || 'none'}`,
+      `unknown bytes preserved: ${preserved ? 'yes' : 'no'}`,
+      `round-trip bytes: ${roundTrip.length}`,
+    ].join('\n'));
+  }
+
+  const test = EXPERIMENTAL_TESTS[name];
+  if (!test) return m.reply(experimentalHelp());
+
+  const built = createExperimentalMessage(test.messageType, test.value);
+  const generated = generateWAMessageFromContent(m.from, built.message, {
+    messageId: generateMessageIDV2(),
+    userJid: sock.user?.id,
+  });
+  const fields = inspectProto(built.encoded);
+  const envelope = decodeExperimentalMessage(proto.Message, built.encoded);
+  await sock.relayMessage(m.from, generated.message, { messageId: generated.key.id });
+  return m.reply([
+    '*NEXORA EXPERIMENTAL PROTO SENT*',
+    `test: ${name}`,
+    `shape: ${test.label}`,
+    `encoded bytes: ${built.encoded.length}`,
+    `wire fields: ${fields.length}`,
+    `unknown fields: ${envelope.unknownFields.length}`,
+  ].join('\n'));
+}
+
 export default {
   name: 'proto',
   aliases: ['resend', 'dump'],
@@ -59,10 +151,17 @@ export default {
   execute: async ({ sock, m, args }) => {
     const content = quotedContent(m);
     if (!content || typeof content !== 'object' || !Object.keys(content).length) {
+      if (String(args?.[0] || '').toLowerCase() === 'test') {
+        return runExperimentalTest({ sock, m, name: String(args?.[1] || '').toLowerCase() });
+      }
       return m.reply('Reply to a message first, then send .proto inspect or .proto resend.');
     }
 
     const type = Object.keys(content)[0] || 'unknown';
+
+    if (String(args?.[0] || '').toLowerCase() === 'test') {
+      return runExperimentalTest({ sock, m, name: String(args?.[1] || '').toLowerCase() });
+    }
 
     // Controlled mutation mode: clone only generated WAProto fields, change a
     // single dotted path, and relay the mutated message. We never fall back to
