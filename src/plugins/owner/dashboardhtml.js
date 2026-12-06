@@ -57,15 +57,11 @@ function readRuntime(sock) {
   };
 }
 
-function dashboardHTML(r) {
+function runtimeHTML(r) {
   const rows = [
     ['Connection', r.connected ? 'connected' : 'offline'],
     ['Bot', r.botId],
     ['Uptime', r.uptime],
-    ['Commands', `${r.commands} · ${r.aliases} aliases`],
-    ['Executions', `${r.executions.toLocaleString()} · ${r.errors} errors`],
-    ['Users', String(r.users)],
-    ['Groups', String(r.groups)],
     ['Heap', `${r.heapPct}%`],
     ['Processor', r.cpu],
     ['Node', `${r.node} · ${r.platform}`],
@@ -73,14 +69,12 @@ function dashboardHTML(r) {
     .map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
     .join('');
 
-  const tone = r.connected ? 'ok' : 'bad';
-
   return htmlShell({
     eyebrow: 'Runtime · live from the host',
     title: r.connected ? 'All systems<br>nominal.' : 'Not<br>connected.',
-    lead: `Read off the running process, the same values <em>/api/health</em> reports — uptime, pressure, registry and traffic in one place.`,
+    lead: `Read off the running process, the same values <em>/api/health</em> reports.`,
     live: r.connected ? 'OPERATIONAL' : 'OFFLINE',
-    liveTone: tone,
+    liveTone: r.connected ? 'ok' : 'bad',
     body: `<section class="panel"><h2>Runtime</h2>${rows}</section>
       <div class="barRow"><span>Memory pressure</span><b>${r.ramPct}%</b></div>
       <div class="bar"><div class="fill" style="width:${r.ramPct}%"></div></div>
@@ -91,7 +85,40 @@ function dashboardHTML(r) {
       </div>`,
     footerLeft: `${esc(brand.name)} · ${esc(r.uptime)}`,
     footerRight: '/api/health',
-    footerHref: '',
+    minHeight: 680,
+  });
+}
+
+function trafficHTML(r) {
+  const rows = [
+    ['Commands', `${r.commands}`],
+    ['Aliases', `${r.aliases}`],
+    ['Executions', r.executions.toLocaleString()],
+    ['Errors', `${r.errors}`],
+    ['Users', String(r.users)],
+    ['Groups', String(r.groups)],
+  ]
+    .map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
+    .join('');
+
+  const errorPct = r.executions ? Math.round((r.errors / r.executions) * 100) : 0;
+
+  return htmlShell({
+    eyebrow: 'Registry · traffic',
+    title: 'What the bot<br>has done.',
+    lead: `Counters come from the live plugin registry, so a reload resets them to zero.`,
+    live: `${r.commands} LIVE`,
+    liveTone: 'ok',
+    body: `<section class="panel"><h2>Registry & traffic</h2>${rows}</section>
+      <div class="barRow"><span>Error rate</span><b>${errorPct}%</b></div>
+      <div class="bar"><div class="fill" style="width:${errorPct}%"></div></div>
+      <div class="chips">
+        <span class="chip"><b>${r.commands}</b> commands</span>
+        <span class="chip"><b>${r.aliases}</b> aliases</span>
+        <span class="chip">v${esc(brand.version)}</span>
+      </div>`,
+    footerLeft: `${esc(brand.name)} · ${esc(r.uptime)}`,
+    footerRight: 'registry',
     minHeight: 680,
   });
 }
@@ -106,11 +133,16 @@ export default {
   execute: async ({ sock, m }) => {
     try {
       const runtime = readRuntime(sock);
-      const html = dashboardHTML(runtime);
 
       const result = await sendHtmlCard(sock, m.from, {
-        html,
+        // .alpha shape: a markdown strip, then a button sheet of html tabs.
+        lead: `> ◈ ${brand.name} · runtime & traffic`,
         title: 'Dashboard',
+        screenTitle: `${brand.name} · dashboard`,
+        tabs: [
+          { id: 'runtime', header: 'Runtime', html: runtimeHTML(runtime) },
+          { id: 'traffic', header: 'Traffic', html: trafficHTML(runtime) },
+        ],
         fallbackText: [
           `📊 *${brand.name} — dashboard*`,
           '',

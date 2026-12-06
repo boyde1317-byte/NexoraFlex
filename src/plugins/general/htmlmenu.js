@@ -153,6 +153,8 @@ export default {
       }
 
       const result = await sendHtmlCard(sock, m.from, {
+        // Same shape .alpha relays: one markdown strip, then the button sheet.
+        lead: `> ◈ ${brand.name} · ${registry.total} commands · prefix ${p}`,
         title: 'Command index',
         screenTitle: `${brand.name} · index`,
         tabs: [

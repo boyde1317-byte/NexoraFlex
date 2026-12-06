@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- The two new cards relay the exact shape `.alpha` does, because that is the one
+  card seen rendering on the owner's device: raw UTF-8 JSON in `unifiedResponse`
+  (the base64 pin is gone, still available as an option), a leading markdown
+  strip, and a button sheet of html tabs. `.dashboardhtml` became Runtime and
+  Traffic tabs instead of a single section.
+
 - A reel card is only ever a *promise* the receiving client keeps or drops: the
   primitive carries a video URL, and the phone fetches and decodes it on its own.
   WhatsApp Desktop, older Android builds and anything that already cached a

@@ -18,8 +18,10 @@
  * and there is exactly one envelope implementation to keep correct.
  *
  * Wire notes that cost real device testing to learn:
- *  - the payload goes in as base64 of the UTF-8 JSON (the form the proven
- *    games path sends), so `dataEncoding: 'base64'` is not optional here;
+ *  - the payload goes in as raw UTF-8 JSON, the shape .alpha renders on device.
+ *    The base64 form the games path uses is available via `dataEncoding`, but
+ *    it is not the default: matching the one card we have seen work beats
+ *    matching an older capture;
  *  - an empty or oversized payload must never reach the socket: a card with a
  *    blank webview is worse than a text reply.
  */
@@ -155,13 +157,17 @@ export function buildHtmlCard({
   trustedSources,
   fallbackText,
   responseId,
+  dataEncoding,
+  lead,
 } = {}) {
   const modes = [html, tabs, screens, sections].filter((v) => v != null).length;
   if (modes !== 1) {
     throw new TypeError('pass exactly one of html, tabs, screens or sections');
   }
 
-  let resolvedSections = sections || [];
+  // `lead` is the one-line markdown strip .alpha puts above its sheet. It is
+  // also what the bubble shows before the webview paints.
+  let resolvedSections = sections || (lead ? [section(primitives.markdown(lead))] : []);
   let resolvedScreens = screens || [];
 
   if (html != null) {
@@ -179,7 +185,7 @@ export function buildHtmlCard({
   }
 
   const unified = buildUnifiedResponse({ responseId, sections: resolvedSections, screens: resolvedScreens });
-  const envelope = buildBotForwardedEnvelope({ unified, dataEncoding: 'base64' });
+  const envelope = buildBotForwardedEnvelope({ unified, dataEncoding });
 
   return {
     envelope,
@@ -198,7 +204,7 @@ export function buildHtmlCard({
  * never built and the caller's fallbackText is what the chat receives.
  */
 export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
-  const { fallbackText, ...rest } = spec;
+  const { fallbackText, dataEncoding, ...rest } = spec;
 
   if (process.env.NEXORA_RICH_RESPONSE === '0') {
     const text = fallbackText || 'Rich content is disabled on this deployment.';
@@ -207,12 +213,11 @@ export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
   }
 
   const { sections, screens, responseId, fallbackText: fallback } = buildHtmlCard(rest);
-  // dataEncoding is passed explicitly: genaiRich defaults to 'raw' bytes, and
-  // this transport keeps the base64 layout the games path was proven with.
+  // dataEncoding stays at genaiRich's default (raw), the shape .alpha renders.
   const result = await sendGenAICard(
     sock,
     jid,
-    { sections, screens, fallbackText: fallback, responseId, dataEncoding: 'base64' },
+    { sections, screens, fallbackText: fallback, responseId, ...(dataEncoding ? { dataEncoding } : {}) },
     options
   );
   return { ...result, responseId: result.responseId || responseId };

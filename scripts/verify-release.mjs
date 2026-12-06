@@ -1577,11 +1577,12 @@ await check('owner audit commands are registered', () => {
 // ── HTML cards (GenAIaeacdsnwHtmlPrimitive) ──────────────────────────────────
 const htmlCard = await import(join(root, 'src/lib/htmlCard.js'));
 
-// unifiedResponse.data is the ASCII base64 of the JSON (the proven games
-// layout), so it decodes in two steps, not one.
+// Default encoding is raw UTF-8 JSON — the shape .alpha renders on device.
+// The base64 layout is opt-in, so the decoder sniffs both.
 const decodeHtmlCard = (envelope) => {
   const data = envelope.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
-  return JSON.parse(Buffer.from(Buffer.from(data).toString('utf8'), 'base64').toString('utf8'));
+  const text = Buffer.from(data).toString('utf8');
+  return JSON.parse(text.trimStart().startsWith('{') ? text : Buffer.from(text, 'base64').toString('utf8'));
 };
 
 await check('html card carries the envelope clients require to render', () => {
