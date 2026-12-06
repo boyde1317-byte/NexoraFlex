@@ -11,6 +11,7 @@ import { selectMenu, actionCardWithAd } from '../../lib/interactiveKit.js';
 import { LANGUAGES, normalizeLang, getChatLanguage, getLocalizedResponse, t } from '../../lib/i18n.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
 import { setSetting } from '../../lib/settingsService.js';
+import { detectLocale, countryLabel } from '../../lib/countryLanguage.js';
 
 export default {
   name: 'language',
@@ -39,9 +40,20 @@ export default {
           thumbnail: await getBrandThumbnail(),
         }, { quoted: m });
       }
-      // DM → owner-only global default
+      // DM → the person's own language. The owner additionally sets the
+      // bot-wide default, which is only what an undetected number falls back to.
       if (!isOwner) {
-        return await m.reply.warn(getLocalizedResponse('owner_only', lang));
+        db.setUser(m.sender || m.from, { language: code, languageSource: 'user' });
+        return await actionCardWithAd(sock, m.from, {
+          text: `${t(code, 'lang_set', { lang: `${LANGUAGES[code].flag} ${LANGUAGES[code].name}` })}`,
+          footer: 'NEXORA • Language',
+        }, [
+          { label: `🌐 ${LANGUAGES[code].name}`, cmd: `${p}language` },
+        ], {
+          title: '🌐 LANGUAGE CHANGED',
+          body: `Your replies: ${LANGUAGES[code].name}`,
+          thumbnail: await getBrandThumbnail(),
+        }, { quoted: m });
       }
       const res = setSetting('language', code, { db, config });
       if (!res.ok) return await m.reply.error(res.error);
@@ -61,9 +73,19 @@ export default {
     const argCode = normalizeLang(args?.[0]);
     if (argCode) return await apply(argCode, { viaPicker: false });
 
+    // Where the default came from matters more than the code: "your number
+    // says Indonesia" is the reason a +62 user opens in Indonesian.
+    const detected = detectLocale(isGroup ? m.sender || '' : m.from);
+    const origin = detected.known
+      ? `${countryLabel(detected.country).flag} ${countryLabel(detected.country).name} (+${detected.callingCode})`
+      : null;
+    const originLine = origin && !isGroup
+      ? `\n\n_${t(lang, 'lang_origin', { country: origin, lang: LANGUAGES[detected.language]?.name || 'English' })}_`
+      : '';
+
     // Picker: single_select with every supported language
     return await selectMenu(sock, m.from, {
-      text: `${t(lang, 'lang_title')}\n\n${t(lang, 'lang_current', { current: `*${currentName}*` })}\n\n${t(lang, 'lang_select')}`,
+      text: `${t(lang, 'lang_title')}\n\n${t(lang, 'lang_current', { current: `*${currentName}*` })}${originLine}\n\n${t(lang, 'lang_select')}`,
       footer: t(lang, 'lang_footer'),
     }, t(lang, 'lang_title'), [
       {

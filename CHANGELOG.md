@@ -83,6 +83,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- Country-aware language defaults. The first message a number ever sends stores
+  its country and the chat opens in that country's language: `+62` Indonesian,
+  `+55`/`+351` Portuguese, `+34`/`+52`/`+54`/`+1809`… Spanish, everything else
+  English. `src/lib/countryLanguage.js` carries 199 calling codes (ITU list plus
+  the non-English NANP sub-codes) and maps every one of them to a language the
+  bot actually has translations for, so a wrong entry costs an English reply
+  rather than a broken one. LID contacts are resolved through the fork's
+  PN bridge before detection, and an unresolvable number is reported as unknown
+  instead of guessed.
+- Language precedence is now group choice → personal choice → number →
+  bot-wide default → English. The number deliberately sits above the global
+  default: a bot with users in three countries has no single right default.
+  A stored choice is never overwritten by a dialling code, and detection writes
+  once per person.
+- `.language` in a DM now works for everyone, not just the owner: it sets that
+  person's own language. The owner still sets the bot-wide default, which is now
+  only what an undetected number falls back to. The picker shows where the
+  current default came from ("Detected from your number: 🇮🇩 Indonesia (+62)").
+
 - `sendHtmlCard()` in `src/lib/htmlCard.js` — one transport for every in-chat
   HTML card (`GenAIaeacdsnwHtmlPrimitive`), so mini-apps stop hand-rolling the
   envelope that makes the sandbox render at all. It carries the pieces a client

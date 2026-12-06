@@ -1668,6 +1668,90 @@ await check('the html card commands are registered', () => {
   return 'dashboardhtml (owner) + htmlmenu (public)';
 });
 
+// ── Locale (country → language) ──────────────────────────────────────────────
+const locale = await import(join(root, 'src/lib/countryLanguage.js'));
+const i18n = await import(join(root, 'src/lib/i18n.js'));
+
+await check('a number resolves to the language of its country', () => {
+  const expect = [
+    ['233541234567@s.whatsapp.net', 'GH', 'en'],
+    ['6281234567890@s.whatsapp.net', 'ID', 'id'],
+    ['5511999999999@s.whatsapp.net', 'BR', 'pt'],
+    ['34600111222@s.whatsapp.net', 'ES', 'es'],
+    ['18095551234@s.whatsapp.net', 'DO', 'es'],
+    ['254712345678@s.whatsapp.net', 'KE', 'en'],
+  ];
+  for (const [jid, country, language] of expect) {
+    const got = locale.detectLocale(jid);
+    assert(got.country === country, `${jid} → ${got.country}, expected ${country}`);
+    assert(got.language === language, `${jid} → ${got.language}, expected ${language}`);
+  }
+  return 'GH/ID/BR/ES/DO/KE';
+});
+
+await check('an unknown or non-phone JID never invents a country', () => {
+  assert(locale.detectLocale('999123456@s.whatsapp.net').country === null, 'unknown code matched a country');
+  assert(locale.detectLocale('123456789012345@lid').country === null, 'a LID was read as a phone number');
+  assert(locale.detectLocale('').language === 'en', 'empty JID did not fall back to English');
+  return 'null country, English default';
+});
+
+await check('every detected language is one the bot can actually speak', () => {
+  const supported = new Set(Object.keys(i18n.LANGUAGES));
+  for (const iso of Object.values(locale.CALLING_CODES)) {
+    const lang = locale.languageForCountry(iso);
+    assert(supported.has(lang), `${iso} → ${lang}, which has no translations`);
+  }
+  return `${Object.keys(locale.CALLING_CODES).length} calling codes, all mapped to a supported language`;
+});
+
+await check('language precedence: choice > country > global > English', () => {
+  const users = {};
+  const groups = {};
+  const db = {
+    getUser: (j) => users[j] || (users[j] = { jid: j }),
+    setUser: (j, d) => {
+      users[j] = { ...db.getUser(j), ...d };
+    },
+    getGroup: (j) => groups[j] || (groups[j] = { jid: j }),
+    getSettings: () => ({ overrides: { language: 'id' } }),
+  };
+  const langOf = (from, isGroup = false) => i18n.getChatLanguage({ db, from, isGroup, config: {} });
+
+  // country beats the bot-wide default
+  assert(langOf('233541234567@s.whatsapp.net') === 'en', 'a Ghana number took the global Indonesian default');
+  // an explicit choice beats the country
+  users['5511999999999@s.whatsapp.net'] = { jid: '5511999999999@s.whatsapp.net', language: 'en' };
+  assert(langOf('5511999999999@s.whatsapp.net') === 'en', 'a chosen language was overridden by the number');
+  // a group's own choice beats everything
+  groups['120363000000000000@g.us'] = { jid: '120363000000000000@g.us', language: 'es' };
+  assert(langOf('120363000000000000@g.us', true) === 'es', 'group language lost to the sender default');
+  // unknown number falls back to the global default
+  assert(langOf('999123456@s.whatsapp.net') === 'id', 'unknown number did not reach the global default');
+  return 'choice > country > global';
+});
+
+await check('first contact stores the country once and keeps a chosen language', () => {
+  const users = {};
+  const db = {
+    getUser: (j) => users[j] || (users[j] = { jid: j }),
+    setUser: (j, d) => {
+      users[j] = { ...db.getUser(j), ...d };
+    },
+  };
+  const id = '6281234567890@s.whatsapp.net';
+  const first = locale.rememberLocale(db, id);
+  assert(first?.country === 'ID', 'first contact did not detect Indonesia');
+  assert(users[id].language === 'id' && users[id].languageSource === 'country', 'detected language not stored');
+  assert(locale.rememberLocale(db, id) === null, 'the locale was written a second time');
+
+  const chosen = '6289999999999@s.whatsapp.net';
+  users[chosen] = { jid: chosen, language: 'es' };
+  const kept = locale.rememberLocale(db, chosen);
+  assert(kept?.keptChoice === true && users[chosen].language === 'es', 'a chosen language was overwritten');
+  return 'write once, never clobber a choice';
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. Message-path invariants
 // ─────────────────────────────────────────────────────────────────────────────

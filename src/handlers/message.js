@@ -6,7 +6,7 @@ import { findCustomCommand } from '../plugins/group/customcmd.js';
 import { handleHorrorReply } from '../plugins/fun/horror.js';
 import { db } from '../database/db.js';
 import { commandCost, chargeCoins, refundCoins, EARN_HINT } from '../economy/spending.js';
-import { serialize } from '../core/serializer.js';
+import { serialize, resolvePhoneJid } from '../core/serializer.js';
 import { checkStickerCommand } from '../lib/stickerCommand.js';
 import { MASS_MENTION_THRESHOLD } from '../plugins/group/antitag.js';
 import { formatDuration } from '../lib/utils.js';
@@ -21,6 +21,7 @@ import {
 } from '../economy/leveling.js';
 import { getDisplayName } from '../lib/displayName.js';
 import { getChatLanguage, getLocalizedResponse } from '../lib/i18n.js';
+import { rememberLocale } from '../lib/countryLanguage.js';
 import { strikeAndKick, isExempt, isFlooding, resetFlood, snitchRemember } from '../lib/antiGuard.js';
 import { rememberRetrievableMessage } from '../lib/retrieveStore.js';
 
@@ -311,6 +312,25 @@ try {
   const jid = m.from;
   const sender = m.sender;
   const isGroupMsg = m.isGroup;
+
+  // ── Country → language, once per person ─────────────────────────────
+  // The first message a number sends is the only onboarding hook the bot has,
+  // so this is where a +62 gets Indonesian and a +233 gets English. It writes
+  // once and never again: a stored country short-circuits the parse, and a
+  // language the person chose is never overwritten by their dialling code.
+  // Detection must never cost a command, so every failure here is silent.
+  if (sender) {
+    try {
+      // A LID contact carries no number; the fork's bridge knows the PN.
+      const phoneJid = String(sender).endsWith('@lid') ? await resolvePhoneJid(sock, sender) : sender;
+      const remembered = rememberLocale(db, sender, { phoneJid });
+      if (remembered) {
+        console.log(
+          `[LOCALE] ${remembered.phone} → ${remembered.country} (${remembered.language}${remembered.keptChoice ? ', kept their choice' : ''})`
+        );
+      }
+    } catch (_) { /* never block a message on locale detection */ }
+  }
   // Standalone .retrieve history: record quietly in both groups and private
   // chats. This is deliberately independent from .antidelete and never sends
   // anything by itself.

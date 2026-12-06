@@ -15,6 +15,7 @@
  */
 import { nexoraResponses, getRandomResponse } from '../nexora-messages.js';
 import { getSetting } from './settingsService.js';
+import { detectLocale, languageForCountry } from './countryLanguage.js';
 
 // ── Supported languages ─────────────────────────────────────────────────────
 export const LANGUAGES = {
@@ -39,19 +40,53 @@ export function normalizeLang(input) {
   return CODE_ALIASES[code] || null;
 }
 
-/** Chat language for a JID: group record, else the global setting. */
+/**
+ * Chat language for a JID.
+ *
+ * Precedence, highest first:
+ *   1. the group's own choice (.language in that group)
+ *   2. the person's own choice (.language in a DM)
+ *   3. the country their number belongs to (a +62 opens in Indonesian, a +233
+ *      in English) — the reason this module reads numbers at all
+ *   4. the bot-wide default (owner setting)
+ *   5. English
+ *
+ * Step 3 sits above step 4 on purpose: a bot with users in three countries has
+ * no single right default, and the number is better evidence than a global
+ * preference. It sits below 1 and 2 because a choice is better evidence than a
+ * number. A country whose language we do not speak resolves to English here,
+ * which still beats answering an unknown number in the owner's language.
+ */
 export function getChatLanguage({ db, from, isGroup, config }) {
   try {
     if (db && from && isGroup) {
       const g = db.getGroup(from);
-      if (g?.language) return g.language;
+      if (g?.language && LANGUAGES[g.language]) return g.language;
     }
-  } catch (_) { /* fall through to global */ }
+  } catch (_) { /* fall through */ }
+
+  if (db && from && !isGroup) {
+    try {
+      const user = db.getUser(from);
+      if (user?.language && LANGUAGES[user.language]) return user.language;
+      // A stored country (written on first contact) is cheaper than re-parsing
+      // the JID, and it is what .language shows the person.
+      const stored = user?.country ? languageForCountry(user.country) : null;
+      if (stored) return stored;
+    } catch (_) { /* fall through to detection */ }
+
+    const detected = detectLocale(from);
+    if (detected.known) return detected.language;
+  }
+
   if (db) {
-    // The .language command (DM path) writes via settingsService, which
-    // stores it under the settings record's overrides key.
-    const ov = getSetting('language', { db, config });
-    if (ov && LANGUAGES[ov]) return ov;
+    // The .language command (owner DM path) writes via settingsService, which
+    // stores it under the settings record's overrides key. This runs on every
+    // message, so a settings layer that is not ready yet must not throw.
+    try {
+      const ov = getSetting('language', { db, config });
+      if (ov && LANGUAGES[ov]) return ov;
+    } catch (_) { /* fall through to English */ }
   }
   return 'en';
 }
@@ -172,6 +207,7 @@ export const STRINGS = {
     while_you_wait: 'While you wait, try:',
     lang_title: '🌐 LANGUAGE',
     lang_current: 'Current language: {{current}}',
+    lang_origin: 'Detected from your number: {{country}} — defaulting to {{lang}}. Pick another below and it sticks.',
     lang_select: 'Pick a language below — replies in this chat switch instantly.',
     lang_set: '✅ Language set to {{lang}} for this chat.',
     lang_set_global: '✅ Default language set to {{lang}}.',
@@ -192,6 +228,7 @@ export const STRINGS = {
     while_you_wait: 'Sambil menunggu, coba:',
     lang_title: '🌐 BAHASA',
     lang_current: 'Bahasa saat ini: {{current}}',
+    lang_origin: 'Terdeteksi dari nomormu: {{country}} — otomatis memakai {{lang}}. Pilih bahasa lain di bawah kalau mau diganti.',
     lang_select: 'Pilih bahasa di bawah — balasan di chat ini langsung berganti.',
     lang_set: '✅ Bahasa diatur ke {{lang}} untuk chat ini.',
     lang_set_global: '✅ Bahasa default diatur ke {{lang}}.',
@@ -212,6 +249,7 @@ export const STRINGS = {
     while_you_wait: 'Mientras esperas, prueba:',
     lang_title: '🌐 IDIOMA',
     lang_current: 'Idioma actual: {{current}}',
+    lang_origin: 'Detectado por tu número: {{country}} — usando {{lang}} por defecto. Elige otro abajo y se queda.',
     lang_select: 'Elige un idioma — las respuestas de este chat cambian al instante.',
     lang_set: '✅ Idioma configurado en {{lang}} para este chat.',
     lang_set_global: '✅ Idioma predeterminado: {{lang}}.',
@@ -232,6 +270,7 @@ export const STRINGS = {
     while_you_wait: 'Enquanto espera, tente:',
     lang_title: '🌐 IDIOMA',
     lang_current: 'Idioma atual: {{current}}',
+    lang_origin: 'Detectado pelo seu número: {{country}} — usando {{lang}} por padrão. Escolha outro abaixo e ele fica.',
     lang_select: 'Escolha um idioma — as respostas deste chat mudam na hora.',
     lang_set: '✅ Idioma definido como {{lang}} para este chat.',
     lang_set_global: '✅ Idioma padrão definido: {{lang}}.',
