@@ -1576,6 +1576,7 @@ await check('owner audit commands are registered', () => {
 
 // ── HTML cards (GenAIaeacdsnwHtmlPrimitive) ──────────────────────────────────
 const htmlCard = await import(join(root, 'src/lib/htmlCard.js'));
+const ownerCardLib = await import(join(root, 'src/lib/genaiRich.js'));
 
 // Default encoding is raw UTF-8 JSON — the shape .alpha renders on device.
 // The base64 layout is opt-in, so the decoder sniffs both.
@@ -1657,6 +1658,33 @@ await check('html card refuses a payload it cannot render', () => {
   throws(() => htmlCard.buildHtmlCard({ tabs: [{ header: 'x', html: '   ' }] }), 'a tab with a blank document');
   throws(() => htmlCard.buildHtmlCard({ tabs: [] }), 'an empty tab list');
   return 'no-content, dual-mode, oversize, empty and blank-tab all rejected';
+});
+
+await check('the owner card is the captured product-card shape', () => {
+  const { primitives, section } = ownerCardLib;
+  const sections = [
+    section(primitives.product({ title: 'T', brand: 'B', productUrl: 'https://wa.me/x', imageUrl: 'https://x/i.jpg' })),
+    section(primitives.metadataText('body')),
+    section(primitives.footerAction({ text: 'Chat', url: 'https://wa.me/x' })),
+  ];
+  const kinds = sections.map((s) => s.view_model.primitive.__typename);
+  assert(
+    kinds.join(',') === 'GenAIProductItemCardPrimitive,GenAIMetadataTextPrimitive,GenAIFooterActionPrimitive',
+    `unexpected sections: ${kinds.join(',')}`
+  );
+  const product = sections[0].view_model.primitive;
+  assert(product.image?.url === 'https://x/i.jpg', 'product card lost its image');
+  assert(product.product_url === 'https://wa.me/x', 'product card lost its url');
+  const cta = sections[2].view_model.primitive;
+  assert(cta.cta_type === 'OPEN_URL' && cta.cta_url, 'footer CTA must be OPEN_URL with a target');
+
+  const env = htmlCard.buildHtmlCard({ sections, fallbackText: 'x' }).envelope;
+  const rr = env.botForwardedMessage.message.richResponseMessage;
+  const ownerSrc = readFileSync(join(root, 'src/plugins/general/owner.js'), 'utf8');
+  assert(/submessages:\s*\[/.test(ownerSrc), 'owner card must carry a text submessage fallback');
+  assert(decodeHtmlCard(env).sections.length === 3, 'owner card sections did not survive the envelope');
+  assert(rr.contextInfo.forwardOrigin === 4, 'owner card lost the bot forward origin');
+  return 'product + metadata + footer CTA';
 });
 
 await check('the html card commands are registered', () => {

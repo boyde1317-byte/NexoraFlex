@@ -4,7 +4,9 @@
  * Sent via mixedCard (buttonsMessage) with a full button row
  * (call / chat / copy / quick_reply).
  *
- * Tier 1: mixedCard (buttonsMessage — call/url/copy/quick_reply buttons).
+ * Tier 1: the GenAI product card — hero image, owner name, brand line and a
+ *         "Chat Owner" footer CTA. Same shape as a Meta AI shoppable item.
+ * Tier 2: mixedCard (buttonsMessage — call/url/copy/quick_reply buttons).
  * Tier 2: guaranteed styled asciiBuilder box (no bare plain text).
  *
  * carouselMessage was previously tried as Tier 1 here but was removed —
@@ -17,8 +19,10 @@
  * a fixed contact card, not a per-deployment config value.
  */
 import brand from '../../../config/brand.js';
-import { getBrandThumbnail } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { sendHtmlCard } from '../../lib/htmlCard.js';
+import { section, primitives } from '../../lib/genaiRich.js';
+import { DEFAULT_PATHS } from '../../assets/defaultAssets.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 
@@ -44,14 +48,7 @@ export default {
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
     const caption = buildCaption();
-    const thumbnailUrl = await getBrandThumbnail();
 
-    const buttons = [
-      { text: 'Call Owner',        call: `+${OWNER_NUMBER}` },
-      { text: '💬 Chat on WhatsApp',  url:  'https://wa.me/moonson3' },
-      { text: '📋 Copy Number',       copy: OWNER_NUMBER },
-      { text: 'ℹ️ About Bot',         id:   `${p}about` },
-    ];
 
     // NOTE: carouselMessage (baileysBridge.sendCarousel) is NOT used here —
     // relayMessage resolves successfully even when the recipient's WA client
@@ -60,7 +57,35 @@ export default {
     // WhatsApp doesn't support it" on their screen). mixedCard
     // (buttonsMessage-based) is the reliable path.
 
-    // ── Tier 1: mixedCard (buttonsMessage — same buttons, reliable) ──────────
+    // ── Tier 1: product card (hero image + CTA) ─────────────────────────────
+    // This is the card the capture shows: GenAIProductItemCardPrimitive for the
+    // image/title/brand, GenAIMetadataTextPrimitive for the body, and a
+    // GenAIFooterActionPrimitive for the tap-through. Clients that cannot paint
+    // the primitive fall back to `fallbackText` on their own.
+    try {
+      const card = await sendHtmlCard(sock, m.from, {
+        sections: [
+          section(primitives.product({
+            title: `${brand.name} — Owner`,
+            brand: brand.creator,
+            productUrl: brand.contact.link,
+            imageUrl: DEFAULT_PATHS.menuBanner,
+            additionalImages: [DEFAULT_PATHS.thumbnail],
+            description: 'Developer & Bot Owner',
+          })),
+          section(primitives.metadataText(caption)),
+          section(primitives.footerAction({ text: '💬 Chat Owner', url: brand.contact.link })),
+        ],
+        fallbackText: caption,
+        submessages: [{ messageType: 2, messageText: caption }],
+      });
+      if (card?.ok) return card;
+      console.warn('[owner] Tier 1 (product card) relay failed:', card?.error);
+    } catch (err) {
+      console.warn('[owner] Tier 1 (product card) threw:', err.message);
+    }
+
+    // ── Tier 2: mixedCard (buttonsMessage — same buttons, reliable) ──────────
     try {
       return await mixedCard(sock, m.from, {
         text: caption,

@@ -204,7 +204,7 @@ export function buildHtmlCard({
  * never built and the caller's fallbackText is what the chat receives.
  */
 export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
-  const { fallbackText, dataEncoding, ...rest } = spec;
+  const { fallbackText, dataEncoding, submessages, ...rest } = spec;
 
   if (process.env.NEXORA_RICH_RESPONSE === '0') {
     const text = fallbackText || 'Rich content is disabled on this deployment.';
@@ -217,7 +217,14 @@ export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
   const result = await sendGenAICard(
     sock,
     jid,
-    { sections, screens, fallbackText: fallback, responseId, ...(dataEncoding ? { dataEncoding } : {}) },
+    {
+      sections,
+      screens,
+      fallbackText: fallback,
+      responseId,
+      ...(dataEncoding ? { dataEncoding } : {}),
+      ...(submessages ? { submessages } : {}),
+    },
     options
   );
   return { ...result, responseId: result.responseId || responseId };

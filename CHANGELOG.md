@@ -83,6 +83,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `.owner` sends the captured product-card shape: a `GenAIProductItemCardPrimitive`
+  with the banner image and `wa.me/moonson3` as its product URL, a
+  `GenAIMetadataTextPrimitive` body, and a `GenAIFooterActionPrimitive` CTA. The
+  old button card and styled box stay as tiers 2 and 3.
+- `primitives.product`, `primitives.metadataText` and `primitives.footerAction`
+  in genaiRich, plus optional `submessages` on the envelope so a client that
+  cannot paint the card shows the text instead of an empty bubble.
+
 - Country-aware language defaults. The first message a number ever sends stores
   its country and the chat opens in that country's language: `+62` Indonesian,
   `+55`/`+351` Portuguese, `+34`/`+52`/`+54`/`+1809`… Spanish, everything else

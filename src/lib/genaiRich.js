@@ -138,6 +138,36 @@ export const primitives = {
     expressions: expressions.map((e) => ({ latex_expression: e })),
   }),
 
+  /**
+   * Product card: image, title, brand and a product URL. This is the primitive
+   * Meta AI uses for a shoppable item, and the only card that paints a large
+   * hero image with a CTA underneath.
+   */
+  product: ({ title, brand, productUrl, imageUrl, additionalImages = [], price, description } = {}) => ({
+    __typename: 'GenAIProductItemCardPrimitive',
+    title: String(title ?? ''),
+    brand: String(brand ?? ''),
+    product_url: String(productUrl ?? ''),
+    image: { url: String(imageUrl ?? '') },
+    ...(additionalImages.length ? { additional_images: additionalImages.map((u) => ({ url: String(u) })) } : {}),
+    ...(price ? { price: String(price) } : {}),
+    ...(description ? { description: String(description) } : {}),
+  }),
+
+  /** Small grey metadata block under a card (the "ⓘ ..." line). */
+  metadataText: (text) => ({
+    __typename: 'GenAIMetadataTextPrimitive',
+    text: String(text ?? ''),
+  }),
+
+  /** Full-width CTA under a card. Only OPEN_URL renders on device. */
+  footerAction: ({ text, url, type = 'OPEN_URL' } = {}) => ({
+    __typename: 'GenAIFooterActionPrimitive',
+    cta_text: String(text ?? ''),
+    cta_type: type,
+    cta_url: String(url ?? ''),
+  }),
+
   reels: ({ items = [] } = {}) => ({
     __typename: 'GenAIContentItemsUXPrimitive',
     content_items: items,
@@ -258,6 +288,7 @@ export function buildBotForwardedEnvelope({
   proof,
   dataEncoding = 'raw',
   messageSecret = true,
+  submessages,
 } = {}) {
   const json = Buffer.isBuffer(unified) ? unified : Buffer.from(JSON.stringify(unified), 'utf8');
   // 'raw'   -> bytes of the UTF-8 JSON, exactly what a genuine Meta AI forward
@@ -287,6 +318,9 @@ export function buildBotForwardedEnvelope({
       message: {
         richResponseMessage: {
           messageType: 1,
+          // Older clients paint these instead of the rich content, and the
+          // captured Meta AI payloads carry one text entry per primitive.
+          ...(Array.isArray(submessages) && submessages.length ? { submessages } : {}),
           unifiedResponse: { data },
           contextInfo: {
             forwardingScore: 1,
@@ -411,6 +445,7 @@ export async function sendGenAICard(sock, jid, spec = {}, options = {}) {
     fallbackText,
     dataEncoding,
     messageSecret,
+    submessages,
   } = spec;
 
   const allScreens = [...screens];
@@ -418,7 +453,7 @@ export async function sendGenAICard(sock, jid, spec = {}, options = {}) {
   if (steps?.length) allScreens.push(thoughtsScreen({ steps }));
 
   const unified = buildUnifiedResponse({ responseId, sections, screens: allScreens });
-  const envelope = buildBotForwardedEnvelope({ unified, botJid, disclaimer, proof, dataEncoding, messageSecret });
+  const envelope = buildBotForwardedEnvelope({ unified, botJid, disclaimer, proof, dataEncoding, messageSecret, submessages });
 
   const relayOptions = {};
   if (username) relayOptions.additionalAttributes = { participant_username: username };

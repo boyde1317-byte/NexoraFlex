@@ -150,7 +150,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.o` | boos | Shows the owner rights and contact details card. |
 | `.o2` | — | Show the NEXORA MD owner card. |
 | `.order` | orders, buyserver | Order a server plan. Usage: .order &lt;plan&gt; [note] — e.g. .order 4gb monthly. Super owner: .order list / .orderapprove / .orderdeny |
-| `.owner` | creator, developer | Shows the bot owner's contact card. |
+| `.owner` | creator, developer | 👑 Owner card as a GenAI product card (`GenAIProductItemCardPrimitive` + metadata text + footer CTA to wa.me/moonson3). Falls back to a button card, then a styled box. |
 | `.pay` | payment | Send a payment request invoice. Usage: .pay &lt;price&gt; \| &lt;product name&gt; |
 | `.ping` | p, speed | Measures the response speed of the bot. |
 | `.ping2` | pingimage, imageping | Sends the secondary image-based ping surface. |
