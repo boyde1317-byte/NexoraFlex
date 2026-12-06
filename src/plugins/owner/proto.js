@@ -113,6 +113,13 @@ const EXPERIMENTAL_TESTS = {
       message: {
         richResponseMessage: {
           messageType: 1,
+          submessages: [{
+            messageType: 5,
+            codeMetadata: {
+              codeLanguage: 'text',
+              codeBlocks: [{ highlightType: 0, codeContent: 'NEXORA unified response probe' }],
+            },
+          }],
           unifiedResponse: {
             data: Buffer.from(JSON.stringify({
               response_id: 'nexora-experimental',
@@ -204,22 +211,37 @@ async function runExperimentalTest({ sock, m, name }) {
   const test = EXPERIMENTAL_TESTS[name];
   if (!test) return m.reply(experimentalHelp());
 
-  const built = createExperimentalMessage(test.messageType, test.value);
-  const generated = generateWAMessageFromContent(m.from, built.message, {
-    messageId: generateMessageIDV2(),
-    userJid: sock.user?.id,
-  });
-  const fields = inspectProto(built.encoded);
-  const envelope = decodeExperimentalMessage(proto.Message, built.encoded);
-  await sock.relayMessage(m.from, generated.message, { messageId: generated.key.id });
-  return m.reply([
-    '*NEXORA EXPERIMENTAL PROTO SENT*',
+  await m.reply([
+    '*NEXORA EXPERIMENTAL PROTO PROBE*',
     `test: ${name}`,
     `shape: ${test.label}`,
-    `encoded bytes: ${built.encoded.length}`,
-    `wire fields: ${fields.length}`,
-    `unknown fields: ${envelope.unknownFields.length}`,
+    'Sending the experimental envelope now. A client may show a placeholder or no bubble when it does not support the shape.',
   ].join('\n'));
+
+  try {
+    const built = createExperimentalMessage(test.messageType, test.value);
+    const generated = generateWAMessageFromContent(m.from, built.message, {
+      messageId: generateMessageIDV2(),
+      userJid: sock.user?.id,
+    });
+    const fields = inspectProto(built.encoded);
+    const envelope = decodeExperimentalMessage(proto.Message, built.encoded);
+    await sock.relayMessage(m.from, generated.message, { messageId: generated.key.id });
+    return m.reply([
+      '*NEXORA EXPERIMENTAL PROTO SENT*',
+      `test: ${name}`,
+      `shape: ${test.label}`,
+      `encoded bytes: ${built.encoded.length}`,
+      `wire fields: ${fields.length}`,
+      `unknown fields: ${envelope.unknownFields.length}`,
+    ].join('\n'));
+  } catch (error) {
+    return m.reply([
+      '*NEXORA EXPERIMENTAL PROTO FAILED*',
+      `test: ${name}`,
+      `error: ${error.message || error}`,
+    ].join('\n'));
+  }
 }
 
 export default {
