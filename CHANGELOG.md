@@ -77,6 +77,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `sendHtmlCard()` in `src/lib/htmlCard.js` — one transport for every in-chat
+  HTML card (`GenAIaeacdsnwHtmlPrimitive`), so mini-apps stop hand-rolling the
+  envelope that makes the sandbox render at all. It carries the pieces a client
+  actually checks: a 32-byte `messageSecret` (r18 clients refuse to render the
+  webview without one), `botResponseId`, the certificate proof chain,
+  `forwardOrigin: 4` and `forwardedAiBotMessageInfo`, plus the submessage text
+  every older client falls back to. One document, a tab strip
+  (`FOAIDNixelButtonSheets`, each tab its own sandboxed page) or raw sections;
+  oversized or empty payloads are rejected before they reach the wire instead of
+  failing inside the socket. `NEXORA_RICH_RESPONSE=0` still degrades to text.
+- `.dashboardhtml` (owner) — the live dashboard as a card: connection state,
+  uptime, commands/aliases, executions and errors, users/premium/banned, groups,
+  rss and heap with a meter. Reads the same sources as `/api/health`, so the two
+  can never disagree.
+- `.htmlmenu` — the menu as a two-tab card (categories, most-used commands), the
+  reference caller for the tab path. Public, because it is a menu;
+  `.dashboardhtml` stays owner-only.
+
 - `.saudio get` pulls the sound back out of a sound sticker, as an audio file
   (`.saudio vn` for a voice note). This needed a decoder, not an extractor: the
   pinned fork's proto has neither `StickerMessage.audioMessage` (26) nor

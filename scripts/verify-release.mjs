@@ -1574,6 +1574,81 @@ await check('owner audit commands are registered', () => {
   return 'testa2ui + testrich';
 });
 
+// ── HTML cards (GenAIaeacdsnwHtmlPrimitive) ──────────────────────────────────
+const htmlCard = await import(join(root, 'src/lib/htmlCard.js'));
+
+await check('html card carries the envelope clients require to render', () => {
+  const { content, responseId } = htmlCard.buildHtmlCard({
+    html: '<!doctype html><p>verify</p>',
+    title: 'verify card',
+    quoted: { key: { id: 'Q1', participant: 'p@s.whatsapp.net' } },
+  });
+  const ctx = content.messageContextInfo;
+  const rr = content.botForwardedMessage.message.richResponseMessage;
+  const unified = JSON.parse(Buffer.from(rr.unifiedResponse.data, 'base64').toString());
+
+  assert(ctx.messageSecret?.length === 32, 'messageSecret missing (r18 clients will not render)');
+  assert(ctx.botMetadata.botResponseId === responseId, 'botResponseId does not match the response');
+  assert(rr.submessages?.[0]?.messageText === 'verify card', 'text fallback missing');
+  assert(rr.contextInfo.forwardOrigin === 4, 'forwardOrigin must be 4');
+  assert(rr.contextInfo.forwardedAiBotMessageInfo?.botJid, 'bot badge jid missing');
+  assert(rr.contextInfo.stanzaId === 'Q1', 'quote not carried');
+
+  const section = unified.sections[0];
+  assert(!('__typename' in section), 'top-level section must not carry a typename');
+  assert(section.view_model.__typename === 'GenAISingleLayoutViewModel', 'layout changed');
+  assert(section.view_model.primitive.__typename === 'GenAIaeacdsnwHtmlPrimitive', 'primitive changed');
+  assert(section.view_model.primitive.payload === '<!doctype html><p>verify</p>', 'payload not carried');
+  assert(Array.isArray(section.view_model.primitive.trusted_sources), 'trusted_sources missing');
+  return 'secret + botMetadata + forwardOrigin + primitive';
+});
+
+await check('html card multi-tab path builds an embedded screen', () => {
+  const { content } = htmlCard.buildHtmlCard({
+    tabs: [
+      { header: 'One', html: '<p>1</p>' },
+      { header: 'Two', html: '<p>2</p>' },
+    ],
+  });
+  const unified = JSON.parse(
+    Buffer.from(content.botForwardedMessage.message.richResponseMessage.unifiedResponse.data, 'base64').toString()
+  );
+  const screen = unified.embedded_screens?.[0];
+  assert(screen, 'embedded_screens missing');
+  const sheet = screen.content[0];
+  assert(sheet.__typename === 'FOAIDNixelButtonSheets', 'tab sheet typename changed');
+  assert(sheet.tabs.length === 2, 'tab count wrong');
+  assert(sheet.tabs[0].tab_header === 'One', 'tab header lost');
+  assert(sheet.tabs[0].sections[0].__typename === 'GenAIUnifiedResponseSection', 'tab section not tagged');
+  assert(sheet.tabs[0].sections[0].view_model.primitive.__typename === 'GenAIaeacdsnwHtmlPrimitive', 'tab primitive changed');
+  return 'two tabs, tagged sections';
+});
+
+await check('html card refuses a payload it cannot render', () => {
+  const throws = (fn, what) => {
+    try {
+      fn();
+    } catch (_) {
+      return;
+    }
+    throw new Error(`${what} was accepted`);
+  };
+  throws(() => htmlCard.buildHtmlCard({}), 'a card with no content');
+  throws(() => htmlCard.buildHtmlCard({ html: '<p>a</p>', tabs: [{ header: 'x', html: '<p>b</p>' }] }), 'two modes at once');
+  throws(() => htmlCard.buildHtmlCard({ html: 'x'.repeat(htmlCard.MAX_CARD_BYTES + 1) }), 'an oversized document');
+  throws(() => htmlCard.buildHtmlCard({ html: '' }), 'an empty document');
+  return 'no-content, dual-mode, oversize and empty all rejected';
+});
+
+await check('the html card commands are registered', () => {
+  const byName = new Map(loadedPlugins.map(({ plugin }) => [plugin.name, plugin]));
+  assert(byName.has('dashboardhtml'), '.dashboardhtml missing');
+  assert(byName.has('htmlmenu'), '.htmlmenu missing');
+  assert(byName.get('dashboardhtml').permissions?.owner === true, '.dashboardhtml must stay owner-only');
+  assert(byName.get('htmlmenu').permissions?.owner !== true, '.htmlmenu is a menu, not an owner tool');
+  return 'dashboardhtml (owner) + htmlmenu (public)';
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. Message-path invariants
 // ─────────────────────────────────────────────────────────────────────────────

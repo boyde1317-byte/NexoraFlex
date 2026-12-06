@@ -67,6 +67,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 
 ### 🎮 Games
 - **In-chat HTML5 games** served from `src/assets/htmlgames/`: Dino Runner, DOOM Strike, Geometry Dash, 3D chess, pool, piano, and more (`.game [dino/chess/mbim/plane/ttc/calc/monitor]`)
+- **In-chat HTML cards** through one transport, `sendHtmlCard()` in `src/lib/htmlCard.js`: the `GenAIaeacdsnwHtmlPrimitive` envelope (messageSecret, botResponseId, certificate proof chain, forwardOrigin 4) lives in one place instead of eight, and takes a single document, a tab strip or raw sections. `.dashboardhtml` (owner) and `.htmlmenu` are the reference callers; the games and search cards use the same primitive
 - Turn-based games: chess, pool, tic-tac-toe (solo or duo), Akinator, rock-paper-scissors, word chain, trivia, casino duels
 
 ### 🎨 Logo Maker & Media Tools
@@ -491,6 +492,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.doom2` | doomstrike2 | Playable DOOM Strike game — raycaster maze shooter with sound. |
 | `.ffstalk` | — | Look up a Free Fire profile by UID, or find a UID by nickname. Usage: .ffstalk &lt;UID or nickname&gt; |
 | `.game` | htmlgame | 🎮 In-chat HTML5 games. Usage: .game [dino/chess/mbim/plane/ttc/calc/monitor] |
+| `.htmlmenu` | menuhtml, htmlhelp | 🧩 The command menu as a tabbed in-chat HTML card (`GenAIaeacdsnwHtmlPrimitive`): categories + most-used commands. Usage: .htmlmenu |
 | `.gd2` | geometry2, geodash | Play Geometry Dash in-chat — tap to jump, double jump, ship mode. |
 | `.piano2` | composer2, pianogame2 | Playable piano composer game — memorise the notes and grow your song. |
 | `.pool2` | billiard2 | Playable 8-ball pool — wide arena, drag to aim, pull back to shoot. |
@@ -648,6 +650,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.testptvquote` | ptvquote | Test the decorative fake PTV quote. Usage: .testptvquote [seconds] |
 | `.testrich` | testrichmsg, richdebug | 🧪 Test party for OURIN-baileys rich message generators (V1 + V2). |
 | `.testreel` | reeltest, testreels | 🧪 Render one NIXCODE reel card from a video URL or a share link (Instagram / TikTok / Facebook / X links are resolved to the media first; video + thumbnail + avatar rehosted to WhatsApp CDN). Usage: .testreel &lt;videoUrl|shareLink&gt; [thumbnailUrl] [creator] [title] [cardonly] — a real video message follows the card unless `cardonly` is given, because the card itself only carries a URL the receiving client may never fetch |
+| `.dashboardhtml` | htmldash, dashhtml | 📊 Live bot dashboard as an in-chat HTML card (`GenAIaeacdsnwHtmlPrimitive`): connection, uptime, commands/aliases, executions, users/groups, memory. Owner only. Usage: .dashboardhtml |
 | `.unban` | pardon | Unban a user. Usage: .unban @user |
 | `.unbanchat` | ubnc | Unban this group so it can use the bot again (owner only, group only). |
 | `.unbanuser2` | — | Unban a user. Usage: .unbanuser2 @user (or reply to their message). Owner only. |
