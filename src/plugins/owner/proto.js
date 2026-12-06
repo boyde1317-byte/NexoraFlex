@@ -86,6 +86,86 @@ const EXPERIMENTAL_TESTS = {
     value: { message: { conversation: 'NEXORA experimental spoiler wrapper' } },
     label: 'spoilerMessage wrapper',
   },
+  richcode: {
+    messageType: 'botForwardedMessage',
+    value: {
+      message: {
+        richResponseMessage: {
+          messageType: 1,
+          submessages: [{
+            messageType: 5,
+            codeMetadata: {
+              codeLanguage: 'javascript',
+              codeBlocks: [{ highlightType: 0, codeContent: 'https://example.com/nexora-test' }],
+            },
+          }],
+          contextInfo: {
+            botMessageSharingInfo: { forwardScore: 2 },
+          },
+        },
+      },
+    },
+    label: 'botForwardedMessage richResponseMessage code card',
+  },
+  unifiedresponse: {
+    messageType: 'botForwardedMessage',
+    value: {
+      message: {
+        richResponseMessage: {
+          messageType: 1,
+          unifiedResponse: {
+            data: Buffer.from(JSON.stringify({
+              response_id: 'nexora-experimental',
+              sections: [{
+                view_model: {
+                  __typename: 'GenAIAddonActionLayoutViewModel',
+                  addon_action_type: 'COPY_TO_CLIPBOARD',
+                  primitives: [{ __typename: 'GenAIMarkdownTextUXPrimitive', text: 'NEXORA unified response' }],
+                },
+              }],
+            })).toString('base64'),
+          },
+          contextInfo: {
+            botMessageSharingInfo: { forwardScore: 2 },
+          },
+        },
+      },
+    },
+    label: 'botForwardedMessage unifiedResponse JSON',
+  },
+  limitsharing: {
+    messageType: 'messageContextInfo',
+    value: {
+      deviceListMetadata: {},
+      deviceListMetadataVersion: 2,
+      botMetadata: { messageDisclaimerText: 'NEXORA experimental bot metadata' },
+      limitSharingV2: {
+        sharingLimited: false,
+        trigger: 1,
+        limitSharingSettingTimestamp: Date.now(),
+        initiatedByMe: false,
+      },
+    },
+    label: 'messageContextInfo botMetadata and limitSharingV2',
+  },
+  musicannotation: {
+    messageType: 'videoMessage',
+    value: {
+      annotations: [{
+        embeddedContent: {
+          embeddedMusic: {
+            musicContentMediaId: 'nexora-experimental',
+            songId: 'nexora-song',
+            author: 'NEXORA MD',
+            title: 'Experimental annotation',
+            artistAttribution: 'https://github.com/rexxzyid/Elaina-Multidevice',
+          },
+        },
+        embeddedAction: true,
+      }],
+    },
+    label: 'videoMessage annotations embeddedMusic',
+  },
 };
 
 function experimentalHelp(prefix = '.') {
@@ -94,6 +174,7 @@ function experimentalHelp(prefix = '.') {
     '',
     `${prefix}proto test list`,
     `${prefix}proto test <album|stickerpack|lottie|groupstatus|spoiler>`,
+    `${prefix}proto test <richcode|unifiedresponse|limitsharing|musicannotation>`,
     `${prefix}proto test wire`,
     '',
     'These owner-only commands send fork-supported experimental envelopes or inspect unknown-field preservation.',
@@ -145,7 +226,7 @@ export default {
   name: 'proto',
   aliases: ['resend', 'dump'],
   category: 'owner',
-  description: 'Inspect, mutate, or resend a quoted proto payload. Usage: .proto [inspect|mutate|resend]',
+  description: 'Inspect, mutate, resend, or test experimental proto payloads. Usage: .proto [inspect|mutate|test|resend]',
   permissions: { owner: true },
   cooldown: 2500,
   execute: async ({ sock, m, args }) => {
