@@ -18,6 +18,7 @@ const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
 const TEST_GROUP = '0000000000-0000000000@g.us';
 const TEST_NEWSLETTER = '120363000000000000@newsletter';
+const TEST_DOCUMENT = new URL('../../../media/tests/nexora-compatibility.png', import.meta.url);
 const TEST_VIDEO = new URL('../../../media/tests/nexora-compatibility.mp4', import.meta.url);
 const TEST_AUDIO = new URL('../../../media/tests/nexora-compatibility.ogg', import.meta.url);
 const TEST_TYPES = Object.freeze({
@@ -140,7 +141,15 @@ export function buildCompatibilityEnvelope(jid, type, quotedMessage) {
 
 async function relayShape(sock, m, type) {
   if (type === 'document') {
-    return sock.relayMessage(m.from, buildDirectDocumentEnvelope(m.from), {});
+    const { readFile } = await import('node:fs/promises');
+    const envelope = buildDirectDocumentEnvelope(m.from).documentMessage;
+    return sock.sendMessage(m.from, {
+      document: await readFile(TEST_DOCUMENT),
+      mimetype: envelope.mimetype,
+      fileName: envelope.fileName,
+      caption: envelope.caption,
+      contextInfo: envelope.contextInfo,
+    }, {});
   }
   if (type === 'gif') {
     const { readFile } = await import('node:fs/promises');
@@ -199,6 +208,9 @@ export default {
 
     try {
       await relayShape(sock, m, type);
+      if (command === 'testdocument') {
+        return typeof m.react === 'function' ? m.react('✅') : undefined;
+      }
       return m.reply(`✅ Sent ${type} compatibility probe.\n_This is synthetic NEXORA test data._`);
     } catch (error) {
       console.error(`[${command}]`, error);

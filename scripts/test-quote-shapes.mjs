@@ -10,6 +10,7 @@ assert.equal(plugin.name, 'testdocument');
 assert.equal(plugin.category, 'owner');
 assert.deepEqual(plugin.permissions, { owner: true });
 assert.ok(plugin.aliases.includes('testquotes'));
+assert.ok(fs.statSync(new URL('../media/tests/nexora-compatibility.png', import.meta.url)).size > 0);
 assert.ok(fs.statSync(new URL('../media/tests/nexora-compatibility.mp4', import.meta.url)).size > 0);
 assert.ok(fs.statSync(new URL('../media/tests/nexora-compatibility.ogg', import.meta.url)).size > 0);
 const directDocument = buildDirectDocumentEnvelope('test@s.whatsapp.net');
