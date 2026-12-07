@@ -1,0 +1,146 @@
+/**
+ * Owner-only compatibility probes for legacy quoted-message shapes.
+ *
+ * These are deliberately synthetic: they test serializer/client tolerance for
+ * message shapes without replaying captured WhatsApp media keys, identities,
+ * newsletter metadata, invite links, or third-party content.
+ *
+ * Commands:
+ *   .testdocument     documentMessage quote
+ *   .testgif          videoMessage + gifPlayback quote
+ *   .testaudio       audioMessage / PTT quote
+ *   .testcontact     contactMessage quote
+ *   .testgroupinvite groupInviteMessage quote
+ *   .testquotes all  run every probe in sequence
+ */
+
+const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
+const TEST_PARTICIPANT = '0@s.whatsapp.net';
+const TEST_GROUP = '0000000000-0000000000@g.us';
+const TEST_TYPES = Object.freeze({
+  testdocument: 'document',
+  testgif: 'gif',
+  testaudio: 'audio',
+  testcontact: 'contact',
+  testgroupinvite: 'groupInvite',
+});
+
+const TEST_NAMES = Object.freeze(Object.keys(TEST_TYPES));
+
+function testText(type) {
+  return `${TEST_LABEL}\n\nShape: ${type}\nThis synthetic quote contains no real media or external identity.`;
+}
+
+export function buildQuotedShape(type) {
+  switch (type) {
+    case 'document':
+      return {
+        documentMessage: {
+          mimetype: 'text/plain',
+          fileName: 'nexora-compatibility-test.txt',
+          fileLength: 0,
+          caption: 'NEXORA document shape test',
+        },
+      };
+    case 'gif':
+      return {
+        videoMessage: {
+          mimetype: 'video/mp4',
+          fileLength: 0,
+          seconds: 1,
+          gifPlayback: true,
+          caption: 'NEXORA GIF/video shape test',
+          title: 'NEXORA test video',
+        },
+      };
+    case 'audio':
+      return {
+        audioMessage: {
+          mimetype: 'audio/ogg; codecs=opus',
+          fileLength: 0,
+          seconds: 1,
+          ptt: true,
+        },
+      };
+    case 'contact':
+      return {
+        contactMessage: {
+          displayName: 'NEXORA Test Contact',
+          vcard: 'BEGIN:VCARD\nVERSION:3.0\nN:;NEXORA Test;;;\nFN:NEXORA Test Contact\nEND:VCARD',
+        },
+      };
+    case 'groupInvite':
+      return {
+        groupInviteMessage: {
+          groupJid: TEST_GROUP,
+          inviteCode: 'NEXORA-TEST',
+          groupName: 'NEXORA Compatibility Test Group',
+          caption: 'Synthetic group invite shape test',
+        },
+      };
+    default:
+      throw new TypeError(`Unknown quote shape: ${type}`);
+  }
+}
+
+export function buildCompatibilityEnvelope(jid, type, quotedMessage) {
+  return {
+    extendedTextMessage: {
+      text: testText(type),
+      contextInfo: {
+        participant: TEST_PARTICIPANT,
+        remoteJid: jid,
+        stanzaId: `NEXORA-TEST-${type}-${Date.now()}`,
+        quotedMessage,
+      },
+    },
+  };
+}
+
+async function relayShape(sock, m, type) {
+  const message = buildCompatibilityEnvelope(m.from, type, buildQuotedShape(type));
+  return sock.relayMessage(m.from, message, {});
+}
+
+async function runAll(sock, m) {
+  const results = [];
+  for (const command of TEST_NAMES) {
+    const type = TEST_TYPES[command];
+    try {
+      await relayShape(sock, m, type);
+      results.push(`✅ ${command}`);
+    } catch (error) {
+      results.push(`❌ ${command}: ${String(error?.message || error).slice(0, 120)}`);
+    }
+  }
+  return results.join('\n');
+}
+
+export default {
+  name: 'testdocument',
+  aliases: ['testgif', 'testaudio', 'testcontact', 'testgroupinvite', 'testquotes'],
+  category: 'owner',
+  description: 'Owner-only compatibility probes for synthetic quoted-message shapes.',
+  permissions: { owner: true },
+  cooldown: 3000,
+  execute: async ({ sock, m, commandName, args }) => {
+    const command = commandName || 'testdocument';
+    if (command === 'testquotes' && args[0]?.toLowerCase() === 'all') {
+      await m.reply(`🧪 Running ${TEST_NAMES.length} NEXORA compatibility probes...`);
+      return m.reply(await runAll(sock, m));
+    }
+
+    const type = TEST_TYPES[command];
+    if (!type) {
+      return m.reply(`Usage: .testdocument | .testgif | .testaudio | .testcontact | .testgroupinvite | .testquotes all`);
+    }
+
+    try {
+      await relayShape(sock, m, type);
+      return m.reply(`✅ Sent ${type} compatibility probe.\n_This is synthetic NEXORA test data._`);
+    } catch (error) {
+      console.error(`[${command}]`, error);
+      return m.reply(`❌ ${type} compatibility probe failed: ${String(error?.message || error).slice(0, 160)}`);
+    }
+  },
+};
