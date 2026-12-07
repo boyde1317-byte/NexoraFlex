@@ -27,6 +27,21 @@ const MACRO = /\.(docm|xlsm|pptm|xlam|dotm)$/i;
 const DOUBLE = /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|csv|mp4|mp3)\.(exe|scr|bat|cmd|js|vbs|com|msi|pif|hta)$/i;
 const NESTED = /\.(zip|rar|7z|tar|gz|tgz|bz2|xz|jar|apk|docx|xlsx|pptx)$/i;
 
+/**
+ * Does this entry resolve outside the archive root? Absolute paths, Windows
+ * drive letters and any '..' segment all do. Nothing here is unpacked, so this
+ * is not a live hazard for the bot — but a listing that stays quiet about
+ * zip-slip is useless to whoever extracts the archive next, and it is the
+ * cheapest warning in the whole report.
+ */
+const escapesRoot = (name) => {
+  const n = String(name || '').replace(/\\/g, '/');
+  if (!n) return false;
+  if (n.startsWith('/')) return true;
+  if (/^[a-z]:\//i.test(n)) return true;
+  return n.split('/').includes('..');
+};
+
 const bytes = (n) => {
   if (!Number.isFinite(n) || n < 0) return '—';
   if (n < 1024) return `${n} B`;
@@ -133,8 +148,8 @@ export function listZip(buf) {
       localOffset,
       exec: !dir && madeBy >>> 8 === 3 && (mode & 0o111) !== 0,
       link: !dir && madeBy >>> 8 === 3 && (mode & 0o170000) === 0o120000,
-      // Nested container? Only interesting when it is not the document itself.
       nested: !dir && NESTED.test(name),
+      escape: !dir && escapesRoot(name),
     });
     p += 46 + nameLen + extraLen + commentLen;
   }
@@ -183,6 +198,7 @@ export function listTar(buf) {
         exec: type !== '5' && (block[100] & 0o111) !== 0,
         link: type === '2',
         nested: type !== '5' && NESTED.test(name),
+        escape: type !== '5' && escapesRoot(name),
       });
     }
     p += 512 + Math.ceil(size / 512) * 512;
@@ -307,7 +323,7 @@ function inspectPdf(buf) {
 
 const extOf = (name) => (/\.([a-z0-9]{1,8})$/i.exec(name || '') || [null, ''])[1].toLowerCase();
 
-function archiveReport(kind, entries, size, name) {
+function archiveReport(kind, entries) {
   const files = entries.filter((e) => !e.dir);
   const totalRaw = files.reduce((s, e) => s + (e.size || 0), 0);
   const totalPacked = files.reduce((s, e) => s + (e.compSize || 0), 0);
@@ -324,8 +340,13 @@ function archiveReport(kind, entries, size, name) {
   if (doubled.length) warnings.push(`double extension: ${doubled[0].name}`);
   const links = files.filter((e) => e.link);
   if (links.length) warnings.push(`${links.length} symlink${links.length === 1 ? '' : 's'}`);
-  const nested = files.filter((e) => e.nested && !e.name.toLowerCase().endsWith(`.${extOf(name)}`));
+  // Every nested container counts. This used to drop entries whose extension
+  // matched the outer file's, which meant a zip holding a zip — the commonest
+  // nested case there is — reported nothing at all.
+  const nested = files.filter((e) => e.nested);
   if (nested.length) warnings.push(`${nested.length} nested container${nested.length === 1 ? '' : 's'} (${nested[0].name.split('/').pop()})`);
+  const escapes = files.filter((e) => e.escape);
+  if (escapes.length) warnings.push(`${escapes.length} entr${escapes.length === 1 ? 'y' : 'ies'} escape${escapes.length === 1 ? 's' : ''} the archive root (${escapes[0].name})`);
   if (ratio > 200 && totalRaw > 50 * 1024 * 1024) warnings.push(`expansion ratio ${Math.round(ratio)}:1 — possible zip bomb`);
   if (files.length > LIMITS.entries) warnings.push(`listing first ${LIMITS.entries} of ${files.length} files`);
 
@@ -342,7 +363,7 @@ function archiveReport(kind, entries, size, name) {
       name: e.name,
       size: e.size,
       dir: e.dir,
-      flag: EXEC.test(e.name) || (e.exec && !SCRIPT.test(e.name)) ? 'exec' : SCRIPT.test(e.name) ? 'script' : MACRO.test(e.name) ? 'macro' : e.link ? 'link' : e.nested ? 'nested' : '',
+      flag: EXEC.test(e.name) || (e.exec && !SCRIPT.test(e.name)) ? 'exec' : SCRIPT.test(e.name) ? 'script' : MACRO.test(e.name) ? 'macro' : e.link ? 'link' : e.escape ? 'escape' : e.nested ? 'nested' : '',
     })),
     stats: {
       files: files.length,
@@ -405,13 +426,13 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
         const doc = inspectOoxml(buf, ext);
         return { ...base, ...doc, detected: doc.kind, text: doc.text, entries: entries.slice(0, LIMITS.entries).map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' })) };
       }
-      return { ...base, ...archiveReport('zip', entries, buf.length, name) };
+      return { ...base, ...archiveReport('zip', entries) };
     }
-    if (kind === 'tar') return { ...base, ...archiveReport('tar', listTar(buf), buf.length, name) };
+    if (kind === 'tar') return { ...base, ...archiveReport('tar', listTar(buf)) };
     if (kind === 'gzip') {
       const inner = Buffer.from(gunzipSync(buf, { out: new Uint8Array(Math.min(LIMITS.total, 128 * 1024 * 1024)) }));
       if (sniff(inner) === 'tar') {
-        const report = archiveReport('tar.gz', listTar(inner), buf.length, name);
+        const report = archiveReport('tar.gz', listTar(inner));
         return { ...base, ...report, detected: 'tar.gz', stats: { ...report.stats, unpacked: inner.length } };
       }
       return {

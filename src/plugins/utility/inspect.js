@@ -18,7 +18,7 @@ const esc = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const FLAG_TONE = { exec: 'bad', macro: 'warn', link: 'warn', nested: 'warn', script: 'muted' };
+const FLAG_TONE = { exec: 'bad', escape: 'bad', macro: 'warn', link: 'warn', nested: 'warn', script: 'muted' };
 
 function row(label, value) {
   return `<div class="row"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;

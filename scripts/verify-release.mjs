@@ -1716,7 +1716,23 @@ await check('an archive is listed from its directory, not unpacked', async () =>
   assert(flags['src/app.js'] === 'script', 'script not distinguished from executable');
   assert(flags['inner.zip'] === 'nested', 'nested archive not flagged');
   assert(r.warnings.some((w) => /executable/.test(w)), 'no executable warning');
+  assert(r.warnings.some((w) => /nested container/.test(w)), 'a zip inside a zip was not warned about');
   return `${r.stats.files} files, ${r.warnings.length} flag(s)`;
+});
+
+await check('an archive that escapes its own root is called out', async () => {
+  const zip = Buffer.from(zipSync({
+    '../../../etc/passwd': strToU8('root:x:0:0'),
+    'C:/Users/me/notes.txt': strToU8('hi'),
+    'ok/readme.txt': strToU8('hi'),
+  }));
+  const r = await inspector.inspectBuffer(zip, { name: 'slip.zip' });
+  const escapes = r.entries.filter((e) => e.flag === 'escape').map((e) => e.name);
+  assert(escapes.includes('../../../etc/passwd'), 'a relative escape was not flagged');
+  assert(escapes.includes('C:/Users/me/notes.txt'), 'a drive-letter escape was not flagged');
+  assert(!escapes.includes('ok/readme.txt'), 'an ordinary entry was flagged as escaping');
+  assert(r.warnings.some((w) => /escape/.test(w)), 'no escape warning in the report');
+  return `${escapes.length} escaping entries flagged`;
 });
 
 await check('documents give up their text and their structure', async () => {

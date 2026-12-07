@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- `.inspect` stayed quiet about two archive risks it should name. A zip holding
+  a zip reported nothing, because the nested-container filter dropped entries
+  whose extension matched the outer file's own — the commonest nested case
+  there is; every nested container counts now. And an entry that resolves
+  outside the archive root (`../../etc/passwd`, `/etc/passwd`, `C:/Windows/...`)
+  was listed like any other file: it is now flagged `escape` on its row and
+  summarised as "N entries escape the archive root", in zip and tar alike.
+  Nothing is unpacked either way, so this was never a live hazard for the bot —
+  it is the person who extracts the archive next that the listing is for.
+
+### Fixed
 - The two new cards relay the exact shape `.alpha` does, because that is the one
   card seen rendering on the owner's device: raw UTF-8 JSON in `unifiedResponse`
   (the base64 pin is gone, still available as an option), a leading markdown
