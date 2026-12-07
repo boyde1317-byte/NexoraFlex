@@ -47,8 +47,8 @@ export function buildDocumentResponseContext(jid) {
     participant: '0@s.whatsapp.net',
     quotedMessage: {
       contactMessage: {
-        displayName: 'NEXORA Test Contact',
-        vcard: 'BEGIN:VCARD\nVERSION:3.0\nN:;NEXORA Test;;;\nFN:NEXORA Test Contact\nEND:VCARD',
+        displayName: 'NEXORA MD',
+        vcard: 'BEGIN:VCARD\nVERSION:3.0\nN:;NEXORA MD;;;\nFN:NEXORA MD\nEND:VCARD',
       },
     },
     remoteJid: jid,
@@ -57,7 +57,7 @@ export function buildDocumentResponseContext(jid) {
     isForwarded: true,
     forwardedNewsletterMessageInfo: {
       newsletterJid: '120363406397452589@newsletter',
-      newsletterName: 'NEXORA Compatibility Test Channel',
+      newsletterName: 'NEXORA MD Updates',
     },
   };
 }
