@@ -283,11 +283,13 @@ export const atlasMenu = {
     // accepts the relay and the client renders nothing — the "menu went
     // silent" failure. baileysBridge.relayMessage() injects both, so the card
     // goes out the same way every working style sends it.
+    // No quoted option: atlas has never carried a reply strip, and a quote
+    // without a key makes generateWAMessageFromContent read m.key.fromMe.
     await baileysBridge.relayMessage(
       sock,
       jid,
       { viewOnceMessage: { message: { interactiveMessage } } },
-      { quoted: m }
+      {}
     );
 
     return true;
