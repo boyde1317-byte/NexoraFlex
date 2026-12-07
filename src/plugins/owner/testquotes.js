@@ -141,11 +141,15 @@ async function relayShape(sock, m, type) {
   if (type === 'document') {
     const { readFile } = await import('node:fs/promises');
     const envelope = buildDirectDocumentEnvelope(m.from).documentMessage;
+    const document = await readFile(TEST_DOCUMENT);
     return sock.sendMessage(m.from, {
-      document: await readFile(TEST_DOCUMENT),
+      document,
       mimetype: envelope.mimetype,
       fileName: envelope.fileName,
       caption: envelope.caption,
+      // WhatsApp uses this preview beside the document. Keep it NEXORA-owned
+      // and derive it from the same local PNG sent as the document payload.
+      jpegThumbnail: document,
       contextInfo: envelope.contextInfo,
     }, {});
   }
