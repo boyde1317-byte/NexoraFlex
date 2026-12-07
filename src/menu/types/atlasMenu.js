@@ -35,7 +35,8 @@
  * What it does not borrow: the decorative button stack or the larger ASCII
  * frame art used by older menu styles.
  */
-import { generateWAMessageFromContent, generateWAMessageContent } from 'baileys';
+import { generateWAMessageContent } from 'baileys';
+import { baileysBridge } from '../../core/baileysBridge.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
@@ -275,18 +276,19 @@ export const atlasMenu = {
       },
     };
 
-    // viewOnceMessage is the carrier WhatsApp actually delivers. A bare
-    // interactiveMessage relays without an error and then never arrives —
-    // the "menu went silent" failure galaxy hit before it moved to this
-    // envelope. Same wrapper, same proven path.
-    const generated = generateWAMessageFromContent(
+    // Two things have to be true before WhatsApp paints a card, and a bare
+    // sock.relayMessage() provides neither: the message needs a
+    // messageContextInfo.messageSecret, and native-flow content needs the
+    // biz/native_flow stanza in additionalNodes. Without them the server
+    // accepts the relay and the client renders nothing — the "menu went
+    // silent" failure. baileysBridge.relayMessage() injects both, so the card
+    // goes out the same way every working style sends it.
+    await baileysBridge.relayMessage(
+      sock,
       jid,
       { viewOnceMessage: { message: { interactiveMessage } } },
-      {
-        ...(sock.user?.id ? { userJid: sock.user.id } : {}),
-      }
+      { quoted: m }
     );
-    await sock.relayMessage(jid, generated.message, { messageId: generated.key.id });
 
     return true;
   },

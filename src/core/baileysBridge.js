@@ -297,8 +297,16 @@ const NATIVE_FLOW_ADDITIONAL_NODES = [
 /** True if this raw message content carries buttons/native-flow/carousel UI. */
 function hasNativeFlowContent(messageContent) {
   if (!messageContent || typeof messageContent !== 'object') return false;
-  if (messageContent.buttonsMessage) return true;
-  const im = messageContent.interactiveMessage;
+  // Cards travel inside a carrier (viewOnceMessage is the one that renders
+  // reliably), so look through it: a wrapped card needs the biz/native_flow
+  // stanza exactly like a flat one, and without this unwrap the stanza was
+  // silently skipped and the card arrived blank or not at all.
+  const inner = messageContent.viewOnceMessage?.message
+    || messageContent.viewOnceMessageV2?.message
+    || messageContent.ephemeralMessage?.message
+    || messageContent;
+  if (inner.buttonsMessage) return true;
+  const im = inner.interactiveMessage;
   if (im && (im.nativeFlowMessage || im.carouselMessage)) return true;
   return false;
 }
