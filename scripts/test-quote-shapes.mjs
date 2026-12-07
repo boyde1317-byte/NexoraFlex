@@ -15,7 +15,8 @@ assert.ok(fs.statSync(new URL('../media/tests/nexora-compatibility.mp4', import.
 assert.ok(fs.statSync(new URL('../media/tests/nexora-compatibility.ogg', import.meta.url)).size > 0);
 const directDocument = buildDirectDocumentEnvelope('test@s.whatsapp.net');
 assert.ok(directDocument.documentMessage);
-assert.equal(directDocument.documentMessage.contextInfo.forwardedNewsletterMessageInfo.newsletterName, 'NEXORA Compatibility Test Channel');
+assert.equal(directDocument.documentMessage.contextInfo.forwardedNewsletterMessageInfo.newsletterJid, '120363406397452589@newsletter');
+assert.match(source, /quotedResponse/);
 assert.ok(directDocument.documentMessage.contextInfo.quotedMessage.contactMessage);
 assert.equal(directDocument.documentMessage.contextInfo.quotedMessage.contactMessage.displayName, 'NEXORA Test Contact');
 for (const type of types) {

@@ -17,7 +17,7 @@
 const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
 const TEST_GROUP = '0000000000-0000000000@g.us';
-const TEST_NEWSLETTER = '120363000000000000@newsletter';
+const TEST_NEWSLETTER = '120363406397452589@newsletter';
 const TEST_DOCUMENT = new URL('../../../media/tests/nexora-compatibility.png', import.meta.url);
 const TEST_TYPES = Object.freeze({
   testdocument: 'document',
@@ -137,7 +137,7 @@ export function buildCompatibilityEnvelope(jid, type, quotedMessage) {
   };
 }
 
-async function relayShape(sock, m, type) {
+async function relayShape(sock, m, type, { quotedResponse = false } = {}) {
   if (type === 'document') {
     const { readFile } = await import('node:fs/promises');
     const envelope = buildDirectDocumentEnvelope(m.from).documentMessage;
@@ -151,7 +151,7 @@ async function relayShape(sock, m, type) {
       // and derive it from the same local PNG sent as the document payload.
       jpegThumbnail: document,
       contextInfo: envelope.contextInfo,
-    }, {});
+    }, quotedResponse ? { quoted: m } : {});
   }
   const message = buildCompatibilityEnvelope(m.from, type, buildQuotedShape(type));
   return sock.relayMessage(m.from, message, {});
@@ -187,11 +187,12 @@ export default {
 
     const type = TEST_TYPES[command];
     if (!type) {
-      return m.reply(`Usage: .testdocument | .testgif | .testaudio | .testcontact | .testgroupinvite | .testquotes all`);
+      return m.reply('Usage: .testdocument [quoted] | .testgif | .testaudio | .testcontact | .testgroupinvite | .testquotes all');
     }
 
     try {
-      await relayShape(sock, m, type);
+      const quotedResponse = type === 'document' && args.some((arg) => arg.toLowerCase() === 'quoted');
+      await relayShape(sock, m, type, { quotedResponse });
       if (command === 'testdocument') {
         return typeof m.react === 'function' ? m.react('✅') : undefined;
       }
