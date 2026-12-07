@@ -254,6 +254,9 @@ export const atlasMenu = {
       // Body is one zero-width space: the dim look comes from putting the copy
       // in the footer, not from wrapping the message in a code block.
       body: { text: BAR_ZWSP },
+      // The pill belongs INSIDE the card: passing contextInfo as a build
+      // option is silently ignored, so it never rendered.
+      ...(pill ? { contextInfo: pill } : {}),
       footer: {
         text: buildMenuCopy(sections, {
           totalCommands: menuData.totalCommands,
@@ -267,15 +270,20 @@ export const atlasMenu = {
       },
       nativeFlowMessage: {
         buttons,
+        messageParamsJson: '{}',
+        messageVersion: 1,
       },
     };
 
+    // viewOnceMessage is the carrier WhatsApp actually delivers. A bare
+    // interactiveMessage relays without an error and then never arrives —
+    // the "menu went silent" failure galaxy hit before it moved to this
+    // envelope. Same wrapper, same proven path.
     const generated = generateWAMessageFromContent(
       jid,
-      { interactiveMessage },
+      { viewOnceMessage: { message: { interactiveMessage } } },
       {
         ...(sock.user?.id ? { userJid: sock.user.id } : {}),
-        ...(pill ? { contextInfo: pill } : {}),
       }
     );
     await sock.relayMessage(jid, generated.message, { messageId: generated.key.id });
