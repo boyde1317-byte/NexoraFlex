@@ -92,6 +92,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `.crm3` is a raw-message toolkit now: 17 sub-modes off one command instead of
+  a scatter of aliases. `relay`, `forward` and `clone` re-send the payload
+  (`clone` strips `forwardingScore`/`isForwarded`/`forwardOrigin` and the empty
+  `contextInfo` they leave behind; `forward` keeps a score it already had);
+  `show`/`js` send the relay code as a .js and `json` the raw payload as .json;
+  `snip` sends the code then relays; `payload` prints the key tree inline and
+  `info` only its deepest leaves; `code` prints the relay snippet in the chat;
+  `rich` is the copy card. `addfile`/`delfile`/`listfile` keep relay snippets in
+  a new `crm3_files` table in the SQLite archive, so a saved code survives a
+  restart. `plugin <category/name>` writes a real plugin through `.sfp`'s syntax
+  check with media keys revived as Buffers, and `raw` relays a payload straight
+  from a quoted .json. `help` lists all of it. `wrap` and `keys` are deliberately
+  absent: they read the sender's private metadata.
+- `src/lib/crm3Modes.js` holds the pure half of those modes (forwarding strip and
+  mark, Buffer-safe clone, key tree, help), so the release gate can check the
+  reshapes without a socket. Five new gate checks cover them and round-trip the
+  store for real.
 - `.inspect` reads the whole long tail now, not just archives and Office files.
   `src/lib/fileFormats.js` maps 164 extensions to a family and has a reader for
   each: images (sharp, with EXIF and SVG script detection), audio and video

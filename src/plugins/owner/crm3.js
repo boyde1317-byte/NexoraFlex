@@ -10,15 +10,66 @@
  */
 
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { proto } from 'baileys';
 import { Button, AIRich } from '../../lib/NIXCODE.js';
-import { bindCrmStore, crmstore } from '../../lib/crmStore.js';
+import {
+	bindCrmStore,
+	crmstore,
+	saveCrmFile,
+	listCrmFiles,
+	deleteCrmFile,
+} from '../../lib/crmStore.js';
+import { CRM3_HELP, clonePayload, stripForwarding, markForwarded, keyTree, deepestKeys } from '../../lib/crm3Modes.js';
+import { validatePluginSource, resolveTarget } from './sfp.js';
 
 const motherHandler = async (m, { conn, text, command }) => {
 	const args = String(text || '')
 		.trim()
 		.split(/\s+/)
 		.filter(Boolean);
+
+	// ── v3 sub-modes that need no target ────────────────────────────────────
+	if (command === 'help') {
+		return m.reply(CRM3_HELP);
+	}
+
+	if (command === 'listfile') {
+		const rows = listCrmFiles();
+		if (!rows.length) return m.reply('db/crm3 is empty. Save one with .crm3 addfile <name>.');
+		const lines = rows.map((r) => `· ${r.name}  (${r.kind || 'relay'}, ${r.bytes} B)`);
+		return m.reply(`*db/crm3 · ${rows.length} saved*\n\n${lines.join('\n')}`);
+	}
+
+	if (command === 'delfile') {
+		const name = String(args[0] || '').trim();
+		if (!name) return m.reply('Which one? .crm3 delfile <name>');
+		return m.reply(deleteCrmFile(name) ? `Deleted db/crm3/${name}.` : `Nothing saved as ${name}.`);
+	}
+
+	if (command === 'raw') {
+		if (!m.quoted) return m.reply('Reply to a .json payload file with .crm3 raw.');
+		let rawText;
+		try {
+			const buf = await m.quoted.download();
+			rawText = Buffer.from(buf).toString('utf8');
+		} catch (err) {
+			return m.reply(`Could not read that file: ${err.message}`);
+		}
+		let parsed;
+		try {
+			parsed = JSON.parse(rawText);
+		} catch (err) {
+			return m.reply(`That is not valid JSON: ${err.message}`);
+		}
+		const payload = parsed?.message && typeof parsed.message === 'object' ? parsed.message : parsed;
+		if (!payload || typeof payload !== 'object' || !Object.keys(payload).length) {
+			return m.reply('That JSON does not hold a message payload.');
+		}
+		const id = await conn.relayMessage(m.chat, clonePayload(payload), {});
+		return m.reply(`Relayed · ${id}`);
+	}
 
 	if (command === 'lastchat') {
 		const parsed = Number(args[0] || 10);
@@ -160,6 +211,65 @@ Examples:
 	};
 
 	const childTree = noChild ? [] : await buildChildTree(crmstore, chatId, messageId, parentSender, 50, 0, 5, new Set(), !noProto, stats);
+
+	// ── v3 sub-modes that work on the resolved payload ──────────────────────
+	if (SUB_MODES.has(command)) {
+		const relayCode = buildRelayScript(stringifySnippet(msg.message), stringifySnippet(relayOptions), childTree);
+
+		if (command === 'forward' || command === 'clone') {
+			const payload = command === 'clone' ? stripForwarding(msg.message) : markForwarded(msg.message);
+			const newParentId = await conn.relayMessage(m.chat, payload, relayOptions);
+			if (!noChild) await relayChildTree(conn, m.chat, childTree, newParentId);
+			return m.reply(`${command === 'clone' ? 'Cloned' : 'Forwarded'} ${type} · ${newParentId}`);
+		}
+
+		if (command === 'snip') {
+			await conn.sendMessage(
+				m.chat,
+				{ document: Buffer.from(relayCode), fileName: `${type}.js`, mimetype: 'application/javascript' },
+				{ quoted: m }
+			);
+			const newParentId = await conn.relayMessage(m.chat, structuredClone(msg.message), relayOptions);
+			if (!noChild) await relayChildTree(conn, m.chat, childTree, newParentId);
+			return m.reply(`Relayed · ${newParentId}`);
+		}
+
+		if (command === 'payload') {
+			return m.reply(`*${type} · payload*\n\n${keyTree(msg.message).join('\n')}`);
+		}
+
+		if (command === 'info') {
+			return m.reply(`*${type} · deepest keys*\n\n${deepestKeys(msg.message).join('\n')}`);
+		}
+
+		if (command === 'code') {
+			return m.reply(relayCode);
+		}
+
+		if (command === 'addfile') {
+			const name = String(args[0] || '').trim();
+			if (!name) return m.reply('Name it: .crm3 addfile <name>');
+			const ok = saveCrmFile(name, relayCode, type);
+			return m.reply(ok ? `Saved db/crm3/${name}.js (${Buffer.byteLength(relayCode)} B)` : 'Could not save that one.');
+		}
+
+		if (command === 'plugin') {
+			const rel = String(args[0] || '').trim();
+			const target = resolveTarget(rel);
+			if (!target) return m.reply('Give it a target inside src/plugins: .crm3 plugin media/relaycard');
+			const pluginName = path.basename(target, '.js');
+			const category = path.basename(path.dirname(target));
+			const source = buildPluginSource({ pluginName, category, type, payload: msg.message, options: relayOptions });
+			const verdict = validatePluginSource(source, pluginName);
+			if (!verdict.ok) return m.reply(`Rejected, nothing written.\n\n${verdict.reason}`);
+			if (fs.existsSync(target) && !text.includes('--force')) {
+				return m.reply(`${path.relative(process.cwd(), target)} already exists. Add --force to replace it.`);
+			}
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			fs.writeFileSync(target, source.endsWith('\n') ? source : `${source}\n`);
+			return m.reply(`Saved ${path.relative(process.cwd(), target)}\n\nApply it with .reload ${pluginName}`);
+		}
+	}
 
 	if (command === 'relay') {
 		const newParentId = await conn.relayMessage(m.chat, structuredClone(msg.message), relayOptions);
@@ -1200,6 +1310,48 @@ function buildChildScript(nodes, parentVar, path = []) {
 	return blocks;
 }
 
+/** A real plugin file for `.crm3 plugin`, with Buffers kept as Buffers. */
+function buildPluginSource({ pluginName, category, type, payload, options }) {
+	const literal = (obj) =>
+		JSON.stringify(
+			obj,
+			(key, value) => {
+				if (Buffer.isBuffer(value)) return { __b64: value.toString('base64') };
+				if (value?.type === 'Buffer' && Array.isArray(value.data)) {
+					return { __b64: Buffer.from(value.data).toString('base64') };
+				}
+				return value;
+			},
+			2
+		);
+
+	return `/**
+ * ${pluginName}.js — exported from .crm3 on ${new Date().toISOString().slice(0, 10)}.
+ * Captured payload: ${type}
+ */
+const RAW = ${literal(payload)};
+
+const OPTIONS = ${literal(options)};
+
+/** Base64 markers come back as Buffers, so media keys stay usable. */
+const revive = (value) =>
+	JSON.parse(JSON.stringify(value), (_key, v) =>
+		v && typeof v === 'object' && typeof v.__b64 === 'string' ? Buffer.from(v.__b64, 'base64') : v
+	);
+
+export default {
+	name: '${pluginName}',
+	category: '${category}',
+	description: 'Relay the captured ${type} payload.',
+	cooldown: 3000,
+	execute: async ({ sock, m }) => {
+		const id = await sock.relayMessage(m.from, revive(RAW), revive(OPTIONS));
+		return m.reply(id);
+	},
+};
+`;
+}
+
 function buildRelayScript(snippetMessage, options, childTree) {
 	if (!childTree.length) {
 		return `=> conn.relayMessage(
@@ -1515,6 +1667,29 @@ function capitalize(str) {
 	return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+const SUB_MODES = new Set(['forward', 'clone', 'snip', 'payload', 'info', 'code', 'addfile', 'plugin']);
+
+/** `.crm3 <word>` → the mode this port already speaks, or a new one. */
+const SUB_MODE_TO_MODE = {
+	help: { mode: 'help' },
+	listfile: { mode: 'listfile' },
+	delfile: { mode: 'delfile' },
+	addfile: { mode: 'addfile' },
+	relay: { mode: 'relay' },
+	forward: { mode: 'forward' },
+	clone: { mode: 'clone' },
+	show: { mode: 'crm' },
+	js: { mode: 'crm' },
+	json: { mode: 'insp', text: '-raw -file' },
+	payload: { mode: 'payload' },
+	info: { mode: 'info' },
+	snip: { mode: 'snip' },
+	rich: { mode: 'crm2' },
+	code: { mode: 'code' },
+	plugin: { mode: 'plugin' },
+	raw: { mode: 'raw' },
+};
+
 const MODE_BY_COMMAND = {
   crm3: 'crm',
   crm3btn: 'crm2',
@@ -1570,12 +1745,24 @@ export default {
   name: 'crm3',
   aliases: ['crm3btn', 'insp3', 'adn3', 'relay3', 'lastchat3'],
   category: 'owner',
-  description: 'Mother CRM port: reply to a message with .crm3 (relay file), .crm3btn (copy card), .insp3 (raw), .adn3 (nodes), .relay3, or .lastchat3.',
+  description: 'Raw message toolkit: reply to a message with .crm3 (relay file) or a sub-mode (relay, forward, clone, show, js, json, payload, info, snip, rich, code, addfile, delfile, listfile, plugin, raw, help). Aliases .crm3btn/.insp3/.adn3/.relay3/.lastchat3 still work.',
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, sock, args, commandName }) => {
     bindCrmStore(sock);
-    const mode = MODE_BY_COMMAND[String(commandName || 'crm3').toLowerCase()] || 'crm';
+    const cmd = String(commandName || 'crm3').toLowerCase();
+    const words = Array.isArray(args) ? args : String(args || '').trim().split(/\s+/).filter(Boolean);
+
+    // Sub-modes hang off the base command only: the aliases keep their own
+    // long-standing behaviour (.relay3, .insp3, .crm3btn, ...).
+    const sub = cmd === 'crm3' ? String(words[0] || '').toLowerCase() : '';
+    const mapped = SUB_MODE_TO_MODE[sub];
+    if (mapped) {
+      const rest = mapped.text ?? words.slice(1).join(' ');
+      return motherHandler(adaptMotherMessage(m), { conn: sock, text: rest, command: mapped.mode });
+    }
+
+    const mode = MODE_BY_COMMAND[cmd] || 'crm';
     const text = Array.isArray(args) ? args.join(' ') : String(args || '');
     return motherHandler(adaptMotherMessage(m), { conn: sock, text, command: mode });
   },

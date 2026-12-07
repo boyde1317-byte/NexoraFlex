@@ -53,7 +53,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS messages (rowid INTEGER PRIMARY KEY AUTOINCR
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat);
 CREATE INDEX IF NOT EXISTS idx_messages_id ON messages(id);
 CREATE INDEX IF NOT EXISTS idx_messages_id_chat ON messages(id, chat);
-CREATE TABLE IF NOT EXISTS nodes (id TEXT NOT NULL, chat TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER DEFAULT (strftime('%s','now')), PRIMARY KEY(id, chat));`);
+CREATE TABLE IF NOT EXISTS nodes (id TEXT NOT NULL, chat TEXT NOT NULL, data TEXT NOT NULL, created_at INTEGER DEFAULT (strftime('%s','now')), PRIMARY KEY(id, chat));
+CREATE TABLE IF NOT EXISTS crm3_files (name TEXT PRIMARY KEY, code TEXT NOT NULL, kind TEXT, bytes INTEGER, created_at INTEGER DEFAULT (strftime('%s','now')));`);
 
 function serializeNode(v){ return JSON.stringify(v, (_, v) => { if (Buffer.isBuffer(v)) return {type:'Buffer', data:v.toString('base64')}; if (v instanceof Uint8Array) return {type:'Buffer', data:Buffer.from(v).toString('base64')}; return v }) }
 function deserializeNode(v){ if(!v) return null; return JSON.parse(v, (_, v) => { if(v&&v.type==='Buffer'){ if(typeof v.data==='string') return Buffer.from(v.data,'base64'); if(Array.isArray(v.data)) return Buffer.from(v.data) } return v }) }
@@ -237,6 +238,46 @@ export function decryptSecretEnvelope(message) {
   return { ...message, message: plain, __decryptedFrom: targetKey.id };
 }
 
+// ── db/crm3: saved relay snippets ───────────────────────────────────────────
+// `.crm3 addfile <name>` keeps a relay script across restarts. A relay code
+// you wanted twice used to have to be copied out of the chat by hand.
+export function saveCrmFile(name, code, kind = 'relay') {
+  const key = String(name || '').trim();
+  if (!key || !code) return false;
+  try {
+    db.prepare(`INSERT INTO crm3_files (name, code, kind, bytes) VALUES (?,?,?,?)
+      ON CONFLICT(name) DO UPDATE SET code = excluded.code, kind = excluded.kind, bytes = excluded.bytes, created_at = strftime('%s','now')`)
+      .run(key, String(code), String(kind || 'relay'), Buffer.byteLength(String(code)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadCrmFile(name) {
+  try {
+    return db.prepare(`SELECT name, code, kind, bytes, created_at FROM crm3_files WHERE name = ?`).get(String(name || '').trim()) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function listCrmFiles(limit = 50) {
+  try {
+    return db.prepare(`SELECT name, kind, bytes, created_at FROM crm3_files ORDER BY created_at DESC LIMIT ?`).all(Math.max(1, Number(limit) || 50));
+  } catch {
+    return [];
+  }
+}
+
+export function deleteCrmFile(name) {
+  try {
+    return db.prepare(`DELETE FROM crm3_files WHERE name = ?`).run(String(name || '').trim()).changes > 0;
+  } catch {
+    return false;
+  }
+}
+
 export { db };
 
-export default { db, bind, bindCrmStore, initCrmStore, saveMessage, loadMessage, loadMessageWithBody, saveNode, loadNode, saveAdditionalNode, recentIds, crmStats, decryptSecret, decryptSecretEnvelope };
+export default { db, bind, bindCrmStore, initCrmStore, saveMessage, loadMessage, loadMessageWithBody, saveNode, loadNode, saveAdditionalNode, recentIds, crmStats, decryptSecret, decryptSecretEnvelope, saveCrmFile, loadCrmFile, listCrmFiles, deleteCrmFile };

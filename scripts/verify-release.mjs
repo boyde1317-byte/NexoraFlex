@@ -2622,6 +2622,79 @@ await check('.saudio advertises all three modes', async () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CRM toolkit — the .crm3 sub-modes
+//
+// A clone must differ from its source in exactly one way (the forward tag), a
+// forward must not lower a score it already carried, and the payload/info views
+// have to name the real paths. The store is exercised for real: save, load,
+// list, delete, against the same SQLite archive the bot uses.
+// ─────────────────────────────────────────────────────────────────────────────
+section('CRM toolkit');
+
+const crmModes = await import(join(root, 'src/lib/crm3Modes.js'));
+const crmStoreModule = await import(join(root, 'src/lib/crmStore.js'));
+
+await check('a clone drops the forward tag, a forward keeps it', () => {
+  const content = {
+    extendedTextMessage: {
+      text: 'x',
+      contextInfo: { forwardingScore: 4, isForwarded: true, forwardOrigin: 1, stanzaId: 'S' },
+    },
+  };
+  const cloned = crmModes.stripForwarding(content);
+  const ctx = cloned.extendedTextMessage.contextInfo;
+  assert(ctx && ctx.stanzaId === 'S', 'the clone lost the reply reference');
+  assert(!('forwardingScore' in ctx) && !('isForwarded' in ctx) && !('forwardOrigin' in ctx), 'the clone kept a forward tag');
+  assert(content.extendedTextMessage.contextInfo.forwardingScore === 4, 'the source payload was mutated');
+
+  const forwarded = crmModes.markForwarded({ conversation: 'x' });
+  assert(forwarded.contextInfo?.isForwarded === true, 'forward did not mark the payload');
+  const kept = crmModes.markForwarded(content);
+  assert(kept.extendedTextMessage.contextInfo.forwardingScore === 4, 'forward lowered an existing score');
+  return 'forwarding metadata is the only difference';
+});
+
+await check('a clone keeps media keys as Buffers', () => {
+  const key = Buffer.alloc(32, 7);
+  const cloned = crmModes.clonePayload({ imageMessage: { mediaKey: key } });
+  assert(Buffer.isBuffer(cloned.imageMessage.mediaKey), 'the clone turned a Buffer into something else');
+  assert(cloned.imageMessage.mediaKey.equals(key), 'the clone changed the bytes');
+  assert(cloned.imageMessage.mediaKey !== key, 'the clone shared the same Buffer');
+  return 'buffers copied, not shared';
+});
+
+await check('payload and info describe the real tree', () => {
+  const content = {
+    extendedTextMessage: { text: 'hello', contextInfo: { stanzaId: 'S', quotedMessage: { conversation: 'old' } } },
+  };
+  const tree = crmModes.keyTree(content);
+  assert(tree.some((l) => l.includes('extendedTextMessage.text') && l.includes('string(5)')), 'the text leaf is missing');
+  const deep = crmModes.deepestKeys(content);
+  assert(deep.some((l) => l.includes('quotedMessage.conversation')), 'the deepest keys missed the quoted text');
+  return `${tree.length} paths, ${deep.length} deepest`;
+});
+
+await check('.crm3 wires and advertises every sub-mode', () => {
+  const src = readFileSync(join(root, 'src/plugins/owner/crm3.js'), 'utf8');
+  const words = ['relay', 'forward', 'clone', 'show', 'js', 'json', 'payload', 'info', 'snip', 'rich', 'code', 'addfile', 'delfile', 'listfile', 'plugin', 'raw', 'help'];
+  const missing = words.filter((w) => !src.includes(`${w}: {`));
+  assert(missing.length === 0, `no sub-mode wired for: ${missing.join(', ')}`);
+  const absent = words.filter((w) => !crmModes.CRM3_HELP.includes(`crm3 ${w}`));
+  assert(absent.length === 0, `help does not list: ${absent.join(', ')}`);
+  assert(crmModes.CRM3_HELP.includes('Not available'), 'help must say which modes are withheld');
+  return `${words.length} modes, help matches`;
+});
+
+await check('the db/crm3 store round-trips', () => {
+  assert(crmStoreModule.saveCrmFile('__gate__', 'export const x = 1;'), 'saveCrmFile refused');
+  assert(crmStoreModule.loadCrmFile('__gate__')?.code === 'export const x = 1;', 'loadCrmFile lost the code');
+  assert(crmStoreModule.listCrmFiles().some((r) => r.name === '__gate__'), 'listCrmFiles missed the row');
+  assert(crmStoreModule.deleteCrmFile('__gate__'), 'deleteCrmFile refused');
+  assert(!crmStoreModule.loadCrmFile('__gate__'), 'the row survived deletion');
+  return 'save, load, list, delete';
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Summary
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
