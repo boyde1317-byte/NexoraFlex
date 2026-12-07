@@ -7,8 +7,8 @@
  *
  * Commands:
  *   .testdocument     direct documentMessage with full contextInfo shape
- *   .testgif          videoMessage + gifPlayback quote
- *   .testaudio       audioMessage / PTT quote
+ *   .testgif          real local MP4 sent as videoMessage + gifPlayback
+ *   .testaudio       real local OGG sent as audioMessage / PTT
  *   .testcontact     contactMessage quote
  *   .testgroupinvite groupInviteMessage quote
  *   .testquotes all  run every probe in sequence
@@ -18,6 +18,8 @@ const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
 const TEST_GROUP = '0000000000-0000000000@g.us';
 const TEST_NEWSLETTER = '120363000000000000@newsletter';
+const TEST_VIDEO = new URL('../../../media/tests/nexora-compatibility.mp4', import.meta.url);
+const TEST_AUDIO = new URL('../../../media/tests/nexora-compatibility.ogg', import.meta.url);
 const TEST_TYPES = Object.freeze({
   testdocument: 'document',
   testgif: 'gif',
@@ -139,6 +141,24 @@ export function buildCompatibilityEnvelope(jid, type, quotedMessage) {
 async function relayShape(sock, m, type) {
   if (type === 'document') {
     return sock.relayMessage(m.from, buildDirectDocumentEnvelope(m.from), {});
+  }
+  if (type === 'gif') {
+    const { readFile } = await import('node:fs/promises');
+    return sock.sendMessage(m.from, {
+      video: await readFile(TEST_VIDEO),
+      mimetype: 'video/mp4',
+      gifPlayback: true,
+      caption: 'NEXORA GIF/video compatibility test',
+      title: 'NEXORA test video',
+    }, { quoted: m });
+  }
+  if (type === 'audio') {
+    const { readFile } = await import('node:fs/promises');
+    return sock.sendMessage(m.from, {
+      audio: await readFile(TEST_AUDIO),
+      mimetype: 'audio/ogg; codecs=opus',
+      ptt: true,
+    }, { quoted: m });
   }
   const message = buildCompatibilityEnvelope(m.from, type, buildQuotedShape(type));
   return sock.relayMessage(m.from, message, {});
