@@ -29,8 +29,8 @@ import { baileysBridge } from '../../core/baileysBridge.js';
 import { selectMenu } from '../../lib/interactiveKit.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { buildTextMenu } from '../formatter.js';
-import { imageManager } from '../../images/imageManager.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
+import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
 
 // Display name: the styled brand name when the bot runs under the brand
@@ -72,11 +72,12 @@ export const commandDirectoryMenu = {
           title:    `${displayName(menuData.botName)}`,
           subtitle: ``,
           footer:   greyCopy(bodyText, `🐶Having fun?`).footer,
+          thumbnail: CROWN_JPEG_THUMBNAIL,
         }, `${toSmallcaps('Browse Categories')}`, [
           { title: toSmallcaps('Categories'), rows },
         ], [
           { label: `${toSmallcaps('Menu Styles')}`, cmd: `${p}menulist` },
-          { label: `${toSmallcaps('Full Text List')}`,   cmd: `${p}menu 1` },
+          { label: `${toSmallcaps('Full Text List')}`,   cmd: `${p}fulltext` },
           { label: `🏓 ${toSmallcaps('Ping')}`,          cmd: `${p}ping` },
         ], { quoted: m });
       } catch (err) {
@@ -87,8 +88,7 @@ export const commandDirectoryMenu = {
     // ── Tier 2: the full command list as a grey card ───────────────────
     // Same footer-copy treatment as every other menu, so the list still reads
     // small and grey instead of arriving as a caption on the banner.
-    const imgData = await imageManager.getMenuImage(17).catch(() => null);
-    const imagePayload = imgData?.buffer || (imgData?.source?.startsWith('http') ? { url: imgData.source } : null);
+    const imagePayload = CROWN_JPEG_THUMBNAIL;
     try {
       return await baileysBridge.sendCtaCard(sock, m.from, {
         dim:     true,

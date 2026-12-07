@@ -33,10 +33,9 @@
  * rather than failing outright.
  */
 import crypto from 'node:crypto';
-import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
-import sharp from 'sharp';
 import { prepareWAMessageMedia } from 'baileys';
+import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
 
 const OWNER_NUMBER = '233554213856';
 
@@ -53,16 +52,14 @@ export default {
     const total = client?.commands?.size ?? 0;
     const footerText = `Good afternoon, *${name}!*\n\n╭┈┈⬡「 *BOT INFO* 」\n┃ ✧ NAME     : NEXORA MD\n┃ ✧ VERSION  : v2.2.2\n┃ ✧ UPTIME   : ${(process.uptime() / 3600).toFixed(1)}h\n┃ ✧ MODE     : PUBLIC\n┃ ✧ COMMANDS : ${total}\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *USER INFO* 」\n┃ ✧ NAME   : ${name}\n┃ ✧ ACCESS  :  USER\n┃ ✧ LIMIT  :  UNLIMITED\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *MENU LIST* 」\n┃ ✧ AI MENU\n┃ ✧ DOWNLOADER MENU\n┃ ✧ STICKER MENU\n┃ ✧ TOOLS MENU\n┃ ✧ GAME MENU\n┃ ✧ GROUP MENU\n┃ ✧ OWNER MENU\n╰┈┈┈┈⬡`;
 
-    // Header image — upload the banner to WhatsApp's CDN at runtime so
-    // the header is valid WhatsApp media. A plain CDN URL with hand-set
-    // fields is rejected and the whole message shows "Update WhatsApp".
-    // If the upload fails, send the menu without a header image.
+    // Shared crown header — upload it to WhatsApp's CDN so every retained
+    // menu style presents the same artwork consistently.
     let headerImage = null;
     try {
-      const res = await fetch(ASSET_URLS.menuBanner);
-      const buf = Buffer.from(await res.arrayBuffer());
-      const small = await sharp(buf).resize({ width: 1024 }).jpeg({ quality: 80 }).toBuffer().catch(() => buf);
-      ({ imageMessage: headerImage } = await prepareWAMessageMedia({ image: small }, { upload: sock.waUploadToServer }));
+      ({ imageMessage: headerImage } = await prepareWAMessageMedia(
+        { image: CROWN_JPEG_THUMBNAIL },
+        { upload: sock.waUploadToServer },
+      ));
     } catch (_) { headerImage = null; }
 
     await sock.relayMessage(m.from, {

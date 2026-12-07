@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 import { getDisplayName } from '../../lib/displayName.js';
+import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 
 /**
  * Menu 1 — zapo menu (pick it with `.setmenu 1` / `.menu zapoMenu`).
@@ -49,17 +50,10 @@ import { getDisplayName } from '../../lib/displayName.js';
  *   - The 2s menu throttle moved from conn.menuLastRequest to a
  *     module-level timestamp (one process, one socket).
  */
-const VIDEO_URL = 'https://cdn.zass.in/XYhlqsupY0.mp4';
 // Zapo's own logo, used inside the widget tree. Third-party hotlink, kept
 // as-is from the original — the style's artwork, not a NEXORA asset.
 const ZAPO_LOGO = 'https://raw.githubusercontent.com/vinikjkkj/zapo/master/.github/assets/logo-light.png';
 const WIDGET_UUID = '4b108b98-fb8e-4d18-a24a-9572b5805785';
-// Moon-and-crown thumbnail embedded in the fake orderMessage quote.
-// Carried over byte-for-byte from the LUNA original (it was already a
-// LUNA MD replacement image, generated when the pasted plugin's own
-// thumbnail had been stripped).
-const MOON_THUMBNAIL = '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';
-
 let lastZapoRequest = 0;
 
 function clockString(ms) {
@@ -148,25 +142,6 @@ function buildMetaCards(menuText, devNumber, menuTitle, userInfo) {
   };
 }
 
-async function fetchVideoBuffer() {
-  const res = await fetch(VIDEO_URL, {
-    signal: AbortSignal.timeout(30000),
-    headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'video/mp4,video/*,*/*' },
-  });
-  let buffer = Buffer.from(await res.arrayBuffer());
-  if (buffer.length < 10000 || buffer.toString('utf8', 0, 300).includes('<html')) {
-    const html = buffer.toString();
-    const found = html.match(/https?:\/\/[^"'\s]+\.mp4/gi);
-    if (found && found[0]) {
-      const r2 = await fetch(found[0], { signal: AbortSignal.timeout(30000) });
-      buffer = Buffer.from(await r2.arrayBuffer());
-    } else {
-      throw new Error('video link is dead');
-    }
-  }
-  return buffer;
-}
-
 export const zapoMenu = {
   id: 1,
   name: 'zapoMenu',
@@ -200,7 +175,7 @@ export const zapoMenu = {
           quotedMessage: {
             orderMessage: {
               orderId: '2026',
-              thumbnail: MOON_THUMBNAIL,
+              thumbnail: CROWN_JPEG_THUMBNAIL,
               orderTitle: `${botName} - 2026 ELEMENTS`,
               sellerJid: '0@s.whatsapp.net',
               totalAmount1000: 2026000,
@@ -233,18 +208,12 @@ export const zapoMenu = {
 
     let media = null;
     try {
-      const buffer = await fetchVideoBuffer();
-      media = await prepareWAMessageMedia({ video: buffer, gifPlayback: true, mimetype: 'video/mp4' }, { upload: sock.waUploadToServer });
+      media = await prepareWAMessageMedia(
+        { image: CROWN_JPEG_THUMBNAIL },
+        { upload: sock.waUploadToServer },
+      );
     } catch (e) {
-      console.log('[zapoMenu] video buffer upload failed:', e.message);
-      try {
-        media = await prepareWAMessageMedia({ video: { url: VIDEO_URL }, gifPlayback: true }, { upload: sock.waUploadToServer });
-      } catch (e2) {
-        // Video host unreachable — send the card with a plain title header
-        // instead of dropping the user to the text fallback.
-        console.log('[zapoMenu] video unavailable, sending without header media:', e2.message);
-        media = null;
-      }
+      console.log('[zapoMenu] crown image upload failed:', e.message);
     }
 
     const userInfo = {
@@ -264,8 +233,8 @@ export const zapoMenu = {
     const interactiveMessage = {
       body: { text: '\u0000' },
       footer: { text: '\u0000' },
-      header: media?.videoMessage
-        ? { hasMediaAttachment: true, subtitle: '', videoMessage: media.videoMessage }
+      header: media?.imageMessage
+        ? { hasMediaAttachment: true, subtitle: '', imageMessage: media.imageMessage }
         : { title: botName },
       nativeFlowMessage: {
         buttons: [

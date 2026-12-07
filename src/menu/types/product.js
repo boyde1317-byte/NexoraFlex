@@ -1,8 +1,8 @@
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { buildTextMenu } from '../formatter.js';
-import { imageManager } from '../../images/imageManager.js';
 import { buildFakeProductQuote } from '../../lib/waUtils.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
+import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
 import { config } from '../../../config/index.js';
 
@@ -40,7 +40,12 @@ export const productMenu = {
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
-    const imgData = (await imageManager.getMenuImage(5).catch(() => null)) || {};
+    const imgData = {
+      buffer: CROWN_JPEG_THUMBNAIL,
+      thumbBuffer: CROWN_JPEG_THUMBNAIL,
+      mimetype: 'image/jpeg',
+      source: 'crown',
+    };
 
     const bodyText  = `` + buildTextMenu(menuData);
     const footerText = `Relax And Live 🗽`;

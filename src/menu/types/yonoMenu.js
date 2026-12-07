@@ -29,6 +29,7 @@ import crypto from 'crypto';
 import { generateWAMessageFromContent } from 'baileys';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
+import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 
 // Display name: the styled brand name when the bot runs under the brand name,
 // plain otherwise, so a custom bot name stays exactly as configured.
@@ -83,6 +84,16 @@ export function buildReceiptCard({ categories = {}, botName = '', ownerNumber = 
       messageSecret: crypto.randomBytes(32),
     },
     interactiveMessage: {
+      header: {
+        hasMediaAttachment: true,
+        locationMessage: {
+          degreesLatitude: 0,
+          degreesLongitude: 0,
+          name: name,
+          address: 'Bot Wa Multi Device',
+          jpegThumbnail: CROWN_JPEG_THUMBNAIL,
+        },
+      },
       body: { text: `〽️${name} Categories` },
       footer: { text: footer },
       nativeFlowMessage: {
