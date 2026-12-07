@@ -1735,6 +1735,32 @@ await check('an archive that escapes its own root is called out', async () => {
   return `${escapes.length} escaping entries flagged`;
 });
 
+await check('the listing and the extracted text are never capped', async () => {
+  const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`d${i % 10}/f${i}.txt`, strToU8('x')]));
+  const r = await inspector.inspectBuffer(Buffer.from(zipSync(many)), { name: 'many.zip' });
+  assert(r.entries.length === 600, `listed ${r.entries.length} of 600 entries`);
+  assert(!r.warnings.some((w) => /listing first/.test(w)), 'a listing cap came back');
+
+  const para = '<w:p><w:r><w:t>Sentence of a long memo.</w:t></w:r></w:p>'.repeat(500);
+  const docx = Buffer.from(zipSync({
+    '[Content_Types].xml': strToU8('<Types/>'),
+    'word/document.xml': strToU8(`<w:document><w:body>${para}</w:body></w:document>`),
+  }));
+  const d = await inspector.inspectBuffer(docx, { name: 'long.docx' });
+  assert(d.text.length > 6000, `text stopped at ${d.text.length} characters`);
+  return `${r.entries.length} entries, ${d.text.length} characters`;
+});
+
+await check('.inspect spills past the card into a file, not a truncation', () => {
+  const src = readFileSync(join(root, 'src/plugins/utility/inspect.js'), 'utf8');
+  assert(src.includes('attachOverflow'), 'no overflow attachment path');
+  assert(src.includes("sendFile(listingText(report), 'contents')"), 'the full listing is never attached');
+  assert(src.includes("sendFile(report.text, 'text')"), 'the full text is never attached');
+  assert(!/entries\.slice\(0, 25\)/.test(src), 'the text report still truncates the listing');
+  assert(!/\.text\.slice\(0, 900\)/.test(src), 'the text report still truncates the text');
+  return 'card paints a budget, files carry the rest';
+});
+
 await check('documents give up their text and their structure', async () => {
   const docx = Buffer.from(zipSync({
     '[Content_Types].xml': strToU8('<Types/>'),

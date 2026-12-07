@@ -20,6 +20,12 @@ const esc = (s) =>
 
 const FLAG_TONE = { exec: 'bad', escape: 'bad', macro: 'warn', link: 'warn', nested: 'warn', script: 'muted' };
 
+// What a card can paint before the relay starts dropping it. This is a render
+// budget, not a cap on the answer: anything past it is sent as a text file, so
+// the full listing and the full extracted text always leave the bot.
+const CARD_ROWS = 200;
+const CARD_TEXT = 4000;
+
 function row(label, value) {
   return `<div class="row"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
 }
@@ -88,30 +94,51 @@ function overviewHTML(report) {
   });
 }
 
+/** Filename stem for the attached full listing / full text. */
+function baseName(report) {
+  const stem = String(report.name || 'file').replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_').slice(0, 40);
+  return stem || 'file';
+}
+
+/** The complete listing, as plain text: every entry, no truncation. */
+function listingText(r) {
+  const head = [
+    `${r.name} · ${bytes(r.size)} · ${r.detected}`,
+    `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.stats?.folders ? ` (+${r.stats.folders} folders)` : ''}`,
+    '',
+  ];
+  const rows = r.entries.map((e) => `${e.flag ? `[${e.flag}] ` : ''}${e.name}${e.dir ? '/' : `  ${bytes(e.size)}`}`);
+  return [...head, ...rows].join('\n');
+}
+
 function contentsHTML(report) {
   const r = report;
   if (r.entries.length) {
-    const shown = r.entries.slice(0, 60);
+    const shown = r.entries.slice(0, CARD_ROWS);
     const rows = shown.map((e) => {
       const tone = FLAG_TONE[e.flag] || '';
       const name = e.name.length > 42 ? `${e.name.slice(0, 39)}…` : e.name;
       return `<div class="row"><span class="mono ${tone}">${esc(name)}${e.flag ? ` <em>${esc(e.flag)}</em>` : ''}</span><b>${e.dir ? '—' : bytes(e.size)}</b></div>`;
     }).join('');
-    const more = r.entries.length > shown.length ? `<p class="lead">+${r.entries.length - shown.length} more files</p>` : '';
+    const more = r.entries.length > shown.length
+      ? `<p class="lead">+${r.entries.length - shown.length} more, all of them in the attached ${esc(baseName(r))}-contents.txt</p>`
+      : '';
     return htmlShell({
       eyebrow: 'Contents',
       title: 'What is inside',
       body: `<section class="panel">${rows}</section>${more}`,
-      footerLeft: `${r.entries.length} listed`,
+      footerLeft: `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.entries.length > CARD_ROWS ? ' · full list attached' : ''}`,
       footerRight: '',
     });
   }
   if (r.text) {
-    const preview = esc(r.text.slice(0, 2200));
+    const preview = esc(r.text.slice(0, CARD_TEXT));
+    const clipped = r.text.length > CARD_TEXT;
     return htmlShell({
       eyebrow: 'Extracted text',
       title: 'What it says',
-      body: `<section class="panel"><p class="lead mono" style="white-space:pre-wrap">${preview}${r.text.length > 2200 ? '…' : ''}</p></section>`,
+      body: `<section class="panel"><p class="lead mono" style="white-space:pre-wrap">${preview}${clipped ? '…' : ''}</p></section>`
+        + (clipped ? `<p class="lead">The whole ${r.text.length} characters are in the attached ${esc(baseName(r))}-text.txt</p>` : ''),
       footerLeft: `${r.text.length} characters read`,
       footerRight: '',
     });
@@ -125,18 +152,23 @@ function contentsHTML(report) {
   });
 }
 
-function textReport(report) {
+/**
+ * Plain-text form. `cap` exists only for the card's fallback label and for a
+ * single chat message; `.inspect text` passes Infinity and gets everything,
+ * spilling to a file when it will not fit in one message.
+ */
+function textReport(report, cap = 3000) {
   const r = report;
   const lines = [`📄 *${r.name}*`, `${bytes(r.size)} · ${r.detected.toUpperCase()}${r.mime ? ` · ${r.mime}` : ''}`];
   if (r.stats?.files != null) lines.push(`Files: ${r.stats.files}${r.stats.folders ? ` (+${r.stats.folders} folders)` : ''}${r.stats.totalRaw ? ` · unpacked ${bytes(r.stats.totalRaw)}` : ''}`);
   if (r.pages) lines.push(`Pages: ${r.pages}`);
   if (r.warnings.length) lines.push('', ...r.warnings.map((w) => `⚠️ ${w}`));
   if (r.entries.length) {
-    lines.push('', ...r.entries.slice(0, 25).map((e) => `• ${e.name}${e.dir ? '/' : ` — ${bytes(e.size)}`}${e.flag ? ` [${e.flag}]` : ''}`));
-    if (r.entries.length > 25) lines.push(`…+${r.entries.length - 25} more`);
+    lines.push('', ...r.entries.map((e) => `• ${e.name}${e.dir ? '/' : ` — ${bytes(e.size)}`}${e.flag ? ` [${e.flag}]` : ''}`));
   }
-  if (r.text) lines.push('', r.text.slice(0, 900) + (r.text.length > 900 ? '…' : ''));
-  return lines.join('\n');
+  if (r.text) lines.push('', r.text);
+  const out = lines.join('\n');
+  return out.length > cap ? `${out.slice(0, cap)}\n…` : out;
 }
 
 export default {
@@ -178,9 +210,30 @@ export default {
       declaredPages: Number(target.doc?.pageCount || 0),
     });
 
+    const stem = baseName(report);
+    const sendFile = (body, suffix) => sock.sendMessage(m.from, {
+      document: Buffer.from(body, 'utf8'),
+      fileName: `${stem}-${suffix}.txt`,
+      mimetype: 'text/plain',
+    }, { quoted: m });
+
     if (String(args?.[0] || '').toLowerCase() === 'text') {
-      return await sock.sendMessage(m.from, { text: textReport(report) }, { quoted: m });
+      const body = textReport(report, Infinity);
+      // One message holds what it holds; past that the whole thing goes out as
+      // a file rather than a truncated message pretending to be the answer.
+      if (body.length <= 3500) return await sock.sendMessage(m.from, { text: body }, { quoted: m });
+      return await sendFile(body, 'inspect');
     }
+
+    // Whatever the card cannot paint still leaves the bot, as a text file.
+    const attachOverflow = async () => {
+      try {
+        if (report.entries.length > CARD_ROWS) await sendFile(listingText(report), 'contents');
+        if (report.text.length > CARD_TEXT) await sendFile(report.text, 'text');
+      } catch (err) {
+        console.warn('[inspect] full listing could not be attached:', err.message);
+      }
+    };
 
     try {
       const result = await sendHtmlCard(sock, m.from, {
@@ -194,9 +247,11 @@ export default {
         submessages: true,
       });
       if (!result.ok) console.warn('[inspect] card relay failed:', result.error);
+      await attachOverflow();
       return result;
     } catch (err) {
       console.error('[inspect] card build failed, text sent:', err.message);
+      await attachOverflow();
       return await sock.sendMessage(m.from, { text: textReport(report) }, { quoted: m });
     }
   },

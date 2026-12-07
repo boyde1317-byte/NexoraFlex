@@ -15,9 +15,11 @@ export const LIMITS = {
   download: 64 * 1024 * 1024, // refuse to hold more than this in memory
   entry: 24 * 1024 * 1024, // one inflated entry
   total: 96 * 1024 * 1024, // all inflation together
-  entries: 500, // listing rows we will render
-  text: 6000, // characters of extracted text we keep
 };
+// The listing and the extracted text are deliberately NOT capped here: what the
+// file contains is the answer, and a report that stops at 500 rows or 6000
+// characters is a wrong answer that looks like a right one. Both are bounded by
+// the read cap above, so nothing can grow past what we already agreed to hold.
 
 const EXEC = /\.(exe|scr|com|bat|cmd|msi|pif|dll|hta|lnk)$/i;
 // Scripts are runnable too, but a source tree full of .js is not a warning —
@@ -214,8 +216,6 @@ const decodeXml = (s) =>
     .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
     .replace(/&amp;/g, '&');
 
-const clip = (s, cap = LIMITS.text) => (s.length > cap ? `${s.slice(0, cap)}…` : s);
-
 /** Word/Excel/PowerPoint: the text is XML inside the zip. */
 function inspectOoxml(buf, _ext) {
   const entries = listZip(buf);
@@ -261,7 +261,7 @@ function inspectOoxml(buf, _ext) {
     text = first.join(' ');
   }
 
-  return { kind, entries, meta, parts, text: clip(text).trim() };
+  return { kind, entries, meta, parts, text: text.trim() };
 }
 
 /** PDF: header, page count, Info dictionary, best-effort text. */
@@ -283,7 +283,7 @@ function inspectPdf(buf) {
   let inflated = 0;
   const streamRe = /stream\r?\n/g;
   let m;
-  while ((m = streamRe.exec(raw)) && text.length < LIMITS.text && inflated < 12) {
+  while ((m = streamRe.exec(raw)) && inflated < 12) {
     const start = m.index + m[0].length;
     const end = raw.indexOf('endstream', start);
     if (end < 0) break;
@@ -315,7 +315,7 @@ function inspectPdf(buf) {
       fonts: new Set((raw.match(/\/BaseFont\s*\/([^\s/]+)/g) || []).map((s) => s.split('/').pop())).size,
       attachments: (raw.match(/\/EmbeddedFile/g) || []).length,
     },
-    text: clip(text.replace(/\s+/g, ' ').trim()),
+    text: text.replace(/\s+/g, ' ').trim(),
   };
 }
 
@@ -348,7 +348,6 @@ function archiveReport(kind, entries) {
   const escapes = files.filter((e) => e.escape);
   if (escapes.length) warnings.push(`${escapes.length} entr${escapes.length === 1 ? 'y' : 'ies'} escape${escapes.length === 1 ? 's' : ''} the archive root (${escapes[0].name})`);
   if (ratio > 200 && totalRaw > 50 * 1024 * 1024) warnings.push(`expansion ratio ${Math.round(ratio)}:1 — possible zip bomb`);
-  if (files.length > LIMITS.entries) warnings.push(`listing first ${LIMITS.entries} of ${files.length} files`);
 
   const byExt = {};
   for (const f of files) {
@@ -359,7 +358,7 @@ function archiveReport(kind, entries) {
 
   return {
     kind,
-    entries: files.slice(0, LIMITS.entries).map((e) => ({
+    entries: files.map((e) => ({
       name: e.name,
       size: e.size,
       dir: e.dir,
@@ -405,7 +404,7 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
       const entries = listZip(buf);
       // EPUB is a zip with an OPF package document — read the title, not the parts.
       if (entries.some((e) => e.name === 'META-INF/container.xml') || ext === 'epub') {
-        const listing = entries.slice(0, LIMITS.entries).map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' }));
+        const listing = entries.map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' }));
         const rows = [['Format', 'EPUB (zip container)'], ['Files', String(entries.filter((e) => !e.dir).length)]];
         const meta = {};
         try {
@@ -424,7 +423,7 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
       }
       if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || entries.some((e) => e.name === '[Content_Types].xml')) {
         const doc = inspectOoxml(buf, ext);
-        return { ...base, ...doc, detected: doc.kind, text: doc.text, entries: entries.slice(0, LIMITS.entries).map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' })) };
+        return { ...base, ...doc, detected: doc.kind, text: doc.text, entries: entries.map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' })) };
       }
       return { ...base, ...archiveReport('zip', entries) };
     }
@@ -439,7 +438,7 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
         ...base,
         detected: 'gzip',
         stats: { files: 1, unpacked: inner.length },
-        text: sniff(inner) === 'text' ? clip(inner.toString('utf8')) : '',
+        text: sniff(inner) === 'text' ? inner.toString('utf8') : '',
         entries: [{ name: name.replace(/\.gz$/i, '') || 'payload', size: inner.length, flag: '' }],
       };
     }
@@ -468,7 +467,7 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
         parts.rows = lines.filter(Boolean).length;
         parts.columns = (lines[0] || '').split(sep).length;
       }
-      return { ...base, detected: 'text', parts, text: clip(text) };
+      return { ...base, detected: 'text', parts, text };
     }
     // Everything else: the long tail lives in fileFormats.js.
     const formatted = await inspectByFormat(buf, { ext, kind });

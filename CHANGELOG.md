@@ -15,8 +15,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   summarised as "N entries escape the archive root", in zip and tar alike.
   Nothing is unpacked either way, so this was never a live hazard for the bot —
   it is the person who extracts the archive next that the listing is for.
-
-### Fixed
 - The two new cards relay the exact shape `.alpha` does, because that is the one
   card seen rendering on the owner's device: raw UTF-8 JSON in `unifiedResponse`
   (the base64 pin is gone, still available as an option), a leading markdown
@@ -846,6 +844,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and logs; `.brand`, `.about`, `.credits` and `.version` render the
   display variants, with structured metadata (vCard, contact name,
   booking location) kept plain.
+
+### Changed
+- `.inspect` no longer caps what it reports. The listing stopped at 500 entries
+  (announced as "listing first 500") and extracted text was clipped at 6000
+  characters, so a large archive or a long document got a partial answer that
+  looked like a complete one. Both caps are gone from the reader; the only bound
+  left is the 64 MB read cap, which is about memory rather than about the
+  answer. The card still paints a render budget (200 rows, 4000 characters):
+  past that the full listing and the full text go out as `<name>-contents.txt`
+  and `<name>-text.txt`, and `.inspect text` sends one message when it fits and
+  the whole thing as a file when it does not.
 
 ## [2.2.2] — 2026-11-16
 
