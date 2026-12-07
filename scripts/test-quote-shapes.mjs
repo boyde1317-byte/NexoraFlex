@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import plugin, { buildCompatibilityEnvelope, buildQuotedShape } from '../src/plugins/owner/testquotes.js';
+import plugin, { buildCompatibilityEnvelope, buildDirectDocumentEnvelope, buildQuotedShape } from '../src/plugins/owner/testquotes.js';
 
 const source = fs.readFileSync(new URL('../src/plugins/owner/testquotes.js', import.meta.url), 'utf8');
 const types = ['document', 'gif', 'audio', 'contact', 'groupInvite'];
-const forbidden = ['Itsuki', 'Alya', '6285165823662', '120363412274875891', '945523211_1658721416289189', 'mediaKeyTimestamp', 'forwardedNewsletterMessageInfo'];
+const forbidden = ['Itsuki', 'Alya', '6285165823662', '120363412274875891', '945523211_1658721416289189'];
 
 assert.equal(plugin.name, 'testdocument');
 assert.equal(plugin.category, 'owner');
 assert.deepEqual(plugin.permissions, { owner: true });
 assert.ok(plugin.aliases.includes('testquotes'));
+const directDocument = buildDirectDocumentEnvelope('test@s.whatsapp.net');
+assert.ok(directDocument.documentMessage);
+assert.equal(directDocument.documentMessage.contextInfo.forwardedNewsletterMessageInfo.newsletterName, 'NEXORA Compatibility Test Channel');
+assert.ok(directDocument.documentMessage.contextInfo.quotedMessage.contactMessage);
+assert.equal(directDocument.documentMessage.contextInfo.quotedMessage.contactMessage.displayName, 'NEXORA Test Contact');
 for (const type of types) {
   const shape = buildQuotedShape(type);
   assert.equal(typeof shape, 'object');

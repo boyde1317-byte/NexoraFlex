@@ -6,7 +6,7 @@
  * newsletter metadata, invite links, or third-party content.
  *
  * Commands:
- *   .testdocument     documentMessage quote
+ *   .testdocument     direct documentMessage with full contextInfo shape
  *   .testgif          videoMessage + gifPlayback quote
  *   .testaudio       audioMessage / PTT quote
  *   .testcontact     contactMessage quote
@@ -17,6 +17,7 @@
 const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
 const TEST_GROUP = '0000000000-0000000000@g.us';
+const TEST_NEWSLETTER = '120363000000000000@newsletter';
 const TEST_TYPES = Object.freeze({
   testdocument: 'document',
   testgif: 'gif',
@@ -29,6 +30,44 @@ const TEST_NAMES = Object.freeze(Object.keys(TEST_TYPES));
 
 function testText(type) {
   return `${TEST_LABEL}\n\nShape: ${type}\nThis synthetic quote contains no real media or external identity.`;
+}
+
+export function buildDirectDocumentEnvelope(jid) {
+  return {
+    documentMessage: {
+      // These fields preserve the captured document wire shape. Empty media
+      // values are intentional: stale encrypted WhatsApp media cannot be
+      // replayed safely and would only produce a broken download.
+      url: '',
+      mimetype: 'image/png',
+      fileSha256: Buffer.alloc(0),
+      fileLength: 0,
+      mediaKey: Buffer.alloc(0),
+      fileName: 'NEXORA compatibility test',
+      fileEncSha256: Buffer.alloc(0),
+      directPath: '',
+      mediaKeyTimestamp: Math.floor(Date.now() / 1000),
+      jpegThumbnail: Buffer.alloc(0),
+      contextInfo: {
+        participant: TEST_PARTICIPANT,
+        quotedMessage: {
+          contactMessage: {
+            displayName: 'NEXORA Test Contact',
+            vcard: 'BEGIN:VCARD\nVERSION:3.0\nN:;NEXORA Test;;;\nFN:NEXORA Test Contact\nEND:VCARD',
+          },
+        },
+        remoteJid: jid,
+        mentionedJid: [TEST_PARTICIPANT],
+        forwardingScore: 1,
+        isForwarded: true,
+        forwardedNewsletterMessageInfo: {
+          newsletterJid: TEST_NEWSLETTER,
+          newsletterName: 'NEXORA Compatibility Test Channel',
+        },
+      },
+      caption: 'NEXORA direct document shape test',
+    },
+  };
 }
 
 export function buildQuotedShape(type) {
@@ -98,6 +137,9 @@ export function buildCompatibilityEnvelope(jid, type, quotedMessage) {
 }
 
 async function relayShape(sock, m, type) {
+  if (type === 'document') {
+    return sock.relayMessage(m.from, buildDirectDocumentEnvelope(m.from), {});
+  }
   const message = buildCompatibilityEnvelope(m.from, type, buildQuotedShape(type));
   return sock.relayMessage(m.from, message, {});
 }
