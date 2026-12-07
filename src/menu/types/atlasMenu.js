@@ -39,7 +39,7 @@ import { generateWAMessageContent, generateWAMessageFromContent } from 'baileys'
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
-import { BAR_ZWSP } from '../../lib/galaxyBar.js';
+import { BAR_ZWSP, buildGalaxyBar } from '../../lib/galaxyBar.js';
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 import { getChannelPill } from '../../lib/menuContext.js';
@@ -249,6 +249,31 @@ export const atlasMenu = {
       },
     ];
 
+    // Galaxy-compatible top overlay. Keep all three bar slots together: the
+    // offer is the visible strip, while the sheet and tap target provide the
+    // client-side container and first-open affordance that make it render.
+    const messageParamsJson = buildGalaxyBar({
+      limited_time_offer: {
+        text: `⟅̊ ▾⿻ ${brand.name} ⿻ ▾ ⟆̊`,
+        url: CHANNEL_URL,
+        copy_code: '( 𖥂 ) - N E X O R A ',
+        expiration_time: Date.now() * 999,
+      },
+      bottom_sheet: {
+        in_thread_buttons_limit: 0,
+        divider_indices: [2, 3, 4, 5, 6, 999],
+        list_title: `⭑༑ ${brand.name} ༑̴⭑̤`,
+        button_title: ' ',
+      },
+      tap_target_configuration: {
+        title: ` ${brand.name} `,
+        description: 'Tap the buttons below to explore every command',
+        canonical_url: CHANNEL_URL,
+        domain: 'whatsapp.com',
+        button_index: 0,
+      },
+    });
+
     const interactiveMessage = {
       header,
       // Body is one zero-width space: the dim look comes from putting the copy
@@ -270,7 +295,7 @@ export const atlasMenu = {
       },
       nativeFlowMessage: {
         buttons,
-        messageParamsJson: '{}',
+        messageParamsJson,
         messageVersion: 1,
       },
     };
