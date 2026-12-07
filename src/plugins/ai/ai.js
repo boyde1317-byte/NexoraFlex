@@ -22,6 +22,7 @@ import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
 import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/aiGroupAutomation.js';
+import { getBotScope } from '../../lib/botScope.js';
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -431,7 +432,7 @@ async function useGroupAutomationTool({ m, sock, action }) {
 
 async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
   const cooldownMs = aictlCommand.cooldown || 2000;
-  const cooldownKey = `${m.sender}_aictl`;
+  const cooldownKey = `${getBotScope(sock)}:${m.sender}_aictl`;
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
@@ -465,7 +466,7 @@ async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
   else return m.reply('I can make a sound sticker from a video, or pair separate image/sticker and audio messages. Reply to the media and ask again.');
 
   const cooldownMs = saudioCommand.cooldown || 8000;
-  const cooldownKey = `${m.sender}_saudio`;
+  const cooldownKey = `${getBotScope(sock)}:${m.sender}_saudio`;
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);

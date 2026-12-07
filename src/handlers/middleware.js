@@ -18,6 +18,7 @@ import { getRandomResponse } from '../nexora-messages.js';
 import { getChatLanguage, getLocalizedResponse, t } from '../lib/i18n.js';
 import { suggestCommand } from '../lib/fuzzyMatch.js';
 import { actionCard } from '../lib/interactiveKit.js';
+import { getBotScope } from '../lib/botScope.js';
 
 /**
  * MiddlewareRegistry manages pipeline middleware functions and their priorities (0-100).
@@ -202,7 +203,7 @@ export async function cooldownGuard(ctx, next) {
 
   const now = Date.now();
   const sender = ctx.sender || ctx.m?.sender;
-  const cooldownKey = `${sender}_${resolvedName}`;
+  const cooldownKey = `${getBotScope(ctx.sock)}:${sender}_${resolvedName}`;
   const cooldownMs = command.cooldown ?? ctx.config?.rateLimit?.cooldownMs ?? config.rateLimit?.cooldownMs ?? 3000;
   const lastUsed = clientInst.cooldowns.get(cooldownKey);
 

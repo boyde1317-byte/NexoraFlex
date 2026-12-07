@@ -49,6 +49,7 @@ import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isKnownAIResponseId } from '../lib/aiRichReply.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
+import { getBotScope } from '../lib/botScope.js';
 
 // ── Hoisted regexes (compiled once, not on every message) ─────────────────────
 // Anti-link pattern: matches URLs and known social/messaging platform links.
@@ -260,7 +261,8 @@ async function handleViewOnceRescue(rawMessage, sock, jid, sender) {
 // handleMessage (the runtime entry) had NO global ceiling — an attacker
 // could fire dozens of *different* commands per second and only ever hit
 // per-command cooldowns. These sliding windows cap total command volume
-// per user and per chat. Owners are exempt.
+// per user and per chat. Keys include the bot scope so extra sessions do not
+// throttle one another. Owners are exempt.
 const RATE_LIMIT_STORE = new Map(); // key -> timestamps[]
 const RATE_MAX_USER = 10;   // cmds per window, per user
 const RATE_MAX_CHAT = 20;   // cmds per window, per chat
@@ -311,6 +313,7 @@ try {
   const body = m.body ?? '';
   const jid = m.from;
   const sender = m.sender;
+  const botScope = getBotScope(sock);
   const isGroupMsg = m.isGroup;
 
   // ── Country → language, once per person ─────────────────────────────
@@ -633,7 +636,7 @@ try {
       const publicMode = db.getSettings().publicMode ?? config.publicMode;
       const userBanned = db.getUser(sender)?.banned;
       const groupBanned = isGroupMsg && db.getGroup(jid)?.isBanned;
-      const cooldownKey = `${sender}_${downloadCommand.name}`;
+      const cooldownKey = `${botScope}:${sender}_${downloadCommand.name}`;
       const lastUsed = client.cooldowns.get(cooldownKey);
       const cooldownMs = downloadCommand.cooldown ?? DEFAULT_COOLDOWN_MS;
 
@@ -730,8 +733,8 @@ try {
         // Global volume limiter, mirroring the typed-command guard below.
         // Without it, sticker spam could dodge the per-user/chat ceiling.
         if (!stickerOwner) {
-          const stickerUserOk = checkRateLimit(`u:${sender}`, RATE_MAX_USER);
-          const stickerChatOk = checkRateLimit(`c:${jid}`, RATE_MAX_CHAT);
+          const stickerUserOk = checkRateLimit(`u:${botScope}:${sender}`, RATE_MAX_USER);
+          const stickerChatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
           if (!stickerUserOk || !stickerChatOk) {
             try {
               await m.reply.warn('Easy there — too many commands too fast. Give me a few seconds.');
@@ -741,7 +744,7 @@ try {
         }
 
         // Per-command cooldown, mirroring the typed-command guard below.
-        const stickerCooldownKey = `${sender}_${resolvedName}`;
+        const stickerCooldownKey = `${botScope}:${sender}_${resolvedName}`;
         const stickerCooldownMs = command.cooldown ?? DEFAULT_COOLDOWN_MS;
         const stickerLastUsed = client.cooldowns.get(stickerCooldownKey);
         if (stickerLastUsed && Date.now() - stickerLastUsed < stickerCooldownMs) {
@@ -1017,8 +1020,8 @@ try {
   // Global volume limiter — caps total command throughput per user/chat
   // (per-command cooldowns alone can be dodged by cycling commands).
   if (!ownerCheck) {
-    const userOk = checkRateLimit(`u:${sender}`, RATE_MAX_USER);
-    const chatOk = checkRateLimit(`c:${jid}`, RATE_MAX_CHAT);
+    const userOk = checkRateLimit(`u:${botScope}:${sender}`, RATE_MAX_USER);
+    const chatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
     if (!userOk || !chatOk) {
       try {
         await m.reply.warn('Easy there — too many commands too fast. Give me a few seconds.');
@@ -1027,7 +1030,7 @@ try {
     }
   }
 
-  const cooldownKey = `${sender}_${resolvedName}`;
+  const cooldownKey = `${botScope}:${sender}_${resolvedName}`;
   const cooldownMs = command.cooldown ?? DEFAULT_COOLDOWN_MS;
   const lastUsed = client.cooldowns.get(cooldownKey);
 
