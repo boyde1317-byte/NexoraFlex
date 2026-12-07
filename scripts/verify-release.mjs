@@ -2621,6 +2621,67 @@ await check('.saudio advertises all three modes', async () => {
   return 'get / stitch / make all listed';
 });
 
+await check('.s keeps a sound sticker a sound sticker', async () => {
+  const { getInput } = await import(join(root, 'src/plugins/media/sticker.js'));
+  const crmStore = await import(join(root, 'src/lib/crmStore.js'));
+
+  const chat = 'gate@g.us';
+  const withClip = {
+    stickerMessage: {
+      url: 'https://mmg.invalid/s.webp',
+      mimetype: 'image/webp',
+      audioMessage: { url: 'https://mmg.invalid/a.ogg', mimetype: 'audio/ogg; codecs=opus', seconds: 6, mediaKey: new Uint8Array(32) },
+    },
+  };
+  const stripped = { stickerMessage: { url: 'https://mmg.invalid/s.webp', mimetype: 'image/webp' } };
+  const quote = (id, message, type = 'stickerMessage') => ({
+    from: chat,
+    key: { id: 'CMD' },
+    message: { extendedTextMessage: {} },
+    type: 'extendedTextMessage',
+    quoted: { type, key: { id, remoteJid: chat }, message },
+  });
+
+  const live = getInput(quote('S1', withClip));
+  assert(live?.type === 'soundStickerMessage', 'a live clip did not read as a sound sticker');
+  assert(live.sound.audio.seconds === 6, 'the clip was not carried into the decision');
+
+  // The clip is in the archive, not in the quoted copy.
+  crmStore.saveMessage({
+    key: { id: 'S2', remoteJid: chat, fromMe: false },
+    message: {
+      audioStickerMessage: {
+        message: {
+          stickerMessage: {
+            url: 'https://mmg.invalid/s2.webp',
+            mimetype: 'image/webp',
+            audioMessage: { url: 'https://mmg.invalid/a2.ogg', mimetype: 'audio/ogg', mediaKey: new Uint8Array(32), seconds: 4 },
+          },
+        },
+      },
+    },
+    messageTimestamp: 1,
+  }, chat);
+
+  const archived = getInput(quote('S2', stripped));
+  assert(archived?.type === 'soundStickerMessage', 'a stripped quote did not consult the archive');
+
+  // A plain sticker stays plain, and a quote whose clip is unroutable is still
+  // treated as a sound sticker so the failure is said out loud.
+  const plain = getInput(quote('P3', stripped));
+  assert(plain?.type === 'stickerMessage', 'a plain sticker was misread');
+
+  const dead = getInput(quote('D4', {
+    stickerMessage: { url: 'https://mmg.invalid/s.webp', mimetype: 'image/webp', audioMessage: { mimetype: 'audio/ogg', seconds: 3 } },
+  }));
+  assert(dead?.type === 'soundStickerMessage', 'an unroutable clip fell back to a silent sticker');
+
+  const image = getInput(quote('I5', { imageMessage: { url: 'https://mmg.invalid/i.jpg', mimetype: 'image/jpeg' } }, 'imageMessage'));
+  assert(image?.type === 'imageMessage', 'a quoted photo became a sound sticker');
+
+  return 'live clip, archived clip, plain sticker, dead clip, photo';
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CRM toolkit — the .crm3 sub-modes
 //

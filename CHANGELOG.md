@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- `.s` / `.sticker` on a quoted sound sticker now produces a sound sticker
+  instead of a silent one. The choice between sound and silent was made from
+  the live quoted copy alone, and WhatsApp usually hands a quoted sticker back
+  with the clip stripped, so the archive (which still had it) was consulted
+  only after the decision had already been taken. The lookup by
+  `m.quoted.key.id` now happens inside the decision; sticker-ness is read by
+  shape rather than by the quoted type, which can arrive as a protocol key; a
+  clip whose route is dead is refused in one line instead of quietly falling
+  back to a silent sticker; and the plain-sticker path is untouched.
 - `.inspect` stayed quiet about two archive risks it should name. A zip holding
   a zip reported nothing, because the nested-container filter dropped entries
   whose extension matched the outer file's own — the commonest nested case

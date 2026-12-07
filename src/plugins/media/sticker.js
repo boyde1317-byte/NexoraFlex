@@ -65,21 +65,36 @@ function parseArgs(args) {
   return result;
 }
 
-function getInput(m) {
+const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'stickerMessage'];
+
+const soundInput = (message, key, sound) => ({ message, type: 'soundStickerMessage', sound, key });
+
+export function getInput(m) {
   const directSound = readAudioSticker(m.message);
-  if (directSound?.audio) {
-    return { message: m, type: 'soundStickerMessage', sound: directSound, key: m.key };
+  if (directSound?.audio) return soundInput(m, m.key, directSound);
+  if (MEDIA_TYPES.includes(m.type)) return { message: m, type: m.type, key: m.key };
+  if (!m.quoted) return null;
+
+  const quotedSound = readAudioSticker(m.quoted.message);
+
+  // An audio node at all means the sender meant a sound sticker, even when the
+  // clip's route is already dead: downloadSoundParts then refuses out loud
+  // instead of the quote quietly becoming a silent sticker.
+  if (quotedSound?.audio) return soundInput(m.quoted, m.quoted.key, quotedSound);
+
+  // A quoted sound sticker very often comes back with the clip stripped.
+  // downloadSoundParts consults the archive too, but only after this decision
+  // has been made, so the choice between sound and silent has to look there
+  // first. A quote that never had a sticker node simply gets nothing back.
+  if (m.quoted.key?.id) {
+    const archived = readAudioSticker(archivedContent(m, m.quoted.key.id));
+    if (archived?.audio) return soundInput(m.quoted, m.quoted.key, archived);
   }
-  if (m.type === 'imageMessage' || m.type === 'videoMessage' || m.type === 'stickerMessage') {
-    return { message: m, type: m.type, key: m.key };
-  }
-  const quotedSound = readAudioSticker(m.quoted?.message);
-  if (m.quoted && quotedSound?.audio) {
-    return { message: m.quoted, type: 'soundStickerMessage', sound: quotedSound, key: m.quoted.key };
-  }
-  if (m.quoted && ['imageMessage', 'videoMessage', 'stickerMessage'].includes(m.quoted.type)) {
-    return { message: m.quoted, type: m.quoted.type, key: m.quoted.key };
-  }
+
+  // Sticker-ness by shape, not by type string: a quoted type can arrive as a
+  // protocol key (messageContextInfo) with the real content beside it.
+  if (quotedSound?.sticker) return { message: m.quoted, type: 'stickerMessage', key: m.quoted.key };
+  if (MEDIA_TYPES.includes(m.quoted.type)) return { message: m.quoted, type: m.quoted.type, key: m.quoted.key };
   return null;
 }
 
@@ -113,7 +128,7 @@ export default {
   name: 'sticker',
   aliases: ['s', 'wm', 'pack'],
   category: 'media',
-  description: 'Convert image/video to sticker or rebrand a sticker. Options: crop, emoji, custom pack name.',
+  description: 'Convert image/video to sticker or rebrand a sticker, keeping a sound sticker\'s sound. Options: crop, emoji, custom pack name.',
   cooldown: 4000,
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
