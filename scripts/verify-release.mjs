@@ -1696,6 +1696,64 @@ await check('the html card commands are registered', () => {
   return 'dashboardhtml (owner) + htmlmenu (public)';
 });
 
+// ── File inspection (documents + archives) ───────────────────────────────────
+const inspector = await import(join(root, 'src/lib/fileInspector.js'));
+const { zipSync, strToU8 } = await import('fflate');
+
+await check('an archive is listed from its directory, not unpacked', async () => {
+  const zip = Buffer.from(zipSync({
+    'src/app.js': strToU8('x'.repeat(500)),
+    'setup.exe': strToU8('MZ'),
+    'inner.zip': strToU8('PK'),
+    'docs/readme.md': strToU8('# hi'),
+  }));
+  const r = await inspector.inspectBuffer(zip, { name: 'pack.zip' });
+  assert(r.detected === 'zip', `detected ${r.detected}`);
+  assert(r.stats.files === 4, `files ${r.stats.files}`);
+  const flags = Object.fromEntries(r.entries.map((e) => [e.name, e.flag]));
+  assert(flags['setup.exe'] === 'exec', 'executable not flagged');
+  assert(flags['src/app.js'] === 'script', 'script not distinguished from executable');
+  assert(flags['inner.zip'] === 'nested', 'nested archive not flagged');
+  assert(r.warnings.some((w) => /executable/.test(w)), 'no executable warning');
+  return `${r.stats.files} files, ${r.warnings.length} flag(s)`;
+});
+
+await check('documents give up their text and their structure', async () => {
+  const docx = Buffer.from(zipSync({
+    '[Content_Types].xml': strToU8('<Types/>'),
+    'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>Hello</w:t></w:r><w:r><w:t>World</w:t></w:r></w:p></w:body></w:document>'),
+    'docProps/core.xml': strToU8('<cp:coreProperties><dc:creator>Moonson</dc:creator></cp:coreProperties>'),
+  }));
+  const d = await inspector.inspectBuffer(docx, { name: 'memo.docx' });
+  assert(d.detected === 'docx', `docx detected as ${d.detected}`);
+  assert(/Hello World/.test(d.text), 'docx text not extracted');
+  assert(d.meta.author === 'Moonson', 'docx author missing');
+
+  const { deflateSync } = await import('fflate');
+  const body = deflateSync(strToU8('BT (Numbers look fine) Tj ET'));
+  const pdf = Buffer.concat([
+    Buffer.from('%PDF-1.7\n2 0 obj<</Type/Page/Count 4>>endobj\n3 0 obj<</Title(Q3)>>endobj\n'),
+    Buffer.from(`4 0 obj<</Length ${body.length}/Filter/FlateDecode>>stream\n`), Buffer.from(body),
+    Buffer.from('\nendstream endobj\n%%EOF'),
+  ]);
+  const p = await inspector.inspectBuffer(pdf, { name: 'q3.pdf' });
+  assert(p.detected === 'pdf', `pdf detected as ${p.detected}`);
+  assert(p.pages === 4, `pages ${p.pages}`);
+  assert(/Numbers look fine/.test(p.text), 'pdf text not extracted');
+  assert(p.meta.title === 'Q3', 'pdf title missing');
+  return 'docx + pdf';
+});
+
+await check('an unknown file is reported honestly, never guessed', async () => {
+  const rar = await inspector.inspectBuffer(Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00]), { name: 'x.rar' });
+  assert(rar.detected === 'rar', 'rar not sniffed');
+  assert(rar.warnings.length > 0, 'rar claimed a listing it cannot produce');
+  const junk = await inspector.inspectBuffer(Buffer.from([0, 1, 2, 3, 0, 0, 9]), { name: 'blob.bin' });
+  assert(junk.detected === 'binary', 'junk not detected as binary');
+  assert(inspector.LIMITS.download <= 128 * 1024 * 1024, 'read cap is unbounded');
+  return 'rar + binary + cap';
+});
+
 // ── Locale (country → language) ──────────────────────────────────────────────
 const locale = await import(join(root, 'src/lib/countryLanguage.js'));
 const i18n = await import(join(root, 'src/lib/i18n.js'));

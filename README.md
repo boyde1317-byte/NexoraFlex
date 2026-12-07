@@ -38,6 +38,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 - **LaTeX, maps, tables, galleries as native cards** (`.math`, `.locate`, `.weather`, `.pin`)
 - **A2UI v0.9 surface layer** (payloads only) — locally composed v0.9 surfaces, validated against the published schema before send. Heads-up: `InteractiveMessage.bloksWidget` (proto tag 66) is not in WhatsApp's proto, so a real client drops the widget and paints only the card's own text and buttons. `.testa2ui` audits the payloads themselves
 - **Country-aware defaults**: the first message a number sends stores its country and opens the chat in that country's language — `+62` Indonesian, `+55` Portuguese, `+34`/`+52`/`+54`… Spanish, everything else English (`src/lib/countryLanguage.js`, 199 calling codes). Precedence is group choice → personal choice → number → bot-wide default → English, and a choice is never overwritten by a dialling code
+- **File inspection** — `.inspect` reads what people send: archives are listed from their own directory (no unpacking, so a zip bomb costs nothing), Office and PDF files give up text, page counts and authors, and anything executable, macro-enabled, symlinked or nested gets flagged before a single byte is trusted
 - **Rollback to plain-text mode** with `NEXORA_RICH_RESPONSE=0`; audit any device with `.testrich` (15 message types), `.testa2ui` (18 A2UI components) or `.testmessage`
 - **Sticker → command mapping**: tap a sticker and it runs its mapped command
 
@@ -341,6 +342,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.githubsearch` | gbsearch | Search GitHub repositories. Usage: .githubsearch &lt;repo name&gt; |
 | `.google` | gnews | Search Google News and get the results as text plus an HTML file. Usage: .google &lt;query&gt; |
 | `.ip` | ipinfo, iplookup, geoip, myip | Looks up info for an IP address or domain. Use `.ip` alone to check your own public IP. |
+| `.inspect` | fileinfo, archive, docinfo | 🔍 Read a document or archive sent to the bot: lists an archive from its central directory without unpacking it, extracts text and structure from PDF/Word/Excel/PowerPoint, and flags executables, macros, symlinks, nested containers and zip-bomb ratios. 64 MB read cap. Usage: .inspect (reply to the file), or .inspect text |
 | `.language` | lang, bahasa, idioma, setlang | Set the chat language. Admins in groups; in a DM anyone sets their own, the owner also sets the bot-wide default. Defaults are detected from the number (`+62` → Indonesian, `+55` → Portuguese, `+34` → Spanish, everything else → English). Usage: .language &lt;en\|id\|es\|pt&gt; or .language to pick from a list. |
 | `.latex` | tex | 📐 Renders LaTeX as a native math card. Usage: .latex &lt;latex expression&gt; |
 | `.listcmd` | — | List all sticker auto-reply texts. Usage: .listcmd |

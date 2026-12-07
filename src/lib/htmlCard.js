@@ -212,7 +212,9 @@ export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
     return { ok: true, plain: true, responseId: null };
   }
 
-  const { sections, screens, responseId, fallbackText: fallback } = buildHtmlCard(rest);
+  // fallbackText was lifted out of `rest` above, so it has to be handed back in
+  // or genaiRich's own text fallback (and the in-bubble submessage) goes empty.
+  const { sections, screens, responseId, fallbackText: fallback } = buildHtmlCard({ ...rest, fallbackText });
   // dataEncoding stays at genaiRich's default (raw), the shape .alpha renders.
   const result = await sendGenAICard(
     sock,
@@ -223,7 +225,9 @@ export async function sendHtmlCard(sock, jid, spec = {}, options = {}) {
       fallbackText: fallback,
       responseId,
       ...(dataEncoding ? { dataEncoding } : {}),
-      ...(submessages ? { submessages } : {}),
+      // Opt-in: put the fallback text inside the bubble so a client that
+      // cannot paint the card still shows something readable.
+      ...(submessages && fallback ? { submessages: [{ messageType: 2, messageText: fallback }] } : {}),
     },
     options
   );

@@ -83,6 +83,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `.inspect` reads a document or archive that was sent to the bot. Archives are
+  listed from their central directory, so nothing is unpacked and a zip bomb
+  costs nothing; Word, Excel, PowerPoint and PDF give up text, page counts and
+  author metadata; executables, macro-enabled files, symlinks, nested containers
+  and 200:1 expansion ratios are flagged first. 64 MB read cap, no disk writes,
+  nothing executed. Unknown formats say so instead of guessing.
+
+### Fixed
+- `sendHtmlCard()` was dropping `fallbackText` before it reached genaiRich, so
+  the text sent when a relay fails was empty for every card built on it. It now
+  travels through, and cards can opt into an in-bubble submessage fallback.
+
 - `.owner` sends the captured product-card shape: a `GenAIProductItemCardPrimitive`
   with the banner image and `wa.me/moonson3` as its product URL, a
   `GenAIMetadataTextPrimitive` body, and a `GenAIFooterActionPrimitive` CTA. The
