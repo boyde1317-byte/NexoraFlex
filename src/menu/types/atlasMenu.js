@@ -35,8 +35,7 @@
  * What it does not borrow: the decorative button stack or the larger ASCII
  * frame art used by older menu styles.
  */
-import { generateWAMessageContent } from 'baileys';
-import { baileysBridge } from '../../core/baileysBridge.js';
+import { generateWAMessageContent, generateWAMessageFromContent } from 'baileys';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
@@ -276,21 +275,15 @@ export const atlasMenu = {
       },
     };
 
-    // Two things have to be true before WhatsApp paints a card, and a bare
-    // sock.relayMessage() provides neither: the message needs a
-    // messageContextInfo.messageSecret, and native-flow content needs the
-    // biz/native_flow stanza in additionalNodes. Without them the server
-    // accepts the relay and the client renders nothing — the "menu went
-    // silent" failure. baileysBridge.relayMessage() injects both, so the card
-    // goes out the same way every working style sends it.
-    // No quoted option: atlas has never carried a reply strip, and a quote
-    // without a key makes generateWAMessageFromContent read m.key.fromMe.
-    await baileysBridge.relayMessage(
-      sock,
+    // Match galaxyMenu's proven delivery path. The generated view-once
+    // envelope is what paints reliably on the target WhatsApp clients; do
+    // not send Atlas through a different hand-built bridge envelope.
+    const generated = generateWAMessageFromContent(
       jid,
       { viewOnceMessage: { message: { interactiveMessage } } },
-      {}
+      { ...(sock.user?.id ? { userJid: sock.user.id } : {}) }
     );
+    await sock.relayMessage(jid, generated.message, { messageId: generated.key.id });
 
     return true;
   },
