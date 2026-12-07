@@ -31,7 +31,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 
 ### 🎨 Rich-Native Messaging (default ON)
 - **Proven native-flow primitives only**: `quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `single_select`, `cta_reminder`, `cta_cancel_reminder`, `send_location`, `address_message` — button taps dispatch their commands automatically
-- **21 menu renderers** in `src/menu/types/`: document interactive, native flow, bottom sheet, product, carousel, newsletter, location, contact, order message, rich card, buttons card, Moonson card, galaxy, command directory, A2UI surface, atlas, yono, A2UI widget, zapo, Airich, photo flow — switch with `.menulist` / `.setmenu`
+- **20 menu renderers** in `src/menu/types/`: document interactive, native flow, bottom sheet, product, carousel, newsletter, location, order message, rich card, buttons card, Moonson card, galaxy, command directory, A2UI surface, atlas, yono, A2UI widget, zapo, Airich, photo flow — switch with `.menulist` / `.setmenu`
 - **Tappable command directory**: `.menu` → category picker → `.help <category>` → command picker → detail card with a copy-command button
 - **Media pickers with thumbnails**: `.play` / `.ytmp4` single-selects show the YouTube thumbnail as the card header
 - **Interactive approval cards**: pairing requests and server orders land in the super owner's DM with native Approve / Deny buttons

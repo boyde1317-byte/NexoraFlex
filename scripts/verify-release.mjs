@@ -1205,7 +1205,6 @@ await check('every card style rides on its waUtils card', async () => {
   const styles = [
     ['product', 'product.js', 'productMenu', 'productMessage', 'product'],
     ['order', 'orderMessage.js', 'orderMessageMenu', 'orderMessage', 'orderText'],
-    ['contact', 'contact.js', 'contactMenu', 'contactMessage', 'contacts'],
     ['location', 'location.js', 'locationMenu', 'liveLocationMessage', 'location'],
     ['newsletter', 'newsletter.js', 'newsletterMenu', 'newsletterAdminInviteMessage', null],
   ];
