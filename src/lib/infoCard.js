@@ -31,7 +31,7 @@
 import { baileysBridge } from '../core/baileysBridge.js';
 import { capabilities } from '../core/capabilities.js';
 import { buildFakeProductQuote } from './waUtils.js';
-import { buildNavigationButton } from '../menu/types/buttonsCard.js';
+import { buildNavigationButton } from '../menu/buttonKit.js';
 import { ASSET_URLS } from '../assets/assetUrls.js';
 import brand from '../../config/brand.js';
 
@@ -123,7 +123,7 @@ export async function sendInfoCard(
         contextInfo,
       }, { quoted: quoteMessage });
     } catch (err) {
-      console.warn('[infoCard] Tier 1 (buttonsCard) failed:', err.message);
+      console.warn('[infoCard] Tier 1 (buttonKit) failed:', err.message);
     }
   }
 

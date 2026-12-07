@@ -18,13 +18,13 @@
  * this file did) puts everything in the *body* slot instead, which renders
  * as plain foreground text — that's why "the greyed text style didn't
  * work". Keep body short; put the stats block in footer, using `*bold*`
- * markdown per line exactly like buttonsCard.js's main menu (already
+ * markdown per line exactly like the old buttonsCard main menu (already
  * verified working).
  *
  * IMPORTANT — the button row only shows side-by-side (as in the reference
  * screenshot) with exactly the same 2-button shape BIGST4CK uses: one plain
  * type:1 quick-reply + one type:1 button carrying nativeFlowInfo. Reuses
- * buttonsCard.js's buildNavigationButton() so both commands share the same
+ * buttonKit's buildNavigationButton() so both commands share the same
  * proven category-picker payload instead of duplicating it.
  */
 
@@ -37,7 +37,7 @@ import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { sendInfoCard } from '../../lib/infoCard.js';
 import { sendAboutRich } from '../../lib/vipSurfaces.js';
 import capabilities from '../../core/capabilities.js';
-import { buildNavigationButton } from '../../menu/types/buttonsCard.js';
+import { buildNavigationButton } from '../../menu/buttonKit.js';
 import brand from '../../../config/brand.js';
 import { config } from '../../../config/index.js';
 

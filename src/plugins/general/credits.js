@@ -15,7 +15,7 @@
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { sendCreditsRich } from '../../lib/vipSurfaces.js';
 import { capabilities } from '../../core/capabilities.js';
-import { buildNavigationButton } from '../../menu/types/buttonsCard.js';
+import { buildNavigationButton } from '../../menu/buttonKit.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { buildBrandContactQuote } from '../../lib/brandContact.js';
 import { sendBrandSheet } from '../../lib/brandSheet.js';
@@ -123,7 +123,7 @@ export default {
           contextInfo: contactContext,
         }, { quoted: m });
       } catch (err) {
-        console.warn('[credits] Tier 1 (buttonsCard) failed:', err.message);
+        console.warn('[credits] Tier 1 (buttonKit) failed:', err.message);
       }
     }
 

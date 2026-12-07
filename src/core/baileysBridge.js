@@ -1339,7 +1339,7 @@ export const baileysBridge = {
           : {}),
         // Accepts TWO input shapes so callers can mix plain buttons with
         // pre-built ones (e.g. buildNavigationButton()'s raw nativeFlowInfo
-        // button from menu/types/buttonsCard.js):
+        // button from menu/buttonKit.js):
         //   flat:   { displayText|text|label, id|buttonId, type, nativeFlowInfo }
         //   baileys:{ buttonText: { displayText }, buttonId, type, nativeFlowInfo }
         // Reading only the flat keys silently dropped the label to '' for

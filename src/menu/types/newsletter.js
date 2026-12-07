@@ -5,7 +5,7 @@ import brand from '../../../config/brand.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { buildFakeNewsletterQuote } from '../../lib/waUtils.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { buildPillButton } from './buttonsCard.js';
+import { buildPillButton } from '../buttonKit.js';
 
 // Display name: the styled brand name when the bot runs under the brand
 // name, plain otherwise — a custom bot name stays exactly as configured.

@@ -344,7 +344,6 @@ export async function selectMenu(sock, jid, content, pickerLabel, sections, side
   // single_select mechanism works fine inside buttonsMessage (buttonsMessage
   // is the more widely-supported proto), so we route through sendButtonsCard
   // instead — same picker UX, much better compatibility.
-  const { brand } = await import('../menu/types/buttonsCard.js');
 
   // Flatten sections into a single_select button
   const allRows = sections.flatMap(s =>

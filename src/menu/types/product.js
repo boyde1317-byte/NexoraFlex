@@ -13,7 +13,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
 /**
  * Product / Offer Overlay Menu (id: 16) — rewritten for itsliaaa 0.3.18-final fork.
  *
- * NOTE: was previously id 5, which collided with buttonsCard.js (also id 5).
+ * NOTE: was previously id 5, which collided with the old buttonsCard style (also id 5).
  * Renumbered to 16 (next free slot) to fix silent menu-lookup conflicts —
  * `.menu 5` and `.menulist`'s id column were pointing to different menus
  * depending on module registration order.
@@ -52,7 +52,7 @@ export const productMenu = {
       ? { url: imgData.source }
       : (imgData.buffer || undefined);
 
-    // Product card in the reply bar — same catalog-quote shape as buttonsCard.
+    // Product card in the reply bar — same catalog-quote shape as the old buttonsCard.
     // Built once, quoted by every tier.
     const fakeProductQuote = buildFakeProductQuote({
       title: menuData.botName,
