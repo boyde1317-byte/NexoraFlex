@@ -14,10 +14,11 @@
  *   .testquotes all  run every probe in sequence
  */
 
+import { buildDocumentResponseContext } from '../../lib/responseRenderer.js';
+
 const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
 const TEST_GROUP = '0000000000-0000000000@g.us';
-const TEST_NEWSLETTER = '120363406397452589@newsletter';
 const TEST_DOCUMENT = new URL('../../../media/tests/nexora-compatibility.png', import.meta.url);
 const TEST_TYPES = Object.freeze({
   testdocument: 'document',
@@ -49,23 +50,7 @@ export function buildDirectDocumentEnvelope(jid) {
       directPath: '',
       mediaKeyTimestamp: Math.floor(Date.now() / 1000),
       jpegThumbnail: Buffer.alloc(0),
-      contextInfo: {
-        participant: TEST_PARTICIPANT,
-        quotedMessage: {
-          contactMessage: {
-            displayName: 'NEXORA Test Contact',
-            vcard: 'BEGIN:VCARD\nVERSION:3.0\nN:;NEXORA Test;;;\nFN:NEXORA Test Contact\nEND:VCARD',
-          },
-        },
-        remoteJid: jid,
-        mentionedJid: [TEST_PARTICIPANT],
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedNewsletterMessageInfo: {
-          newsletterJid: TEST_NEWSLETTER,
-          newsletterName: 'NEXORA Compatibility Test Channel',
-        },
-      },
+      contextInfo: buildDocumentResponseContext(jid),
       caption: 'NEXORA direct document shape test',
     },
   };

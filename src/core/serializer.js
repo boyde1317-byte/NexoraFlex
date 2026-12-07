@@ -6,6 +6,11 @@ import { aiQuoted } from '../lib/aiQuote.js';
 import { db } from '../database/db.js';
 import { buildEnrichedContextInfo } from '../lib/enrichContext.js';
 import { asciiBuilder } from '../ui/asciiBuilder.js';
+import {
+  buildDocumentResponseContext,
+  getResponseMode,
+  sendDocumentResponse,
+} from '../lib/responseRenderer.js';
 
 /**
  * Extracts the body text from a raw message content object.
@@ -573,10 +578,25 @@ export async function serialize(rawMessage, sock) {
       }
     }
 
+    const responseMode = getResponseMode(db);
+    if (responseMode === 'documentMessage') {
+      return await sendDocumentResponse(sock, message.from, text, {
+        contextInfo: finalContextInfo,
+        ...sendOptions,
+      });
+    }
+
+    const modeContextInfo = responseMode === 'contact'
+      ? { ...buildDocumentResponseContext(message.from), ...(finalContextInfo || {}) }
+      : finalContextInfo;
+    const replyOptions = responseMode === 'quotedCards'
+      ? { quoted: aiQuoted(message, _quoteKind || 'default'), ...sendOptions }
+      : sendOptions;
+
     return await sock.sendMessage(
       message.from,
-      { text, ...(finalContextInfo ? { contextInfo: finalContextInfo } : {}) },
-      { quoted: aiQuoted(message, _quoteKind || 'default'), ...sendOptions }
+      { text, ...(modeContextInfo ? { contextInfo: modeContextInfo } : {}) },
+      replyOptions
     );
   };
 

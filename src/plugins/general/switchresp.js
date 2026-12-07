@@ -1,0 +1,44 @@
+import { selectMenu } from '../../lib/interactiveKit.js';
+import {
+  DEFAULT_RESPONSE_MODE,
+  RESPONSE_MODES,
+  getResponseMode,
+  normalizeResponseMode,
+} from '../../lib/responseRenderer.js';
+
+function modeStatus(mode) {
+  return RESPONSE_MODES[mode]?.title || RESPONSE_MODES[DEFAULT_RESPONSE_MODE].title;
+}
+
+export default {
+  name: 'switchresp',
+  aliases: ['responsemode', 'respmode'],
+  category: 'owner',
+  description: 'Choose how official NEXORA replies are rendered.',
+  permissions: { owner: true },
+  cooldown: 2000,
+  execute: async ({ m, sock, args, db, prefix }) => {
+    const p = prefix || '.';
+    const selected = args[0] ? normalizeResponseMode(args[0]) : null;
+    const requested = args[0]?.toLowerCase();
+    const valid = !requested || ['document', 'documentmessage', 'default', 'contact', 'quoted', 'quotedcards', 'cards'].includes(requested);
+
+    if (selected && valid) {
+      db.setSettings({ responseMode: selected });
+      return m.reply(`✅ Response renderer set to *${modeStatus(selected)}*.`);
+    }
+
+    const current = getResponseMode(db);
+    return selectMenu(sock, m.from, {
+      text: `🎛️ *RESPONSE RENDERER*\n\nCurrent mode: *${modeStatus(current)}*\n\nChoose how NEXORA should render official bot replies.`,
+      footer: 'This setting applies bot-wide and persists after restart.',
+    }, 'Switch response style', [{
+      title: 'Response styles',
+      rows: Object.values(RESPONSE_MODES).map((mode) => ({
+        id: `${p}switchresp ${mode.key}`,
+        title: mode.title,
+        description: mode.description,
+      })),
+    }], [], { quoted: m });
+  },
+};
