@@ -11,10 +11,10 @@ import { config } from '../../../config/index.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 /**
- * Product / Offer Overlay Menu (id: 16) — rewritten for itsliaaa 0.3.18-final fork.
+ * Product / Offer Overlay Menu (id: 2) — rewritten for itsliaaa 0.3.18-final fork.
  *
  * NOTE: was previously id 5, which collided with the old buttonsCard style (also id 5).
- * Renumbered to 16 (next free slot) to fix silent menu-lookup conflicts —
+ * Renumbered to 2 after the retained styles were compacted —
  * `.menu 5` and `.menulist`'s id column were pointing to different menus
  * depending on module registration order.
  *
@@ -34,7 +34,7 @@ const displayName = (name) => (name === brand.name && brand.display?.name ? bran
  *   3 → guaranteed plain text, quoted by product card
  */
 export const productMenu = {
-  id: 16,
+  id: 2,
   name: 'product',
   description: 'Offer overlay card — limited_time_offer banner + image header + action buttons',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

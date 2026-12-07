@@ -2,44 +2,19 @@ import { menuManager } from './manager.js';
 import { runWithFallback } from './fallback.js';
 import { collectMenuData } from './collector.js';
 
-// Import all 17 menu types
-import nativeFlow from './types/nativeFlow.js';
-import bottomSheet from './types/bottomSheet.js';
-import product from './types/product.js';
-import carousel from './types/carousel.js';
-import newsletter from './types/newsletter.js';
-import location from './types/location.js';
-import orderMessage from './types/orderMessage.js';
-import moonsonCard from './types/moonsonCard.js';
-import galaxyMenu from './types/galaxyMenu.js';
-import commandDirectory from './types/commandDirectory.js';
-import a2uiSurface from './types/a2uiSurface.js';
-import atlasMenu from './types/atlasMenu.js';
-import yonoMenu from './types/yonoMenu.js';
-import a2uiWidgetMenu from './types/a2uiWidgetMenu.js';
+// Import only the five retained menu types, aligned to IDs 1–5.
 import zapoMenu from './types/zapoMenu.js';
-import airichMenu from './types/airichMenu.js';
-import sheetOfferMenu from './types/sheetOfferMenu.js';
+import product from './types/product.js';
+import commandDirectory from './types/commandDirectory.js';
+import yonoMenu from './types/yonoMenu.js';
+import menu2Menu from './types/menu2Menu.js';
 
-// Register them all statically in the manager
-menuManager.register(nativeFlow);
-menuManager.register(bottomSheet);
-menuManager.register(product);
-menuManager.register(carousel);
-menuManager.register(newsletter);
-menuManager.register(location);
-menuManager.register(orderMessage);
-menuManager.register(moonsonCard); // legacy alias 'moonsonCard' kept for .setmenu compat
-menuManager.menus.set('moonsoncard', moonsonCard);
-menuManager.register(galaxyMenu);
-menuManager.register(commandDirectory);
-menuManager.register(a2uiSurface);
-menuManager.register(atlasMenu);
-menuManager.register(yonoMenu);
-menuManager.register(a2uiWidgetMenu);
+// Register in the requested compact order: 1, 2, 3, 4, 5.
 menuManager.register(zapoMenu);
-menuManager.register(airichMenu);
-menuManager.register(sheetOfferMenu);
+menuManager.register(product);
+menuManager.register(commandDirectory);
+menuManager.register(yonoMenu);
+menuManager.register(menu2Menu);
 
 /**
  * Compiles the statistics and renders the active menu (or custom specified menu style).

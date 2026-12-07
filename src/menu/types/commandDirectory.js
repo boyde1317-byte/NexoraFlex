@@ -2,7 +2,7 @@ import { greyCopy, DIM_BODY } from '../../lib/dimCard.js';
 /**
  * @file src/menu/types/commandDirectory.js
  *
- * Command Directory Menu (id: 13) — the native replacement for the ASCII
+ * Command Directory Menu (id: 3) — the native replacement for the ASCII
  * command wall. The old menu styles all embed buildTextMenu() as the card
  * body: ~178 command names wrapped inside text borders — readable, but a
  * wall of text on every .menu.
@@ -38,7 +38,7 @@ import brand from '../../../config/brand.js';
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 export const commandDirectoryMenu = {
-  id: 13,
+  id: 3,
   name: 'commandDirectory',
   description: 'Native command directory — stat card + tappable category picker that drills into .help',
   supportedMessages: ['buttonsMessage', 'nativeFlowMessage'],

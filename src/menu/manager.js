@@ -28,17 +28,14 @@ class MenuManager {
   }
 
   /**
-   * Get the active menu style. Defaults to style ID '15' (galaxyMenu —
-   * Moongod-style full button-stack menu). Owner-directed 2026-10-22:
-   * full command directory: every command on its own line, grouped under
-   * UPPERCASE category headers, inside the interactive menu card).
-   * the category drill-down (17) stays reachable via `.setmenu 17`.
+   * Get the active menu style. Defaults to retained style ID '1'.
+   * The registry is intentionally compact: only styles 1–5 remain.
    * A previously persisted settings.activeMenu still wins, so owners who
    * deliberately picked a style keep it.
    */
   getActiveMenu() {
-    const activeId = db.data.settings?.activeMenu || '15';
-    return this.getMenu(activeId) || this.getMenu('15') || this.getMenu('17');
+    const activeId = db.data.settings?.activeMenu || '1';
+    return this.getMenu(activeId) || this.getMenu('1');
   }
 
   /**

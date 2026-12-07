@@ -3,7 +3,7 @@ import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 import { getDisplayName } from '../../lib/displayName.js';
 
 /**
- * Menu 18 — zapo menu (pick it with `.setmenu 18` / `.menu zapoMenu`).
+ * Menu 1 — zapo menu (pick it with `.setmenu 1` / `.menu zapoMenu`).
  *
  * Ported from the LUNA MD menu5.js plugin: a zapo-style A2UI card — video
  * header, native-flow category picker, and a BloksWidget card tree.
@@ -168,7 +168,7 @@ async function fetchVideoBuffer() {
 }
 
 export const zapoMenu = {
-  id: 18,
+  id: 1,
   name: 'zapoMenu',
   description: 'Zapo-style menu — video header, native-flow category picker, A2UI widget card',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],

@@ -1,5 +1,5 @@
 /**
- * yonoMenu.js — menu 20, the "receipt card" experiment (YONO BOT layout).
+ * yonoMenu.js — menu 4, the "receipt card" experiment (YONO BOT layout).
  *
  * Skyler found this menu in the wild (credits: YONO BOT - Developer
  * 212672139914) and asked for it wired in so he can see how it behaves. It is
@@ -121,7 +121,7 @@ export function buildReceiptCard({ categories = {}, botName = '', ownerNumber = 
 }
 
 export const yonoMenu = {
-  id: 20,
+  id: 4,
   name: 'yonoReceipt',
   description: 'Receipt-style category listing — payment sheet card with every command in the footer',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
