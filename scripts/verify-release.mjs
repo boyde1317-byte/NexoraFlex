@@ -1698,6 +1698,7 @@ await check('the html card commands are registered', () => {
 
 // ── File inspection (documents + archives) ───────────────────────────────────
 const inspector = await import(join(root, 'src/lib/fileInspector.js'));
+const formats = await import(join(root, 'src/lib/fileFormats.js'));
 const { zipSync, strToU8 } = await import('fflate');
 
 await check('an archive is listed from its directory, not unpacked', async () => {
@@ -1749,9 +1750,47 @@ await check('an unknown file is reported honestly, never guessed', async () => {
   assert(rar.detected === 'rar', 'rar not sniffed');
   assert(rar.warnings.length > 0, 'rar claimed a listing it cannot produce');
   const junk = await inspector.inspectBuffer(Buffer.from([0, 1, 2, 3, 0, 0, 9]), { name: 'blob.bin' });
-  assert(junk.detected === 'binary', 'junk not detected as binary');
+  assert(junk.family === 'Binary' || junk.detected === 'binary', `junk described as ${junk.family || junk.detected}`);
+  assert(junk.rows.some(([k]) => k === 'Magic'), 'junk has no magic row');
   assert(inspector.LIMITS.download <= 128 * 1024 * 1024, 'read cap is unbounded');
   return 'rar + binary + cap';
+});
+
+await check('the long tail of extensions resolves to a family', () => {
+  const { familyOf, extFromMime, FAMILY_BY_EXT } = formats;
+  const expected = {
+    exe: 'Executable', apk: 'Package', wasm: 'Bytecode', ttf: 'Font', heic: 'Image', flac: 'Audio',
+    mkv: 'Video', db: 'Database', torrent: 'Torrent', eml: 'Mail', ics: 'Calendar', vcf: 'Contacts',
+    p12: 'Certificate', epub: 'Ebook', xz: 'Archive', log: 'Text', '7z': 'Archive',
+  };
+  for (const [ext, family] of Object.entries(expected)) {
+    assert(familyOf(ext) === family, `${ext} → ${familyOf(ext)} (want ${family})`);
+  }
+  // A photo from a phone carries a mime type and no filename.
+  assert(extFromMime('image/jpeg') === 'jpg', 'jpeg mime not mapped');
+  assert(extFromMime('video/quicktime') === 'mov', 'mov mime not mapped');
+  assert(extFromMime('application/octet-stream') === '', 'unknown mime must not invent an extension');
+  return `${Object.keys(FAMILY_BY_EXT).length} extensions mapped`;
+});
+
+await check('a file is read by its bytes, not by its name', async () => {
+  const pe = Buffer.alloc(512);
+  pe.write('MZ', 0, 'latin1');
+  pe.writeUInt32LE(0x80, 0x3c);
+  pe.write('PE\0\0', 0x80, 'latin1');
+  pe.writeUInt16LE(0x8664, 0x84);
+  pe.writeUInt16LE(0x20b, 0x80 + 24);
+  const report = await inspector.inspectBuffer(pe, { name: 'holiday-photo.txt' });
+  assert(report.family === 'Executable', `expected Executable, got ${report.family}`);
+  return 'MZ behind a .txt is still an executable';
+});
+
+await check('a format that lies about its length cannot hang the bot', async () => {
+  const { inspectByFormat } = formats;
+  const broken = Buffer.from('d8:announce99:short', 'latin1');
+  const report = await inspectByFormat(broken, { ext: 'torrent' });
+  assert(report.rows.some(([k]) => k === 'Type'), 'broken torrent produced no rows');
+  return 'bencode bounds-checked';
 });
 
 // ── Locale (country → language) ──────────────────────────────────────────────

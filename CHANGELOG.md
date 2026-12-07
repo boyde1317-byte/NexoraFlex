@@ -83,6 +83,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `.inspect` reads the whole long tail now, not just archives and Office files.
+  `src/lib/fileFormats.js` maps 164 extensions to a family and has a reader for
+  each: images (sharp, with EXIF and SVG script detection), audio and video
+  (ffprobe, already in the image), fonts (name table), PE/ELF/Mach-O,
+  wasm/class/dex/luac, SQLite (pages, encoding, table names), OLE2 .doc/.xls/
+  .ppt, ISO 9660, torrents (bounds-checked bencode), .eml/.ics/.vcf, X.509 and
+  PEM bundles, EPUB, and an honest magic + entropy + strings report for
+  anything with no reader. A private key now raises a warning instead of
+  passing as a certificate.
+
+### Fixed
+- The sniff no longer trusts the filename: a `.txt` holding an `MZ` header is
+  reported as an executable, and a phone photo with only a mime type recovers
+  its extension from that mime type instead of arriving nameless.
+
 - `.inspect` reads a document or archive that was sent to the bot. Archives are
   listed from their central directory, so nothing is unpacked and a zip bomb
   costs nothing; Word, Excel, PowerPoint and PDF give up text, page counts and

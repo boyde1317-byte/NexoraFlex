@@ -342,7 +342,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.githubsearch` | gbsearch | Search GitHub repositories. Usage: .githubsearch &lt;repo name&gt; |
 | `.google` | gnews | Search Google News and get the results as text plus an HTML file. Usage: .google &lt;query&gt; |
 | `.ip` | ipinfo, iplookup, geoip, myip | Looks up info for an IP address or domain. Use `.ip` alone to check your own public IP. |
-| `.inspect` | fileinfo, archive, docinfo | 🔍 Read a document or archive sent to the bot: lists an archive from its central directory without unpacking it, extracts text and structure from PDF/Word/Excel/PowerPoint, and flags executables, macros, symlinks, nested containers and zip-bomb ratios. 64 MB read cap. Usage: .inspect (reply to the file), or .inspect text |
+| `.inspect` | fileinfo, archive, docinfo | 🔍 Read a document, archive or any forwarded file without opening it: zip/tar/gz listings, Office/PDF/EPUB text, image and media metadata, PE/ELF/Mach-O, wasm/class/dex, SQLite, ISO, torrent, mail/calendar/contacts, certificates, and a magic+entropy report for everything else. Usage: .inspect (reply to the file) or .inspect text |
 | `.language` | lang, bahasa, idioma, setlang | Set the chat language. Admins in groups; in a DM anyone sets their own, the owner also sets the bot-wide default. Defaults are detected from the number (`+62` → Indonesian, `+55` → Portuguese, `+34` → Spanish, everything else → English). Usage: .language &lt;en\|id\|es\|pt&gt; or .language to pick from a list. |
 | `.latex` | tex | 📐 Renders LaTeX as a native math card. Usage: .latex &lt;latex expression&gt; |
 | `.listcmd` | — | List all sticker auto-reply texts. Usage: .listcmd |

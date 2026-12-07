@@ -693,7 +693,11 @@
     },
     "sudoOwners": [],
     "backupTest2": "before",
-    "autoReadChats": {}
+    "autoReadChats": {},
+    "stickerReactions": {
+      "entries": [],
+      "sent": []
+    }
   },
   "stats": {
     "commandsUsed": {

@@ -9,6 +9,7 @@
  * Output is a report object; rendering lives in the .inspect command.
  */
 import { inflateSync, gunzipSync } from 'fflate';
+import { inspectByFormat, familyOf, extFromMime } from './fileFormats.js';
 
 export const LIMITS = {
   download: 64 * 1024 * 1024, // refuse to hold more than this in memory
@@ -35,7 +36,7 @@ const bytes = (n) => {
 };
 
 /** Magic-byte sniffing. Extensions lie; the first bytes usually do not. */
-export function sniff(buf, name = '') {
+export function sniff(buf, _name = '') {
   const b = buf;
   const at = (off, str) => b.length >= off + str.length && b.toString('latin1', off, off + str.length) === str;
   if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7)) return 'zip';
@@ -50,8 +51,10 @@ export function sniff(buf, name = '') {
   if (b.length >= 8 && b[0] === 0x89 && at(1, 'PNG')) return 'image';
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image';
   if (at(0, 'GIF8')) return 'image';
-  if (/\.(txt|md|csv|tsv|json|xml|html?|log|yml|yaml|ini|srt|vtt|sql)$/i.test(name)) return 'text';
-  // Text test: no NUL bytes in the first 4 KB.
+  // A name is a hint, never evidence: a .txt can hold an executable and a
+  // .bin can hold plain text, so the bytes decide and the extension is only
+  // used later, to pick a reader.
+  if (b.length >= 2 && ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff))) return 'text'; // UTF-16
   const probe = b.subarray(0, 4096);
   if (!probe.includes(0)) return 'text';
   return 'binary';
@@ -358,7 +361,8 @@ function archiveReport(kind, entries, size, name) {
  * so, because the person holding the file still wants to know what it is.
  */
 export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPages = 0 } = {}) {
-  const ext = extOf(name);
+  // A photo forwarded from a phone arrives with a mime type and no name.
+  const ext = extOf(name) || extFromMime(mimetype);
   const kind = sniff(buf, name);
   const base = {
     name: name || '(unnamed)',
@@ -366,6 +370,7 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
     size: buf.length,
     mime: mimetype || '',
     detected: kind,
+    family: familyOf(ext, kind),
     warnings: [],
     entries: [],
     stats: null,
@@ -377,6 +382,25 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
   try {
     if (kind === 'zip') {
       const entries = listZip(buf);
+      // EPUB is a zip with an OPF package document — read the title, not the parts.
+      if (entries.some((e) => e.name === 'META-INF/container.xml') || ext === 'epub') {
+        const listing = entries.slice(0, LIMITS.entries).map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' }));
+        const rows = [['Format', 'EPUB (zip container)'], ['Files', String(entries.filter((e) => !e.dir).length)]];
+        const meta = {};
+        try {
+          const opf = entries.find((e) => /\.opf$/i.test(e.name));
+          if (opf) {
+            const xml = readZipEntry(buf, entries, opf.name, 512 * 1024)?.toString('utf8') || '';
+            const pick = (tag) => (new RegExp(`<dc:${tag}[^>]*>([^<]+)</dc:${tag}>`, 'i').exec(xml)?.[1] || '').trim();
+            if (pick('title')) { rows.push(['Title', pick('title').slice(0, 70)]); meta.title = pick('title'); }
+            if (pick('creator')) { rows.push(['Author', pick('creator').slice(0, 60)]); meta.author = pick('creator'); }
+            if (pick('language')) rows.push(['Language', pick('language')]);
+            const chapters = entries.filter((e) => /(\.x?html?|\.xml)$/i.test(e.name)).length;
+            if (chapters) rows.push(['Chapters', String(chapters)]);
+          }
+        } catch { /* metadata is a bonus, not the report */ }
+        return { ...base, detected: 'epub', family: 'Ebook', rows, meta, entries: listing };
+      }
       if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || entries.some((e) => e.name === '[Content_Types].xml')) {
         const doc = inspectOoxml(buf, ext);
         return { ...base, ...doc, detected: doc.kind, text: doc.text, entries: entries.slice(0, LIMITS.entries).map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' })) };
@@ -409,7 +433,9 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
       const pdf = inspectPdf(buf);
       return { ...base, ...pdf, detected: 'pdf', warnings: pdf.encrypted ? ['encrypted PDF — text may be unreadable'] : [], pages: pdf.pages || declaredPages };
     }
-    if (kind === 'text') {
+    const declaredFamily = familyOf(ext, kind);
+    const extensionKnowsBetter = declaredFamily && declaredFamily !== 'Text' && kind === 'text';
+    if (kind === 'text' && !extensionKnowsBetter) {
       const text = buf.toString('utf8');
       const lines = text.split(/\r?\n/);
       const parts = { lines: lines.length, chars: text.length };
@@ -423,10 +449,15 @@ export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPag
       }
       return { ...base, detected: 'text', parts, text: clip(text) };
     }
-    if (kind === 'image' || kind === 'audio' || kind === 'video') {
-      return { ...base, detected: kind, warnings: base.warnings };
-    }
-    return { ...base, warnings: [...base.warnings, 'unrecognised binary — no structure read'] };
+    // Everything else: the long tail lives in fileFormats.js.
+    const formatted = await inspectByFormat(buf, { ext, kind });
+    return {
+      ...base,
+      ...formatted,
+      family: formatted.family || base.family,
+      warnings: [...base.warnings, ...(formatted.warnings || [])],
+      entries: formatted.entries || [],
+    };
   } catch (err) {
     return { ...base, warnings: [...base.warnings, `could not read it: ${err.message}`] };
   }

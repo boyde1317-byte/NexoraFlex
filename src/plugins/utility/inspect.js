@@ -47,9 +47,13 @@ function overviewHTML(report) {
     rar: 'RAR archive', '7z': '7Z archive', pdf: 'PDF document', docx: 'Word document',
     xlsx: 'Excel workbook', pptx: 'PowerPoint deck', text: 'Plain text', image: 'Image',
     audio: 'Audio', video: 'Video', binary: 'Binary file', ooxml: 'Office document',
-  }[r.detected] || r.detected;
+  }[r.detected] || (r.family ? `${r.family} · ${r.detected}` : r.detected);
 
   const rows = [row('Type', kindLine), row('Size', bytes(r.size))];
+  // Format-layer rows come pre-labelled, in the order the reader found them.
+  for (const [label, value] of r.rows || []) {
+    if (!rows.some((existing) => existing.includes(`>${esc(label)}<`))) rows.push(row(label, value));
+  }
   if (r.mime) rows.push(row('MIME', r.mime));
   if (r.stats?.files != null) rows.push(row('Files', `${r.stats.files}${r.stats.folders ? ` · ${r.stats.folders} folders` : ''}`));
   if (r.stats?.totalRaw) rows.push(row('Unpacked', `${bytes(r.stats.totalRaw)}${r.stats.ratio > 1.05 ? ` · ${r.stats.ratio.toFixed(1)}× ratio` : ''}`));
