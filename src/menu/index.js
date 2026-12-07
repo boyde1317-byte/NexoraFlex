@@ -2,8 +2,7 @@ import { menuManager } from './manager.js';
 import { runWithFallback } from './fallback.js';
 import { collectMenuData } from './collector.js';
 
-// Import all 20 menu types
-import documentInteractive from './types/documentInteractive.js';
+// Import all 18 menu types
 import nativeFlow from './types/nativeFlow.js';
 import bottomSheet from './types/bottomSheet.js';
 import product from './types/product.js';
@@ -22,10 +21,8 @@ import yonoMenu from './types/yonoMenu.js';
 import a2uiWidgetMenu from './types/a2uiWidgetMenu.js';
 import zapoMenu from './types/zapoMenu.js';
 import airichMenu from './types/airichMenu.js';
-import photoFlowMenu from './types/photoFlowMenu.js';
 
 // Register them all statically in the manager
-menuManager.register(documentInteractive);
 menuManager.register(nativeFlow);
 menuManager.register(bottomSheet);
 menuManager.register(product);
@@ -45,7 +42,6 @@ menuManager.register(yonoMenu);
 menuManager.register(a2uiWidgetMenu);
 menuManager.register(zapoMenu);
 menuManager.register(airichMenu);
-menuManager.register(photoFlowMenu);
 
 /**
  * Compiles the statistics and renders the active menu (or custom specified menu style).

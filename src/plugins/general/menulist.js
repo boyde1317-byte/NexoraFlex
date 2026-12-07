@@ -55,7 +55,7 @@ export default {
     const headerText = [
       `✦ ${toSmallcaps('Available Menu Styles')} ✦`,
       ``,
-      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'documentInteractive')}* 👑`,
+      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'galaxyMenu')}* 👑`,
       `${toSmallcaps('Total')}: *${styles.length}* styles`,
       `${toSmallcaps('Compatible')}: 🟢 ${totalNative}  🟠 ${totalGated}  🟡 ${totalFallback}`,
       ``,
@@ -113,7 +113,7 @@ export default {
     // ── Tier 2: slim-box text fallback ─────────────────────────────────
     // One-box rule: the same slim box every reply frame uses.
     const lines = [
-      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'documentInteractive')}* 👑`,
+      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'galaxyMenu')}* 👑`,
       `${toSmallcaps('Total')}: *${styles.length}* ${toSmallcaps('styles')}`,
       '',
       `${toSmallcaps('Set your style with')} \`${p}setmenu <id_or_name>\``,
