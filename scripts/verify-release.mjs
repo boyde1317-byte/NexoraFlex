@@ -1415,7 +1415,11 @@ await check('every menu style keeps its copy in the grey footer', async () => {
     assert(grey, `${file} still paints its menu copy in the body instead of the grey footer`);
     checked += 1;
   }
-  assert(checked >= 15, `only ${checked} menu styles were checked`);
+  // The floor tracks the registry instead of a fixed number: only the two
+  // AIRich styles and the exempt zapoMenu may drop out, so a lower count means
+  // the filter above is silently eating styles again (it was 15 when there
+  // were 18 renderers, before the December prune).
+  assert(checked >= styles.length - 3, `only ${checked} of ${styles.length} menu styles were checked`);
   return `${checked} styles grey`;
 });
 
