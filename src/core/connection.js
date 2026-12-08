@@ -1,3 +1,4 @@
+import { resolveWaVersion } from './waVersion.js';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -152,73 +153,9 @@ export async function connectToWhatsApp() {
     }
   }
 
-  // Resolve the WAWeb version the socket advertises. WhatsApp closes the
-  // handshake with 405 "Connection Failure" when the advertised build is too
-  // old, and that is what took the bot offline on 8 Dec: the library kept
-  // handing back the 2024 build 2.3000.1044479778 and every connect died in
-  // about a second.
-  //
-  // Order of preference: an explicit WA_VERSION env, the live
-  // baileys-version.json, the library's own answer if it is at least the
-  // floor, and finally the floor itself. Never leave `version` undefined:
-  // that silently falls back to the library's stale bundled default.
-  const WA_VERSION_FLOOR = [2, 3000, 1057620564];
-  const cmpVersion = (a, b) => {
-    for (let i = 0; i < 3; i += 1) {
-      const x = Number(a?.[i] ?? 0);
-      const y = Number(b?.[i] ?? 0);
-      if (x !== y) return x - y;
-    }
-    return 0;
-  };
-  const parseVersion = (raw) => {
-    const v = String(raw || '').trim().split('.').map((n) => Number(n));
-    return v.length === 3 && v.every((n) => Number.isFinite(n)) ? v : null;
-  };
-
-  let version;
-  const fromEnv = parseVersion(process.env.WA_VERSION);
-  if (fromEnv) {
-    version = fromEnv;
-    console.log(`[CONNECTION] Using WA version: ${version.join('.')} (WA_VERSION)`);
-  } else {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
-      const res = await fetch(
-        'https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/src/Defaults/baileys-version.json',
-        { signal: controller.signal }
-      );
-      clearTimeout(timer);
-      const live = parseVersion((await res.json())?.version?.join('.'));
-      if (live) {
-        version = live;
-        console.log(`[CONNECTION] Using WA version: ${version.join('.')} (live)`);
-      }
-    } catch {
-      // fall through to the library / floor below
-    }
-
-    if (!version) {
-      try {
-        const { version: libVersion } = await fetchLatestBaileysVersion();
-        if (Array.isArray(libVersion) && cmpVersion(libVersion, WA_VERSION_FLOOR) >= 0) {
-          version = libVersion;
-          console.log(`[CONNECTION] Using WA version: ${version.join('.')} (library)`);
-        } else if (Array.isArray(libVersion)) {
-          version = WA_VERSION_FLOOR;
-          console.warn(`[CONNECTION] Library offered stale WA version ${libVersion.join('.')} — using ${version.join('.')} instead.`);
-        }
-      } catch {
-        // fall through to the floor
-      }
-    }
-
-    if (!version) {
-      version = WA_VERSION_FLOOR;
-      console.warn(`[CONNECTION] Could not resolve a WA version — using ${version.join('.')}.`);
-    }
-  }
+  // Resolve the WAWeb version the socket advertises (see core/waVersion.js).
+  const { version, source: versionSource } = await resolveWaVersion({ fetchLatest: fetchLatestBaileysVersion });
+  console.log(`[CONNECTION] Using WA version: ${version.join('.')} (${versionSource})`);
 
   // ── Sound stickers: teach the proto the two fields it does not know ────────
   // StickerMessage.audioMessage (26) and Message.audioStickerMessage (134) are

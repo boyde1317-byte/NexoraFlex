@@ -33,6 +33,7 @@
  * authored by other linked bots (the main connection does the same for
  * messages authored by extras).
  */
+import { resolveWaVersion } from './waVersion.js';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
@@ -211,13 +212,9 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
 
   const { state, saveCreds } = await useMultiFileAuthState(dir);
 
-  let version;
-  try {
-    const { version: v } = await fetchLatestBaileysVersion();
-    version = v;
-  } catch (_) {
-    version = undefined;
-  }
+  // Same resolver as the primary socket: a stale build here means this extra
+  // session never finishes the handshake (405) while the main bot looks fine.
+  const { version } = await resolveWaVersion({ fetchLatest: fetchLatestBaileysVersion });
 
   const sock = makeWASocket({
     version,
