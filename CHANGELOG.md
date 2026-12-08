@@ -101,6 +101,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- Menu style 6, `dashboardSelect` (`.setmenu 6` / `.menu dashboardSelect`), is
+  the select-card look: an `interactiveMessage` whose whole copy rides in the
+  grey `footer` (body keeps the zero-width space, the dimCard house style), an
+  uploaded image header, and a native-flow row of `single_select` + `cta_url` +
+  `quick_reply`. The picker carries three sections: a first-step `.verify`
+  row, one row per live command category (`N commands` -> `.help <category>`),
+  and owner info, with `limited_time_offer`, `bottom_sheet` and
+  `tap_target_configuration` in `messageParamsJson`. The header is uploaded at
+  runtime through `prepareWAMessageMedia`; the source snippet's hardcoded
+  mmg.whatsapp.net signed URL with hand-set media fields would have expired or
+  been rejected outright (see the menu2.js note). Counts, bot name, uptime and
+  the registered / banned / premium user figures are read live, and the
+  greeting name goes through `resolveDisplayIdentity` so a LID is never printed
+  as a phone number.
 - `.crm3` is a raw-message toolkit now: 17 sub-modes off one command instead of
   a scatter of aliases. `relay`, `forward` and `clone` re-send the payload
   (`clone` strips `forwardingScore`/`isForwarded`/`forwardOrigin` and the empty
