@@ -1,29 +1,24 @@
 /**
- * playtest.js — owner-only Airich song download probe.
+ * playtest.js — owner-only client-compatible song rendering probe.
  *
  * Usage: .playtest <song name or YouTube URL>
  *
- * The command downloads and normalizes the track, uploads the audio and cover
- * through Baileys, then sends the complete Airich mutation envelope:
- * unifiedResponseMutation + jarvis_envelope + resource references.
+ * The command downloads and normalizes the track, then sends a normal WhatsApp
+ * image card followed by playable audio. This deliberately avoids the
+ * server-side AI rich-response envelope, which older WhatsApp clients display
+ * as an unsupported message even when the relay succeeds.
  */
-import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { prepareWAMessageMedia } from 'baileys';
-import { AIRich } from '../../lib/NIXCODE.js';
-import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { isUrl } from '../../lib/downloader.js';
+import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
-
-const safeResourcePart = (value) => String(value || 'track')
-  .replace(/[^a-z0-9._-]+/gi, '_')
-  .slice(0, 80) || 'track';
+import brand from '../../../config/brand.js';
 
 export default {
   name: 'playtest',
   aliases: ['airichplaytest', 'testplay'],
   category: 'owner',
-  description: 'Download a song and test the Airich media mutation envelope.',
+  description: 'Download a song and test the client-compatible media card.',
   permissions: { owner: true },
   cooldown: 15000,
 
@@ -49,49 +44,36 @@ export default {
 
       const title = download.title || query;
       const artist = download.author || 'Unknown artist';
-      const coverUrl = download.thumbnail || ASSET_URLS.thumbnail;
-      const testId = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const root = `sandbox://workspace/nexora-playtest/${testId}`;
+      const art = await buildNowPlayingArt({
+        title,
+        artist,
+        brandName: brand.name,
+      }).catch(() => null);
 
-      const { audioMessage } = await prepareWAMessageMedia(
-        { audio: playable, mimetype: download.mimetype || 'audio/mpeg', ptt: false },
-        { upload: sock.waUploadToServer }
-      );
-      const { imageMessage } = await prepareWAMessageMedia(
-        { image: { url: coverUrl } },
-        { upload: sock.waUploadToServer }
-      );
+      const caption = [
+        '✦ NOW PLAYING ✦',
+        '',
+        `🎵 ${title}`,
+        `🎤 ${artist}`,
+        `⏱ ${download.duration || 'Unknown'}`,
+        '',
+        `— ${brand.name}`,
+      ].join('\n');
 
-      const audioResource = `${root}/${safeResourcePart(title)}.mp3`;
-      const coverResource = `${root}/cover.jpg`;
-      const rich = new AIRich(sock).setTitle(`${title} — ${artist}`);
-      const audioRef = rich.addJarvisMedia({
-        resource: audioResource,
-        media: audioMessage,
-        filename: `${safeResourcePart(title)}.mp3`,
-        mediaType: 'audio',
-        sizeBytes: playable.length,
-      });
-      const coverRef = rich.addJarvisMedia({
-        resource: coverResource,
-        media: imageMessage,
-        filename: 'cover.jpg',
-        mediaType: 'image',
-      });
+      if (art?.card?.length) {
+        await sock.sendMessage(m.from, {
+          image: art.card,
+          caption,
+        }, { quoted: m });
+      } else {
+        await m.reply(caption);
+      }
 
-      rich.addText(
-        `✦ **NOW PLAYING** ✦\n\n` +
-        `**🎵 ${title}**\n` +
-        `🎤 ${artist}\n` +
-        `⏱ ${download.duration || 'Unknown'}\n\n` +
-        `![${title} — ${artist}](${audioResource})\n\n` +
-        `![Cover](${coverResource})\n\n` +
-        `Airich media records: **2**\n` +
-        `Audio ID: \`${audioRef.id}\`\n` +
-        `Cover ID: \`${coverRef.id}\``
-      );
-
-      await rich.send(m.from, { quoted: m });
+      await sock.sendMessage(m.from, {
+        audio: playable,
+        mimetype: download.mimetype || 'audio/mpeg',
+        ptt: false,
+      }, { quoted: m });
     } catch (error) {
       console.error('[playtest]', error);
       return m.reply.error(`Playtest failed: ${error?.message || error}`);
