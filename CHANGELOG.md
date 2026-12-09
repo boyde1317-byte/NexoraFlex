@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- `.nowplaying` builds its card with the repo's `AIRich` port
+  (`src/lib/NIXCODE.js`) instead of a hand-rolled envelope, because that is the
+  shape that paints: sections paired with submessages (TEXT=2, GRID_IMAGE=1,
+  CODE=5), `unifiedResponse.data` as base64 of the escaped JSON, a bot jid and
+  `forwardOrigin: 4`. The media-mutation envelope it replaces was a capture of
+  WhatsApp's own server-side AI card: its entries resolve against Meta's
+  internal `jarvis-media://` sandbox, so copying the JSON paints nothing. The
+  audio now rides as a normal audio message right after the card, and
+  `AIRich.stringifyEscaped()` was added so non-ASCII in the unified response
+  travels as `\uXXXX` like the working builds do.
+
 ### Fixed
 - `.s` / `.sticker` on a quoted sound sticker now produces a sound sticker
   instead of a silent one. The choice between sound and silent was made from

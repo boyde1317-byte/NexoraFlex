@@ -708,6 +708,15 @@ class AIRich extends BaseBuilder {
 		this._richResponseSources = [];
 	}
 
+	/**
+	 * JSON with every char >= U+007F escaped as \uXXXX — the form the working
+	 * AIRich builds carry (emoji and CJK survive as escapes rather than raw
+	 * bytes inside the base64 unifiedResponse).
+	 */
+	static stringifyEscaped(obj) {
+		return JSON.stringify(obj).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+	}
+
 	static newLayout(name, data) {
 		return {
 			view_model: {
@@ -1534,7 +1543,9 @@ class AIRich extends BaseBuilder {
 						messageType: 1,
 						submessages: includesSubmessages ? this._submessages : [],
 						unifiedResponse: {
-							data: includesUnifiedResponse ? Buffer.from(JSON.stringify({ response_id: crypto.randomUUID(), sections })).toString('base64') : '',
+							data: includesUnifiedResponse
+								? Buffer.from(AIRich.stringifyEscaped({ response_id: crypto.randomUUID(), sections })).toString('base64')
+								: '',
 						},
 						contextInfo: {
 							...forward,
