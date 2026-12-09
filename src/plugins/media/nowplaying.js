@@ -35,7 +35,7 @@ import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import {
   buildUnifiedResponse,
   buildBotForwardedEnvelope,
-  provenProof,
+  buildMediaPassthrough,
   mediaDetailEntry,
   primitives,
   section,
@@ -67,6 +67,31 @@ async function uploadProto(sock, jid, content) {
     userJid: sock.user?.id || '0@s.whatsapp.net',
   });
   return built.message;
+}
+
+/** base64 of a proto Buffer field, unchanged when already a string. */
+const b64 = (value) => (value == null ? '' : Buffer.isBuffer(value) ? value.toString('base64') : String(value));
+
+/** Long-or-number proto timestamp, normalised to seconds. */
+const protoSeconds = (ts) => (typeof ts === 'number'
+  ? ts
+  : Number(ts?.toNumber?.() ?? ts ?? 0) || Math.floor(Date.now() / 1000));
+
+/** One passthrough `file_metadata` entry, built from an uploaded proto. */
+function mediaFileMeta(proto, { path, filename, mediaType, bytes }) {
+  if (!proto) return null;
+  return {
+    path,
+    filename,
+    fileSha256: b64(proto.fileSha256),
+    fileEncSha256: b64(proto.fileEncSha256),
+    mediaKey: b64(proto.mediaKey),
+    directPath: proto.directPath,
+    fileLength: bytes || proto.fileLength || 0,
+    mediaKeyTimestampMs: protoSeconds(proto.mediaKeyTimestamp) * 1000,
+    mimetype: proto.mimetype || (mediaType === 'audio' ? 'audio/mpeg' : 'image/jpeg'),
+    mediaType,
+  };
 }
 
 /** Quoted audio/voice note, if the command replies to one. */
@@ -128,34 +153,57 @@ async function resolveTrack({ m, args }) {
   };
 }
 
-/** Builds the card payload: one section per media slot, then the lyrics sheet. */
+/** Bidi isolates, exactly as the reference media card wraps names (U+2068/U+2069). */
+const iso = (text) => `\u2068${text}\u2069`;
+
+/** Trims the lyrics to what the code sheet can carry. */
+const trimLyrics = (lyrics) => (lyrics.length > MAX_LYRICS_CHARS
+  ? `${lyrics.slice(0, MAX_LYRICS_CHARS)}\n…`
+  : lyrics);
+
+/**
+ * Builds the card payload: one section per media slot, then the lyrics sheet.
+ * Sections are BARE (no `GenAIUnifiedResponseSection` typename) and every
+ * name is bidi-isolated, matching the reference media card key for key.
+ */
 function buildSections({ track, lyrics, hasAudio, hasCover, hasCard }) {
+  const bare = (primitive) => section(primitive, { typename: null });
+
   const sections = [
-    section(primitives.markdown(
+    bare(primitives.markdown(
       `✦ **NOW PLAYING** ✦\n\n**🎵 ${track.title}**\n🎤 ${track.artist}\n⏱ ${track.duration || 'Unknown'}`,
     )),
   ];
 
-  if (hasAudio) sections.push(section(primitives.markdown(`Audio: ${track.title}`)));
-  if (hasCover) sections.push(section(primitives.markdown('Photo: Cover')));
-  if (hasCard) sections.push(section(primitives.markdown('Photo: Now Playing')));
+  if (hasAudio) sections.push(bare(primitives.markdown(`Audio: ${iso(track.title)}`)));
+  if (hasCover) sections.push(bare(primitives.markdown(`Photo: ${iso('Cover')}`)));
+  if (hasCard) sections.push(bare(primitives.markdown(`Photo: ${iso('Now Playing')}`)));
 
   if (lyrics) {
-    const trimmed = lyrics.length > MAX_LYRICS_CHARS
-      ? `${lyrics.slice(0, MAX_LYRICS_CHARS)}\n…`
-      : lyrics;
-    sections.push(section(primitives.markdown('**🎶 Lyrics**')));
-    sections.push(section(primitives.codeBlocks({ blocks: [{ content: trimmed, type: 'DEFAULT' }] })));
+    sections.push(bare(primitives.markdown('**🎶 Lyrics**')));
+    sections.push(bare(primitives.codeBlocks({ blocks: [{ content: trimLyrics(lyrics), type: 'DEFAULT' }] })));
   }
 
-  sections.push(section(primitives.markdown(
+  sections.push(bare(primitives.markdown(
     `✦ Played with love by **${brand.display?.name || brand.name}** ✦`,
   )));
-  sections.push(section(primitives.markdown(
-    'Media in this message can be viewed in WhatsApp on a device that supports it.',
+  sections.push(bare(primitives.markdown(
+    `Media in this message can be viewed in ${iso('WhatsApp')} on a device that supports it.`,
   )));
 
   return sections;
+}
+
+/** The flat transcript copy the passthrough envelope carries beside the card. */
+function transcriptText({ track, lyrics, files }) {
+  const parts = [`✦ **NOW PLAYING** ✦\n\n**🎵 ${track.title}**\n🎤 ${track.artist}\n⏱ ${track.duration || 'Unknown'}`];
+  for (const f of files) {
+    const label = f.mediaType === 'audio' ? `${track.title} — ${track.artist}` : f.filename.replace(/\.jpg$/i, '');
+    parts.push(`![${label}](${f.path})`);
+  }
+  if (lyrics) parts.push(`**🎶 Lyrics**\n\n\`\`\`text\n${trimLyrics(lyrics)}\n\`\`\``);
+  parts.push(`✦ Played with love by **${brand.display?.name || brand.name}** ✦`);
+  return parts.join('\n\n');
 }
 
 /** Plain-text card, used whenever the rich relay is unavailable. */
@@ -228,6 +276,17 @@ export default {
         .filter(Boolean)
         .map((proto) => mediaDetailEntry(proto));
 
+      // The passthrough envelope is what resolves the "Audio: …" / "Photo: …"
+      // section lines to the uploaded files; the reference card always carries
+      // it, and without it the slots point at nothing.
+      const slug = (track.title || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'track';
+      const base = `sandbox://workspace/nowplaying/${slug}`;
+      const files = [
+        mediaFileMeta(audioProto, { path: `${base}/track.mp3`, filename: `${slug}.mp3`, mediaType: 'audio', bytes: track.buffer?.length }),
+        mediaFileMeta(coverProto, { path: `${base}/cover/cover.jpg`, filename: 'cover.jpg', mediaType: 'image', bytes: art?.cover?.length }),
+        mediaFileMeta(cardProto, { path: `${base}/cover/card.jpg`, filename: 'card.jpg', mediaType: 'image', bytes: art?.card?.length }),
+      ].filter(Boolean);
+
       const sections = buildSections({
         track,
         lyrics,
@@ -236,20 +295,29 @@ export default {
         hasCard: !!cardProto,
       });
 
-      const unified = buildUnifiedResponse({ sections });
-      // Wire shape follows the device-proven HTML card (htmlGames.js), NOT the
-      // bare capture: `data` is ASCII base64 of the JSON (raw UTF-8 bytes relay
-      // fine but the client refuses to paint them), the proven verification
-      // blob is attached (an unverified botForwardedMessage is dropped as
-      // "your version of WhatsApp doesn't support it"), and `submessages`
-      // carries a text line so a client that will not paint the bubble still
-      // shows the track instead of an empty unsupported-message notice.
+      const unified = buildUnifiedResponse({
+        sections,
+        // The media cards carry no top-level __typename.
+        typename: null,
+        passthrough: buildMediaPassthrough({ files, displayText: transcriptText({ track, lyrics, files }) }),
+      });
+
+      // Wire shape follows the reference media card, not the HTML card: base64
+      // data, botMetadata carrying ONLY the media mutation, no bot jid and no
+      // verification block, and the shared-forward origin (5) with the sharing
+      // score. messageSecret stays because the fork's relay path needs it.
       const envelope = buildBotForwardedEnvelope({
         unified,
         mediaDetails,
         dataEncoding: 'base64',
-        submessages: [{ messageType: 2, messageText: `${track.title} — ${track.artist}` }],
-        proof: await provenProof(),
+        botJid: null,
+        disclaimer: null,
+        proof: null,
+        botResponseId: null,
+        messageSecret: false,
+        deviceListMetadata: false,
+        forwardOrigin: 5,
+        sharingScore: 2,
       });
 
       if (capabilities.richResponse) {

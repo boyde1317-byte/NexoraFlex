@@ -190,8 +190,8 @@ export const primitives = {
 };
 
 /** Wraps a primitive in the section / view-model envelope. */
-export const section = (primitive) => ({
-  __typename: 'GenAIUnifiedResponseSection',
+export const section = (primitive, { typename = 'GenAIUnifiedResponseSection' } = {}) => ({
+  ...(typename ? { __typename: typename } : {}),
   view_model: { __typename: 'GenAISingleLayoutViewModel', primitive },
 });
 
@@ -253,10 +253,81 @@ export function buildUnifiedResponse({
   sections = [],
   screens = [],
   typename = 'GenAIUnifiedResponse',
+  passthrough,
 } = {}) {
-  const payload = { __typename: typename, response_id: responseId, sections };
+  const payload = {
+    ...(typename ? { __typename: typename } : {}),
+    response_id: responseId,
+    sections,
+  };
   if (screens.length) payload.embedded_screens = screens;
+  if (passthrough) payload.passthrough_payload = passthrough;
   return payload;
+}
+
+// --- Media passthrough (the media-card envelope) ---------------------------
+
+/**
+ * `unifiedResponse.passthrough_payload` is the envelope that ties a media card
+ * to the files it shows: the "Audio: …" / "Photo: …" section lines name a
+ * slot, `file_metadata` maps that slot's sandbox path to the uploaded media
+ * (content hash + encrypted media), and the mutation list carries the same
+ * files again for the client's media layer. Drop it and the card has sections
+ * pointing at media nothing resolves — the reference media cards always carry
+ * it, so the builder is here rather than in one plugin.
+ *
+ * @param {Array<{path: string, filename: string, fileSha256: string,
+ *   fileEncSha256: string, mediaKey: string, directPath: string,
+ *   fileLength: number, mediaKeyTimestampMs: number, mimetype: string,
+ *   mediaType: 'audio'|'image'|'video', url?: string}>} files
+ * @param {string} [displayText]  the flat transcript copy (markdown + code)
+ */
+export function buildMediaPassthrough({ files = [], displayText = '', eventName = 'message.assistant' } = {}) {
+  const fileMetadata = {};
+  for (const f of files) {
+    fileMetadata[f.path] = {
+      content_hash: f.fileSha256,
+      encrypted_media: {
+        direct_path: f.directPath,
+        file_enc_sha256_b64: f.fileEncSha256,
+        file_length: f.fileLength,
+        file_sha256_b64: f.fileSha256,
+        media_key_b64: f.mediaKey,
+        media_key_timestamp_ms: f.mediaKeyTimestampMs,
+        media_transport: 'mmg',
+        media_type: f.mediaType,
+        mime_type: f.mimetype,
+      },
+      filename: f.filename,
+      mime_type: f.mimetype,
+      size_bytes: f.fileLength,
+      url: f.url || `jarvis-media://${createHash('sha256').update(`${f.fileSha256}${f.mediaKey}`).digest('hex')}`,
+    };
+  }
+
+  const now = Date.now();
+  return {
+    __typename: 'iEnzCommandTestAuthJobFetch',
+    envelope_schema_version: '1',
+    jarvis_envelope: JSON.stringify({
+      envelope_version: 1,
+      file_metadata: fileMetadata,
+      stream_event_row: {
+        display_text: displayText,
+        display_text_ready: true,
+        display_text_updated_at_ms: now,
+        event_name: eventName,
+        is_thread: true,
+        message_id: `assistant-msg-${randomUUID()}`,
+        occurred_at_ms: now,
+        payload: {},
+        role: 'assistant',
+        seq: 1,
+        transcript_surface: 'main_chat',
+        visibility: 'public',
+      },
+    }),
+  };
 }
 
 // --- Verification proof (structural placeholder) ---------------------------
@@ -351,7 +422,7 @@ export async function provenProof() {
     const certificateChain = loadCertificateChain();
     if (!certificateChain.length) return undefined;
     return { version: 1, useCase: 1, signature: VERIFICATION_SIGNATURE, certificateChain };
-  } catch (_) {
+  } catch {
     return undefined;
   }
 }
@@ -377,6 +448,7 @@ export function buildBotForwardedEnvelope({
   proof,
   dataEncoding = 'raw',
   messageSecret = true,
+  deviceListMetadata = true,
   submessages,
   mediaDetails,
   forwardOrigin = FORWARD_ORIGIN_AI_BOT,
@@ -391,9 +463,12 @@ export function buildBotForwardedEnvelope({
   //            for parity when a client renders one shape but not the other.
   const data = dataEncoding === 'base64' ? Buffer.from(json.toString('base64'), 'utf8') : json;
 
-  const botResponseId = explicitBotResponseId
-    || (Buffer.isBuffer(unified) ? null : unified?.response_id)
-    || randomUUID();
+  // botResponseId: null omits it (the media cards carry none).
+  const botResponseId = explicitBotResponseId === null
+    ? undefined
+    : explicitBotResponseId
+      || (Buffer.isBuffer(unified) ? null : unified?.response_id)
+      || randomUUID();
   // mediaDetails -> the "media in the bubble" mutation. Emitted only when the
   // caller attached uploaded protos, so existing callers keep their shape.
   const mutation = Array.isArray(mediaDetails) && mediaDetails.length
@@ -406,11 +481,10 @@ export function buildBotForwardedEnvelope({
       // needed one for the bubble to render on r18+ clients, so it is on by
       // default and can be disabled to match the capture byte for byte.
       ...(messageSecret ? { messageSecret: randomBytes(32) } : {}),
-      deviceListMetadata: {},
-      deviceListMetadataVersion: 2,
+      ...(deviceListMetadata ? { deviceListMetadata: {}, deviceListMetadataVersion: 2 } : {}),
       botMetadata: {
         ...(disclaimer == null ? {} : { messageDisclaimerText: disclaimer }),
-        botResponseId,
+        ...(botResponseId ? { botResponseId } : {}),
         // proof: null omits the block entirely — the media-mutation captures
         // carry no verification at all, and an unsigned proof is noise.
         ...(proof === null ? {} : { verificationMetadata: { proofs: [proof || buildProof()] } }),
