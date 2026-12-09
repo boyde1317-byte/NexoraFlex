@@ -101,6 +101,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   real AES payload: a stripped quote reveals the exact original bytes.
 
 ### Added
+- `.nowplaying` (`np`, `nowplay`, `musiccard`) sends a song as the GenAI media
+  card: the audio, a drawn cover and a wide "Now Playing" banner are uploaded
+  first, then referenced from `messageContextInfo.botMetadata.
+  unifiedResponseMutation.mediaDetailsMetadataList`, and the card's own
+  sections point at those slots by name ("Audio: …", "Photo: Cover",
+  "Photo: Now Playing"), followed by a lyrics sheet in the `code_blocks`
+  primitive. Input is a search or YouTube URL, or an audio/voice message that
+  is quoted (`Title - Artist` names it). `src/lib/nowPlayingArt.js` draws both
+  images with sharp from SVG, coloured from a hash of the title, so no artwork
+  API is involved; lyrics come from `getLyrics()` and are optional. On a relay
+  failure the song still goes out as a normal audio message plus a text card,
+  so a client that will not paint the bubble never costs the track.
+- `src/lib/genaiRich.js` grew the media half of that envelope:
+  `mediaDetailEntry()` turns an uploaded proto into a mutation entry (id
+  derived from the content hash and media key), `primitives.codeBlocks()` is
+  the `GenAICodeUXPrimitive` + `code_blocks[]` shape the captures use, and
+  `buildBotForwardedEnvelope()` accepts `mediaDetails`, `forwardOrigin`,
+  `sharingScore` and a `null` `botJid` / `disclaimer` / `proof` to omit those
+  fields. Every default is unchanged, so the existing cards keep their exact
+  byte shape.
 - Menu style 6, `dashboardSelect` (`.setmenu 6` / `.menu dashboardSelect`), is
   the select-card look: an `interactiveMessage` whose whole copy rides in the
   grey `footer` (body keeps the zero-width space, the dimCard house style), an

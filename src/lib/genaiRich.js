@@ -47,7 +47,7 @@
  * key, so rendering is unverified: always ship the text fallback.
  */
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 // --- Wire constants seen in every capture ----------------------------------
 
@@ -93,6 +93,21 @@ export const primitives = {
     __typename: 'GenAICodeBlockUXPrimitive',
     language,
     code: String(code ?? ''),
+  }),
+
+  /**
+   * Code sheet in the `code_blocks` shape the "Now Playing" captures carry
+   * (`GenAICodeUXPrimitive` + code_blocks[]), a different typename from
+   * `code()` above. Long lyrics go here: the client paints it as a
+   * scrollable monospace sheet.
+   */
+  codeBlocks: ({ blocks = [], language = 'text' } = {}) => ({
+    __typename: 'GenAICodeUXPrimitive',
+    language,
+    code_blocks: blocks.map((b) => ({
+      content: String(typeof b === 'string' ? b : b?.content ?? ''),
+      type: (typeof b === 'object' && b?.type) || 'DEFAULT',
+    })),
   }),
 
   /**
@@ -267,6 +282,59 @@ export function buildProof({ version = 1, useCase = 1, signature, certificateCha
   };
 }
 
+// --- Media mutation (unifiedResponseMutation) -------------------------------
+
+/** Proto bytes (Buffer) -> base64 string. */
+const b64 = (v) => (v == null ? undefined : Buffer.isBuffer(v) ? v.toString('base64') : String(v));
+
+/** Long | number | string -> unix seconds. */
+const unixSeconds = (v) => {
+  if (v == null) return Math.floor(Date.now() / 1000);
+  if (typeof v === 'number') return v;
+  if (typeof v?.toNumber === 'function') return v.toNumber();
+  const n = Number(v);
+  return Number.isFinite(n) ? n : Math.floor(Date.now() / 1000);
+};
+
+/**
+ * One entry for `botMetadata.unifiedResponseMutation.mediaDetailsMetadataList`.
+ *
+ * This is how a rich card carries media WITHOUT a separate message: the
+ * uploaded proto's url/mediaKey/fileSha256/fileEncSha256/directPath ride in
+ * the message context and the card's own sections reference them by slot
+ * ("Audio: …", "Photo: …"). Pass an already-uploaded proto (audioMessage /
+ * imageMessage / videoMessage) — a raw buffer has nothing to point at.
+ *
+ * `id` is 64 hex chars in the captures; here it is derived from the content
+ * hash and media key, so the same media always yields the same id.
+ *
+ * @param {object} proto
+ * @param {object} [opts]
+ * @param {string} [opts.id]            override the derived id
+ * @param {object} [opts.previewProto]  smaller copy for previewMedia (defaults to proto)
+ */
+export function mediaDetailEntry(proto, { id, previewProto } = {}) {
+  if (!proto || (!proto.fileSha256 && !proto.mediaKey)) {
+    throw new Error('mediaDetailEntry needs an uploaded proto (fileSha256/mediaKey missing)');
+  }
+  const shape = (m) => ({
+    fileSha256: b64(m.fileSha256),
+    mediaKey: b64(m.mediaKey),
+    fileEncSha256: b64(m.fileEncSha256),
+    directPath: m.directPath,
+    mediaKeyTimestamp: unixSeconds(m.mediaKeyTimestamp),
+    mimetype: m.mimetype,
+  });
+  const highResMedia = shape(proto);
+  return {
+    id: id || createHash('sha256')
+      .update(`${highResMedia.fileSha256}|${highResMedia.mediaKey}`)
+      .digest('hex'),
+    highResMedia,
+    previewMedia: shape(previewProto || proto),
+  };
+}
+
 // --- Envelope --------------------------------------------------------------
 
 /**
@@ -289,6 +357,10 @@ export function buildBotForwardedEnvelope({
   dataEncoding = 'raw',
   messageSecret = true,
   submessages,
+  mediaDetails,
+  forwardOrigin = FORWARD_ORIGIN_AI_BOT,
+  sharingScore,
+  botResponseId: explicitBotResponseId,
 } = {}) {
   const json = Buffer.isBuffer(unified) ? unified : Buffer.from(JSON.stringify(unified), 'utf8');
   // 'raw'   -> bytes of the UTF-8 JSON, exactly what a genuine Meta AI forward
@@ -298,7 +370,14 @@ export function buildBotForwardedEnvelope({
   //            for parity when a client renders one shape but not the other.
   const data = dataEncoding === 'base64' ? Buffer.from(json.toString('base64'), 'utf8') : json;
 
-  const botResponseId = (Buffer.isBuffer(unified) ? null : unified?.response_id) || randomUUID();
+  const botResponseId = explicitBotResponseId
+    || (Buffer.isBuffer(unified) ? null : unified?.response_id)
+    || randomUUID();
+  // mediaDetails -> the "media in the bubble" mutation. Emitted only when the
+  // caller attached uploaded protos, so existing callers keep their shape.
+  const mutation = Array.isArray(mediaDetails) && mediaDetails.length
+    ? { unifiedResponseMutation: { mediaDetailsMetadataList: mediaDetails } }
+    : null;
 
   return {
     messageContextInfo: {
@@ -309,9 +388,12 @@ export function buildBotForwardedEnvelope({
       deviceListMetadata: {},
       deviceListMetadataVersion: 2,
       botMetadata: {
-        messageDisclaimerText: disclaimer,
+        ...(disclaimer == null ? {} : { messageDisclaimerText: disclaimer }),
         botResponseId,
-        verificationMetadata: { proofs: [proof || buildProof()] },
+        // proof: null omits the block entirely — the media-mutation captures
+        // carry no verification at all, and an unsigned proof is noise.
+        ...(proof === null ? {} : { verificationMetadata: { proofs: [proof || buildProof()] } }),
+        ...(mutation || {}),
       },
     },
     botForwardedMessage: {
@@ -323,10 +405,11 @@ export function buildBotForwardedEnvelope({
           ...(Array.isArray(submessages) && submessages.length ? { submessages } : {}),
           unifiedResponse: { data },
           contextInfo: {
-            forwardingScore: 1,
+            forwardingScore: sharingScore ?? 1,
             isForwarded: true,
-            forwardedAiBotMessageInfo: { botJid },
-            forwardOrigin: FORWARD_ORIGIN_AI_BOT,
+            ...(botJid ? { forwardedAiBotMessageInfo: { botJid } } : {}),
+            forwardOrigin,
+            ...(sharingScore ? { botMessageSharingInfo: { forwardScore: sharingScore } } : {}),
           },
         },
       },
