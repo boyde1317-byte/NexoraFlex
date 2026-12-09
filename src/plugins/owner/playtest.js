@@ -8,10 +8,12 @@
  * unifiedResponseMutation + jarvis_envelope + resource references.
  */
 import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
-import { isUrl, youtubeSearch, youtubeAudioBuffer, whatsappAudioBuffer } from '../../lib/downloader.js';
+import { isUrl } from '../../lib/downloader.js';
+import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 
 const safeResourcePart = (value) => String(value || 'track')
   .replace(/[^a-z0-9._-]+/gi, '_')
@@ -34,24 +36,25 @@ export default {
     try {
       await m.reply('Searching and preparing the song…');
 
-      let sourceUrl = query;
-      let searchResult = null;
-      if (!isUrl(query)) {
-        [searchResult] = await youtubeSearch(query);
-        if (!searchResult?.url) throw new Error('No song found for that search.');
-        sourceUrl = searchResult.url;
+      // Match .dl's generic route: yt-dlp owns both search resolution and the
+      // actual audio download. This avoids the dead /yts hosted search API.
+      const source = isUrl(query) ? query : `ytsearch1:${query}`;
+      const download = await ytdlpDownload(source, { mode: 'audio' });
+      let playable;
+      try {
+        playable = await readFile(download.file);
+      } finally {
+        await cleanupDownload(download.dir);
       }
 
-      const audio = await youtubeAudioBuffer(sourceUrl);
-      const playable = await whatsappAudioBuffer(audio.buffer, audio.mimetype);
-      const title = audio.title || searchResult?.title || query;
-      const artist = audio.author || searchResult?.author || 'Unknown artist';
-      const coverUrl = audio.thumbnail || searchResult?.thumbnail || ASSET_URLS.thumbnail;
+      const title = download.title || query;
+      const artist = download.author || 'Unknown artist';
+      const coverUrl = download.thumbnail || ASSET_URLS.thumbnail;
       const testId = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
       const root = `sandbox://workspace/nexora-playtest/${testId}`;
 
       const { audioMessage } = await prepareWAMessageMedia(
-        { audio: playable.buffer, mimetype: playable.mimetype || 'audio/mpeg', ptt: false },
+        { audio: playable, mimetype: download.mimetype || 'audio/mpeg', ptt: false },
         { upload: sock.waUploadToServer }
       );
       const { imageMessage } = await prepareWAMessageMedia(
@@ -67,7 +70,7 @@ export default {
         media: audioMessage,
         filename: `${safeResourcePart(title)}.mp3`,
         mediaType: 'audio',
-        sizeBytes: playable.buffer.length,
+        sizeBytes: playable.length,
       });
       const coverRef = rich.addJarvisMedia({
         resource: coverResource,
@@ -80,7 +83,7 @@ export default {
         `✦ **NOW PLAYING** ✦\n\n` +
         `**🎵 ${title}**\n` +
         `🎤 ${artist}\n` +
-        `⏱ ${audio.duration || searchResult?.duration || 'Unknown'}\n\n` +
+        `⏱ ${download.duration || 'Unknown'}\n\n` +
         `![${title} — ${artist}](${audioResource})\n\n` +
         `![Cover](${coverResource})\n\n` +
         `Airich media records: **2**\n` +
