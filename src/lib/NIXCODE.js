@@ -1577,11 +1577,11 @@ class AIRich extends BaseBuilder {
 	build({ forwarded = true, includesUnifiedResponse = true, includesSubmessages = true, quoted, quotedParticipant, ...options } = {}) {
 		const forward = forwarded
 			? {
-					forwardingScore: 1,
-					isForwarded: true,
-					forwardedAiBotMessageInfo: { botJid: '0@bot' },
-					forwardOrigin: 4,
-				}
+						forwardingScore: 1,
+						isForwarded: true,
+						forwardedAiBotMessageInfo: { botJid: '867051314767696@bot' },
+						forwardOrigin: 4,
+					}
 			: {};
 
 		const qObj = quoted
@@ -1616,8 +1616,10 @@ class AIRich extends BaseBuilder {
 			messageContextInfo: {
 				deviceListMetadata: {},
 				deviceListMetadataVersion: 2,
+				messageSecret: crypto.randomBytes(32),
 				botMetadata: {
 					messageDisclaimerText: this._title,
+					botResponseId: unified.response_id,
 					richResponseSourcesMetadata: { sources: this._richResponseSources },
 					...(this._mediaDetailsMetadataList.length
 						? { unifiedResponseMutation: { mediaDetailsMetadataList: this._mediaDetailsMetadataList } }
