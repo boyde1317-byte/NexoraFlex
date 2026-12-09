@@ -706,6 +706,8 @@ class AIRich extends BaseBuilder {
 		this._submessages = [];
 		this._sections = [];
 		this._richResponseSources = [];
+		this._mediaDetailsMetadataList = [];
+		this._jarvisFileMetadata = {};
 	}
 
 	/**
@@ -740,6 +742,80 @@ class AIRich extends BaseBuilder {
 		return this;
 	}
 
+	/**
+	 * Attach a WhatsApp-hosted media record to the unified-response mutation.
+	 *
+	 * Airich's media mutation is separate from the rich-response JSON. The
+	 * JSON identifies a resource by its jarvis-media URL; this record supplies
+	 * the fresh encrypted WhatsApp transport metadata for that resource.
+	 * Accept either a prepared Baileys media message or its inner media object.
+	 */
+	addMediaDetails({ id, highResMedia, previewMedia } = {}) {
+		if (typeof id !== 'string' || !id) throw new TypeError('Media detail id must be a non-empty string');
+
+		const toMetadata = (value) => {
+			const media = value?.audioMessage || value?.imageMessage || value?.videoMessage || value?.documentMessage || value;
+			if (!media || typeof media !== 'object') throw new TypeError('Prepared media message is required');
+			const b64 = (v) => {
+				if (v == null) return undefined;
+				if (typeof v === 'string') return v;
+				if (Buffer.isBuffer(v) || v instanceof Uint8Array) return Buffer.from(v).toString('base64');
+				return undefined;
+			};
+			const metadata = {
+				fileSha256: b64(media.fileSha256),
+				mediaKey: b64(media.mediaKey),
+				fileEncSha256: b64(media.fileEncSha256),
+				directPath: media.directPath,
+				mediaKeyTimestamp: media.mediaKeyTimestamp,
+				mimetype: media.mimetype,
+			};
+			for (const key of Object.keys(metadata)) if (metadata[key] == null || metadata[key] === '') delete metadata[key];
+			if (!metadata.fileSha256 || !metadata.mediaKey || !metadata.fileEncSha256 || !metadata.directPath) {
+				throw new TypeError('Prepared media is missing WhatsApp encryption metadata');
+			}
+			return metadata;
+		};
+
+		const record = { id };
+		if (highResMedia) record.highResMedia = toMetadata(highResMedia);
+		if (previewMedia) record.previewMedia = toMetadata(previewMedia);
+		if (!record.highResMedia && !record.previewMedia) throw new TypeError('At least one media resolution is required');
+		this._mediaDetailsMetadataList.push(record);
+		return this;
+	}
+
+	/** Register a resource URI and bind it to fresh WhatsApp media metadata. */
+	addJarvisMedia({ resource, media, filename = '', mediaType = '', sizeBytes = 0 } = {}) {
+		if (typeof resource !== 'string' || !resource) throw new TypeError('Jarvis resource must be a non-empty string');
+		const prepared = media?.audioMessage || media?.imageMessage || media?.videoMessage || media?.documentMessage || media;
+		if (!prepared || typeof prepared !== 'object') throw new TypeError('Prepared media message is required');
+		const token = crypto.randomBytes(32).toString('hex');
+		const url = `jarvis-media://${token}`;
+		const id = crypto.createHash('sha256').update(url).digest('hex');
+		const b64 = (v) => (typeof v === 'string' ? v : v == null ? undefined : Buffer.from(v).toString('base64'));
+		const encrypted = {
+			file_sha256_b64: b64(prepared.fileSha256),
+			file_enc_sha256_b64: b64(prepared.fileEncSha256),
+			media_key_b64: b64(prepared.mediaKey),
+			direct_path: prepared.directPath,
+			file_length: Number(prepared.fileLength || sizeBytes || 0),
+			media_key_timestamp_ms: Number(prepared.mediaKeyTimestamp || 0) * 1000,
+			media_transport: 'mmg',
+			media_type: mediaType || String(prepared.mimetype || '').split('/')[0],
+			mime_type: prepared.mimetype || '',
+		};
+		this.addMediaDetails({ id, highResMedia: prepared, previewMedia: prepared });
+		this._jarvisFileMetadata[resource] = {
+			content_hash: encrypted.file_sha256_b64,
+			encrypted_media: encrypted,
+			filename,
+			mime_type: prepared.mimetype || '',
+			size_bytes: encrypted.file_length,
+			url,
+		};
+		return { id, url, resource };
+	}
 	addSection(section) {
 		const items = Array.isArray(section) ? section : [section];
 
@@ -1527,6 +1603,15 @@ class AIRich extends BaseBuilder {
 				]
 			: [...this._sections];
 
+		const unified = { response_id: crypto.randomUUID(), sections };
+		if (Object.keys(this._jarvisFileMetadata).length) {
+			unified.passthrough_payload = {
+				__typename: 'iEnzCommandTestAuthJobFetch',
+				envelope_schema_version: '1',
+				jarvis_envelope: JSON.stringify({ envelope_version: 1, file_metadata: this._jarvisFileMetadata }),
+			};
+		}
+
 		return {
 			messageContextInfo: {
 				deviceListMetadata: {},
@@ -1534,6 +1619,9 @@ class AIRich extends BaseBuilder {
 				botMetadata: {
 					messageDisclaimerText: this._title,
 					richResponseSourcesMetadata: { sources: this._richResponseSources },
+					...(this._mediaDetailsMetadataList.length
+						? { unifiedResponseMutation: { mediaDetailsMetadataList: this._mediaDetailsMetadataList } }
+						: {}),
 				},
 			},
 			...this._extraPayload,
@@ -1544,7 +1632,7 @@ class AIRich extends BaseBuilder {
 						submessages: includesSubmessages ? this._submessages : [],
 						unifiedResponse: {
 							data: includesUnifiedResponse
-								? Buffer.from(AIRich.stringifyEscaped({ response_id: crypto.randomUUID(), sections })).toString('base64')
+								? Buffer.from(AIRich.stringifyEscaped(unified)).toString('base64')
 								: '',
 						},
 						contextInfo: {
