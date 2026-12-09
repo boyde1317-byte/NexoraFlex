@@ -3,21 +3,28 @@
  *
  * Usage: .playtest <song name or YouTube URL>
  *
- * The command downloads and normalizes the track, uploads the cover through
- * Baileys, then uses the pinned fork's official richResponse builder for the
- * native text/image card. Audio is sent as a normal playable message after it.
+ * The command downloads and normalizes the track, uploads the audio and cover
+ * through Baileys, then sends the complete Airich mutation envelope:
+ * unifiedResponseMutation + jarvis_envelope + resource references.
  */
+import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { prepareWAMessageMedia } from 'baileys';
+import { AIRich } from '../../lib/NIXCODE.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { isUrl } from '../../lib/downloader.js';
+import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
+
+const safeResourcePart = (value) => String(value || 'track')
+  .replace(/[^a-z0-9._-]+/gi, '_')
+  .slice(0, 80) || 'track';
 
 export default {
   name: 'playtest',
   aliases: ['airichplaytest', 'testplay'],
   category: 'owner',
-  description: 'Download a song and test the native rich-response renderer.',
+  description: 'Download a song and test the Airich media mutation envelope.',
   permissions: { owner: true },
   cooldown: 15000,
 
@@ -44,44 +51,63 @@ export default {
       const title = download.title || query;
       const artist = download.author || 'Unknown artist';
       const coverUrl = download.thumbnail || ASSET_URLS.thumbnail;
+      const testId = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const root = `sandbox://workspace/nexora-playtest/${testId}`;
+      const art = await buildNowPlayingArt({ title, artist, brandName: 'NEXORA MD' });
+
+      const { audioMessage } = await prepareWAMessageMedia(
+        { audio: playable, mimetype: download.mimetype || 'audio/mpeg', ptt: false },
+        { upload: sock.waUploadToServer }
+      );
       const { imageMessage } = await prepareWAMessageMedia(
         { image: { url: coverUrl } },
         { upload: sock.waUploadToServer }
       );
-      const hostedCover = imageMessage?.url
-        || (imageMessage?.directPath ? `https://mmg.whatsapp.net${imageMessage.directPath}` : coverUrl);
-      const richText = [
-        '✦ **NOW PLAYING** ✦',
-        '',
-        `**🎵 ${title}**`,
-        `🎤 ${artist}`,
-        `⏱ ${download.duration || 'Unknown'}`,
-      ].join('\n');
+      const { imageMessage: cardMessage } = await prepareWAMessageMedia(
+        { image: art.card },
+        { upload: sock.waUploadToServer }
+      );
 
-      // Use Baileys' own prepareRichResponseMessage path. It supplies the
-      // fork's verified submessage/unified-response pairing and bot metadata;
-      // the previous hand-built AIRich mutation was accepted by relayMessage
-      // but rejected by WhatsApp as an unsupported message.
-      await sock.sendMessage(m.from, {
-        richResponse: [
-          { text: richText },
-          {
-            inlineImage: {
-              imagePreviewUrl: hostedCover,
-              imageHighResUrl: hostedCover,
-              sourceUrl: '',
-            },
-            imageText: `${title} — ${artist}`,
-          },
-        ],
-        text: richText,
-      }, { quoted: m });
+      const audioResource = `${root}/${safeResourcePart(title)}.mp3`;
+      const coverResource = `${root}/cover.jpg`;
+      const cardResource = `${root}/card.jpg`;
+      const displayText =
+        `✦ **NOW PLAYING** ✦\n\n` +
+        `**🎵 ${title}**\n` +
+        `🎤 ${artist}\n` +
+        `⏱ ${download.duration || 'Unknown'}\n\n` +
+        `Audio: ⁨${title}⁩\n` +
+        `Photo: ⁨Cover⁩\n` +
+        `Photo: ⁨Now Playing⁩\n\n` +
+        `✦ Played with love by **NEXORA MD** ✦`;
+      const rich = new AIRich(sock).setLegacyMediaEnvelope({ displayText });
+      rich.addJarvisMedia({
+        resource: audioResource,
+        media: audioMessage,
+        filename: `${safeResourcePart(title)}.mp3`,
+        mediaType: 'audio',
+        sizeBytes: playable.length,
+      });
+      rich.addJarvisMedia({
+        resource: coverResource,
+        media: imageMessage,
+        filename: 'cover.jpg',
+        mediaType: 'image',
+      });
+      rich.addJarvisMedia({
+        resource: cardResource,
+        media: cardMessage,
+        filename: 'card.jpg',
+        mediaType: 'image',
+      });
 
-      await sock.sendMessage(m.from, {
-        audio: playable,
-        mimetype: download.mimetype || 'audio/mpeg',
-        ptt: false,
-      }, { quoted: m });
+      rich.addText(`✦ **NOW PLAYING** ✦\n\n**🎵 ${title}**\n🎤 ${artist}\n⏱ ${download.duration || 'Unknown'}`);
+      rich.addText(`Audio: ⁨${title}⁩`);
+      rich.addText('Photo: ⁨Cover⁩');
+      rich.addText('Photo: ⁨Now Playing⁩');
+      rich.addText('✦ Played with love by **NEXORA MD** ✦');
+
+      await rich.send(m.from, { quoted: m });
     } catch (error) {
       console.error('[playtest]', error);
       return m.reply.error(`Playtest failed: ${error?.message || error}`);

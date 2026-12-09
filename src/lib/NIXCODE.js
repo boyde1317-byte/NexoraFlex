@@ -705,10 +705,30 @@ class AIRich extends BaseBuilder {
 		this._contextInfo = {};
 		this._submessages = [];
 		this._sections = [];
-		this._richResponseSources = [];
-		this._mediaDetailsMetadataList = [];
-		this._jarvisFileMetadata = {};
-	}
+			this._richResponseSources = [];
+			this._mediaDetailsMetadataList = [];
+			this._jarvisFileMetadata = {};
+			this._legacyMediaEnvelope = false;
+			this._streamEventRow = null;
+		}
+
+		/** Match the legacy CRM3 media-card envelope used by working clients. */
+		setLegacyMediaEnvelope({ displayText = '' } = {}) {
+			this._legacyMediaEnvelope = true;
+			this._streamEventRow = {
+				display_text: String(displayText),
+				display_text_ready: true,
+				display_text_updated_at_ms: Date.now(),
+				event_name: 'message.assistant',
+				is_thread: true,
+				message_id: `assistant-msg-${crypto.randomUUID()}`,
+				role: 'assistant',
+				seq: 1,
+				transcript_surface: 'main_chat',
+				visibility: 'public',
+			};
+			return this;
+		}
 
 	/**
 	 * JSON with every char >= U+007F escaped as \uXXXX — the form the working
@@ -1608,7 +1628,54 @@ class AIRich extends BaseBuilder {
 			unified.passthrough_payload = {
 				__typename: 'iEnzCommandTestAuthJobFetch',
 				envelope_schema_version: '1',
-				jarvis_envelope: JSON.stringify({ envelope_version: 1, file_metadata: this._jarvisFileMetadata }),
+				jarvis_envelope: JSON.stringify({
+					envelope_version: 1,
+					file_metadata: this._jarvisFileMetadata,
+					...(this._legacyMediaEnvelope
+						? { stream_event_row: this._streamEventRow || {
+							display_text: '',
+							display_text_ready: true,
+							event_name: 'message.assistant',
+							is_thread: true,
+							message_id: `assistant-msg-${crypto.randomUUID()}`,
+							role: 'assistant',
+							seq: 1,
+							transcript_surface: 'main_chat',
+							visibility: 'public',
+						} } : {}),
+				}),
+			};
+		}
+
+		if (this._legacyMediaEnvelope) {
+			return {
+				messageContextInfo: {
+					botMetadata: {
+						...(this._mediaDetailsMetadataList.length
+							? { unifiedResponseMutation: { mediaDetailsMetadataList: this._mediaDetailsMetadataList } }
+							: {}),
+					},
+				},
+				...this._extraPayload,
+				botForwardedMessage: {
+					message: {
+						richResponseMessage: {
+							messageType: 1,
+							submessages: includesSubmessages ? this._submessages : [],
+							unifiedResponse: {
+								data: includesUnifiedResponse
+									? Buffer.from(AIRich.stringifyEscaped(unified)).toString('base64')
+									: '',
+							},
+							contextInfo: {
+								forwardingScore: 2,
+								isForwarded: true,
+								forwardOrigin: 5,
+								botMessageSharingInfo: { forwardScore: 2 },
+							},
+						},
+					},
+				},
 			};
 		}
 
