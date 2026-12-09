@@ -35,6 +35,7 @@ import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import {
   buildUnifiedResponse,
   buildBotForwardedEnvelope,
+  provenProof,
   mediaDetailEntry,
   primitives,
   section,
@@ -236,17 +237,19 @@ export default {
       });
 
       const unified = buildUnifiedResponse({ sections });
+      // Wire shape follows the device-proven HTML card (htmlGames.js), NOT the
+      // bare capture: `data` is ASCII base64 of the JSON (raw UTF-8 bytes relay
+      // fine but the client refuses to paint them), the proven verification
+      // blob is attached (an unverified botForwardedMessage is dropped as
+      // "your version of WhatsApp doesn't support it"), and `submessages`
+      // carries a text line so a client that will not paint the bubble still
+      // shows the track instead of an empty unsupported-message notice.
       const envelope = buildBotForwardedEnvelope({
         unified,
         mediaDetails,
-        // The "Now Playing" captures carry no bot jid and no verification
-        // block, so neither is emitted here; the messageSecret stays because
-        // the fork's relay path needs it on r18+ clients.
-        botJid: null,
-        disclaimer: null,
-        proof: null,
-        forwardOrigin: 5,
-        sharingScore: 2,
+        dataEncoding: 'base64',
+        submessages: [{ messageType: 2, messageText: `${track.title} — ${track.artist}` }],
+        proof: await provenProof(),
       });
 
       if (capabilities.richResponse) {

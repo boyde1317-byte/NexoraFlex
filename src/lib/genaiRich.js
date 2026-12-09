@@ -335,6 +335,27 @@ export function mediaDetailEntry(proto, { id, previewProto } = {}) {
   };
 }
 
+// --- Scene-proven proof -----------------------------------------------------
+
+/**
+ * The verification blob the scene bots ship (same signature and certificate
+ * chain every working HTML card carries — see htmlGames.js). An unsigned
+ * structural proof is enough for some clients and not others; this one is the
+ * blob proven to paint the AI bubble on modern clients, so media cards use it.
+ * Returns undefined when the vendored chain is missing, so callers fall back to
+ * the structural proof instead of sending an empty block.
+ */
+export async function provenProof() {
+  try {
+    const { VERIFICATION_SIGNATURE, loadCertificateChain } = await import('./htmlGames.js');
+    const certificateChain = loadCertificateChain();
+    if (!certificateChain.length) return undefined;
+    return { version: 1, useCase: 1, signature: VERIFICATION_SIGNATURE, certificateChain };
+  } catch (_) {
+    return undefined;
+  }
+}
+
 // --- Envelope --------------------------------------------------------------
 
 /**
