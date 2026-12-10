@@ -6,6 +6,7 @@
  */
 import crypto from 'node:crypto';
 import { buildTextMenu } from '../formatter.js';
+import canvasvid from '../../plugins/general/canvasvid.js';
 
 const escapePrefix = (prefix) => String(prefix || '.');
 
@@ -25,14 +26,35 @@ function categoryRows(menuData) {
 const canvasvidMenu = {
   id: 7,
   name: 'canvasGlassNative',
-  description: 'Native-flow glassmorphism command menu with live categories',
-  supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
+  description: 'Canvas video plus native-flow command menu with live categories',
+  supportedMessages: ['videoMessage', 'interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
     const prefix = escapePrefix(menuData?.prefix);
     const rows = categoryRows(menuData);
     const secret = crypto.randomBytes(32);
     const stanzaId = m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase();
+
+    // Keep the original style-7 visual output. The native-flow menu is sent
+    // immediately after it so clients get both the painted canvas and live
+    // command controls instead of one replacing the other.
+    await canvasvid.execute({
+      sock,
+      m,
+      jid: m.from,
+      body: `${prefix}canvasvid`,
+      args: [],
+      prefix,
+      config: {
+        prefix: [prefix],
+        botName: menuData?.botName,
+        namaBot: menuData?.botName,
+        fotoMenu: menuData?.fotoMenu,
+      },
+      isOwner: false,
+      menuMode: true,
+      menuData,
+    });
 
     const payload = {
       viewOnceMessage: {
