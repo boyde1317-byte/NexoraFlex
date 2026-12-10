@@ -27,6 +27,8 @@ const canvasvidMenu = {
         namaBot: menuData.botName,
       },
       isOwner: false,
+      menuMode: true,
+      menuData,
     });
   },
 };

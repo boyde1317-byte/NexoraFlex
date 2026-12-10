@@ -1223,10 +1223,9 @@ async function ambilFotoProfilUser(sock, m) {
   return null;
 }
 
-function buatCaptionMenu2({ nama, config, plugins, isOwner }) {
-  const namaBot = String(config?.namaBot || "VALEN-AI").toUpperCase();
-  const prefix = config?.prefix || ".";
-  const status = isOwner ? "OWNER" : "USER";
+function buatCaptionMenu7({ nama, menuData, prefix = "." }) {
+  const namaBot = String(menuData?.botName || "NEXORA MD").toUpperCase();
+  const categories = menuData?.categories || {};
   const tanggal = new Date().toLocaleDateString("id-ID", {
     timeZone: "Asia/Jakarta",
     weekday: "long",
@@ -1235,33 +1234,26 @@ function buatCaptionMenu2({ nama, config, plugins, isOwner }) {
     year: "numeric",
   });
 
-  const grup = {};
-  if (Array.isArray(plugins)) {
-    for (const p of plugins) {
-      if (!p || p.hidden || !p.cmd?.length) continue;
-      const kat = String(p.kategori || p.category || "lainnya").toUpperCase();
-      if (!grup[kat]) grup[kat] = 0;
-      grup[kat] += 1;
-    }
-  }
-  const entries = Object.entries(grup).sort((a, b) => a[0].localeCompare(b[0]));
-  const total = entries.reduce((acc, [, n]) => acc + n, 0);
+  const entries = Object.entries(categories)
+    .map(([category, commands]) => [category, Array.isArray(commands) ? commands : []])
+    .filter(([, commands]) => commands.length)
+    .sort(([a], [b]) => a.localeCompare(b));
+  const total = entries.reduce((acc, [, commands]) => acc + commands.length, 0);
 
   let teks =
     `HELLO *${bersihkanTeks(nama) || "KAK"}*, WELCOME TO \`${namaBot}\` 🌸\n\n` +
-    `• *Status:* ${status}\n` +
     `• *Prefix:* \`${prefix}\`\n` +
     `• *Tanggal:* ${tanggal}\n` +
     (total > 0 ? `• *Total Fitur:* ${total}\n` : "");
 
   if (entries.length > 0) {
     teks += `\n*📂 KATEGORI MENU:*\n`;
-    teks += entries.map(([k, n]) => `◦ *${k}* (${n})`).join("\n") + "\n";
+    teks += entries.map(([k, commands]) => `◦ *${String(k).toUpperCase()}* (${commands.length})`).join("\n") + "\n";
   }
 
   teks +=
-    `\n💡 Ketik \`${prefix}menu <kategori>\` atau \`${prefix}allmenu\`\n` +
-    `⚡ _Credits: *Valen*_`;
+    `\n💡 Ketik \`${prefix}help <kategori>\` untuk membuka kategori\n` +
+    `⚡ _Menu style 7 • ${total} commands_`;
   return teks;
 }
 
@@ -1271,16 +1263,16 @@ export default {
   category: "media",
   description: "Create an animated glassmorphism menu video. Reply to an image and use .canvasvid",
   cooldown: 15000,
-  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner }) => {
+  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null }) => {
     const p = prefix || config.prefix?.[0] || ".";
     const usedCmd = "canvasvid";
-    const isMenu2 = false;
+    const isMenu2 = Boolean(menuMode);
     const rawText = String(body || args?.join(" ") || "").trim()
       .replace(new RegExp(`^${p.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")}\\S+\\s*`, "i"), "")
       .trim();
     const balas = (text) => m.reply(text);
     const quoted = extractQuotedInfo(m);
-    const userKey = isMenu2 ? "__menu2__" : getUserKey(m);
+    const userKey = isMenu2 ? "__menu7__" : getUserKey(m);
     const presets = await loadPresets();
 
     if (/^(--help|help|bantuan)$/i.test(rawText)) {
@@ -1471,7 +1463,7 @@ export default {
           gifPlayback: kirimSebagaiGif,
           mimetype: "video/mp4",
           caption: isMenu2
-            ? buatCaptionMenu2({ nama: opts.nama, config, plugins, isOwner })
+            ? buatCaptionMenu7({ nama: opts.nama, menuData, prefix: p })
             : (
                 `🌸 *Canvas Glass Video* (${theme.name})\n` +
                 `👤 *${bersihkanTeks(opts.nama) || "Valen"}* | 🎵 _${opts.songTitle} - ${opts.songArtist}_` +
