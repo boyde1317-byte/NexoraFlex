@@ -29,7 +29,7 @@ class MenuManager {
 
   /**
    * Get the active menu style. Defaults to retained style ID '1'.
-   * The registry is intentionally compact: only styles 1–5 remain.
+   * The registry contains the retained styles plus animated style 7.
    * A previously persisted settings.activeMenu still wins, so owners who
    * deliberately picked a style keep it.
    */
