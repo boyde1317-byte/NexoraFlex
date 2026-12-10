@@ -38,10 +38,9 @@ import { prepareWAMessageMedia, downloadMediaMessage, proto, generateMessageIDV2
 const execAsync = promisify(exec);
 
 export const SOUND_STICKER_LIMITS = Object.freeze({
-  // Current WhatsApp sound stickers can carry a 60-second audio track. Keep
-  // both paths aligned with that observed native limit; extraction remains
-  // uncapped so an incoming sticker is returned intact.
-  maxSeconds: 60,
+  // Audio-only sound stickers are no longer truncated by Nexora. WhatsApp's
+  // animated visual half still uses the separate 60-second limit below.
+  maxSeconds: null,
   animatedMaxSeconds: 60,
   size: 512,
   fps: 12,
@@ -399,13 +398,14 @@ export async function probeMedia(buffer) {
 }
 
 /** Video or image → 512px WebP sticker, capped at maxSeconds. */
-export async function toStickerWebp(buffer, { isVideo, maxSeconds = SOUND_STICKER_LIMITS.maxSeconds } = {}) {
+export async function toStickerWebp(buffer, { isVideo, maxSeconds = null } = {}) {
   return withTempFiles(async ({ input, output }) => {
     await fs.promises.writeFile(input, buffer);
     const scale = `scale=${SOUND_STICKER_LIMITS.size}:${SOUND_STICKER_LIMITS.size}:force_original_aspect_ratio=decrease`;
     const pad = `pad=${SOUND_STICKER_LIMITS.size}:${SOUND_STICKER_LIMITS.size}:(ow-iw)/2:(oh-ih)/2:color=0x00000000`;
+    const duration = Number.isFinite(maxSeconds) && maxSeconds > 0 ? `-t ${maxSeconds} ` : '';
     const cmd = isVideo
-      ? `ffmpeg -y -i "${input}" -t ${maxSeconds} -vf "${scale},fps=${SOUND_STICKER_LIMITS.fps},${pad}" -loop 0 -an -vsync 0 -f webp "${output}"`
+      ? `ffmpeg -y -i "${input}" ${duration}-vf "${scale},fps=${SOUND_STICKER_LIMITS.fps},${pad}" -loop 0 -an -vsync 0 -f webp "${output}"`
       // -frames:v 1 + libwebp keeps this a STILL WebP. Without them ffmpeg's
       // webp muxer wraps the single frame in ANIM/ANMF, which is a one-frame
       // animation: a client that trusts the container would see an animated
@@ -450,7 +450,7 @@ export async function transcodeAudio(buffer, { maxSeconds = null } = {}) {
 }
 
 /** Any media with an audio track → Opus/Ogg, trimmed to maxSeconds. */
-export async function toStickerAudio(buffer, { maxSeconds = SOUND_STICKER_LIMITS.maxSeconds } = {}) {
+export async function toStickerAudio(buffer, { maxSeconds = null } = {}) {
   const out = await transcodeAudio(buffer, { maxSeconds });
   if (!out.ok) return out;
   return { ...out, seconds: out.seconds || maxSeconds };
@@ -540,7 +540,7 @@ export async function sendSoundStickerParts(sock, jid, {
   stickerNode.audioMessage = {
     ...audioMedia.audioMessage,
     mimetype: SOUND_STICKER_LIMITS.audioMimetype,
-    seconds: seconds || SOUND_STICKER_LIMITS.maxSeconds,
+    ...(seconds ? { seconds } : {}),
     ptt: false,
   };
 
@@ -571,7 +571,7 @@ export async function sendSoundStickerParts(sock, jid, {
  * The image half is always static (an animated half already has its own
  * audio track, so `.saudio` on a video never needs this path).
  */
-export async function buildStickerFromParts({ image, audio, maxSeconds = SOUND_STICKER_LIMITS.maxSeconds } = {}) {
+export async function buildStickerFromParts({ image, audio, maxSeconds = null } = {}) {
   const webp = await toStickerWebp(image, { isVideo: false });
   if (!webp.ok) return webp;
   const track = await toStickerAudio(audio, { maxSeconds });
@@ -589,12 +589,12 @@ export async function sendSoundSticker(sock, jid, {
   quoted,
   maxSeconds = null,
 } = {}) {
-  const effectiveMax = maxSeconds ?? (isVideo
-    ? SOUND_STICKER_LIMITS.animatedMaxSeconds
-    : SOUND_STICKER_LIMITS.maxSeconds);
-  const webp = await toStickerWebp(media, { isVideo, maxSeconds: effectiveMax });
+  const visualMax = isVideo
+    ? (maxSeconds ?? SOUND_STICKER_LIMITS.animatedMaxSeconds)
+    : null;
+  const webp = await toStickerWebp(media, { isVideo, maxSeconds: visualMax });
   if (!webp.ok) return webp;
-  const audio = await toStickerAudio(media, { maxSeconds: effectiveMax });
+  const audio = await toStickerAudio(media, { maxSeconds });
   if (!audio.ok) return audio;
 
   return sendSoundStickerParts(sock, jid, {

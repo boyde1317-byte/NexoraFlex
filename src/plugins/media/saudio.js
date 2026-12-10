@@ -8,8 +8,8 @@
  * this fork needs because it predates the field.
  *
  * Usage:
- *   .saudio              reply to a video of up to 60 seconds → sound sticker
- *   .saudio 60           same, with the full 60-second cap
+ *   .saudio              reply to a video → sound sticker (visual half capped at 60s)
+ *   .saudio 40           cap the generated sticker at 40 seconds
  *   .saudio get          reply to a sound sticker → its sound back as audio
  *   .saudio vn           same, but as a voice note
  *                        (both read the two halves by shape and fall back to
@@ -50,7 +50,6 @@ import {
 } from '../../lib/audioStickerLink.js';
 import brand from '../../../config/brand.js';
 
-const DEFAULT_CAP_SECONDS = SOUND_STICKER_LIMITS.maxSeconds;
 const pendingPairs = new Map();
 const PAIR_TTL_MS = 5 * 60 * 1000;
 const MAX_PENDING_PAIRS = 10;
@@ -71,7 +70,7 @@ const MODES = {
 
 const usage = (p = '.') => (
   `📢 *${brand.display?.name || brand.name} — Sound Stickers*\n\n` +
-  `• \`${p}saudio\` — reply to a video (up to ${DEFAULT_CAP_SECONDS}s) and it comes back as a sound sticker.\n` +
+  `• \`${p}saudio\` — reply to a video and it comes back as a sound sticker (video visuals up to ${SOUND_STICKER_LIMITS.animatedMaxSeconds}s).\n` +
   `• \`${p}saudio get\` — reply to a sound sticker and the sound comes back as audio.\n` +
   `• \`${p}saudio stitch\` — send the sound, reply to it with the image, then reply to the image with this.\n\n` +
   `• \`${p}saudio pair\` — reply to a separate sticker/image or audio; send the other half with the same command within 5 minutes.\n` +
@@ -220,7 +219,7 @@ async function runStitch({ sock, m, target, selfImage, maxSeconds }) {
   const probe = await probeMedia(sound.buffer);
   if (!probe.ok) return m.reply(probe.reason);
   if (!probe.hasAudio) return m.reply('That sound has no audio track in it.');
-  if (probe.seconds > maxSeconds + 0.5) {
+  if (Number.isFinite(maxSeconds) && probe.seconds > maxSeconds + 0.5) {
     return m.reply(`That sound is ${probe.seconds.toFixed(1)}s. Sound stickers cap at ${maxSeconds}s.`);
   }
 
@@ -262,7 +261,7 @@ async function runPair({ sock, m, target, maxSeconds }) {
     if (pair.expiresAt <= now) pendingPairs.delete(key);
   }
   const key = `${m.from}:${m.sender}`;
-  let pair = pendingPairs.get(key) || { expiresAt: now + PAIR_TTL_MS };
+  const pair = pendingPairs.get(key) || { expiresAt: now + PAIR_TTL_MS };
   pair.expiresAt = now + PAIR_TTL_MS;
   if (imagePart) pair.image = media;
   if (audioPart) pair.audio = media;
@@ -311,10 +310,9 @@ export default {
       : { key: m.key, content: m.message, type: m.type, download: () => m.download() };
     const isVideo = target.type === 'videoMessage';
     const requested = Number(first);
-    const nativeCap = isVideo ? SOUND_STICKER_LIMITS.animatedMaxSeconds : DEFAULT_CAP_SECONDS;
     const maxSeconds = Number.isFinite(requested) && requested > 0
-      ? Math.min(Math.round(requested), nativeCap)
-      : nativeCap;
+      ? Math.round(requested)
+      : null;
 
     const sticker = readAudioSticker(target.content);
     const isSoundSticker = !!sticker?.audio || target.type === 'audioStickerMessage';
@@ -343,7 +341,7 @@ export default {
     // ── Video → sound sticker (unchanged) ────────────────────────────────────
     if (isVideo) {
       const secondsField = Number(m.quoted?.msg?.seconds || m.msg?.seconds || 0);
-      if (secondsField > maxSeconds + 1) {
+      if (Number.isFinite(maxSeconds) && secondsField > maxSeconds + 1) {
         return m.reply(`That clip is about ${secondsField}s. Sound stickers cap at ${maxSeconds}s.`);
       }
 
@@ -360,7 +358,7 @@ export default {
 
       const probe = await probeMedia(media);
       if (!probe.ok) return m.reply(probe.reason);
-      if (probe.seconds > maxSeconds + 0.5) {
+      if (Number.isFinite(maxSeconds) && probe.seconds > maxSeconds + 0.5) {
         return m.reply(`That clip is ${probe.seconds.toFixed(1)}s. Sound stickers cap at ${maxSeconds}s.`);
       }
       if (!probe.hasAudio) {
