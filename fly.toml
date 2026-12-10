@@ -1,10 +1,12 @@
-# fly.toml app configuration file generated for nexoraflex on 2026-12-10T10:17:45Z
+# fly.toml app configuration file for nexoraflex.
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
 app = 'nexoraflex'
-primary_region = 'lhr'
+# Keep deploys in the volume's region. The volume contains the WhatsApp
+# credentials for the main and linked sessions under /app/data/session.
+primary_region = 'iad'
 
 [build]
 [env]
@@ -17,6 +19,7 @@ primary_region = 'lhr'
 [[mounts]]
   source = 'nexora_data'
   destination = '/app/data'
+  processes = ['app']
 
 [http_service]
   internal_port = 3000
