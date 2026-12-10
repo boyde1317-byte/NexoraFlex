@@ -6,10 +6,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# A newer push supersedes an in-flight deploy instead of queueing behind it.
+# Let each Fly deploy finish before running a newer push; cancelling mid-deploy
+# can leave the WhatsApp connection and machine update in an inconsistent state.
 concurrency:
   group: fly-deploy-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:

@@ -21,6 +21,9 @@ primary_region = 'iad'
   destination = '/app/data'
   processes = ['app']
 
+[deploy]
+  strategy = 'immediate'
+
 [http_service]
   internal_port = 3000
   force_https = true

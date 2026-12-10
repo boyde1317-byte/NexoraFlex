@@ -24,19 +24,22 @@ enter it in WhatsApp → *Linked devices* → *Link with phone number*.
 
 ## Persistent volumes (critical)
 
-The auth session and database MUST live on a volume, or every
-redeploy/restart forces a re-pairing and you lose the db:
+The Fly configuration mounts one volume named `nexora_data` at `/app/data`.
+The WhatsApp auth files live at `/app/data/session` (`SESSION_PATH`) and the
+database lives at `/app/data/db.json` (`DB_PATH`). Do not replace this volume
+or create a second bot machine for the same WhatsApp session; Fly volumes are
+machine-local and WhatsApp should have only one active socket for these creds.
 
-| Container path | Why |
-|---|---|
-| `/app/session` | baileys auth creds — lost = re-pair |
-| `/app/src/database` | `db.json` (bot stats/state) |
+For a first Fly deployment, create the volume in the configured region before
+deploying: `fly volumes create nexora_data --size 1 --region iad -a nexoraflex`.
+The configured `immediate` deploy strategy stops the old machine before
+starting its replacement to avoid overlapping WhatsApp sockets. The bot may be
+briefly offline while the single machine restarts, but should reuse the saved
+credentials rather than require pairing again. Confirm the boot log reports
+`creds.json FOUND`.
 
-- **Fly:** create both volumes before first deploy:
-  `fly volumes create nexora_session --size 1` and
-  `fly volumes create nexora_database --size 1` (see `fly.toml`).
-- **Railway:** attach two volumes in the service settings with the mount
-  paths above.
+For Railway, attach a persistent volume at the service's configured session
+and database paths (`SESSION_PATH` and `DB_PATH`).
 
 The web port is `3000` (`PORT` env is respected); health endpoint is
 `/api/health`.

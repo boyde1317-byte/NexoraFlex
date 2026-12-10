@@ -333,7 +333,12 @@ export async function connectToWhatsApp() {
       connectionMonitor.recordDisconnect(errorMessage, statusCode, errorMessage);
 
       // Determine whether this disconnect is recoverable
-      const loggedOut          = statusCode === DisconnectReason.loggedOut;
+      const disconnectData = lastDisconnect?.error?.data;
+      const conflictText = [errorMessage, disconnectData?.tag, disconnectData?.attrs?.reason, disconnectData?.reason]
+        .filter(Boolean)
+        .join(' ');
+      const isStreamConflict = /\bconflict\b/i.test(conflictText);
+      const loggedOut          = statusCode === DisconnectReason.loggedOut && !isStreamConflict;
       const connectionReplaced = statusCode === DisconnectReason.connectionReplaced;
       const badSession         = statusCode === DisconnectReason.badSession;
 
@@ -380,6 +385,14 @@ export async function connectToWhatsApp() {
       if (maxAttempts === 0 || reconnectAttempts < maxAttempts) {
         reconnectAttempts++;
         let delay = getReconnectDelay(reconnectAttempts);
+
+        // WhatsApp can report a transient stream conflict with status 401.
+        // That is not proof the linked device was logged out: preserve creds
+        // and give any overlapping deployment socket time to close.
+        if (isStreamConflict && statusCode === DisconnectReason.loggedOut) {
+          delay = Math.max(delay, 60_000);
+          console.warn('[CONNECTION] Stream conflict (401); preserving auth files and retrying after cooldown.');
+        }
 
         // An unpaired main socket is NOT a failure when the operator links
         // numbers through the web pairing page (that links extra sessions in
