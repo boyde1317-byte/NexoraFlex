@@ -142,6 +142,13 @@ function imageNode(message) {
   return wrapped?.imageMessage || null;
 }
 
+function isImageMessage(message) {
+  if (!message) return false;
+  if (message.type === 'imageMessage') return true;
+  const mimetype = message.msg?.mimetype || message.mimetype || '';
+  return String(mimetype).toLowerCase().startsWith('image/');
+}
+
 /** Download the image the user sent or quoted for multimodal AI. */
 async function resolveImageInput(m) {
   const stickerMessage = m.type === 'stickerMessage'
@@ -159,11 +166,13 @@ async function resolveImageInput(m) {
 
   const directNode = imageNode(m);
   const quotedNode = imageNode(m.quoted);
-  const source = quotedNode ? m.quoted : directNode ? m : null;
+  const source = quotedNode || isImageMessage(m.quoted)
+    ? m.quoted
+    : directNode || isImageMessage(m) ? m : null;
   if (!source) return null;
   const buffer = await source.download();
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('empty quoted image');
-  const node = quotedNode || directNode;
+  const node = quotedNode || directNode || source.msg || source;
   return {
     buffer,
     mimeType: node?.mimetype || source?.mimetype || 'image/jpeg',
@@ -587,7 +596,7 @@ export default {
     const typedPrompt = requestText || (imageInput?.kind === 'sticker'
       ? 'React to this WhatsApp sticker like a friend in chat. Say what you genuinely notice, then add a short playful or funny reaction if it fits. Do not invent details.'
       : imageInput?.kind === 'image'
-        ? 'Describe the quoted image in detail. Mention visible text, objects, people, colors, and layout, but do not guess details that are not visible.'
+        ? 'Analyze the attached or referenced image in detail. Mention visible text, objects, people, colors, and layout, but do not guess details that are not visible.'
         : '');
     const hasExplicitReference = Boolean(
       m.quoted
