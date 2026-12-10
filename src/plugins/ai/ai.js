@@ -129,6 +129,48 @@ function referencedMessageText(message) {
   return [text, attachment].filter(Boolean).join('\n');
 }
 
+/** Return the image-bearing message node for a direct or quoted message. */
+function imageNode(message) {
+  if (!message) return null;
+  const node = message.message || message.msg || message;
+  if (message.type === 'imageMessage' && node?.imageMessage) return node.imageMessage;
+  if (node?.imageMessage) return node.imageMessage;
+  const wrapped = node?.viewOnceMessage?.message
+    || node?.viewOnceMessageV2?.message
+    || node?.ephemeralMessage?.message
+    || node?.documentWithCaptionMessage?.message;
+  return wrapped?.imageMessage || null;
+}
+
+/** Download the image the user sent or quoted for multimodal AI. */
+async function resolveImageInput(m) {
+  const stickerMessage = m.type === 'stickerMessage'
+    ? m
+    : m.quoted?.type === 'stickerMessage' ? m.quoted : null;
+  if (stickerMessage) {
+    const buffer = await stickerMessage.download();
+    if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('empty sticker image');
+    return {
+      buffer: await sharp(buffer).jpeg({ quality: 88 }).toBuffer(),
+      mimeType: 'image/jpeg',
+      kind: 'sticker',
+    };
+  }
+
+  const directNode = imageNode(m);
+  const quotedNode = imageNode(m.quoted);
+  const source = quotedNode ? m.quoted : directNode ? m : null;
+  if (!source) return null;
+  const buffer = await source.download();
+  if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error('empty quoted image');
+  const node = quotedNode || directNode;
+  return {
+    buffer,
+    mimeType: node?.mimetype || source?.mimetype || 'image/jpeg',
+    kind: 'image',
+  };
+}
+
 function comparableJid(value) {
   return String(value || '').trim().toLowerCase().replace(/^\+/, '').replace(/:\d+(?=@|$)/, '');
 }
@@ -531,22 +573,22 @@ export default {
       );
     }
 
-    const stickerMessage = m.type === 'stickerMessage'
-      ? m
-      : m.quoted?.type === 'stickerMessage' ? m.quoted : null;
-    const typedPrompt = requestText || (stickerMessage
-      ? 'React to this WhatsApp sticker like a friend in chat. Say what you genuinely notice, then add a short playful or funny reaction if it fits. Do not invent details.'
-      : '');
-    let stickerImage;
-    if (stickerMessage) {
-      try {
-        stickerImage = await stickerMessage.download();
-        if (!Buffer.isBuffer(stickerImage) || !stickerImage.length) throw new Error('empty sticker image');
-        stickerImage = await sharp(stickerImage).jpeg({ quality: 88 }).toBuffer();
-      } catch (_) {
-        return await m.reply.error('I could not open that sticker image. It may have expired—try sending it again.');
-      }
+    const isStickerInput = m.type === 'stickerMessage' || m.quoted?.type === 'stickerMessage';
+    let imageInput;
+    try {
+      imageInput = await resolveImageInput(m);
+    } catch {
+      return await m.reply.error(
+        isStickerInput
+          ? 'I could not open that sticker image. It may have expired—try sending it again.'
+          : 'I could not open that quoted image. It may have expired—try sending it again.'
+      );
     }
+    const typedPrompt = requestText || (imageInput?.kind === 'sticker'
+      ? 'React to this WhatsApp sticker like a friend in chat. Say what you genuinely notice, then add a short playful or funny reaction if it fits. Do not invent details.'
+      : imageInput?.kind === 'image'
+        ? 'Describe the quoted image in detail. Mention visible text, objects, people, colors, and layout, but do not guess details that are not visible.'
+        : '');
     const hasExplicitReference = Boolean(
       m.quoted
       || m.mentionedJid?.length
@@ -582,7 +624,7 @@ export default {
         // Heavy tools stay owner-only; search and reading are open to everyone.
         const isOwner = await m.isOwner;
         const heavyAllowed = !!isOwner;
-        const tools = stickerImage
+        const tools = imageInput
           ? []
           : TOOL_DECLARATIONS.filter((t) => heavyAllowed || !['download_media', 'run_bot_tool'].includes(t.function.name));
 
@@ -596,13 +638,13 @@ export default {
           registry: { find: (name) => client?.commands?.get?.(name) || null },
         };
 
-        const result = stickerImage
+        const result = imageInput
           ? { text: await aiTextGenerator.generateText(prompt, {
             senderJid: m.sender,
             conversationKey,
             awareness,
-            imageBuffer: stickerImage,
-            imageMimeType: 'image/jpeg',
+            imageBuffer: imageInput.buffer,
+            imageMimeType: imageInput.mimeType,
           }), usedTools: [], media: [] }
           : await aiTextGenerator.generateWithTools(prompt, {
             senderJid: m.sender,
@@ -659,7 +701,7 @@ export default {
             { kind: 'action', label: '💡 Brainstorm',      cmd: `${p}brainstorm ${shortPrompt}` },
             { kind: 'action', label: '🧹 Clear Context',  cmd: `${p}ai reset` },
           ], { quoted: m });
-        } catch (_) {}
+        } catch {}
       } catch (err) {
         await m.reply.error(`AI error: ${err.message}`);
         throw err;
