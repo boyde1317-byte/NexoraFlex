@@ -33,7 +33,15 @@ import {
   getLyrics,
 } from '../../lib/downloader.js';
 import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
-import { AIRich } from '../../lib/NIXCODE.js';
+import { generateWAMessage } from 'baileys';
+import {
+  buildUnifiedResponse,
+  buildBotForwardedEnvelope,
+  buildMediaPassthrough,
+  mediaDetailEntry,
+  primitives,
+  section,
+} from '../../lib/genaiRich.js';
 import brand from '../../../config/brand.js';
 
 const MAX_LYRICS_CHARS = 4000;
@@ -150,6 +158,124 @@ function fallbackText(track, lyrics) {
   return lines.join('\n');
 }
 
+/** Bidi isolates, exactly as the reference card wraps media names. */
+const iso = (text) => `\u2068${text}\u2069`;
+
+/** JSON with every char >= U+007F escaped, the form the working cards carry. */
+const escapeJson = (obj) => JSON.stringify(obj)
+  .replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+/** Seconds -> ms, accepting both a number and a protobuf Long. */
+const tsMs = (ts) => {
+  const seconds = typeof ts === 'number' ? ts : Number(ts?.toNumber?.() ?? ts ?? 0) || Math.floor(Date.now() / 1000);
+  return seconds * 1000;
+};
+
+const b64 = (value) => (value == null ? '' : Buffer.isBuffer(value) ? value.toString('base64') : String(value));
+
+/**
+ * The "Now Playing" card: sections name the media slots and the audio rides in
+ * `botMetadata.unifiedResponseMutation.mediaDetailsMetadataList`, which is what
+ * makes the client draw its native player. Images travel as grid submessages
+ * (the AIRich-proven route) instead of further mutation entries.
+ */
+async function sendMutationCard({ sock, jid, track, lyrics, coverUrl, cardUrl }) {
+  const audioProto = await generateWAMessage(
+    jid,
+    { audio: track.buffer, mimetype: track.mimetype, ptt: false },
+    { upload: sock.waUploadToServer, userJid: sock.user?.id || '0@s.whatsapp.net' },
+  ).then((built) => built.message.audioMessage).catch(() => null);
+
+  const slug = (track.title || 'track').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'track';
+  const trackPath = `sandbox://workspace/nowplaying/${slug}/track.mp3`;
+  const brandName = brand.display?.name || brand.name;
+
+  const gridSub = (url, name) => ({
+    messageType: 1,
+    gridImageMetadata: {
+      gridImageUrl: { imagePreviewUrl: url },
+      imageUrls: [{ imagePreviewUrl: url, imageHighResUrl: url, sourceUrl: url, name }],
+    },
+  });
+
+  const headerText = `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${track.title}**\n`
+    + `\ud83c\udfa4 ${track.artist}\n\u23f1 ${track.duration || 'Unknown'}`;
+  const lyricsBody = lyrics ? trimLyrics(lyrics) : null;
+
+  const sections = [
+    section(primitives.markdown(headerText), { typename: null }),
+  ];
+  const submessages = [{ messageType: 2, messageText: `NOW PLAYING — ${track.title}` }];
+
+  if (audioProto) {
+    sections.push(section(primitives.markdown(`Audio: ${iso(track.title)}`), { typename: null }));
+    submessages.push({ messageType: 2, messageText: `Audio: ${track.title}` });
+  }
+  if (coverUrl) {
+    sections.push(section(primitives.markdown(`Photo: ${iso('Cover')}`), { typename: null }));
+    submessages.push(gridSub(coverUrl, 'Cover'));
+  }
+  if (cardUrl) {
+    sections.push(section(primitives.markdown(`Photo: ${iso('Now Playing')}`), { typename: null }));
+    submessages.push(gridSub(cardUrl, 'Now Playing'));
+  }
+  if (lyricsBody) {
+    sections.push(section(primitives.markdown('**\ud83c\udfb6 Lyrics**'), { typename: null }));
+    submessages.push({ messageType: 2, messageText: 'Lyrics' });
+    sections.push(section(primitives.codeBlocks({ blocks: [{ content: lyricsBody, type: 'DEFAULT' }] }), { typename: null }));
+    submessages.push({
+      messageType: 5,
+      codeMetadata: { codeLanguage: 'text', codeBlocks: [{ content: lyricsBody, type: 'DEFAULT' }] },
+    });
+  }
+  sections.push(section(primitives.markdown(`\u2726 Played with love by **${brandName}** \u2726`), { typename: null }));
+  submessages.push({ messageType: 2, messageText: `Played with love by ${brandName}` });
+
+  const files = audioProto
+    ? [{
+      path: trackPath,
+      filename: `${slug}.mp3`,
+      fileSha256: b64(audioProto.fileSha256),
+      fileEncSha256: b64(audioProto.fileEncSha256),
+      mediaKey: b64(audioProto.mediaKey),
+      directPath: audioProto.directPath,
+      fileLength: track.buffer?.length || 0,
+      mediaKeyTimestampMs: tsMs(audioProto.mediaKeyTimestamp),
+      mimetype: audioProto.mimetype || track.mimetype,
+      mediaType: 'audio',
+    }]
+    : [];
+
+  const unified = buildUnifiedResponse({
+    sections,
+    typename: null,
+    passthrough: files.length
+      ? buildMediaPassthrough({
+        files,
+        displayText: `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${track.title}**\n\ud83c\udfa4 ${track.artist}\n\u23f1 ${track.duration || 'Unknown'}`
+          + (lyricsBody ? `\n\n**\ud83c\udfb6 Lyrics**\n\n\`\`\`text\n${lyricsBody}\n\`\`\`` : '')
+          + `\n\n\u2726 Played with love by **${brandName}** \u2726`,
+      })
+      : undefined,
+  });
+
+  // The builder takes an object or a Buffer; hand it the escaped JSON so the
+  // base64 payload carries \uXXXX escapes like the working cards do.
+  const envelope = buildBotForwardedEnvelope({
+    unified: Buffer.from(escapeJson(unified), 'utf8'),
+    dataEncoding: 'base64',
+    submessages,
+    mediaDetails: audioProto ? [mediaDetailEntry(audioProto)] : [],
+    disclaimer: `${track.title} — ${track.artist}`,
+    proof: null,
+    botResponseId: null,
+    messageSecret: false,
+    sharingScore: 2,
+  });
+
+  await sock.relayMessage(jid, envelope, {});
+}
+
 export default {
   name: 'nowplaying',
   aliases: ['np', 'nowplay', 'musiccard'],
@@ -197,22 +323,10 @@ export default {
 
       if (capabilities.richResponse) {
         try {
-          const rich = new AIRich(sock)
-            .setTitle(`${track.title} — ${track.artist}`)
-            .addText(
-              `✦ **NOW PLAYING** ✦\n\n**🎵 ${track.title}**\n`
-              + `🎤 ${track.artist}\n⏱ ${track.duration || 'Unknown'}`,
-            );
-          if (coverUrl) rich.addImage(coverUrl);
-          if (cardUrl) rich.addImage(cardUrl);
-          if (lyrics) rich.addCode('text', trimLyrics(lyrics));
-          rich.setFooter(`✦ Played with love by ${brand.display?.name || brand.name} ✦`);
-
-          await rich.send(jid, { quoted: m });
-          await sendAudio();
+          await sendMutationCard({ sock, jid, track, lyrics, coverUrl, cardUrl });
           return;
         } catch (err) {
-          console.warn('[nowplaying] rich card failed, falling back:', err.message);
+          console.warn('[nowplaying] mutation card failed, falling back:', err.message);
         }
       }
 

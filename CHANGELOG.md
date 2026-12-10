@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- `.nowplaying` goes back to the media mutation, now with the wire details the
+  working cards use: escaped base64 `data`, one submessage per section (TEXT=2
+  for text, GRID_IMAGE=1 for the two photos, CODE=5 for the lyrics), the
+  `messageDisclaimerText`, `botJid` with `forwardOrigin: 4`, and a jarvis
+  passthrough whose content hash matches the mutation entry. The proto has no
+  audio submessage type, so the native player can only come from
+  `mediaDetailsMetadataList`; images ride as grid submessages instead of further
+  entries. The track still falls back to a plain audio message if the relay
+  throws.
 - `.nowplaying` builds its card with the repo's `AIRich` port
   (`src/lib/NIXCODE.js`) instead of a hand-rolled envelope, because that is the
   shape that paints: sections paired with submessages (TEXT=2, GRID_IMAGE=1,
