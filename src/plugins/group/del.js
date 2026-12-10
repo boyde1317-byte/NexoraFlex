@@ -5,18 +5,17 @@
  *
  *  • Replying to one of the BOT's messages → deleted outright (deleting
  *    your own messages needs no privileges). Works in groups and DMs.
- *  • Replying to a MEMBER's message (groups only) → needs the bot to be
- *    a group admin (WhatsApp's admin delete-for-everyone window, ~2 days).
- *  • Sender gate: group admins / owner — same as .purge. In DMs the gate
- *    is a no-op, so anyone can clean bot messages in their own chat.
+ *  • Replying to a MEMBER's message → delete it only for the current user.
+ *    This does not require the bot to be a group admin.
+ *  • There is intentionally no sender/admin gate: members may clean up their
+ *    own messages, and may locally hide someone else's message.
  */
 export default {
   name: 'del',
   aliases: ['delete'],
   category: 'group',
-  description: 'Delete a message for everyone. Reply to it and send .del',
+  description: 'Delete your message for everyone, or another message for you. Reply to it and send .del',
   cooldown: 3000,
-  permissions: { admin: true, owner: true },
   execute: async ({ sock, m }) => {
     if (!m.quoted) {
       return await m.reply.error(
@@ -26,8 +25,6 @@ export default {
 
     const qKey = m.quoted.key || {};
     const isBotMessage = qKey.fromMe === true;
-    const isGroup = m.from.endsWith('@g.us');
-
     try {
       if (isBotMessage) {
         // Own message — remoteJid + fromMe + id is the proven delete shape.
@@ -41,18 +38,34 @@ export default {
         return; // silent success — the deletion IS the confirmation
       }
 
-      // Someone else's message — admin delete, group only
-      if (!isGroup) {
-        return await m.reply.error("I can only delete other people's messages in groups.");
+      // Someone else's message — delete it only from this session's view.
+      // chatModify is WhatsApp's delete-for-me operation; using sendMessage
+      // with { delete: qKey } here would attempt a delete-for-everyone and
+      // require the bot to be a group admin.
+      const stored = sock.opts?.messageStore?.get(m.from)?.get(qKey.id);
+      const timestamp = Number(
+        stored?.messageTimestamp
+        ?? m.quoted?.timestamp
+        ?? Math.floor((m.timestamp || Date.now()) / 1000)
+      );
+
+      if (typeof sock.chatModify !== 'function') {
+        return await m.reply.error('Delete for me is not supported by this WhatsApp connection.');
       }
-      const botIsAdmin = await m.isBotAdmin();
-      if (!botIsAdmin) {
-        return await m.reply.error(
-          'Make me a group admin first — WhatsApp only lets admins delete other members\' messages.'
-        );
-      }
-      await sock.sendMessage(m.from, { delete: qKey }, { quoted: m });
-      // silent success
+
+      await sock.chatModify({
+        deleteForMe: {
+          deleteMedia: false,
+          key: {
+            remoteJid: qKey.remoteJid || m.from,
+            fromMe: false,
+            id: qKey.id,
+            ...(qKey.participant ? { participant: qKey.participant } : {}),
+          },
+          timestamp,
+        },
+      }, m.from);
+      // silent success — the local deletion is the confirmation
     } catch (err) {
       await m.reply.error(`Delete failed: ${err.message || 'message may be too old to delete for everyone'}`);
     }
