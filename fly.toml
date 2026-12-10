@@ -1,4 +1,4 @@
-# fly.toml app configuration file generated for nexoraflex on 2026-11-16T19:23:00Z
+# fly.toml app configuration file generated for nexoraflex on 2026-12-10T10:17:45Z
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
@@ -31,8 +31,6 @@ primary_region = 'lhr'
     soft_limit = 50
 
   [[http_service.checks]]
-    # A generic download runs yt-dlp and ffmpeg on one shared vCPU; 5s was tight
-    # enough that a transcode could fail the check and restart the machine.
     interval = '30s'
     timeout = '15s'
     grace_period = '30s'
