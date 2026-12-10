@@ -5,6 +5,7 @@
  * but builds the category rows from Nexora's live command registry.
  */
 import crypto from 'node:crypto';
+import { prepareWAMessageMedia } from 'baileys';
 import { buildTextMenu } from '../formatter.js';
 import canvasvid from '../../plugins/general/canvasvid.js';
 
@@ -35,10 +36,10 @@ const canvasvidMenu = {
     const secret = crypto.randomBytes(32);
     const stanzaId = m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase();
 
-    // Keep the original style-7 visual output. The native-flow menu is sent
-    // immediately after it so clients get both the painted canvas and live
-    // command controls instead of one replacing the other.
-    await canvasvid.execute({
+    // Render the canvas without sending it yet. It is uploaded into the
+    // interactive header below so the painted canvas and controls are one
+    // WhatsApp message instead of two separate messages.
+    const canvasResult = await canvasvid.execute({
       sock,
       m,
       jid: m.from,
@@ -54,17 +55,33 @@ const canvasvidMenu = {
       isOwner: false,
       menuMode: true,
       menuData,
+      returnVideo: true,
     });
+
+    let headerVideo = null;
+    if (canvasResult?.video) {
+      try {
+        ({ videoMessage: headerVideo } = await prepareWAMessageMedia(
+          {
+            video: canvasResult.video,
+            gifPlayback: canvasResult.gifPlayback,
+            mimetype: 'video/mp4',
+          },
+          { upload: sock.waUploadToServer },
+        ));
+      } catch (err) {
+        console.warn('[MENU 7] Canvas header upload failed; sending interactive card without media:', err.message || err);
+      }
+    }
 
     const payload = {
       viewOnceMessage: {
         message: {
           messageContextInfo: { messageSecret: secret },
           interactiveMessage: {
-            header: {
-              title: String(menuData?.botName || 'NEXORA MD'),
-              hasMediaAttachment: false,
-            },
+            header: headerVideo
+              ? { videoMessage: headerVideo, hasMediaAttachment: true }
+              : { title: String(menuData?.botName || 'NEXORA MD'), hasMediaAttachment: false },
             body: {
               text: `Welcome to ${menuData?.botName || 'NEXORA MD'} • ${menuData?.totalCommands || 0} commands`,
             },

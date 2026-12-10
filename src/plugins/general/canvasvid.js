@@ -1263,7 +1263,7 @@ export default {
   category: "media",
   description: "Create an animated glassmorphism menu video. Reply to an image and use .canvasvid",
   cooldown: 15000,
-  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null }) => {
+  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null, returnVideo = false }) => {
     const p = prefix || config.prefix?.[0] || ".";
     const usedCmd = "canvasvid";
     const isMenu2 = Boolean(menuMode);
@@ -1455,6 +1455,14 @@ export default {
 
       await renderCanvasVideo(renderer, opts.duration, audioPath, outputPath);
       const videoBuf = await fs.readFile(outputPath);
+
+      // Menu 7 embeds the generated canvas video into an interactiveMessage
+      // header so the canvas and command controls arrive as one WhatsApp
+      // message. Normal .canvasvid calls continue sending a standalone video.
+      if (returnVideo) {
+        await m.react("✅").catch(() => {});
+        return { video: videoBuf, gifPlayback: kirimSebagaiGif };
+      }
 
       await sock.sendMessage(
         jid,
