@@ -19,11 +19,11 @@
 
 ## ✨ What is NEXORA MD?
 
-**NEXORA MD** is a production WhatsApp multi-device bot platform — **467 commands** across **16 categories** and **723 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
+**NEXORA MD** is a production WhatsApp multi-device bot platform — **468 commands** across **16 categories** and **726 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
 
 Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r27`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators and an experimental protobuf inspector. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
 
-Under the hood: 467 registered commands loaded from 482 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
+Under the hood: 468 registered commands loaded from 483 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
 
 ---
 
@@ -100,7 +100,7 @@ Under the hood: 467 registered commands loaded from 482 files under `src/plugins
 
 ## 📋 Command Reference
 
-Commands work with any configured prefix (`.` is the default). **467 commands** across **16 categories** (723 aliases):
+Commands work with any configured prefix (`.` is the default). **468 commands** across **16 categories** (726 aliases):
 
 | Category | Commands |
 |----------|---------:|
@@ -116,7 +116,7 @@ Commands work with any configured prefix (`.` is the default). **467 commands** 
 | 🗡️ **RPG & Survival** | 20 |
 | 🎮 **Games** | 18 |
 | 🎲 **Fun** | 35 |
-| 🌸 **Anime** | 1 |
+| 🌸 **Anime** | 2 |
 | 👑 **Owner** | 103 |
 | 🛠️ **Developer Tools** | 4 |
 | 📡 **Channels** | 2 |
@@ -539,11 +539,12 @@ Commands work with any configured prefix (`.` is the default). **467 commands** 
 | `.vibe` | aura, vibecheck | Checks someone's aura and vibe. Stable reading — your aura doesn't change because you asked twice. |
 | `.wouldyourather` | wyr, thisorthat | Get a random "Would You Rather" question to spark group discussion. |
 
-#### 🌸 Anime (1)
+#### 🌸 Anime (2)
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `.anime` | waifu, neko, wallpaper | Anime pics + GIF cards. Usage: .anime [waifu/neko/wallpaper/hug/pat/kiss/cuddle] |
+| `.animefind` | animesearch, animeinfo, mal | Anime catalogue: title search, airing now, genre picks and full records (synopsis, studio, score, trailer). Adult entries filtered. Usage: .animefind &lt;title&gt; \| .animefind top \| .animefind genre &lt;name&gt; \| .animefind info &lt;id&gt; |
 
 #### 👑 Owner (103)
 

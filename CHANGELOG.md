@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `.animefind` (`animesearch`, `animeinfo`, `mal`) — anime catalogue search,
+  airing-now list, genre picks and full records (synopsis, studio, score,
+  trailer, MAL link). Ported from the Nekopoi scraper's module shape
+  (`latest` / `search` / `category` / `get`) onto AniList's public GraphQL API:
+  no adult mirror, no pirate streams or download mirrors, and every query is
+  pinned with `isAdult: false` plus a local re-filter. Results cache for five
+  minutes and a 429 gets one short retry, since a busy chat can burn the
+  ~90/minute budget.
+
 ### Removed
 - The Indonesian-named commands, along with their Indonesian aliases:
   `.primbon` (`artinama`, `ramalanjodoh`, `zodiak`, `tafsirmimpi`, `nomorhoki`),
