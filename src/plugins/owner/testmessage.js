@@ -22,6 +22,8 @@
  *   nixcode primitives).
  */
 import capabilities from '../../core/capabilities.js';
+import baileysBridge from '../../core/baileysBridge.js';
+import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
 import {
   selectMenu, actionCard, mixedCard,
   copyResultCard, bottomSheetCard, offerCard,
@@ -128,6 +130,46 @@ async function runOffer(sock, m, prefix) {
     ],
   }, { quoted: m });
   return 'offer_banner ✓';
+}
+
+async function runCarousel(sock, m, prefix) {
+  const p = prefix || '.';
+  const image = CROWN_JPEG_THUMBNAIL;
+  await baileysBridge.sendCarousel(sock, m.from, {
+    dim: true,
+    text: 'NEXORA',
+    footer: 'Carousel test',
+    cards: [
+      {
+        image,
+        caption: 'General\nPing · About',
+        footer: '1 / 3',
+        nativeFlow: [
+          { text: 'Ping', id: `${p}ping` },
+          { text: 'About', id: `${p}about` },
+        ],
+      },
+      {
+        image,
+        caption: 'Tools\nHelp · Chat ID',
+        footer: '2 / 3',
+        nativeFlow: [
+          { text: 'Help', id: `${p}help` },
+          { text: 'Chat ID', id: `${p}checkchid` },
+        ],
+      },
+      {
+        image,
+        caption: 'Menus\nMain · Styles',
+        footer: '3 / 3',
+        nativeFlow: [
+          { text: 'Main Menu', id: `${p}menu` },
+          { text: 'Styles', id: `${p}menulist` },
+        ],
+      },
+    ],
+  }, { quoted: m });
+  return 'carousel ✓';
 }
 
 async function runRichTable(sock, m) {
@@ -270,7 +312,7 @@ export default {
     const type = args[0]?.toLowerCase();
 
     const ALL_TYPES = [
-      'quickreply', 'url', 'copy', 'select', 'bottomsheet',
+      'quickreply', 'url', 'copy', 'select', 'bottomsheet', 'carousel',
       'offer', 'table', 'code',
       'codetable', 'maptable', 'textimage', 'multiimages', 'gridtable', 'dynamictable',
       'all',
@@ -293,6 +335,7 @@ export default {
         { title: 'Rich Content', rows: [
           { id: `${p}testmessage table`,       title: '📊 Rich Table',       description: 'Native WA table (botForwardedMessage)' },
           { id: `${p}testmessage code`,        title: '💻 Rich Code',        description: 'Syntax-highlighted code block' },
+          { id: `${p}testmessage carousel`,    title: '🎠 Native Carousel', description: 'Three branded carousel cards' },
         ]},
         { title: 'New Combos (v0.3.18-r3)', rows: [
           { id: `${p}testmessage codetable`,    title: '💻 Code+Table',       description: 'Code block + results table combo' },
@@ -324,6 +367,7 @@ export default {
       await run(() => runSingleSelect(sock, m, p));
       await run(() => runBottomSheet(sock, m, p));
       await run(() => runOffer(sock, m, p));
+      await run(() => runCarousel(sock, m, p));
       await run(() => runRichTable(sock, m));
       await run(() => runRichCode(sock, m));
       await run(() => runCodeTable(sock, m));
@@ -341,6 +385,7 @@ export default {
       copy:         () => runCtaCopy(sock, m),
       select:       () => runSingleSelect(sock, m, p),
       bottomsheet:  () => runBottomSheet(sock, m, p),
+      carousel:     () => runCarousel(sock, m, p),
       offer:        () => runOffer(sock, m, p),
       table:        () => runRichTable(sock, m),
       code:         () => runRichCode(sock, m),
