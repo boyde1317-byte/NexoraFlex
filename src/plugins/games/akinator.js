@@ -179,7 +179,7 @@ ${imgUrl ? `<img src="${imgUrl}" style="width:85px;height:85px;border-radius:12p
 
 export default {
   name: 'akinator',
-  aliases: ['tebakkarakter', 'tebak', 'karakter', 'mardbiru', 'mard', 'mared', 'guesscharacter'],
+  aliases: ['guesscharacter'],
   category: 'games',
   description: 'Akinator — think of a famous character and I will guess it. Usage: .akinator start, then answer yes / no / don\'t know / maybe / probably not.',
   cooldown: 2000,

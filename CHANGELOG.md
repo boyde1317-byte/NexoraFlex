@@ -5,7 +5,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed
+- The Indonesian-named commands, along with their Indonesian aliases:
+  `.primbon` (`artinama`, `ramalanjodoh`, `zodiak`, `tafsirmimpi`, `nomorhoki`),
+  `.cekkhodam` (`cekkodam`, `kodam`, `khodam`), `.ceksifat`, `.gantengcek`
+  (`cekganteng`), `.cekresi` (Indonesian courier tracking only), and the
+  duplicate `.totalfitur` card (`.totalfeatures` already covers it).
+- Indonesian aliases stripped from English commands: `bahasa` on `.language`,
+  `berladang` on `.farm`, `drakor` on `.asiabox`, `selengkapnya` on `.readmore`,
+  `unduh` on `.pinterest`, `fakeprofil` on `.fakeprofile`, `tesbtn` and
+  `tesbtnflow` on `.testmessage`, and `tebak`, `tebakkarakter`, `karakter`,
+  `mard`, `mardbiru`, `mared` on `.akinator`.
+
 ### Changed
+- Commands renamed to English, features untouched: `.cekjarak` → `.distance`,
+  `.ceksn` → `.serial`, `.umur` → `.age`, `.transkrip` → `.transcript`,
+  `.angka` → `.guessnumber`. `.unregister` now points at `.serial`.
 - `.nowplaying` goes back to the media mutation, now with the wire details the
   working cards use: escaped base64 `data`, one submessage per section (TEXT=2
   for text, GRID_IMAGE=1 for the two photos, CODE=5 for the lyrics), the

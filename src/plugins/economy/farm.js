@@ -38,7 +38,7 @@ import {
 
 export default {
   name: 'farm',
-  aliases: ['garden', 'berladang'],
+  aliases: ['garden'],
   category: 'economy',
   description: '🌾 Grow crops, harvest and sell them for coins. Usage: .farm [status/buy/plant/harvest/sell/market/upgrade]',
   cooldown: 5000,

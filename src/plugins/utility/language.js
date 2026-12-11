@@ -15,7 +15,7 @@ import { detectLocale, countryLabel } from '../../lib/countryLanguage.js';
 
 export default {
   name: 'language',
-  aliases: ['lang', 'bahasa', 'idioma', 'setlang'],
+  aliases: ['lang', 'idioma', 'setlang'],
   category: 'utility',
   description: 'Set the chat language. Admins in groups, owner in DMs. Usage: .language <en|id|es|pt> or .language to pick from a list.',
   cooldown: 5000,

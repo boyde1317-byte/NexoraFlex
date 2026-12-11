@@ -194,7 +194,7 @@ async function probeVideoSize(url) {
 
 export default {
   name: 'asiabox',
-  aliases: ['abox', 'drakor', 'drama'],
+  aliases: ['abox', 'drama'],
   category: 'download',
   description: 'Search Asian dramas and download episodes from Asiabox. Usage: .asiabox search <title> | detail <slug> | eps <slug> <number>',
   cooldown: 8000,

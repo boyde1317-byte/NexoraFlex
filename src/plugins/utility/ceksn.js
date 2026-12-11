@@ -1,5 +1,5 @@
 /**
- * ceksn.js — .ceksn — show your serial number (MD5 of your JID).
+ * ceksn.js — .serial — show your serial number (MD5 of your JID).
  *
  * Ported from LUNA MD plugins/xp-ceksn.js.
  *
@@ -13,9 +13,10 @@
 import { createHash } from 'crypto';
 
 export default {
-  name: 'ceksn',
+  name: 'serial',
+  aliases: ['sn'],
   category: 'utility',
-  description: 'Show your serial number (used by .unregister). Usage: .ceksn',
+  description: 'Show your serial number (used by .unregister). Usage: .serial',
   cooldown: 3000,
   execute: async ({ m }) => {
     const sn = createHash('md5').update(m.sender).digest('hex');

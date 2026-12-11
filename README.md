@@ -19,11 +19,11 @@
 
 ## ✨ What is NEXORA MD?
 
-**NEXORA MD** is a production WhatsApp multi-device bot platform — **468 commands** across **16 categories** and **715 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
+**NEXORA MD** is a production WhatsApp multi-device bot platform — **467 commands** across **16 categories** and **723 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
 
 Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r27`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators and an experimental protobuf inspector. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
 
-Under the hood: 470 registered commands (468 user-facing) loaded from 478 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
+Under the hood: 467 registered commands loaded from 482 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
 
 ---
 
@@ -100,7 +100,7 @@ Under the hood: 470 registered commands (468 user-facing) loaded from 478 files 
 
 ## 📋 Command Reference
 
-Commands work with any configured prefix (`.` is the default). **468 commands** across **16 categories** (715 aliases):
+Commands work with any configured prefix (`.` is the default). **467 commands** across **16 categories** (723 aliases):
 
 | Category | Commands |
 |----------|---------:|
@@ -173,10 +173,9 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.system` | sysinfo, sysdiag | Shows host and bot system diagnostics in a native Galaxy flows card. |
 | `.toggle` | enable, disable, on, off | Enable or disable a feature. Usage: .enable welcome \| .disable autoread \| .toggle welcome off |
 | `.totalfeatures` | — | Show the total number of NEXORA MD features (commands). |
-| `.totalfitur` | — | Show the total number of features and commands as a card. |
 | `.totaluser` | — | Show total users in the database and how many completed onboarding. |
-| `.umur` | age | Show your age and days until your next birthday. Usage: .umur 2/2/2010 |
-| `.unregister` | unreg | Remove your registration. Usage: .unregister &lt;serial number&gt; (see .ceksn) |
+| `.age` | birthday | Show your age and days until your next birthday. Usage: .age 2/2/2010 |
+| `.unregister` | unreg | Remove your registration. Usage: .unregister &lt;serial number&gt; (see .serial) |
 | `.verify` | reg | Register in the bot database and claim the RPG starter pack. Usage: .verify &lt;name&gt;.&lt;age&gt; |
 | `.version` | v, ver | Displays current bot, developer, core, and runtime version details. |
 | `.weather` | w, forecast | Live weather + forecast with a map card. Usage: .weather &lt;city&gt; |
@@ -207,7 +206,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `.apk` | apkdl | Searches for Android APKs. Usage: .apk &lt;app name&gt; |
-| `.asiabox` | abox, drakor, drama | Search Asian dramas and download episodes from Asiabox. Usage: .asiabox search &lt;title&gt; \| detail &lt;slug&gt; \| eps &lt;slug&gt; &lt;number&gt; |
+| `.asiabox` | abox, drama | Search Asian dramas and download episodes from Asiabox. Usage: .asiabox search &lt;title&gt; \| detail &lt;slug&gt; \| eps &lt;slug&gt; &lt;number&gt; |
 | `.b44` | base44, b44zip | Pull Base44-hosted files into a .zip archive. Usage: .b44 &lt;base44-file-url&gt; [more urls...] |
 | `.dafont` | — | Search and download fonts from Dafont. Usage: .dafont search &lt;name&gt; \| .dafont dl &lt;link&gt; |
 | `.douyinsearch` | douyin, searchdouyin | Search Douyin videos. Usage: .douyinsearch &lt;keyword&gt; |
@@ -223,7 +222,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.ph3` | — | Search Pornhub videos (NSFW — only works in groups with NSFW enabled). Usage: .ph3 &lt;search&gt; |
 | `.phimage` | phimg, pornhubimage | Fetch Pornhub thumbnails by search or video URL (owner only). Usage: .phimage &lt;query or URL&gt; |
 | `.phsearch` | — | Search Pornhub (text results). NSFW — off in groups unless enabled. Usage: .phsearch &lt;query&gt; |
-| `.pinterest` | pin, pindl, unduh | Search Pinterest with the Rem Airich gallery technique. Usage: .pinterest &lt;query&gt; [number] |
+| `.pinterest` | pin, pindl | Search Pinterest with the Rem Airich gallery technique. Usage: .pinterest &lt;query&gt; [number] |
 | `.pinterest2` | pin2, pindl2 | Search Pinterest with an inline HTML image navigator. Usage: .pinterest2 &lt;keyword&gt;, then .pindl2 &lt;number&gt;. |
 | `.play` | yta, ytmp3, yts, ytsearch, youtubesearch | Search & download YouTube audio. Usage: .play &lt;song name or YouTube URL&gt; |
 | `.play2` | ytm, ytmusic | YouTube audio with synced lyrics in a music player. Usage: .play2 &lt;song name or YouTube URL&gt; |
@@ -280,7 +279,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.capcut` | — | Render a CapCut template with your media. Usage: .capcut &lt;template link&gt; (reply to media) |
 | `.ephoto360` | ephoto | Browse & render ephoto360 text/photo effects. Usage: .ephoto [category [index &lt;text&gt;]] |
 | `.expose` | فضح, mirar | Expose a view-once photo/video: reply to it with .expose, .فضح or .mirar. |
-| `.fakeprofile` | fakeprofil, fprof | Renders a fake WhatsApp profile screenshot. Reply to a photo with: .fakeprofile Name\|+number\|bio |
+| `.fakeprofile` | fprof | Renders a fake WhatsApp profile screenshot. Reply to a photo with: .fakeprofile Name\|+number\|bio |
 | `.gallery` | swipe, viewer | Swipeable image gallery in one card. Usage: .gallery &lt;url...&gt; or reply to an image |
 | `.hd` | remini, enhance, upscale | 🖼️ Upscale and enhance an image. Reply to an image with .hd |
 | `.hdr` | — | Upscale an image 4x. Reply to a photo with .hdr, or send a photo with the caption .hdr |
@@ -327,9 +326,8 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.base64` | b64, encode, decode | Encodes or decodes base64. .base64 encode &lt;text&gt; \| .base64 decode &lt;b64&gt; |
 | `.calc` | calculate | Quick calculator. Usage: .calc &lt;expression&gt; — supports +, -, \*, /, %, sqrt, pow, parentheses |
 | `.carbon` | carbonify, codeimg | 🖥️ Turn code into a Carbon-style image. Usage: .carbon [theme] &lt;code&gt; |
-| `.cekjarak` | jarak, rute, maps, distance, route | Route and distance between two places, with a rendered map. Usage: .cekjarak &lt;origin&gt; \| &lt;destination&gt; |
-| `.cekresi` | — | Track an Indonesian parcel. Usage: .cekresi &lt;number&gt; or .cekresi &lt;courier&gt; &lt;number&gt; |
-| `.ceksn` | — | Show your serial number (used by .unregister). Usage: .ceksn |
+| `.distance` | route, maps | Route and distance between two places, with a rendered map. Usage: .distance &lt;origin&gt; \| &lt;destination&gt; |
+| `.serial` | sn | Show your serial number (used by .unregister). Usage: .serial |
 | `.check` | wa | Check whether a number is on WhatsApp, banned, or never registered. Usage: .check &lt;number&gt; (or reply / @mention) |
 | `.checkchid` | channelid, chid, chatid | Get JID and metadata for current chat or a WhatsApp Channel link. |
 | `.delcmd` | — | Delete a sticker command by name or reply. Usage: .delcmd menu or reply to a sticker with .delcmd |
@@ -343,7 +341,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.google` | gnews | Search Google News and get the results as text plus an HTML file. Usage: .google &lt;query&gt; |
 | `.ip` | ipinfo, iplookup, geoip, myip | Looks up info for an IP address or domain. Use `.ip` alone to check your own public IP. |
 | `.inspect` | fileinfo, archive, docinfo | 🔍 Read a document, archive or any forwarded file without opening it: zip/tar/gz listings, Office/PDF/EPUB text, image and media metadata, PE/ELF/Mach-O, wasm/class/dex, SQLite, ISO, torrent, mail/calendar/contacts, certificates, and a magic+entropy report for everything else. Usage: .inspect (reply to the file) or .inspect text |
-| `.language` | lang, bahasa, idioma, setlang | Set the chat language. Admins in groups; in a DM anyone sets their own, the owner also sets the bot-wide default. Defaults are detected from the number (`+62` → Indonesian, `+55` → Portuguese, `+34` → Spanish, everything else → English). Usage: .language &lt;en\|id\|es\|pt&gt; or .language to pick from a list. |
+| `.language` | lang, idioma, setlang | Set the chat language. Admins in groups; in a DM anyone sets their own, the owner also sets the bot-wide default. Defaults are detected from the number (`+62` → Indonesian, `+55` → Portuguese, `+34` → Spanish, everything else → English). Usage: .language &lt;en\|id\|es\|pt&gt; or .language to pick from a list. |
 | `.latex` | tex | 📐 Renders LaTeX as a native math card. Usage: .latex &lt;latex expression&gt; |
 | `.listcmd` | — | List all sticker auto-reply texts. Usage: .listcmd |
 | `.liststicker` | stickerlist, stickercmds | Show all registered sticker to command mappings |
@@ -357,7 +355,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.qr` | qrcode, makeqr, genqr | Generates a QR code image from any text or URL. |
 | `.qrcode2` | — | Generate a QR code image from text or a URL (quickchart). Usage: .qrcode2 &lt;text&gt; |
 | `.quoted` | q | Forward the message that your replied-to message was replying to. Reply to a reply, then .quoted |
-| `.readmore` | selengkapnya, spoiler | 📖 Create a "Read more" collapsed message. Usage: .readmore &lt;visible&gt;\|&lt;hidden&gt; |
+| `.readmore` | spoiler | 📖 Create a "Read more" collapsed message. Usage: .readmore &lt;visible&gt;\|&lt;hidden&gt; |
 | `.remind` | reminder, remindme | Persistent reminders: .remind &lt;30m\|2h\|1d&gt; &lt;text&gt; • .remind list/cancel/clear |
 | `.rich` | richresponse | Test the new rich response components and combo generators. |
 | `.rich2` | — | MessageBuilderV4.7 tour — text, image, video, code, table and mixed cards in one AIRich message. |
@@ -368,7 +366,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.tempnumber` | tempno, tmpno, tempnum | 📱 Disposable SMS numbers + live OTP feed. Usage: .tempnumber [list\|otps\|check] |
 | `.tinyurl` | shorten, short, shorturl | Shortens a long URL using TinyURL. No API key required. |
 | `.tourl` | geturl, mediaurl, uploadmedia, fileurl | Uploads any media (image, video, audio, sticker, document) to a public host and returns a direct URL. |
-| `.transkrip` | transcribe, totext | 📝 Transcribe a voice note, audio or video to text. Reply with .transkrip |
+| `.transcript` | transcribe, totext | 📝 Transcribe a voice note, audio or video to text. Reply with .transcript |
 | `.userinfo` | whoami, profile2 | Shows your detailed user profile with stats and account info. |
 | `.wiki` | wikipedia | Look up a Wikipedia summary. Usage: .wiki &lt;topic&gt; |
 
@@ -435,7 +433,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.crime` | hustle | Commit a crime for quick coins. Fail = fine + possible jail. 5min cooldown. |
 | `.daily` | claim, dailyreward, checkin | Claim your daily reward. Streak bonuses stack up to 30 days (+10% per day). |
 | `.duel` | — | Wager coins against a friend. Usage: .duel @user &lt;amount&gt; \| .duel accept \| .duel decline \| .duel stats |
-| `.farm` | garden, berladang | 🌾 Grow crops, harvest and sell them for coins. Usage: .farm [status/buy/plant/harvest/sell/market/upgrade] |
+| `.farm` | garden | 🌾 Grow crops, harvest and sell them for coins. Usage: .farm [status/buy/plant/harvest/sell/market/upgrade] |
 | `.farm2` | — | Plant 500 of every seed and harvest fruit. Cooldown: 30 minutes. |
 | `.gacha` | wish, summon | Pull the slot machine for coins, gems and XP. ${PULL_COST} coins per pull. Pity guarantees Rare+ every ${PITY_THRESHOLD} pulls. |
 | `.heist` | bankheist | Co-op heist! ${ENTRY_FEE} coins entry. Start with .heist, crew joins within 90s. More crew, better odds. |
@@ -486,7 +484,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `.aki` | — | Play Akinator — think of a character and I will guess it. Start with .aki start, then answer .aki yes / no / don't know / maybe / probably not. |
-| `.akinator` | tebakkarakter, tebak, karakter, mardbiru, mard, mared, guesscharacter | Akinator — think of a famous character and I will guess it. Usage: .akinator start, then answer yes / no / don't know / maybe / probably not. |
+| `.akinator` | guesscharacter | Akinator — think of a famous character and I will guess it. Usage: .akinator start, then answer yes / no / don't know / maybe / probably not. |
 | `.bet` | gamble, casino | Gamble coins. Usage: .bet flip &lt;amount&gt; \| .bet dice &lt;amount&gt; \| .bet slots &lt;amount&gt; |
 | `.bet2` | — | Gamble coins against the bot. Usage: .bet2 &lt;amount\|all&gt; — beat the bot roll to win. |
 | `.chess2` | chess3d2, neonchess2 | Full 3D chess in chat — play vs the bot or vs a friend, 3D/2D view, sound. |
@@ -510,10 +508,8 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `.advice` | tip | Get random life advice. Usage: .advice |
-| `.angka` | — | Guess the number 0-9 and win XP. Usage: .angka 5 |
+| `.guessnumber` | guess, guessnum | Guess the number 0-9 and win XP. Usage: .guessnumber 5 |
 | `.cat` | cats, meow | Get a random cat picture. Usage: .cat |
-| `.cekkhodam` | cekkodam, kodam, khodam | Reveal your joke guardian spirit. Usage: .cekkhodam &lt;name&gt; |
-| `.ceksifat` | — | Get a random (totally unscientific) trait reading for a name. |
 | `.choose` | pick, decide | Choose between options. Usage: .choose option1, option2, ... |
 | `.confess` | confession, anonconfess | Send an anonymous confession to the group. Use: .confess &lt;your confession&gt; |
 | `.dare` | dares | Get a random dare challenge. |
@@ -526,7 +522,6 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.flip` | coinflip, coin | Flip a coin. Usage: .flip [heads\|tails] [bet amount] |
 | `.food` | hungry, eat, dinner | Food roulette — a random dish with photo and a one-tap full recipe. Usage: .food [cuisine] |
 | `.funpack` | — | Fun grab-bag: brat stickers, memes, quick AI answers, Spotify downloads. Usage: .funpack &lt;brat\|meme\|ai\|spotify&gt; ... |
-| `.gantengcek` | cekganteng, handsomecheck | Check your (random) handsome level. Results may hurt. |
 | `.hack` | fakehack, intrusion | Runs a totally real (totally fake) hacking simulation on a target. 100% jokes, nothing is accessed. |
 | `.horror` | scary, haunt, casefile | Play fictional or real-life U.S. horror case files. Usage: .horror real start 1 |
 | `.horrorfact` | horrorfacts, scaryfact, truehorror | Get a sourced, non-graphic U.S. horror fact. Usage: .horrorfact [number] |
@@ -534,7 +529,6 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.love` | lovemeter, match | Checks love compatibility between two names or two mentions. Results are consistent for the same pair. |
 | `.meme` | memes | Fresh memes stacked in one rich message: .meme [1-5] [dank\|wholesome\|meirl\|programming] |
 | `.pickup` | pickupline, flirt | Drops a random pickup line. Tag someone to deliver it to them. 100% cheesy, 0% harmful. |
-| `.primbon` | artinama, ramalanjodoh, zodiak, tafsirmimpi, nomorhoki | 🔮 Javanese primbon readings — name meaning, soulmate match, zodiac, dreams, lucky numbers. Usage: .primbon &lt;subcommand&gt; |
 | `.quoter` | quote, inspire, wisdom, qotd | Fetches a random inspirational quote with one-tap copy and author lookup. |
 | `.roast` | fry, diss | Roasts someone (all love, no real damage). Styles: default / savage / gentle. |
 | `.roll` | dice, rolldice | Roll a dice. Usage: .roll [sides] |
@@ -649,7 +643,7 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.tesbtn2` | — | Owner-only native-flow button test: plain flow, catalog quote, and location-header variants. |
 | `.test2` | allbutton | Owner-only test card carrying every native-flow button type. |
 | `.testa2ui` | a2uitest, surfacebind | 🧪 A2UI v0.9 surface audit — one card per catalog component. |
-| `.testmessage` | testmsg, msgdebug, tesbtn, testbtn, btnnoxm, tesbtnflow | Test all interactive message types via a native WA list picker. |
+| `.testmessage` | testmsg, msgdebug, testbtn, btnnoxm | Test all interactive message types via a native WA list picker. |
 | `.testptvquote` | ptvquote | Test the decorative fake PTV quote. Usage: .testptvquote [seconds] |
 | `.testrich` | testrichmsg, richdebug | 🧪 Test party for OURIN-baileys rich message generators (V1 + V2). |
 | `.testreel` | reeltest, testreels | 🧪 Render one NIXCODE reel card from a video URL or a share link (Instagram / TikTok / Facebook / X links are resolved to the media first; video + thumbnail + avatar rehosted to WhatsApp CDN). Usage: .testreel &lt;videoUrl|shareLink&gt; [thumbnailUrl] [creator] [title] [cardonly] — a real video message follows the card unless `cardonly` is given, because the card itself only carries a URL the receiving client may never fetch |

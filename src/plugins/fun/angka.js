@@ -1,5 +1,5 @@
 /**
- * angka.js — .angka <0-9> — guess the number, win XP.
+ * angka.js — .guessnumber <0-9> — guess the number, win XP.
  *
  * Ported from LUNA MD plugins/fun-angka.js.
  *
@@ -19,13 +19,13 @@ function pickRandom(list) {
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 export default {
-  name: 'angka',
-  aliases: [],
+  name: 'guessnumber',
+  aliases: ['guess', 'guessnum'],
   category: 'fun',
-  description: 'Guess the number 0-9 and win XP. Usage: .angka 5',
+  description: 'Guess the number 0-9 and win XP. Usage: .guessnumber 5',
   cooldown: 3000,
   execute: async ({ m, args, db, prefix, commandName }) => {
-    const cmd = commandName || 'angka';
+    const cmd = commandName || 'guessnumber';
     const guess = args[0];
     if (!guess || !DIGITS.includes(guess)) {
       return m.reply(`⚠️ Enter a number between 0 and 9!\nExample: ${prefix}${cmd} 5`);

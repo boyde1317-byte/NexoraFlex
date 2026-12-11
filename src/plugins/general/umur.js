@@ -1,5 +1,5 @@
 /**
- * umur.js — .umur / .age — age + next-birthday card.
+ * umur.js — .age — age + next-birthday card.
  *
  * Ported from LUNA MD plugins/umur.js.
  *
@@ -18,13 +18,13 @@
 import crypto from 'crypto';
 
 export default {
-  name: 'umur',
-  aliases: ['age'],
+  name: 'age',
+  aliases: ['birthday'],
   category: 'general',
-  description: 'Show your age and days until your next birthday. Usage: .umur 2/2/2010',
+  description: 'Show your age and days until your next birthday. Usage: .age 2/2/2010',
   cooldown: 3000,
   execute: async ({ m, sock, args }) => {
-    if (!args[0]) return m.reply('📌 *Usage:* .umur 2/2/2010');
+    if (!args[0]) return m.reply('📌 *Usage:* .age 2/2/2010');
 
     const input = args[0];
     let d;
@@ -40,7 +40,7 @@ export default {
       y = parseInt(input, 10); d = 2; mo = 2;
     }
     if (!y || !mo || !d || mo < 1 || mo > 12 || d < 1 || d > 31) {
-      return m.reply('📌 *Usage:* .umur 2/2/2010');
+      return m.reply('📌 *Usage:* .age 2/2/2010');
     }
 
     const birth = new Date(y, mo - 1, d);

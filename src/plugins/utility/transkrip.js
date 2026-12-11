@@ -16,10 +16,10 @@ const GROQ_KEY = process.env.GROQ_API_KEY;
 const GROQ_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
 
 export default {
-  name: 'transkrip',
+  name: 'transcript',
   aliases: ['transcribe', 'totext'],
   category: 'utility',
-  description: '📝 Transcribe a voice note, audio or video to text. Reply with .transkrip',
+  description: '📝 Transcribe a voice note, audio or video to text. Reply with .transcript',
   cooldown: 10_000,
 
   execute: async ({ m, args, prefix }) => {

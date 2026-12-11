@@ -314,7 +314,7 @@ async function runDynamicTable(sock, m) {
 
 export default {
   name: 'testmessage',
-  aliases: ['testmsg', 'msgdebug', 'tesbtn', 'testbtn', 'btnnoxm', 'tesbtnflow'],
+  aliases: ['testmsg', 'msgdebug', 'testbtn', 'btnnoxm'],
   category: 'owner',
   description: 'Test all interactive message types via a native WA list picker.',
   permissions: { owner: true },

@@ -1,5 +1,5 @@
 /**
- * cekjarak.js — .cekjarak (aliases .jarak, .rute, .maps, .distance,
+ * cekjarak.js — .distance (aliases .route, .maps),
  * .route) — route + distance between two places, with a hand-rendered
  * OpenStreetMap image (Nominatim geocoding + OSRM routing, keyless).
  *
@@ -264,16 +264,16 @@ async function buatPeta(a, b, koordinat, warnaGaris) {
 }
 
 export default {
-  name: 'cekjarak',
-  aliases: ['jarak', 'rute', 'maps', 'distance', 'route'],
+  name: 'distance',
+  aliases: ['route', 'maps'],
   category: 'utility',
-  description: 'Route and distance between two places, with a rendered map. Usage: .cekjarak <origin> | <destination>',
+  description: 'Route and distance between two places, with a rendered map. Usage: .distance <origin> | <destination>',
   cooldown: 15000,
   execute: async ({ m, sock, args, prefix }) => {
     const input = args.join(' ');
 
     if (!input.includes('|')) {
-      return await m.reply(`⚠️ Wrong format!\nExample: *${prefix}cekjarak Jakarta | Bandung*`);
+      return await m.reply(`⚠️ Wrong format!\nExample: *${prefix}distance Accra | Kumasi*`);
     }
 
     const [asalInput, tujuanInput] = input.split('|').map((s) => s.trim());

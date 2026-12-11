@@ -104,7 +104,7 @@ async function downloadPin({ sock, m, text, prefix }) {
 
 export default {
   name: 'pinterest',
-  aliases: ['pin', 'pindl', 'unduh'],
+  aliases: ['pin', 'pindl'],
   category: 'download',
   description: 'Search Pinterest with the Rem Airich gallery technique. Usage: .pinterest <query> [number]',
   cooldown: 8000,

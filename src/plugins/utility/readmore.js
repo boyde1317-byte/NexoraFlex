@@ -11,7 +11,7 @@ const READMORE_CHAR = String.fromCharCode(8206).repeat(4001);
 
 export default {
   name: 'readmore',
-  aliases: ['selengkapnya', 'spoiler'],
+  aliases: ['spoiler'],
   category: 'utility',
   description: '📖 Create a "Read more" collapsed message. Usage: .readmore <visible>|<hidden>',
   cooldown: 2000,

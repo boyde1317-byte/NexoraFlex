@@ -63,7 +63,7 @@ export const render = async (photoBuffer, username, nomor, bio) => {
 
 export default {
   name: 'fakeprofile',
-  aliases: ['fakeprofil', 'fprof'],
+  aliases: ['fprof'],
   category: 'media',
   description: 'Renders a fake WhatsApp profile screenshot. Reply to a photo with: .fakeprofile Name|+number|bio',
   cooldown: 12000,

@@ -1,7 +1,7 @@
 /**
  * unregister.js — .unregister <SN> — remove your registration from the
  * NEXORA MD database. The serial number must match the one from
- * `.ceksn` (or the one shown when you registered).
+ * `.serial` (or the one shown when you registered).
  *
  * Ported from LUNA MD plugins/xp-unregister.js.
  *
@@ -24,10 +24,10 @@ export default {
   name: 'unregister',
   aliases: ['unreg'],
   category: 'general',
-  description: 'Remove your registration. Usage: .unregister <serial number> (see .ceksn)',
+  description: 'Remove your registration. Usage: .unregister <serial number> (see .serial)',
   cooldown: 5000,
   execute: async ({ m, args, db }) => {
-    if (!args[0]) return m.reply.error('Serial Number is empty — get yours with `.ceksn`.');
+    if (!args[0]) return m.reply.error('Serial Number is empty — get yours with `.serial`.');
     const user = db.getUser(m.sender);
     const sn = createHash('md5').update(m.sender).digest('hex');
     if (args[0] !== sn) return m.reply.error('Serial Number is wrong.');
