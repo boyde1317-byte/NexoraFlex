@@ -19,11 +19,11 @@
 
 ## ✨ What is NEXORA MD?
 
-**NEXORA MD** is a production WhatsApp multi-device bot platform — **468 commands** across **16 categories** and **726 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
+**NEXORA MD** is a production WhatsApp multi-device bot platform — **469 commands** across **16 categories** and **728 aliases**, with a rich-message engine that makes the bot *feel native*: tappable pickers, copy-code buttons, interactive approval cards, image headers, voice synthesis, and full-text fallbacks everywhere.
 
 Built on a **pinned private Baileys fork** ([`boyde1317-byte/baileys#v0.3.18-r27`](https://github.com/boyde1317-byte/baileys)) with device-verified rich-message generators and an experimental protobuf inspector. Every rich surface ships with a plain-text fallback, so nothing breaks when WhatsApp changes things underneath you.
 
-Under the hood: 468 registered commands loaded from 483 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
+Under the hood: 469 registered commands loaded from 484 files under `src/plugins/`, 21 registered menu renderers, a JSON state store (`db.json`, 60s autosave) plus SQLite archives for the CRM and message-retrieval stores, and an Express layer for health, pairing and plugin introspection.
 
 ---
 
@@ -100,12 +100,12 @@ Under the hood: 468 registered commands loaded from 483 files under `src/plugins
 
 ## 📋 Command Reference
 
-Commands work with any configured prefix (`.` is the default). **468 commands** across **16 categories** (726 aliases):
+Commands work with any configured prefix (`.` is the default). **469 commands** across **16 categories** (728 aliases):
 
 | Category | Commands |
 |----------|---------:|
 | ⚙️ **General** | 53 |
-| 🧠 **AI** | 16 |
+| 🧠 **AI** | 17 |
 | ⬇️ **Downloaders** | 44 |
 | 🌐 **Web & Search** | 15 |
 | 🖼️ **Media & Stickers** | 26 |
@@ -180,10 +180,11 @@ Commands work with any configured prefix (`.` is the default). **468 commands** 
 | `.version` | v, ver | Displays current bot, developer, core, and runtime version details. |
 | `.weather` | w, forecast | Live weather + forecast with a map card. Usage: .weather &lt;city&gt; |
 
-#### 🧠 AI (16)
+#### 🧠 AI (17)
 
 | Command | Aliases | Description |
 |---------|---------|-------------|
+| `.gemini` | gweb, askgemini | Ask Gemini through its web endpoint, no API key. Each chat keeps its own thread, `.gemini reset` starts a new one. Throttled by Google; `.ai` stays the dependable path. |
 | `.ai` | gpt, ask, chat | Chat with Nexora AI; owner-only runtime diagnostics, full current-group metadata and participant records on explicit request, and on-demand actions such as pin/unpin a replied message, safely clear the bot's recent messages, leave, auto-read, add/invite, promote, demote, remove/kick, rename, description, open/close, invite link, and revoke link. Also supports persistent rules such as `.ai when this group reaches 100 messages, turn auto-read on`, `.ai after 500 messages, leave`, `.ai leave when you notice spammy behavior in this group`, `.ai clear this chat when you notice spammy or malformed payload behavior`, `show my group automations`, and `clear group automations`. Behavior rules use fixed flooding/size signals and never mass-delete member messages. |
 | `.brainstorm` | ideas, ideate | Generates creative ideas on a topic. Usage: .brainstorm &lt;topic&gt; |
 | `.chatbot` | autoreply, aireply | Toggle AI auto-reply for non-command messages. Usage: .chatbot on/off |

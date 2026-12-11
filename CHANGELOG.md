@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.gemini` (`gweb`, `askgemini`) — Gemini through the public web endpoint, no
+  API key: anonymous bootstrap cookies plus `cfb2h` / `FdrFJe`, the
+  StreamGenerate payload, and a per-chat thread so follow-ups continue the same
+  conversation. `src/lib/geminiWeb.js` keeps the pasted client's contract
+  (`geminiChat` → `{ status, response, sessionId }`) and adds what a command
+  needs: a 45s timeout on every request, and one automatic re-bootstrap when a
+  handed-in session expires instead of reporting a dead thread. Not the paid
+  API, so Google can throttle or break it; `.ai` on Groq stays the dependable
+  path and the error message says so.
 - `.animefind` (`animesearch`, `animeinfo`, `mal`) — anime catalogue search,
   airing-now list, genre picks and full records (synopsis, studio, score,
   trailer, MAL link). Ported from the Nekopoi scraper's module shape
