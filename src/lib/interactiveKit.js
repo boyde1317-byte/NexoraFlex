@@ -517,17 +517,16 @@ export async function offerCard(sock, jid, content, opts = {}) {
 export async function richTableCard(sock, jid, { title, headers, rows, footer, buttons = [] }, sendOptions = {}) {
   if (capabilities.richResponse) {
     try {
+      const hasHeaders = Array.isArray(headers) && headers.length > 0;
       const tableRows = [
-        ...(headers ? [{ items: headers.map(String), isHeading: true }] : []),
-        ...rows.map(r => ({ items: r.map(String) })),
-      ];
-      // The fork's prepareRichResponseMessage handles flat `table` (array of
-      // arrays) in its else branch — auto-marks the first row as heading.
-      // We use the richResponse submessage path instead for explicit isHeading
-      // control and to combine table + text in a single rich response.
+        ...(hasHeaders ? [headers] : []),
+        ...rows,
+      ].map(row => row.map(String));
+      // The fork expects table rows as arrays of cell strings; it creates the
+      // row metadata itself and treats the first row as a heading by default.
       await baileysBridge.sendRichResponse(sock, jid, {
         richResponse: [
-          { title, table: tableRows },
+          { title, table: tableRows, noHeading: !hasHeaders },
         ],
         footerText: footer || '',
       }, sendOptions);

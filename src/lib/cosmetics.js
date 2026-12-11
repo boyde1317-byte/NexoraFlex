@@ -125,7 +125,8 @@ export async function sendTable(sock, jid, { caption, rows = [], footer } = {}, 
     if (caption) richResponse.push({ text: caption });
     richResponse.push({
       title: caption || undefined,
-      table: rows.map(r => ({ items: r.map(String) })),
+      table: rows.map(r => r.map(value => String(value ?? ''))),
+      noHeading: true,
     });
     const sent = await baileysBridge.sendRichResponse(sock, jid, {
       richResponse,
