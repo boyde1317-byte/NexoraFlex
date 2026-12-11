@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.label` (aliases `.tag`, `.setlabel`) sets the bot's own group member tag:
+  a protocol message of type `GROUP_MEMBER_LABEL_CHANGE` carrying
+  `memberLabel`, relayed with the `meta` node (`appdata: member_tag`, reason
+  `user_update` or `user_delete` when clearing). Owner-only and group-only,
+  strips links and symbols, caps at 30 characters, and refuses a badge-only
+  request instead of wiping the tag. The admin badge is `showAdminBadge`, which
+  the pinned Baileys proto does not define, so the command sets the tag and
+  says the badge needs a newer proto.
+
+### Added
 - `.fotolive` (alias `.livephoto`) turns a video into a Live Photo: the first
   frame goes out as an image with `pairedMediaType: 5`, then the video follows
   with `pairedMediaType: 6` and a `messageAssociation` of type 12 pointing at
