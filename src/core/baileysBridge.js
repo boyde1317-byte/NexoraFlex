@@ -1366,7 +1366,22 @@ export const baileysBridge = {
   },
 
   async sendCarousel(sock, jid, { text, footer, cards, dim }, options = {}) {
-    if (dim) ({ body: text, footer } = greyCopy(text, footer));
+    if (dim) {
+      ({ body: text, footer } = greyCopy(text, footer));
+      if (Array.isArray(cards)) {
+        cards = cards.map(card => {
+          if (!card || typeof card !== 'object') return card;
+          const bodyKey = Object.hasOwn(card, 'caption')
+            ? 'caption'
+            : Object.hasOwn(card, 'text') ? 'text' : null;
+          if (!bodyKey) return card;
+          const dimmed = greyCopy(card[bodyKey], card.footer);
+          return { ...card, [bodyKey]: dimmed.body, footer: dimmed.footer };
+        });
+      }
+    }
+    // Carousel cards have separate bodies, so dim each one independently and
+    // keep its visible copy in that card's own gray footer.
     // FORK QUIRK (lib/Utils/messages.js): the carousel branch is selected via
     // `hasNonNullishProperty(message, 'cards')` — it checks for a *top-level*
     // `cards` array, not a nested `carousel.cards`. Wrapping cards in an outer

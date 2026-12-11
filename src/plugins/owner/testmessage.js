@@ -135,6 +135,7 @@ async function runOffer(sock, m, prefix) {
 async function runCarousel(sock, m, prefix) {
   const p = prefix || '.';
   const image = CROWN_JPEG_THUMBNAIL;
+  const offerExpiration = Math.floor(Date.now() / 1000) + (24 * 60 * 60);
   await baileysBridge.sendCarousel(sock, m.from, {
     dim: true,
     text: 'NEXORA',
@@ -143,7 +144,11 @@ async function runCarousel(sock, m, prefix) {
       {
         image,
         caption: 'General\nPing · About',
-        footer: '1 / 3',
+        footer: 'NEXORA • GENERAL',
+        offerText: 'Test Offer • General',
+        offerUrl: 'https://wa.me/moonson3',
+        offerCode: 'NEX-CAR-1',
+        offerExpiration,
         nativeFlow: [
           { text: 'Ping', id: `${p}ping` },
           { text: 'About', id: `${p}about` },
@@ -152,7 +157,11 @@ async function runCarousel(sock, m, prefix) {
       {
         image,
         caption: 'Tools\nHelp · Chat ID',
-        footer: '2 / 3',
+        footer: 'NEXORA • TOOLS',
+        offerText: 'Test Offer • Tools',
+        offerUrl: 'https://wa.me/moonson3',
+        offerCode: 'NEX-CAR-2',
+        offerExpiration,
         nativeFlow: [
           { text: 'Help', id: `${p}help` },
           { text: 'Chat ID', id: `${p}checkchid` },
@@ -161,7 +170,11 @@ async function runCarousel(sock, m, prefix) {
       {
         image,
         caption: 'Menus\nMain · Styles',
-        footer: '3 / 3',
+        footer: 'NEXORA • MENUS',
+        offerText: 'Test Offer • Menus',
+        offerUrl: 'https://wa.me/moonson3',
+        offerCode: 'NEX-CAR-3',
+        offerExpiration,
         nativeFlow: [
           { text: 'Main Menu', id: `${p}menu` },
           { text: 'Styles', id: `${p}menulist` },
