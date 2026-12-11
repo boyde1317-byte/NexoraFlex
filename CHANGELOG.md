@@ -24,6 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   minutes and a 429 gets one short retry, since a busy chat can burn the
   ~90/minute budget.
 
+### Changed
+- `.brat` draws its art in-process (`src/lib/bratCanvas.js`, @napi-rs/canvas)
+  instead of fetching a PNG from a Hugging Face Space, so the command no longer
+  dies when that Space sleeps or moves. Same 200-character ceiling, but the
+  font now auto-fits and long words break by character instead of spilling off
+  the frame, and the text is centred against measured margins rather than
+  guessed.
+
 ### Removed
 - The Indonesian-named commands, along with their Indonesian aliases:
   `.primbon` (`artinama`, `ramalanjodoh`, `zodiak`, `tafsirmimpi`, `nomorhoki`),

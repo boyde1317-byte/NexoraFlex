@@ -276,7 +276,7 @@ Commands work with any configured prefix (`.` is the default). **469 commands** 
 | Command | Aliases | Description |
 |---------|---------|-------------|
 | `.artist` | singer, band | Search for an artist on iTunes. |
-| `.brat` | — | Turn text into a brat-style sticker. Usage: .brat your text |
+| `.brat` | — | Turn text into a brat-style sticker, rendered locally (no generator service). Usage: .brat &lt;text&gt; (max 200 characters) |
 | `.capcut` | — | Render a CapCut template with your media. Usage: .capcut &lt;template link&gt; (reply to media) |
 | `.ephoto360` | ephoto | Browse & render ephoto360 text/photo effects. Usage: .ephoto [category [index &lt;text&gt;]] |
 | `.expose` | فضح, mirar | Expose a view-once photo/video: reply to it with .expose, .فضح or .mirar. |
