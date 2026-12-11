@@ -38,7 +38,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
-import { youtubeSearch } from '../../lib/downloader.js';
+import { youtubeSearch, youtubeAudioBuffer, youtubeVideoBuffer } from '../../lib/downloader.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -180,6 +180,40 @@ async function ytdlAuto(url, res) {
   if (!data || !data.status || !data.download_url) data = await ytdlv4(url, res);
   if (!data || !data.status || !data.download_url) data = await ytdlv2(url, res);
   return data;
+}
+
+/**
+ * Resolve a track for the card, yt-dlp first.
+ *
+ * The hosted chains (ytdlpyton, savetube, ytdown) are exactly what rots: when
+ * one dies the whole command reads as "yt-dlp is broken" even though the binary
+ * in the image is fine. yt-dlp runs first and hands back a buffer; the hosted
+ * resolvers stay behind it as a fallback and still return a download_url.
+ */
+export async function resolvePlay3Media(url, res) {
+  try {
+    if (res === 'audio') {
+      const audio = await youtubeAudioBuffer(url);
+      return {
+        status: true,
+        source: audio.source || 'yt-dlp',
+        title: audio.title || 'YouTube Media',
+        buffer: audio.buffer,
+        mimetype: audio.mimetype || 'audio/mpeg',
+      };
+    }
+    const video = await youtubeVideoBuffer(url);
+    return {
+      status: true,
+      source: video.source || 'yt-dlp',
+      title: video.title || 'YouTube Media',
+      buffer: video.buffer,
+      mimetype: video.mimetype || 'video/mp4',
+    };
+  } catch (err) {
+    console.warn('[play3] yt-dlp failed, falling back to the hosted resolvers:', err.message);
+  }
+  return await ytdlAuto(url, res);
 }
 
 // ================= LOCATION CARD - NEXORA MD =================
@@ -402,7 +436,7 @@ export default {
       }
 
       const res = type === 'mp3' ? 'audio' : '720';
-      const result = await ytdlAuto(url, res);
+      const result = await resolvePlay3Media(url, res);
 
       if (!result || !result.status) {
         await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
@@ -410,13 +444,18 @@ export default {
       }
 
       if (type === 'mp3') {
-        const audioRes = await fetch(result.download_url, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-          signal: AbortSignal.timeout(120000),
-        });
-        if (!audioRes.ok) throw new Error(`audio fetch ${audioRes.status}`);
-        const audioBuf = Buffer.from(await audioRes.arrayBuffer());
-        await sock.sendMessage(m.from, { audio: audioBuf, mimetype: 'audio/mpeg', fileName: `${result.title}.mp3` }, { quoted: m });
+        let audioBuf = result.buffer;
+        if (!audioBuf) {
+          const audioRes = await fetch(result.download_url, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            signal: AbortSignal.timeout(120000),
+          });
+          if (!audioRes.ok) throw new Error(`audio fetch ${audioRes.status}`);
+          audioBuf = Buffer.from(await audioRes.arrayBuffer());
+        }
+        await sock.sendMessage(m.from, { audio: audioBuf, mimetype: result.mimetype || 'audio/mpeg', fileName: `${result.title}.mp3` }, { quoted: m });
+      } else if (result.buffer) {
+        await sock.sendMessage(m.from, { video: result.buffer, mimetype: result.mimetype || 'video/mp4', caption: `✅ *${result.title}*\n\nNEXORA MD` }, { quoted: m });
       } else {
         await sock.sendMessage(m.from, { video: { url: result.download_url }, caption: `✅ *${result.title}*\n\nNEXORA MD`, mimetype: 'video/mp4' }, { quoted: m });
       }

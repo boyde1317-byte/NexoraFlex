@@ -15,7 +15,7 @@
  */
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
-import { youtubeDownload, youtubeVideoBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
+import { youtubeVideoBuffer, youtubeAudioBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
 import { DownloadProgress} from '../../lib/progress.js';
 import { ytdlpDownload, cleanupDownload } from '../../lib/ytdlp.js';
 
@@ -170,17 +170,14 @@ export default {
               }
             }
             // Audio path (mode 'audio', or auto fallback when video failed).
-            const data = await youtubeDownload(url);
-            if (!data.mp3) throw new Error('No audio stream available.');
-            await progress.done(`✅ ${data.title || 'Audio ready'}!`);
-            // Buffer immediately (these links are short-lived tokens) and
-            // normalise the container — the route serves WebM/Opus, and
-            // stamping 'audio/mpeg' on it produced unplayable audio.
-            const raw = await downloadMediaBuffer(data.mp3, { timeoutMs: 90000 });
-            const playable = await whatsappAudioBuffer(raw.buffer, raw.mimetype);
+            // youtubeAudioBuffer runs yt-dlp first and only then the hosted
+            // route: going straight to the hosted mp3 route was why a healthy
+            // yt-dlp still surfaced as "No audio stream available".
+            const audio = await youtubeAudioBuffer(url);
+            await progress.done(`✅ ${audio.title || 'Audio ready'}!`);
             await sock.sendMessage(m.from, {
-              audio: playable.buffer,
-              mimetype: playable.mimetype,
+              audio: audio.buffer,
+              mimetype: audio.mimetype || 'audio/mpeg',
               ptt: false,
             }, { quoted: m });
             break;
