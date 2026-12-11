@@ -215,6 +215,7 @@ Commands work with any configured prefix (`.` is the default). **469 commands** 
 | `.fb` | facebook, fbdl | Downloads a Facebook video. Usage: .fb &lt;url&gt; |
 | `.githubrelease` | ghrelease, release | Get the latest release of a GitHub repository. |
 | `.ig` | instagram, igdl | Downloads Instagram posts, reels, and stories. Usage: .ig &lt;url&gt; |
+| `.igrandom` | igmeme, igpost | Captions one of twelve Instagram-post templates with your text, drawn locally. Usage: .igrandom &lt;text&gt; (or reply to a message) |
 | `.ig2` | igphoto | Download Instagram media from a link. Usage: .ig2 https://www.instagram.com/p/xxx/ (needs your own itsvall key for method 1; methods 2-3 are keyless) |
 | `.igdl2` | instagdramdl | Download Instagram media from a link. Usage: .igdl2 https://www.instagram.com/p/xxx/ |
 | `.insta` | — | Download Instagram media from a link (via insget.net). Usage: .insta &lt;link&gt; |

@@ -13,3 +13,6 @@ backups/
 src/database/db.json.pre-restore
 data/*.db
 data/*.db-*
+
+# cached IG meme templates + font (runtime, re-downloaded)
+data/igrandom/

@@ -24,6 +24,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   minutes and a 429 gets one short retry, since a busy chat can burn the
   ~90/minute budget.
 
+### Added
+- `.igrandom` (`igmeme`, `igpost`) — Claudev's Instagram-post meme renderer:
+  twelve templates, a brightness/variance probe that finds the empty side of
+  the photo, and stretched narrow type. Ported to ESM with no axios, cached
+  under `data/igrandom/` on the mounted volume instead of the ephemeral root,
+  and the two dead template URLs dropped. Two behaviours the original left
+  broken are fixed: a single token longer than a line is split instead of
+  running off the frame, and the 20px font floor became 14 so the longest
+  allowed caption still fits its zone. Cache-first lookup keeps a reply at
+  ~45ms warm, with one template fetched in the background per render so
+  variety grows without anyone waiting.
+
 ### Changed
 - `.brat` draws its art in-process (`src/lib/bratCanvas.js`, @napi-rs/canvas)
   instead of fetching a PNG from a Hugging Face Space, so the command no longer
