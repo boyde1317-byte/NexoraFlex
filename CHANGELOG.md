@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `.play3` and `.dl` no longer look like a broken yt-dlp. `.play3` resolved
+  audio through a chain of hosted extractors (ytdlpyton, savetube, ytdown) with
+  no yt-dlp attempt at all, and `.dl`'s YouTube audio branch went straight to
+  the hosted mp3 route. Both now run `youtubeAudioBuffer` / `youtubeVideoBuffer`
+  first — the self-hosted yt-dlp that is already in the image — and keep the
+  hosted resolvers only as fallbacks. Verified in the running container: search
+  returns results and yt-dlp produces a 3.8MB mp3 for a query.
+
 ### Added
 - `.label` (aliases `.tag`, `.setlabel`) sets the bot's own group member tag:
   a protocol message of type `GROUP_MEMBER_LABEL_CHANGE` carrying
