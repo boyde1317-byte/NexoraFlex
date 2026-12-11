@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Menu 8 `a2uiWidget` (`.setmenu 8`): the A2UI card built as ONE inline
+  `createSurface` with its components inside, handed to
+  `interactiveMessage.bloksWidget` as `type: 'im_a2ui'`. The split
+  createSurface + updateComponents shape paints blank on clients that only read
+  createSurface, which is what the inline form avoids. The tree is validated by
+  `buildA2ui` before sending (a rejected surface becomes the readable text card
+  instead of an invisible widget), the body carries the zero-width space with
+  the copy in the grey footer, and `fallback` is a full menu: brand line,
+  counts, one row per category, drill-in hints.
+
 ### Fixed
 - `.play3` and `.dl` no longer look like a broken yt-dlp. `.play3` resolved
   audio through a chain of hosted extractors (ytdlpyton, savetube, ytdown) with

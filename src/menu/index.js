@@ -2,7 +2,7 @@ import { menuManager } from './manager.js';
 import { runWithFallback } from './fallback.js';
 import { collectMenuData } from './collector.js';
 
-// Import the retained menu types, aligned to IDs 1–7.
+// Import the retained menu types, aligned to IDs 1–8.
 import zapoMenu from './types/zapoMenu.js';
 import product from './types/product.js';
 import commandDirectory from './types/commandDirectory.js';
@@ -10,8 +10,9 @@ import yonoMenu from './types/yonoMenu.js';
 import menu2Menu from './types/menu2Menu.js';
 import dashboardSelectMenu from './types/dashboardSelect.js';
 import canvasvidMenu from './types/canvasvidMenu.js';
+import a2uiWidgetMenu from './types/a2uiWidgetMenu.js';
 
-// Register in the requested menu order: 1 through 7.
+// Register in the requested menu order: 1 through 8.
 menuManager.register(zapoMenu);
 menuManager.register(product);
 menuManager.register(commandDirectory);
@@ -19,6 +20,7 @@ menuManager.register(yonoMenu);
 menuManager.register(menu2Menu);
 menuManager.register(dashboardSelectMenu);
 menuManager.register(canvasvidMenu);
+menuManager.register(a2uiWidgetMenu);
 
 /**
  * Compiles the statistics and renders the active menu (or custom specified menu style).
