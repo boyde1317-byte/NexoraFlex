@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.fotolive` (alias `.livephoto`) turns a video into a Live Photo: the first
+  frame goes out as an image with `pairedMediaType: 5`, then the video follows
+  with `pairedMediaType: 6` and a `messageAssociation` of type 12 pointing at
+  that image's key, so clients that understand the pair paint one moving tile
+  while everything else shows a photo then a video. Works from a quoted video
+  or a video caption, extracts the frame with ffmpeg, and refuses anything over
+  WhatsApp's 16MB video ceiling.
+
+### Added
 - `.gemini` (`gweb`, `askgemini`) — Gemini through the public web endpoint, no
   API key: anonymous bootstrap cookies plus `cfb2h` / `FdrFJe`, the
   StreamGenerate payload, and a per-chat thread so follow-ups continue the same
