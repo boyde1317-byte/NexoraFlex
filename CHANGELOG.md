@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `.shinigami` moved off `api.shngm.io`, which now answers 502 on every path
+  (root included), onto MangaDex's public API. Search, the title card, the
+  chapter picker and page delivery all work again: chapters are read in one wide
+  feed and paged in memory (the feed's first rows can be entirely official
+  chapters with no pages here), English is preferred only when it actually has
+  readable chapters, official/external chapters stay in the picker and open their
+  source instead of failing, and pages come from the at-home server as
+  data-saver images, downscaled with sharp only when they are actually large.
+
 ### Added
 - Menu 8 `a2uiWidget` (`.setmenu 8`): the A2UI card built as ONE inline
   `createSurface` with its components inside, handed to
