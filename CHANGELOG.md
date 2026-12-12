@@ -8,8 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - `.testcallquote` (alias `.callquote`, owner-only) render-tests a fake
   `callLogMesssage` quoted context — the triple-s spelling is the actual
-  WhatsApp proto field — sending text with the video call-log shape in the
-  reply bar.
+  WhatsApp proto field. It relays `extendedTextMessage` by hand with the
+  call-log shape inside `contextInfo.quotedMessage`, because
+  `sock.sendMessage({ quoted })` runs the quote through Baileys'
+  `getContentType()`, which does not know `callLogMesssage` and silently
+  replaces the quoted message with `{}`.
 
 ### Fixed
 - `.shinigami` moved off `api.shngm.io`, which now answers 502 on every path
