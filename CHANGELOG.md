@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.quotelab` (alias `.qlab`, owner-only) render-tests 31 untested
+  quoted-message types (invoice, album, scheduled call, bcall, lottie
+  sticker, spoiler, question, interactive/list/buttons as quotes, reaction,
+  pin, template, payments, view-once/ephemeral wrappers, poll v2, and more).
+  Each probe relays `extendedTextMessage` by hand with the type inside
+  `contextInfo.quotedMessage`, since `sendMessage({ quoted })` drops types
+  Baileys' `getContentType()` does not know. `.quotelab list | all | <name>`.
 - `.testcallquote` (alias `.callquote`, owner-only) render-tests a fake
   `callLogMesssage` quoted context — the triple-s spelling is the actual
   WhatsApp proto field. It relays `extendedTextMessage` by hand with the
