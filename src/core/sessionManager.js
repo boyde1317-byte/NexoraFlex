@@ -41,6 +41,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   Browsers
 } from 'baileys';
+import { resolveBrowser } from './waBrowser.js';
 import pino from 'pino';
 import path from 'path';
 import fs from 'fs';
@@ -224,7 +225,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
     },
     logger,
     // Same proven presentation as the main connection — see header notes.
-    browser: Browsers.macOS('Safari'),
+    browser: resolveBrowser(Browsers),
     markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: 60000,

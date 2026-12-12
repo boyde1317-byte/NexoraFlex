@@ -6,6 +6,7 @@ import makeWASocket, {
   fetchLatestBaileysVersion,
   Browsers,
 } from 'baileys';
+import { resolveBrowser } from './waBrowser.js';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import path from 'path';
@@ -195,7 +196,7 @@ export async function connectToWhatsApp() {
     // ['Ubuntu','Chrome','20.0.0'] tuple claims an ancient Chrome build;
     // Browsers.macOS('Safari') is the tuple Moonson links with in
     // production on this same account — align to the proven presentation.
-    browser: Browsers.macOS('Safari'),
+    browser: resolveBrowser(Browsers),
     markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: config.connectTimeoutMs || 60000,
