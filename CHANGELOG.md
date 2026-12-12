@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.quotelab retry` resends the 13 round-1 blank quote types (plus `list`,
+  which fell between screenshots) with richer proto shapes: invoice note +
+  attachment thumbnail, video scheduled call, bcall master key, full event
+  invite fields, spoiler/group-status wrapping an image, status-quoted text
+  with the original status key, payment reminder/split with amounts and
+  participants, and timestamps on reaction/pin/keep. Round 1 painted 17 of
+  31 types on-device.
 - `.quotelab` (alias `.qlab`, owner-only) render-tests 31 untested
   quoted-message types (invoice, album, scheduled call, bcall, lottie
   sticker, spoiler, question, interactive/list/buttons as quotes, reaction,
