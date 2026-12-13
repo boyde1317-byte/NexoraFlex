@@ -17,6 +17,7 @@ let aiClient = null;
 let workingProvider = null; // memoized after the first successful call
 
 const DEFAULT_TEXT_MODEL = 'openai/gpt-oss-120b';
+const AI_REQUEST_TIMEOUT_MS = 120000;
 const RETIRED_TEXT_MODELS = new Set([
   'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant',
@@ -205,9 +206,10 @@ function buildOpenAiCompatClient(provider) {
               Authorization: `Bearer ${provider.resolveKey()}`,
             },
             body: JSON.stringify(buildBody(modelName)),
-            // Hard timeout: a hung provider otherwise pends this promise
-            // forever and locks the whole message handler chain.
-            signal: AbortSignal.timeout(30000),
+            // Search/tool-enabled turns can involve several provider-side
+            // reasoning steps. Allow the full two minutes before aborting,
+            // while still preventing a permanently hung request.
+            signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
           });
 
           if (res.ok) {
