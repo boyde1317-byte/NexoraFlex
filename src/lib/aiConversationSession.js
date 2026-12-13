@@ -22,14 +22,23 @@ function phonePart(value) {
   return comparableJid(value).split('@')[0].replace(/\D/g, '');
 }
 
+function identityCandidates(value) {
+  if (Array.isArray(value)) return value.flatMap(identityCandidates);
+  if (!value || typeof value !== 'object') return [value];
+  return [value.id, value.jid, value.phoneNumber, value.lid, value.phone_number]
+    .filter(Boolean);
+}
+
 export function sameAiParticipant(left, right) {
-  const a = comparableJid(left);
-  const b = comparableJid(right);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const an = phonePart(a);
-  const bn = phonePart(b);
-  return Boolean(an && bn && an === bn);
+  return identityCandidates(left).some((leftCandidate) => identityCandidates(right).some((rightCandidate) => {
+    const a = comparableJid(leftCandidate);
+    const b = comparableJid(rightCandidate);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const an = phonePart(a);
+    const bn = phonePart(b);
+    return Boolean(an && bn && an === bn);
+  }));
 }
 
 function sessionKey(botScope, chatJid) {
@@ -75,7 +84,10 @@ export function getActiveAiSession(botScope, chatJid) {
 /** Return the session only when the current sender is its owner. */
 export function getAiSessionForSender(botScope, chatJid, senderJid) {
   const session = getActiveAiSession(botScope, chatJid);
-  if (!session || !sameAiParticipant(session.starterJid, senderJid)) return null;
+  if (!session || !sameAiParticipant(
+    [session.starterJid, session.participantMetadata],
+    senderJid,
+  )) return null;
   return session;
 }
 
