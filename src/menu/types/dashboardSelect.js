@@ -168,6 +168,7 @@ export const dashboardSelectMenu = {
         text: botName,
         url: WEB_LINK,
         copy_code: toSmallcaps(botName),
+        expiration_time: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60),
       },
       bottom_sheet: {
         in_thread_buttons_limit: 1,
