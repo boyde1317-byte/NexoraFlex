@@ -16,13 +16,24 @@ dotenv.config();
 let aiClient = null;
 let workingProvider = null; // memoized after the first successful call
 
+const DEFAULT_TEXT_MODEL = 'openai/gpt-oss-120b';
+const RETIRED_TEXT_MODELS = new Set([
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+]);
+
+function usableTextModel(value) {
+  const model = String(value || '').trim();
+  return model && !RETIRED_TEXT_MODELS.has(model) ? model : DEFAULT_TEXT_MODEL;
+}
+
 const PROVIDERS = [
   {
     name: 'groq',
     kind: 'openai-compat',
     baseUrl: 'https://api.groq.com/openai/v1',
     resolveKey: () => process.env.GROQ_API_KEY || '',
-    textModel: () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    textModel: () => usableTextModel(process.env.GROQ_MODEL),
     visionModel: () => process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
   },
 ];
@@ -155,8 +166,9 @@ function fallbackModels(primary, hasImage) {
   const configured = String(process.env.GROQ_FALLBACK_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
   const defaults = hasImage
     ? ['qwen/qwen3.8-27b', 'meta-llama/llama-4-scout-17b-16e-instruct']
-    : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-  return [...new Set([...configured, ...defaults])].filter((m) => m !== primary);
+    : ['openai/gpt-oss-20b', 'meta-llama/llama-4-scout-17b-16e-instruct'];
+  return [...new Set([...configured, ...defaults].map((model) => usableTextModel(model)))]
+    .filter((m) => m !== primary);
 }
 
 function buildOpenAiCompatClient(provider) {
@@ -165,9 +177,10 @@ function buildOpenAiCompatClient(provider) {
       async generateContent({ model, contents, config }) {
         const { messages, hasImage } = toOpenAiMessages(contents, config?.systemInstruction);
         // Legacy Gemini model names map to Groq's configured text/vision model.
-        const mappedModel = (model || '').startsWith('gemini')
+        const requestedModel = (model || '').startsWith('gemini') ? '' : model;
+        const mappedModel = !requestedModel || RETIRED_TEXT_MODELS.has(requestedModel)
           ? (hasImage ? provider.visionModel() : provider.textModel())
-          : (model || provider.textModel());
+          : requestedModel;
 
         const buildBody = (modelName) => {
           const body = { model: modelName, messages };
@@ -204,9 +217,11 @@ function buildOpenAiCompatClient(provider) {
 
           const detail = await res.text().catch(() => '');
           lastError = new Error(`${provider.name} API error ${res.status}: ${String(detail).slice(0, 300)}`);
-          // Only a rate limit or an overloaded model is worth another model;
-          // a bad request or auth failure fails the same way everywhere.
-          if (![429, 503, 502, 500].includes(res.status)) break;
+          // A retired/unknown model is recoverable: continue to the next
+          // configured model instead of surfacing a misleading 404 to chat.
+          // Rate limits and transient provider errors are also recoverable;
+          // authentication and other malformed requests are not.
+          if (![404, 429, 503, 502, 500].includes(res.status)) break;
         }
         throw lastError;
       },
