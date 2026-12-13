@@ -46,10 +46,14 @@ import { suggestCommand } from '../lib/fuzzyMatch.js';
 import { toSmallcaps } from '../lib/smallcaps.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
-import { isKnownAIResponseId } from '../lib/aiRichReply.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
 import { getBotScope } from '../lib/botScope.js';
+import {
+  getActiveAiSession,
+  getAiSessionForSender,
+  touchAiSession,
+} from '../lib/aiConversationSession.js';
 
 // ── Hoisted regexes (compiled once, not on every message) ─────────────────────
 // Anti-link pattern: matches URLs and known social/messaging platform links.
@@ -69,42 +73,6 @@ function standaloneDownloadUrl(body) {
   if (!text || /\s/.test(text) || !isUrl(text)) return null;
   return text;
 }
-
-function isReplyToAiResponse(message) {
-  const quoted = message?.quoted;
-  if (isKnownAIResponseId(message?.from, quoted?.key?.id)) return true;
-  const rich = quoted?.message?.botForwardedMessage?.message?.richResponseMessage
-    || quoted?.message?.richResponseMessage
-    || quoted?.msg?.botForwardedMessage?.message?.richResponseMessage
-    || quoted?.msg?.richResponseMessage;
-  // Do not require quoted.fromBot/fromMe or one exact metadata location here:
-  // WhatsApp LID normalization and the fork's proto decoder can hide the
-  // sender marker or lift forwardedAiBotMessageInfo one level in the quote.
-  // The botForwardedMessage + richResponseMessage pair is the distinctive
-  // native AI response envelope we emit.
-  if (quoted && rich) return true;
-  // Rich fallbacks can be decoded as ordinary text cards. Keep the shortcut
-  // available for the AI card we emit, without turning every bot message into
-  // an AI prompt.
-  const quotedText = [quoted?.text, quoted?.caption, quoted?.body].filter(Boolean).join('\n');
-  return /NEXORA\s*[•·-]\s*Ai\b/i.test(quotedText);
-}
-
-function isDirectBotMention(message, sock) {
-  const mentioned = [
-    ...(Array.isArray(message?.mentionedJid) ? message.mentionedJid : []),
-    ...(Array.isArray(message?.msg?.contextInfo?.mentionedJid) ? message.msg.contextInfo.mentionedJid : []),
-  ];
-  const botIds = [sock?.user?.id, sock?.user?.jid].filter(Boolean);
-  if (!mentioned.length || !botIds.length) return false;
-  const comparable = (jid) => String(jid || '').trim().toLowerCase().replace(/:\d+(?=@|$)/, '');
-  const numberOf = (jid) => comparable(jid).split('@')[0].replace(/\D/g, '');
-  return mentioned.some((jid) => botIds.some((botJid) => (
-    comparable(jid) === comparable(botJid)
-      || (numberOf(jid) && numberOf(botJid) && numberOf(jid) === numberOf(botJid))
-  )));
-}
-
 
 /**
 * Passive XP-from-activity: every real, non-command, non-bot message earns
@@ -811,13 +779,19 @@ try {
   if ((body.trim() || m.type === 'stickerMessage') && !config.prefix.some(p => body.startsWith(p))) {
     if (body.trim() && await handleHorrorReply(m, body, sock)) return;
 
-    // A plain reply to the bot's native AI response continues the AI
-    // conversation without requiring `.ai` again. Ordinary non-command chat
-    // remains untouched; only the bot-forwarded AI envelope qualifies.
-    const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
-    if ((isReplyToAiResponse(m) || isDirectBotMention(m, sock)) && casualAiAllowed) {
+    // A `.ai <query>` starts a short-lived, participant-owned conversation.
+    // While it is active, only that starter may send unprefixed follow-ups;
+    // other group members must not be mistaken for the conversation owner or
+    // feed unrelated text into the owner's AI history.
+    const aiSession = getActiveAiSession(botScope, jid);
+    if (aiSession) {
+      const ownedAiSession = getAiSessionForSender(botScope, jid, sender);
+      if (!ownedAiSession) return;
+
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
+        touchAiSession(botScope, jid, sender);
+        m._aiSessionParticipantMetadata = ownedAiSession.participantMetadata;
         try {
           m._activeCommand = 'ai';
           await aiCommand.execute({
@@ -825,7 +799,7 @@ try {
             sock,
             jid,
             sender,
-            args: body.trim().split(/\s+/),
+            args: body.trim() ? [body.trim()] : [],
             body: body.trim(),
             prefix: config.prefix[0] || '.',
             isGroup: isGroupMsg,
@@ -837,7 +811,7 @@ try {
             react: m.react,
           });
         } catch (err) {
-          console.error('[AI REPLY ERROR]', err.message || err);
+          console.error('[AI SESSION ERROR]', err.message || err);
         }
         return;
       }
@@ -845,6 +819,7 @@ try {
 
     // `.chatbot on` enables ambient replies in this chat. Keep it opt-in,
     // never answer the bot's own messages, and honor private/silent mode.
+    const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;
@@ -890,6 +865,15 @@ try {
 
   const resolvedName = client.aliases.get(commandName) || commandName;
   const command = client.commands.get(resolvedName);
+
+  // Do not let another participant hijack an active `.ai` conversation with
+  // their own command. After the session sleeps, a new explicit `.ai` command
+  // may establish a new owner; while active, only the original starter may
+  // restart/continue its history.
+  if (resolvedName === 'ai') {
+    const activeAiSession = getActiveAiSession(botScope, jid);
+    if (activeAiSession && !getAiSessionForSender(botScope, jid, sender)) return;
+  }
 
   // ── Silent (private) mode ─────────────────────────────────────────────
   // When silentMode is on, the owner keeps full use of the bot; everyone

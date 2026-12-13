@@ -6,10 +6,9 @@
  *  - DownloadProgress feedback during Ai API call
  *  - Follow-up card with context info and action buttons
  */
-import { aiTextGenerator, clearConversation, getConversationInfo } from '../../assets/aiTextGenerator.js';
+import { aiTextGenerator, clearConversation } from '../../assets/aiTextGenerator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { mixedCard } from '../../lib/interactiveKit.js';
-import { sendAIRichReply } from '../../lib/aiRichReply.js';
+import { baileysBridge } from '../../core/baileysBridge.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
@@ -23,6 +22,11 @@ import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
 import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/aiGroupAutomation.js';
 import { getBotScope } from '../../lib/botScope.js';
+import { buildBrandContactQuote } from '../../lib/brandContact.js';
+import {
+  startAiSession,
+  clearAiSession,
+} from '../../lib/aiConversationSession.js';
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -249,10 +253,6 @@ async function buildReferencedPrompt(m, sock, prompt, rawProtoContext = '') {
   return context.length ? `${instruction}\n\n${context.join('\n\n')}` : instruction;
 }
 
-function removeCodeFences(text) {
-  return String(text || '').replace(/```[\w+#.-]*\s*\n?([\s\S]*?)```/g, '$1').trim();
-}
-
 function asksForInventory(prompt) {
   const text = String(prompt || '').trim().toLowerCase();
   if (/^(?:all\s+)?(?:my\s+)?(?:groups?|channels?|chats?|newsletters|inventory)$/.test(text)) return true;
@@ -309,6 +309,11 @@ async function buildChatAwareness(m, sock, prompt) {
         context.whatsappInventoryError = String(error?.message || error).slice(0, 240);
       }
     }
+    context.participantMetadata = m._aiSessionParticipantMetadata || {
+      jid: m.sender,
+      pushName: m.pushName || m.name || 'Unknown participant',
+      isGroupParticipant: false,
+    };
     return { conversationKey: `dm:${m.sender}`, awareness: context };
   }
 
@@ -319,6 +324,11 @@ async function buildChatAwareness(m, sock, prompt) {
   context.groupName = String(metadata?.subject || 'Unknown group').slice(0, 160);
   context.memberCount = Number.isFinite(metadata?.participants?.length) ? metadata.participants.length : null;
   context.senderRole = participant ? (participant.admin ? 'admin' : 'member') : 'unknown';
+  context.participantMetadata = m._aiSessionParticipantMetadata || serializeFullMetadata(participant || {
+    id: m.sender,
+    pushName: context.senderName,
+    admin: false,
+  });
   if (metadata?.desc) context.groupDescription = String(metadata.desc).slice(0, 500);
   if (typeof metadata?.announce === 'boolean') context.adminOnlyMessaging = metadata.announce;
   if (typeof metadata?.restrict === 'boolean') context.adminOnlyGroupInfo = metadata.restrict;
@@ -614,6 +624,7 @@ export default {
     const sub = args[0]?.toLowerCase();
     if (sub === 'reset' || sub === 'clear') {
       clearConversation(conversationKey);
+      clearAiSession(getBotScope(sock), m.from);
       return await m.reply.success('🧹 Context wiped. Fresh start — ask me anything. ✦');
     }
 
@@ -623,6 +634,19 @@ export default {
         'NEXORA • AI Chat'
       );
     }
+
+    // One explicit `.ai <query>` claims this chat for the initiating
+    // participant for 30 seconds. The handler uses this ownership to route
+    // follow-up messages without another prefix while ignoring other group
+    // participants. The history key is intentionally stable, so a later
+    // `.ai <query>` continues the same conversation after expiry.
+    startAiSession({
+      botScope: getBotScope(sock),
+      chatJid: m.from,
+      starterJid: m.sender,
+      conversationKey,
+      participantMetadata: awareness.participantMetadata,
+    });
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
@@ -678,38 +702,39 @@ export default {
         }
         await progress.done();
 
-        // ── Single message: AI response + follow-up buttons in one card ──
+        // ── AI response: use Nexora's requested interactive relay shape ──
         try {
-          const buttonPrompt = typedPrompt || 'look at that';
-          const shortPrompt = buttonPrompt.length > 80 ? buttonPrompt.slice(0, 77) + '…' : buttonPrompt;
-
-          const info = getConversationInfo(conversationKey);
-          const ctxNote = info.hasContext
-            ? `\n💬 Context: ${info.turns} turn${info.turns !== 1 ? 's' : ''} active • I remember our conversation`
-            : `\n💡 No context yet — I'll remember what we discuss`;
-          const depthBadge = info.turns >= 10 ? '🧠 Deep Thinker' : info.turns >= 5 ? '💭 In Conversation' : '✨ Fresh Start';
-
-          // ── One-message rich tier: prose, tables, and code are native
-          // AIRich submessages. Fenced code from the model is parsed into a
-          // native code block, so WhatsApp never receives literal ``` ticks.
-          const richSent = await sendAIRichReply(sock, m.from, m, {
-            markdown: reply,
-            tips:     [`${ctxNote.slice(2)} • ${depthBadge}`],
-            suggest:  [`.ai ${shortPrompt}`, `.brainstorm ${shortPrompt}`, '.ai reset', '.menu'],
-            footer:   'NEXORA • Ai ✦',
-          });
-          if (richSent) return;
-
-          // ── Fallback: plain interactive card ──
-          await mixedCard(sock, m.from, {
-            text:   `${removeCodeFences(reply)}\n\n---\n🤖 *What next?*${ctxNote}\n📊 ${depthBadge}`,
-            footer: 'NEXORA • Ai ✦',
-          }, [
-            { kind: 'action', label: '🔁 Ask Again',      cmd: `${p}ai ${shortPrompt}` },
-            { kind: 'copy',   label: '📋 Copy My Prompt',  value: prompt },
-            { kind: 'action', label: '💡 Brainstorm',      cmd: `${p}brainstorm ${shortPrompt}` },
-            { kind: 'action', label: '🧹 Clear Context',  cmd: `${p}ai reset` },
-          ], { quoted: m });
+          await baileysBridge.relayMessage(
+            sock,
+            m.from,
+            {
+              interactiveMessage: {
+                body: {
+                  text: '\u200b',
+                },
+                footer: {
+                  text: reply,
+                },
+                header: {
+                  hasMediaAttachment: false,
+                },
+                nativeFlowMessage: {
+                  messageParamsJson: '{}',
+                  buttons: [],
+                  messageVersion: 1,
+                },
+                contextInfo: {
+                  mentionedJid: [],
+                  forwardingScore: 0,
+                  isForwarded: false,
+                  forwardOrigin: 0,
+                },
+              },
+            },
+            // Keep the AI card attributed to the configured bot owner, not to
+            // the participant who happened to start this conversation.
+            { quoted: buildBrandContactQuote() },
+          );
         } catch {}
       } catch (err) {
         await m.reply.error(`AI error: ${err.message}`);
