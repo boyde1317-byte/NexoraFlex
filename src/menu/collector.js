@@ -10,7 +10,7 @@ import { rankTopCommands } from '../lib/topCommands.js';
 /**
  * Scans the plugin system and database stats to compile a global menu data object
  */
-export const collectMenuData = (sock) => {
+export const collectMenuData = (sock, m = {}) => {
   const totalCommands = client.commands.size;
   
   // Group commands by category
@@ -44,8 +44,20 @@ export const collectMenuData = (sock) => {
 
   const uptimeSeconds = process.uptime();
 
+  // Sender identity for the banner greeting. The menu greets the person who
+  // asked, so the caller's pushName and role ride along with the stats.
+  const senderJid = m?.key?.participant || m?.key?.remoteJid || '';
+  const senderNumber = String(senderJid).split('@')[0].split(':')[0];
+  const ownerNumber = String(config.owner[0] || '').replace(/[^0-9]/g, '');
+  const userRecord = senderNumber ? (dbData.users?.[senderNumber] || {}) : {};
+  const role = senderNumber && senderNumber === ownerNumber
+    ? 'Owner'
+    : (userRecord.premium ? 'Premium' : 'Member');
+
   return {
     botName: brand.name,
+    pushName: m?.pushName || null,
+    role,
     ownerName: owner.ownerName,
     ownerNumber: (config.owner[0] || '').replace(/[^0-9]/g, ''),
     prefix: config.prefix[0] || '!',
