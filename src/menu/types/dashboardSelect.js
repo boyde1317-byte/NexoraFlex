@@ -56,7 +56,7 @@ function buildDashboardText({ tag, botName, uptime, stats }) {
     `    ▸ 𝗟𝗶𝗯𝗿𝗮𝗿𝘆 : Baileys`,
     `    ▸ 𝗨𝗽𝘁𝗶𝗺𝗲 : ${uptime}`,
     ``,
-    `*𝗦 𝗧 𝗔 𝗧 𝗜 𝗦 𝗧 𝗜 𝗞*`,
+    `*𝗦 𝗧 𝗔 𝗧 𝗜 𝗦 𝗧 𝗜 𝗖 𝗦*`,
     `╰ ▸ 𝗪𝗲𝗯 : ${WEB_LINK}`,
     `    ▸ 𝗥𝗲𝗴𝗶𝘀𝘁𝗲𝗿𝗲𝗱 𝗨𝘀𝗲𝗿 : ${stats.users}`,
     `    ▸ 𝗕𝗮𝗻𝗻𝗲𝗱 𝗨𝘀𝗲𝗿 : ${stats.bannedUsers}`,
