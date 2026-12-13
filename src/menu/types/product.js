@@ -83,7 +83,6 @@ export const productMenu = {
         offerExpiry: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60), // expires in 7 days
         buttons: [
           { text: `💬 ${toSmallcaps('Contact Developer')}`, url:  'https://wa.me/moonson3' },
-          { text: `📎 ${toSmallcaps('Copy Prefix')}`,       copy: menuData.prefix },
           { text: `🤖 ${toSmallcaps('System Stats')}`,       id:   `${menuData.prefix}menu aiDynamic` },
           { text: `🎨 ${toSmallcaps('Browse Menu Styles')}`, id:   `${menuData.prefix}menulist` },
         ],
