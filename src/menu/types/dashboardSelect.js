@@ -48,7 +48,7 @@ function clockString(totalSeconds) {
 
 function buildDashboardText({ tag, botName, uptime, stats }) {
   return [
-    `Hai ${tag}!`,
+    `Hi ${tag}!`,
     `I am an automated system (WhatsApp Bot) that can help you run commands, search and pull information, all inside WhatsApp.`,
     ``,
     `𝗗 𝗔 𝗦 𝗛 𝗕 𝗢 𝗔 𝗥 𝗗`,
