@@ -107,15 +107,13 @@ export default {
     // Rich confirmation card. The native cta_reminder CTA pins the same
     // reminder to the user's device clock on top of the in-chat ping, so the
     // reminder lives in the remind command instead of only the bot's timer.
-    const buttons = [
-      { kind: 'action', label: '📋 All reminders', cmd: '.remind list' },
-      { kind: 'action', label: '❌ Cancel this', cmd: `.remind cancel ${reminder.id}` },
-    ];
-    if (deviceReminderEnabled()) {
-      // display_text only — see interactiveKit's reminder kind. Extra params
-      // (id/title/time) are what a silently-dropped button looks like.
-      buttons.unshift({ kind: 'reminder', label: '🔔 Also on my phone' });
-    }
+    // One button only: the native cta_reminder CTA. No quick-reply pills on
+    // this card — the confirmation should read as a reminder, not a menu.
+    // display_text only (see interactiveKit's reminder kind); the extra
+    // id/title/time params are what a silently-dropped button looks like.
+    const buttons = deviceReminderEnabled()
+      ? [{ kind: 'reminder', label: '🔔 Also on my phone' }]
+      : [];
 
     const cardText =
       `⏰ *REMINDER SET*\n\n` +
@@ -124,6 +122,11 @@ export default {
       `❯ *ID:* \`${reminder.id}\`\n\n` +
       `_I'll ping you here when it's time — even if I restart in between._`;
 
+    if (!buttons.length) {
+      // Button disabled (.remind toggle off) — nothing to render, so don't
+      // send an empty nativeFlow card.
+      return await m.reply.info(cardText, '⏰ REMINDER SET');
+    }
     return await mixedCard(sock, m.from, { text: cardText, footer: 'NEXORA Reminders' }, buttons, { quoted: m });
   },
 };

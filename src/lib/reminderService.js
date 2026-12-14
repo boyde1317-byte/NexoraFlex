@@ -9,8 +9,8 @@
  *
  * Caps: 10 active reminders per user, max 30 days ahead.
  *
- * Delivery: DMs get a card with snooze pills (the fired reminder is
- * actionable); groups get plain text so `mentions` still pings the setter.
+ * Delivery: plain text, with `mentions` for group pings. The native reminder
+ * button lives on the .remind confirmation card, not here.
  */
 import { withChannelPill } from './menuContext.js';
 import { db } from '../database/db.js';
@@ -49,25 +49,9 @@ async function fire(rem) {
       (overdue
         ? `_set ${formatDuration(Date.now() - rem.createdAt)} ago — I was offline when it came due, sorry for the delay_`
         : `_set ${formatDuration(Date.now() - rem.createdAt)} ago_`);
-    // A DM reminder lands as a card with snooze pills so the ping is
-    // actionable instead of a dead end. Groups keep the plain text: only that
-    // path can carry `mentions`, and a reminder nobody is pinged for is worse
-    // than a plain one.
-    if (!rem.jid.endsWith('@g.us')) {
-      try {
-        const { mixedCard } = await import('./interactiveKit.js');
-        const oneLine = String(rem.text).replace(/\s+/g, ' ').trim().slice(0, 80);
-        await mixedCard(sock, rem.jid, { text, footer: 'NEXORA Reminders' }, [
-          { kind: 'action', label: '😴 Snooze 10m',    cmd: `.remind 10m ${oneLine}` },
-          { kind: 'action', label: '⏳ Snooze 1h',      cmd: `.remind 1h ${oneLine}` },
-          { kind: 'action', label: '📋 All reminders',  cmd: '.remind list' },
-        ]);
-        return;
-      } catch (err) {
-        console.warn('[REMINDER] card failed, plain text fallback:', err.message);
-      }
-    }
-
+    // Plain text on purpose: the owner wants the reminder itself to carry the
+    // native cta_reminder button (set by .remind), not quick-reply pills, and
+    // this path is the only one that can carry `mentions` for group pings.
     await sock.sendMessage(rem.jid, {
       text,
       mentions: rem.jid.endsWith('@g.us') ? [] : [rem.jid],
