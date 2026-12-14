@@ -36,6 +36,7 @@
  * Social/utility buttons:
  *   cta_subscribe  { subscribe: { id, expiration } }
  *   cta_reminder   { reminder: { id, title, time } }
+ *   cta_cancel_reminder { cancelReminder: { id } }
  *   cta_open_chat  { openChat: { jid, message } }
  *   cta_schedule   { schedule: { title, description, startTime, endTime } }
  *   cta_amazon_link { amazonLink: { url } }
@@ -254,6 +255,8 @@ export async function copyResultCard(sock, jid, { text, footer, copyLabel = 'ðŸ“
  *   | { kind: 'url',    label: string, url: string }
  *   | { kind: 'copy',   label: string, value: string }
  *   | { kind: 'call',   label: string, phone: string }
+ *   | { kind: 'reminder', label: string, reminder: { id: string, title: string, time: string } }
+ *   | { kind: 'cancelReminder', label: string, cancelReminder: { id: string } }
  * >} specs
  * @param {object} [opts]
  *
@@ -292,6 +295,7 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       // Social/utility buttons
       case 'subscribe':   return { text: s.label, subscribe: s.subscribe, ...(icon ? { icon } : {}) };
       case 'reminder':    return { text: s.label, reminder: s.reminder, ...(icon ? { icon } : {}) };
+      case 'cancelReminder': return { text: s.label, cancelReminder: s.cancelReminder, ...(icon ? { icon } : {}) };
       case 'openChat':    return { text: s.label, openChat: s.openChat, ...(icon ? { icon } : {}) };
       case 'schedule':    return { text: s.label, schedule: s.schedule, ...(icon ? { icon } : {}) };
       case 'amazonLink':  return { text: s.label, amazonLink: s.amazonLink, ...(icon ? { icon } : {}) };

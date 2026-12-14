@@ -9,12 +9,23 @@
  *
  * Reminders survive restarts (boot sweep delivers anything missed while
  * offline, up to 24h late). The confirmation card carries a native
- * cta_reminder CTA so the user can ALSO pin the reminder to their
- * device clock — experimental, gated behind NEXORA_REMINDER_CTA=1
- * (experimentalCta: true — device-test before enabling).
+ * cta_reminder CTA so the user can ALSO pin the reminder to their device
+ * clock — on by default (the CTA is verified in the .test2 all-buttons
+ * card); disable it with NEXORA_REMINDER_CTA=0. Cancelling a reminder
+ * offers the matching cta_cancel_reminder so the device copy goes too.
  */
 import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/reminderService.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
+
+/**
+ * Native device-reminder CTAs (cta_reminder / cta_cancel_reminder).
+ * On by default; NEXORA_REMINDER_CTA=0 turns them off for a device that
+ * does not render them.
+ */
+const deviceReminderEnabled = () => {
+  const v = String(process.env.NEXORA_REMINDER_CTA ?? '').trim().toLowerCase();
+  return !['0', 'false', 'off', 'no'].includes(v);
+};
 
 // Compound duration: "2h30m", "1d", "45s", "10m"
 const DUR_RE = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i;
@@ -56,9 +67,19 @@ export default {
     if (sub === 'cancel') {
       const id = args[1];
       if (!id) return await m.reply.warn('Usage: `.remind cancel <ID>` — find IDs via `.remind list`.');
-      return remove(id, m.from)
-        ? await m.reply.success(`Reminder \`${id}\` cancelled.`)
-        : await m.reply.warn(`No reminder \`${id}\` under your name.`);
+      if (!remove(id, m.from)) return await m.reply.warn(`No reminder \`${id}\` under your name.`);
+      if (!deviceReminderEnabled()) return await m.reply.success(`Reminder \`${id}\` cancelled.`);
+      // The in-chat reminder is gone; offer the native CTA so a copy pinned
+      // to the phone's own reminder app can be removed in the same tap.
+      return await mixedCard(sock, m.from, {
+        text:
+          `🗑️ *REMINDER CANCELLED*\n\n` +
+          `❯ *ID:* \`${id}\`\n\n` +
+          `_Tap below to clear the copy pinned to your phone's reminders too._`,
+        footer: 'NEXORA Reminders',
+      }, [
+        { kind: 'cancelReminder', label: '🔕 Remove phone reminder', cancelReminder: { id } },
+      ], { quoted: m });
     }
     if (sub === 'clear') {
       const n = clearReminders(m.from);
@@ -94,15 +115,23 @@ export default {
     const { reminder } = res;
     await m.react('⏰');
 
-    // Rich confirmation card. The native cta_reminder CTA (pins the
-    // reminder to the user's device clock) is EXPERIMENTAL — gated behind
-    // NEXORA_REMINDER_CTA=1 until device-verified (experimentalCta: true).
+    // Rich confirmation card. The native cta_reminder CTA pins the same
+    // reminder to the user's device clock on top of the in-chat ping, so the
+    // reminder lives in the remind command instead of only the bot's timer.
     const buttons = [
       { kind: 'action', label: '📋 All reminders', cmd: '.remind list' },
       { kind: 'action', label: '❌ Cancel this', cmd: `.remind cancel ${reminder.id}` },
     ];
-    if (process.env.NEXORA_REMINDER_CTA === '1') {
-      buttons.push({ kind: 'reminder', label: '🔔 Also set on my device', reminder: { id: reminder.id, title: text.slice(0, 60), time: new Date(reminder.triggerAt).toISOString() } });
+    if (deviceReminderEnabled()) {
+      buttons.unshift({
+        kind: 'reminder',
+        label: '🔔 Also on my phone',
+        reminder: {
+          id: reminder.id,
+          title: text.slice(0, 60),
+          time: new Date(reminder.triggerAt).toISOString(),
+        },
+      });
     }
 
     const cardText =

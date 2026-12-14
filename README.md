@@ -751,7 +751,7 @@ Everything is read once at boot from the environment (see `.env.example` for the
 | Progression | `XP_MIN`, `XP_MAX`, `XP_COOLDOWN`, `XP_ANNOUNCE`, `XP_LEVELUP_BONUS`, `DAILY_BASE_XP`, `DAILY_BASE_COINS`, `STREAK_MULTIPLIER`, `MAX_STREAK_BONUS` |
 | Integrations | `NEWS_API_KEY`, `SMMRY_API_KEY`, `OMDB_API_KEY`, `MEDIAFIRE_*`, `CATBOX_USERHASH`, `JAKY_API_KEY`, `TELEGRAM_BOT_TOKEN` |
 | Server | `PORT`, `HOST`, `MAX_FILE_SIZE`, `TEMP_DIR`, `LOG_LEVEL`, `NODE_ENV` |
-| Rich output | `NEXORA_RICH_RESPONSE` (`0` disables every rich surface), `PLAIN_IMAGES` (boot default for generated-image delivery) |
+| Rich output | `NEXORA_RICH_RESPONSE` (`0` disables every rich surface), `PLAIN_IMAGES` (boot default for generated-image delivery), `NEXORA_REMINDER_CTA` (`0` drops the native device-reminder buttons on `.remind`) |
 
 `src/telegram/` holds an optional Telegram control panel for the session engine. It is **not wired into this build** — the standalone server never starts it, so nothing there runs unless you import it yourself.
 
