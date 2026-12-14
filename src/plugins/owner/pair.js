@@ -14,7 +14,8 @@
  */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { actionCard } from '../../lib/interactiveKit.js';
+import { actionCard, mixedCard } from '../../lib/interactiveKit.js';
+import { pairPageUrl } from '../../lib/publicLinks.js';
 import { pairSession, addPairRequest, MAX_EXTRA_SESSIONS } from '../../core/sessionManager.js';
 import { listAndSend } from './sessions.js';
 import { config } from '../../../config/index.js';
@@ -76,10 +77,20 @@ export default {
       return await listAndSend(sock, m, p);
     }
     if (!args.length) {
-      return await m.reply.info(
-        `*LINK ANOTHER WHATSAPP NUMBER*\n\n\`${p}pair <number with country code>\`\n\n• *Super owner:* pairs immediately — the code follows here (in groups it arrives in your DM instead, codes are never posted to a group).\n• *Anyone else:* files a request — the owner gets an Approve/Deny card, and the pairing code comes to your DM once approved.\n\nA linked number runs as its own NEXORA bot (max ${MAX_EXTRA_SESSIONS}). Requests expire after ~15 minutes.\n\n\`${p}sessions\` — list linked sessions\n\`${p}pairrequests\` — pending requests (super owner)`,
-        'PAIR SESSION'
-      ); // replyFn defaults to the rotating AI-persona quote (src/lib/aiQuote.js)
+      const usage =
+        `*LINK ANOTHER WHATSAPP NUMBER*\n\n\`${p}pair <number with country code>\`\n\n• *Super owner:* pairs immediately — the code follows here (in groups it arrives in your DM instead, codes are never posted to a group).\n• *Anyone else:* files a request — the owner gets an Approve/Deny card, and the pairing code comes to your DM once approved.\n\nA linked number runs as its own NEXORA bot (max ${MAX_EXTRA_SESSIONS}). Requests expire after ~15 minutes.\n\n\`${p}sessions\` — list linked sessions\n\`${p}pairrequests\` — pending requests (super owner)`;
+      // The self-service /pair page is the same session engine over the web,
+      // so the usage card opens it in an in-app webview instead of making the
+      // user copy a URL out of WhatsApp. Skipped when the deployment has no
+      // known public base URL (see lib/publicLinks.js).
+      const webPair = pairPageUrl();
+      if (!webPair) {
+        return await m.reply.info(usage, 'PAIR SESSION');
+      } // replyFn defaults to the rotating AI-persona quote (src/lib/aiQuote.js)
+      return await mixedCard(sock, m.from, { text: usage, footer: 'NEXORA Pairing' }, [
+        { kind: 'webview', label: '🌐 Pair from the browser', url: webPair, title: 'Pair a number' },
+        { kind: 'action',  label: '📱 Linked sessions',       cmd: `${p}sessions` },
+      ], { quoted: m });
     }
 
     const raw = args[0];

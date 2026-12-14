@@ -14,6 +14,10 @@ primary_region = 'iad'
   NEXORA_MENU_GIF_URL = 'https://base44.app/api/apps/6acfd0aaa54519204c9b5698/files/mp/public/6acfd0aaa54519204c9b5698/50442af8d_nexora-menu-loop.mp4'
   NODE_ENV = 'production'
   PORT = '3000'
+  # Absolute URL of this deployment — used for in-app webview links to the
+  # bot's own pages (the /pair page on .pair). FLY_APP_NAME would also work,
+  # but an explicit value survives a rename and non-Fly hosts.
+  PUBLIC_BASE_URL = 'https://nexoraflex.fly.dev'
   SESSION_PATH = '/app/data/session'
 
 [[mounts]]

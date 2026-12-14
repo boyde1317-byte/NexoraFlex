@@ -179,6 +179,18 @@ export async function sendBrandSheet(sock, jid, {
     });
   }
 
+  // In-app webview of the brand site: a real website opens inside WhatsApp
+  // instead of handing the visitor off to the system browser. Skipped for
+  // wa.me / chat.whatsapp.com targets (siteUrl falls back to the contact link
+  // when no website is configured) — those are not webview material.
+  const isRealWebsite = /^https?:\/\//i.test(siteUrl) && !/(?:wa\.me|whatsapp\.com)/i.test(siteUrl);
+  if (isRealWebsite) {
+    card.addButton('open_webview', {
+      title: `🌐 ${title || displayName}`,
+      link: { in_app_webview: true, url: siteUrl },
+    });
+  }
+
   await card.send(jid, quoted ? { quoted } : {});
   return true;
 }

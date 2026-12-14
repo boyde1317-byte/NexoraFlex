@@ -30,7 +30,8 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 ## 🚀 Feature Highlights
 
 ### 🎨 Rich-Native Messaging (default ON)
-- **Proven native-flow primitives only**: `quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `single_select`, `cta_reminder`, `cta_cancel_reminder`, `send_location`, `address_message` — button taps dispatch their commands automatically
+- **Proven native-flow primitives only**: `quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `single_select`, `cta_reminder`, `cta_cancel_reminder`, `open_webview`, `send_location`, `address_message` — button taps dispatch their commands automatically
+- **In-app webviews** (`open_webview`, raw passthrough in the fork): `.pair` opens the self-service pairing page, `.brand` opens the site, `.tourl` previews the uploaded file — all without leaving WhatsApp
 - **16 menu renderers** in `src/menu/types/`: native flow, bottom sheet, product, carousel, newsletter, location, order message, Moonson card, galaxy, command directory, A2UI surface, atlas, yono, A2UI widget, zapo, Airich — switch with `.menulist` / `.setmenu`
 - **Tappable command directory**: `.menu` → category picker → `.help <category>` → command picker → detail card with a copy-command button
 - **Media pickers with thumbnails**: `.play` / `.ytmp4` single-selects show the YouTube thumbnail as the card header

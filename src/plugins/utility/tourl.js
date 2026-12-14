@@ -17,7 +17,7 @@
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { selectMenu } from '../../lib/interactiveKit.js';
+import { selectMenu, mixedCard } from '../../lib/interactiveKit.js';
 
 const SUPPORTED = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'stickerMessage'];
 
@@ -322,7 +322,13 @@ export default {
       }
 
       const output = asciiBuilder.box('🔗 MEDIA UPLOADED', lines);
-      await m.reply(output, { contextInfo: buildEnrichedContextInfo() });
+      // Uploaded links are exactly what an in-app webview is for: preview the
+      // file without leaving WhatsApp, or copy the URL. mixedCard falls back
+      // to plain text on its own if the device cannot render the buttons.
+      await mixedCard(sock, m.from, { text: output, footer: 'NEXORA Uploads' }, [
+        { kind: 'webview', label: '🌐 Open in app', url: uploadResult.url, title: 'Uploaded file' },
+        { kind: 'copy',    label: '📋 Copy URL',    value: uploadResult.url },
+      ], { quoted: m, contextInfo: buildEnrichedContextInfo() });
     });
   }
 };

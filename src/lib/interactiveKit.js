@@ -37,6 +37,10 @@
  *   cta_subscribe  { subscribe: { id, expiration } }
  *   cta_reminder   { reminder: { id, title, time } }
  *   cta_cancel_reminder { cancelReminder: { id } }
+ *   open_webview   { webview: { title, url, inApp? } } â†’ in-app browser sheet
+ *                  (raw native-flow button: the fork's declarative map has no
+ *                  open_webview case, but its raw name+paramsJson passthrough
+ *                  is ungated and is exactly what .test2 relays)
  *   cta_open_chat  { openChat: { jid, message } }
  *   cta_schedule   { schedule: { title, description, startTime, endTime } }
  *   cta_amazon_link { amazonLink: { url } }
@@ -257,6 +261,7 @@ export async function copyResultCard(sock, jid, { text, footer, copyLabel = 'ðŸ“
  *   | { kind: 'call',   label: string, phone: string }
  *   | { kind: 'reminder', label: string, reminder: { id: string, title: string, time: string } }
  *   | { kind: 'cancelReminder', label: string, cancelReminder: { id: string } }
+ *   | { kind: 'webview', label: string, url: string, title?: string, inApp?: boolean }
  * >} specs
  * @param {object} [opts]
  *
@@ -296,6 +301,10 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       case 'subscribe':   return { text: s.label, subscribe: s.subscribe, ...(icon ? { icon } : {}) };
       case 'reminder':    return { text: s.label, reminder: s.reminder, ...(icon ? { icon } : {}) };
       case 'cancelReminder': return { text: s.label, cancelReminder: s.cancelReminder, ...(icon ? { icon } : {}) };
+      // open_webview has no declarative case in the fork's map, so this rides
+      // the raw { name, paramsJson } passthrough (never gated) with the same
+      // payload .test2 proves on-device.
+      case 'webview':     return { name: 'open_webview', paramsJson: JSON.stringify({ title: s.title || s.label || 'Open', link: { in_app_webview: s.inApp !== false, url: s.url } }) };
       case 'openChat':    return { text: s.label, openChat: s.openChat, ...(icon ? { icon } : {}) };
       case 'schedule':    return { text: s.label, schedule: s.schedule, ...(icon ? { icon } : {}) };
       case 'amazonLink':  return { text: s.label, amazonLink: s.amazonLink, ...(icon ? { icon } : {}) };
