@@ -35,8 +35,13 @@
  *
  * Social/utility buttons:
  *   cta_subscribe  { subscribe: { id, expiration } }
- *   cta_reminder   { reminder: { id, title, time } }
- *   cta_cancel_reminder { cancelReminder: { id } }
+ *   cta_reminder   { reminder: { id?, title?, time? } } → display_text only
+ *   cta_cancel_reminder { cancelReminder: { id? } }     → display_text only
+ *                  Both ride the raw passthrough on purpose: the fork's
+ *                  declarative map adds reminder_id/reminder_title/
+ *                  reminder_time, which no device-proven card carries (the
+ *                  .test2 all-buttons card sends display_text alone), and an
+ *                  unmatched buttonParamsJson is a silently-dropped button.
  *   open_webview   { webview: { title, url, inApp? } } → in-app browser sheet
  *                  (raw native-flow button: the fork's declarative map has no
  *                  open_webview case, but its raw name+paramsJson passthrough
@@ -299,8 +304,11 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       case 'paymentVerification': return { text: s.label, paymentVerification: s.paymentVerification, ...(icon ? { icon } : {}) };
       // Social/utility buttons
       case 'subscribe':   return { text: s.label, subscribe: s.subscribe, ...(icon ? { icon } : {}) };
-      case 'reminder':    return { text: s.label, reminder: s.reminder, ...(icon ? { icon } : {}) };
-      case 'cancelReminder': return { text: s.label, cancelReminder: s.cancelReminder, ...(icon ? { icon } : {}) };
+      // Reminder CTAs: display_text only — the exact payload .test2 proves on
+      // device. The fork's declarative mapping would attach reminder_id/
+      // reminder_title/reminder_time, which the client does not expect.
+      case 'reminder':    return { name: 'cta_reminder', paramsJson: JSON.stringify({ display_text: s.label }) };
+      case 'cancelReminder': return { name: 'cta_cancel_reminder', paramsJson: JSON.stringify({ display_text: s.label }) };
       // open_webview has no declarative case in the fork's map, so this rides
       // the raw { name, paramsJson } passthrough (never gated) with the same
       // payload .test2 proves on-device.
