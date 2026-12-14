@@ -43,7 +43,7 @@ function parseDuration(str) {
 
 export default {
   name: 'remind',
-  aliases: ['reminder', 'remindme'],
+  aliases: ['remindme'],
   category: 'utility',
   description: 'Persistent reminders: .remind <30m|2h|1d> <text> • .remind list/cancel/clear',
   cooldown: 3000,
