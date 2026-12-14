@@ -81,7 +81,7 @@ export async function sendLogo({ m, sock, styleId, text, prefix }) {
   const check = validateLogoText(text);
   if (!check.ok) { await m.reply.warn(check.error); return false; }
   if (!aiAssetGenerator.isEnabled()) {
-    await m.reply.error('AI image generation is offline. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
+    await m.reply.error('AI image generation is offline. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CF_ACCOUNT_ID and CF_API_TOKEN).');
     return false;
   }
 

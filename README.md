@@ -51,7 +51,7 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 
 ### 🧠 AI
 - **Groq is the model backend** for text and vision (`GROQ_API_KEY`, model overridable with `GROQ_MODEL`); the internal call surface keeps a Gemini-shaped API so older consumers did not have to change, but no Gemini or secondary-provider key is consulted
-- **Cloudflare Workers AI is the only image provider** (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) — every image command, `.logo` and its themed shortcuts, `.generateimage` and `.generateassets`, runs through it. Default model `@cf/black-forest-labs/flux-1-schnell`, overridable with `CLOUDFLARE_IMAGE_MODEL`; disable with `CLOUDFLARE_ENABLED=false`
+- **Cloudflare Workers AI is the only image provider** (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, or the short `CF_ACCOUNT_ID`, `CF_API_TOKEN` names this deployment already uses) — every image command, `.logo` and its themed shortcuts, `.generateimage` and `.generateassets`, runs through it. Default model `@cf/black-forest-labs/flux-1-schnell`, overridable with `CLOUDFLARE_IMAGE_MODEL`; disable with `CLOUDFLARE_ENABLED=false`
 - Chat, code, debug, proofread, translate, brainstorm, vision, step-by-step math with native LaTeX, songwriting, Islamic Q&A, and a supportive listener (`.feelbetter`)
 - Owner-only `.ai` runtime observer: view live process status, memory, uptime, loaded plugins, command statistics, and the bounded recent runtime-log buffer. It is read-only and does not invoke bot commands or repository/shell tasks.
 - `.remix` — reply to a voice note: whisper-large-v3 transcription → style rewrite (corporate, Shakespeare, Gen Z, pirate, Yoda, Gordon Ramsay) → synthesized back as a voice note
@@ -714,8 +714,11 @@ SUPER_OWNER_NUMBERS="233XXXXXXXXX"
 GROQ_API_KEY="gsk_..."
 
 # Image generation for .logo / .generateimage — Cloudflare Workers AI
+# Long names or the short CF_* names — either set is accepted.
 CLOUDFLARE_ACCOUNT_ID="..."
 CLOUDFLARE_API_TOKEN="..."
+# CF_ACCOUNT_ID="..."
+# CF_API_TOKEN="..."
 
 # Optional — server plans shown by .store / .order
 # STORE_PLANS='[{"ram":"1GB","price":10},{"ram":"4GB","price":40}]'
@@ -742,7 +745,7 @@ Everything is read once at boot from the environment (see `.env.example` for the
 | Connection | `RECONNECT_LIMIT`, `CONNECT_TIMEOUT`, `KEEPALIVE_INTERVAL`, `AUTO_RECOVERY`, `AUTO_READ`, `AUTO_STATUS_VIEW` |
 | Rate limits | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW`, `COMMAND_COOLDOWN` |
 | Storage | `DB_PATH`, `DB_AUTOSAVE_INTERVAL` |
-| AI | `GROQ_API_KEY`, `GROQ_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL`, `CLOUDFLARE_IMAGE_STEPS`, `ENABLE_AI` |
+| AI | `GROQ_API_KEY`, `GROQ_MODEL`, `CLOUDFLARE_ACCOUNT_ID`/`CF_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`/`CF_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL`/`CF_IMAGE_MODEL`, `CLOUDFLARE_IMAGE_STEPS`/`CF_IMAGE_STEPS`, `ENABLE_AI` |
 | Feature flags | `ECONOMY_ENABLED`, `GREETINGS_ENABLED`, `NEWSLETTER_ENABLED`, `GAMES_ENABLED`, `DOWNLOADS_ENABLED`, `GROUP_MGMT_ENABLED`, `STATUS_ENABLED`, `ANTI_CALL`, `HOT_RELOAD` |
 | Group protection | `ANTILINK_WARN_THRESHOLD`, `ANTITAG_THRESHOLD`, `WARN_EXPIRY` |
 | Progression | `XP_MIN`, `XP_MAX`, `XP_COOLDOWN`, `XP_ANNOUNCE`, `XP_LEVELUP_BONUS`, `DAILY_BASE_XP`, `DAILY_BASE_COINS`, `STREAK_MULTIPLIER`, `MAX_STREAK_BONUS` |

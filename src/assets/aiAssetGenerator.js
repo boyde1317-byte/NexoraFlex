@@ -6,13 +6,15 @@ import axios from 'axios';
  * shortcuts, `.generateimage` / `.genimage` / `.imagine`, `.generateassets`,
  * and the asset manager's menu/welcome images) routes through here.
  *
- * Configuration (all via .env):
+ * Configuration (all via .env). Both the long CLOUDFLARE_* names and the
+ * short CF_* names this deployment already used are accepted — the existing
+ * CF_* credentials keep working without renaming anything:
  *
- *   CLOUDFLARE_ACCOUNT_ID   required — Cloudflare account id (dash → Workers AI)
- *   CLOUDFLARE_API_TOKEN    required — token with the "Workers AI" permission
- *   CLOUDFLARE_IMAGE_MODEL  optional — default @cf/black-forest-labs/flux-1-schnell
- *   CLOUDFLARE_IMAGE_STEPS  optional — diffusion steps, 1-8 (default 4)
- *   CLOUDFLARE_ENABLED      optional — set "false" to disable image generation
+ *   account id  CLOUDFLARE_ACCOUNT_ID  |  CF_ACCOUNT_ID  |  CF_ACCOUNT
+ *   api token   CLOUDFLARE_API_TOKEN   |  CLOUDFLARE_AI_TOKEN  |  CF_API_TOKEN  |  CF_AI_TOKEN  |  CF_TOKEN
+ *   model       CLOUDFLARE_IMAGE_MODEL |  CF_IMAGE_MODEL     (default @cf/black-forest-labs/flux-1-schnell)
+ *   steps       CLOUDFLARE_IMAGE_STEPS |  CF_IMAGE_STEPS     (1-8, default 4)
+ *   toggle      CLOUDFLARE_ENABLED     |  CF_ENABLED         ("false" disables image generation)
  *
  * REST shape:
  *   POST https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}
@@ -32,20 +34,43 @@ import axios from 'axios';
 const DEFAULT_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const PROMPT_MAX = 2048;
 
-const cloudflareEnabled = () => {
-  const v = process.env.CLOUDFLARE_ENABLED;
-  return v === undefined || v === '' || v === 'true' || v === true;
+/**
+ * First non-empty env var from a list of accepted names. The bot's existing
+ * Cloudflare setup is keyed on CF_API_TOKEN / CF_ACCOUNT_ID, so those are read
+ * as first-class names — never require a rename to make images work.
+ */
+const firstEnv = (...names) => {
+  for (const name of names) {
+    const value = process.env[name];
+    if (value !== undefined && value !== null && String(value).trim()) {
+      return String(value).trim();
+    }
+  }
+  return '';
 };
 
-const cloudflareAccountId = () => process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const cloudflareEnabled = () => {
+  const v = firstEnv('CLOUDFLARE_ENABLED', 'CF_ENABLED').toLowerCase();
+  return v === '' || ['true', '1', 'yes', 'on', 'enabled'].includes(v);
+};
+
+const cloudflareAccountId = () =>
+  firstEnv('CLOUDFLARE_ACCOUNT_ID', 'CF_ACCOUNT_ID', 'CF_ACCOUNT', 'CLOUDFLARE_ACCOUNT');
 
 const cloudflareToken = () =>
-  process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN || '';
+  firstEnv(
+    'CLOUDFLARE_API_TOKEN',
+    'CLOUDFLARE_AI_TOKEN',
+    'CF_API_TOKEN',
+    'CF_AI_TOKEN',
+    'CF_TOKEN',
+  );
 
-const cloudflareModel = () => process.env.CLOUDFLARE_IMAGE_MODEL || DEFAULT_MODEL;
+const cloudflareModel = () =>
+  firstEnv('CLOUDFLARE_IMAGE_MODEL', 'CF_IMAGE_MODEL') || DEFAULT_MODEL;
 
 function cloudflareSteps() {
-  const n = Number.parseInt(process.env.CLOUDFLARE_IMAGE_STEPS ?? '', 10);
+  const n = Number.parseInt(firstEnv('CLOUDFLARE_IMAGE_STEPS', 'CF_IMAGE_STEPS'), 10);
   if (!Number.isFinite(n)) return 4;
   return Math.min(8, Math.max(1, n));
 }
@@ -83,8 +108,10 @@ async function generateWithCloudflare(prompt, aspectRatio) {
   const token = cloudflareToken();
 
   if (!accountId || !token) {
-    const missing = [!accountId && 'CLOUDFLARE_ACCOUNT_ID', !token && 'CLOUDFLARE_API_TOKEN']
-      .filter(Boolean).join(' and ');
+    const missing = [
+      !accountId && 'CLOUDFLARE_ACCOUNT_ID (or CF_ACCOUNT_ID)',
+      !token && 'CLOUDFLARE_API_TOKEN (or CF_API_TOKEN)',
+    ].filter(Boolean).join(' and ');
     throw new Error(`${missing} not set — add Cloudflare Workers AI credentials to .env`);
   }
 
@@ -108,7 +135,7 @@ async function generateWithCloudflare(prompt, aspectRatio) {
   const raw = Buffer.from(resp.data || []);
 
   if (resp.status === 401 || resp.status === 403) {
-    throw new Error(`Cloudflare rejected the credentials (HTTP ${resp.status}) — check CLOUDFLARE_API_TOKEN has the Workers AI permission`);
+    throw new Error(`Cloudflare rejected the credentials (HTTP ${resp.status}) — check the API token (CLOUDFLARE_API_TOKEN / CF_API_TOKEN) has the Workers AI permission`);
   }
   if (resp.status === 429) {
     throw new Error('Cloudflare Workers AI rate limit or daily neuron quota hit — wait a moment and retry');
@@ -187,7 +214,7 @@ export const aiAssetGenerator = {
    */
   async generateImage(prompt, aspectRatio = '16:9') {
     if (!cloudflareEnabled()) {
-      throw new Error('Image generation is disabled: set CLOUDFLARE_ENABLED=true.');
+      throw new Error('Image generation is disabled: set CLOUDFLARE_ENABLED (or CF_ENABLED) to true.');
     }
     return generateWithCloudflare(prompt, aspectRatio);
   }

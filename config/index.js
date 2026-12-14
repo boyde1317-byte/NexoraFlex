@@ -66,7 +66,12 @@ function validateConfig(config) {
   // it in the startup log instead of discovering it from users.
   {
     const hasGroq = !!process.env.GROQ_API_KEY;
-    const hasCloudflare = !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+    // Accept both the long names and the CF_* names an existing deployment
+    // may already have configured — never require a rename.
+    const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CF_ACCOUNT_ID || process.env.CF_ACCOUNT;
+    const cfToken = process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN
+      || process.env.CF_API_TOKEN || process.env.CF_AI_TOKEN || process.env.CF_TOKEN;
+    const hasCloudflare = !!(cfAccount && cfToken);
     const detected = [
       hasGroq && 'Groq',
       hasCloudflare && 'Cloudflare Workers AI',
@@ -74,7 +79,7 @@ function validateConfig(config) {
     if (detected) {
       warnings.push(`AI providers detected: ${detected}`);
     } else {
-      warnings.push('No AI API keys found (GROQ_API_KEY for text, CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN for images) — AI commands will be disabled');
+      warnings.push('No AI API keys found (GROQ_API_KEY for text, CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN or CF_ACCOUNT_ID + CF_API_TOKEN for images) — AI commands will be disabled');
     }
   }
 

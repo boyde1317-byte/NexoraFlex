@@ -14,7 +14,7 @@ export default {
   cooldown: 5000,
   execute: async ({ m, sock, args }) => {
     if (!aiAssetGenerator.isEnabled()) {
-      return await m.reply.error('Image generation is disabled. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
+      return await m.reply.error('Image generation is disabled. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CF_ACCOUNT_ID and CF_API_TOKEN).');
     }
 
     const prompt = args.join(' ').trim();
