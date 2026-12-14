@@ -41,6 +41,9 @@ export const SETTING_DEFS = {
   'features.autoRecovery':   { type: 'bool', label: 'Auto-Recovery',       cat: 'Features', restart: true },
   'features.hotReload':      { type: 'bool', label: 'Hot Reload',         cat: 'Features', restart: true },
   'features.adReplyCards':   { type: 'bool', label: 'Link-Preview Cards', cat: 'Features' },
+  // Generated images (.generateimage / .logo family): ON = normal photo,
+  // OFF = AIRich card. Same value the .imgdelivery command flips.
+  'images.plainDelivery':    { type: 'bool', label: 'Plain Generated Images', cat: 'Features' },
 
   // ── cosmetics ──────────────────────────────────────────────────────────
   'adReply.renderLargerThumbnail': { type: 'bool',   label: 'Large Preview Thumb', cat: 'Cosmetics' },

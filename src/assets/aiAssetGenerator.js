@@ -1,76 +1,160 @@
 import axios from 'axios';
 
 /**
- * AI image generation through the separate image provider:
+ * AI image generation through Cloudflare Workers AI — the ONLY image
+ * provider in this bot. Every image command (`.logo` and its themed
+ * shortcuts, `.generateimage` / `.genimage` / `.imagine`, `.generateassets`,
+ * and the asset manager's menu/welcome images) routes through here.
  *
- *   Pollinations.ai — free image provider (image.pollinations.ai). Their
- *                anonymous tier is effectively dead (instant 402s), so a
- *                FREE account key is required: register at
- *                https://auth.pollinations.ai and set POLLINATIONS_TOKEN.
- *                Uses FLUX by default — the best free model for legible
- *                text in logos. Disable the fallback with
- *                POLLINATIONS_ENABLED=false; override the model with
- *                POLLINATIONS_MODEL.
+ * Configuration (all via .env):
  *
- * Groq (GROQ_API_KEY) is text/vision-only — it has no image endpoint, so
- * image commands intentionally use Pollinations instead.
+ *   CLOUDFLARE_ACCOUNT_ID   required — Cloudflare account id (dash → Workers AI)
+ *   CLOUDFLARE_API_TOKEN    required — token with the "Workers AI" permission
+ *   CLOUDFLARE_IMAGE_MODEL  optional — default @cf/black-forest-labs/flux-1-schnell
+ *   CLOUDFLARE_IMAGE_STEPS  optional — diffusion steps, 1-8 (default 4)
+ *   CLOUDFLARE_ENABLED      optional — set "false" to disable image generation
+ *
+ * REST shape:
+ *   POST https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}
+ *   Authorization: Bearer <CLOUDFLARE_API_TOKEN>
+ *   { "prompt": "...", "steps": 4 }
+ *   → { "result": { "image": "<base64 jpeg>" }, "success": true, "errors": [], "messages": [] }
+ *
+ * Notes:
+ *   • FLUX.1 [schnell] renders a fixed square frame; it takes no width/height
+ *     parameters. The requested aspect ratio is passed as a composition hint
+ *     inside the prompt instead, so callers keep their existing signatures.
+ *   • Prompts are capped at 2048 characters by the model.
+ *   • Some models return raw image bytes instead of a JSON envelope; both
+ *     response shapes are handled.
  */
 
-const pollinationsEnabled = () => {
-  const v = process.env.POLLINATIONS_ENABLED;
+const DEFAULT_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const PROMPT_MAX = 2048;
+
+const cloudflareEnabled = () => {
+  const v = process.env.CLOUDFLARE_ENABLED;
   return v === undefined || v === '' || v === 'true' || v === true;
 };
 
-const pollinationsToken = () => process.env.POLLINATIONS_TOKEN || process.env.POLLINATIONS_API_KEY || '';
+const cloudflareAccountId = () => process.env.CLOUDFLARE_ACCOUNT_ID || '';
 
-/** Map an "W:H" aspect ratio to Pollinations pixel dims (longest side 1024). */
-function pollinationsDims(aspectRatio) {
-  const [w, h] = String(aspectRatio || '16:9').split(':').map(Number);
-  const valid = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0;
-  const ratio = valid ? w / h : 16 / 9;
-  const base = 1024;
-  return ratio >= 1
-    ? { width: base, height: Math.round(base / ratio) }
-    : { width: Math.round(base * ratio), height: base };
+const cloudflareToken = () =>
+  process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_AI_TOKEN || '';
+
+const cloudflareModel = () => process.env.CLOUDFLARE_IMAGE_MODEL || DEFAULT_MODEL;
+
+function cloudflareSteps() {
+  const n = Number.parseInt(process.env.CLOUDFLARE_IMAGE_STEPS ?? '', 10);
+  if (!Number.isFinite(n)) return 4;
+  return Math.min(8, Math.max(1, n));
 }
 
-async function generateWithPollinations(prompt, aspectRatio) {
-  const { width, height } = pollinationsDims(aspectRatio);
-  const seed = Math.floor(Math.random() * 1e9);
-  const model = process.env.POLLINATIONS_MODEL || 'flux';
-  let url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-    `?width=${width}&height=${height}&nologo=true&seed=${seed}`;
+/** Turn an "W:H" aspect ratio into a phrasing the model can act on. */
+function aspectHint(aspectRatio) {
+  const [w, h] = String(aspectRatio || '1:1').split(':').map(Number);
+  const valid = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0;
+  const ratio = valid ? w / h : 1;
+  if (ratio > 1.3) return 'wide landscape composition, 16:9 framing';
+  if (ratio < 0.77) return 'tall portrait composition, 9:16 framing';
+  return 'square 1:1 composition';
+}
 
-  const token = pollinationsToken();
-  if (!token) {
-    throw new Error('POLLINATIONS_TOKEN is not set — register free at https://auth.pollinations.ai and add the key to .env');
+function buildPrompt(prompt, aspectRatio) {
+  const base = String(prompt || '').trim();
+  const hint = aspectHint(aspectRatio);
+  const full = base.toLowerCase().includes(hint.split(',')[0])
+    ? base
+    : `${base}. ${hint}.`;
+  return full.slice(0, PROMPT_MAX);
+}
+
+function cloudflareErrorDetail(payload) {
+  const errors = payload?.errors;
+  if (Array.isArray(errors) && errors.length) {
+    return errors.map((e) => e?.message || String(e)).filter(Boolean).join('; ');
   }
-  if (model) url += `&model=${encodeURIComponent(model)}`;
+  if (typeof errors === 'string' && errors) return errors;
+  return '';
+}
 
-  const resp = await axios.get(url, {
+async function generateWithCloudflare(prompt, aspectRatio) {
+  const accountId = cloudflareAccountId();
+  const token = cloudflareToken();
+
+  if (!accountId || !token) {
+    const missing = [!accountId && 'CLOUDFLARE_ACCOUNT_ID', !token && 'CLOUDFLARE_API_TOKEN']
+      .filter(Boolean).join(' and ');
+    throw new Error(`${missing} not set — add Cloudflare Workers AI credentials to .env`);
+  }
+
+  const model = cloudflareModel();
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
+  const body = { prompt: buildPrompt(prompt, aspectRatio), steps: cloudflareSteps() };
+
+  const resp = await axios.post(url, body, {
     responseType: 'arraybuffer',
-    timeout: 30000, // was 120s — a hung generation locked the handler for 2 minutes
+    timeout: 60000, // image diffusion is slower than text; still bounded
     maxContentLength: 15 * 1024 * 1024, // hard 15MB payload cap
     headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
       'User-Agent': 'NEXORA-MD/1.0',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     validateStatus: () => true,
   });
-  if (resp.status === 401 || resp.status === 402 || resp.status === 403) {
-    throw new Error(`Pollinations rejected the request (HTTP ${resp.status}) — check POLLINATIONS_TOKEN (free key: https://auth.pollinations.ai)`);
+
+  const contentType = String(resp.headers?.['content-type'] || '');
+  const raw = Buffer.from(resp.data || []);
+
+  if (resp.status === 401 || resp.status === 403) {
+    throw new Error(`Cloudflare rejected the credentials (HTTP ${resp.status}) — check CLOUDFLARE_API_TOKEN has the Workers AI permission`);
   }
   if (resp.status === 429) {
-    throw new Error('Pollinations rate limit hit — wait a moment and retry');
+    throw new Error('Cloudflare Workers AI rate limit or daily neuron quota hit — wait a moment and retry');
   }
+
   if (resp.status !== 200) {
-    throw new Error(`Pollinations returned HTTP ${resp.status}`);
+    let detail = '';
+    try {
+      detail = cloudflareErrorDetail(JSON.parse(raw.toString('utf8')));
+    } catch (_) { /* non-JSON body */ }
+    throw new Error(`Cloudflare returned HTTP ${resp.status}${detail ? ` — ${detail}` : ''}`);
   }
-  const buf = Buffer.from(resp.data);
-  if (!buf || buf.length < 1000 || buf.length > 15 * 1024 * 1024) {
-    throw new Error('Pollinations returned an empty, truncated or oversized image');
+
+  // Raw image bytes (some models / content types)
+  if (contentType.startsWith('image/')) {
+    if (raw.length < 1000 || raw.length > 15 * 1024 * 1024) {
+      throw new Error('Cloudflare returned an empty, truncated or oversized image');
+    }
+    console.log(`[AI ASSET GENERATOR] Cloudflare image generated (${raw.length} bytes).`);
+    return raw;
   }
-  console.log(`[AI ASSET GENERATOR] Pollinations image generated (${width}x${height}).`);
+
+  // Standard Workers AI envelope: { result: { image: "<base64>" }, success, errors }
+  let payload;
+  try {
+    payload = JSON.parse(raw.toString('utf8'));
+  } catch (_) {
+    throw new Error('Cloudflare returned an unreadable response');
+  }
+
+  if (payload?.success === false) {
+    const detail = cloudflareErrorDetail(payload);
+    throw new Error(`Cloudflare image generation failed${detail ? ` — ${detail}` : ''}`);
+  }
+
+  const base64 = payload?.result?.image || payload?.image;
+  if (typeof base64 !== 'string' || !base64) {
+    const detail = cloudflareErrorDetail(payload);
+    throw new Error(`Cloudflare returned no image${detail ? ` — ${detail}` : ''}`);
+  }
+
+  const buf = Buffer.from(base64, 'base64');
+  if (buf.length < 1000 || buf.length > 15 * 1024 * 1024) {
+    throw new Error('Cloudflare returned an empty, truncated or oversized image');
+  }
+  console.log(`[AI ASSET GENERATOR] Cloudflare image generated (${model}, ${buf.length} bytes).`);
   return buf;
 }
 
@@ -79,7 +163,7 @@ export const aiAssetGenerator = {
    * Whether image generation is available for image commands.
    */
   isEnabled() {
-    return pollinationsEnabled() && !!pollinationsToken();
+    return cloudflareEnabled() && !!cloudflareAccountId() && !!cloudflareToken();
   },
 
   /**
@@ -92,20 +176,20 @@ export const aiAssetGenerator = {
 
   /** Human-readable name of the provider the next call will use first. */
   primaryProvider() {
-    return 'pollinations';
+    return 'cloudflare';
   },
 
   /**
    * Generates an image from a prompt.
    * @param {string} prompt - Detailed description of the image to generate
-   * @param {string} aspectRatio - "16:9", "1:1", "4:3", etc.
+   * @param {string} aspectRatio - "16:9", "1:1", "4:3", etc. (composition hint)
    * @returns {Promise<Buffer>} - Image Buffer
    */
   async generateImage(prompt, aspectRatio = '16:9') {
-    if (!pollinationsEnabled()) {
-      throw new Error('Image generation is disabled: set POLLINATIONS_ENABLED=true.');
+    if (!cloudflareEnabled()) {
+      throw new Error('Image generation is disabled: set CLOUDFLARE_ENABLED=true.');
     }
-    return generateWithPollinations(prompt, aspectRatio);
+    return generateWithCloudflare(prompt, aspectRatio);
   }
 };
 

@@ -2,12 +2,13 @@
  * logoMaker.js — Shared engine for the logomaker plugin category.
  *
  * One curated prompt per style, all rendered through aiAssetGenerator
- * (Pollinations, 1:1) so every command in the category shares validation,
+ * (Cloudflare Workers AI, 1:1) so every command in the category shares validation,
  * loading feedback and error handling. Style registry lives here so
  * `.logo styles` and the thin themed commands never drift apart.
  */
 import { aiAssetGenerator } from '../assets/aiAssetGenerator.js';
 import { assetValidator } from '../assets/assetValidator.js';
+import { sendGeneratedImage } from './imageDelivery.js';
 
 export const STYLES = {
   minimalist: {
@@ -80,7 +81,7 @@ export async function sendLogo({ m, sock, styleId, text, prefix }) {
   const check = validateLogoText(text);
   if (!check.ok) { await m.reply.warn(check.error); return false; }
   if (!aiAssetGenerator.isEnabled()) {
-    await m.reply.error('AI image generation is offline. Set POLLINATIONS_TOKEN (register at auth.pollinations.ai).');
+    await m.reply.error('AI image generation is offline. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
     return false;
   }
 
@@ -89,10 +90,11 @@ export async function sendLogo({ m, sock, styleId, text, prefix }) {
     const buffer = await aiAssetGenerator.generateImage(style.prompt(check.text), '1:1');
     const optimized = assetValidator.optimize(buffer);
     await m.react('✨');
-    await sock.sendMessage(m.from, {
+    await sendGeneratedImage(sock, m, {
       image: optimized,
       caption: `${style.emoji} *${style.label} Logo* — "${check.text}"\n_Style: ${styleId} • try \`${(prefix || '.') + 'logo'} styles\` for more_`,
-    }, { quoted: m });
+      sendOptions: { quoted: m },
+    });
     return true;
   } catch (err) {
     await m.reply.error(`Logo generation failed: ${err.message}`);

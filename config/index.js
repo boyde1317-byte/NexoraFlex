@@ -66,15 +66,15 @@ function validateConfig(config) {
   // it in the startup log instead of discovering it from users.
   {
     const hasGroq = !!process.env.GROQ_API_KEY;
-    const hasPollinations = !!(process.env.POLLINATIONS_TOKEN || process.env.POLLINATIONS_API_KEY);
+    const hasCloudflare = !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
     const detected = [
       hasGroq && 'Groq',
-      hasPollinations && 'Pollinations',
+      hasCloudflare && 'Cloudflare Workers AI',
     ].filter(Boolean).join(', ');
     if (detected) {
       warnings.push(`AI providers detected: ${detected}`);
     } else {
-      warnings.push('No AI API keys found (GROQ_API_KEY or POLLINATIONS_TOKEN) — AI commands will be disabled');
+      warnings.push('No AI API keys found (GROQ_API_KEY for text, CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN for images) — AI commands will be disabled');
     }
   }
 
@@ -210,6 +210,15 @@ const rawConfig = {
     // Default: OFF — replies are clean text with the contact-card quote.
     // Set AD_REPLY_CARDS=true in .env to re-enable the banner cards.
     adReplyCards: parseBool(process.env.AD_REPLY_CARDS, false),
+  },
+
+  // ── generated-image delivery ─────────────────────────────────────────────
+  // Applies ONLY to commands that generate an image (.generateimage / .imagine,
+  // .logo + themed shortcuts). true = send a normal WhatsApp photo, false = send
+  // an AIRich inlineImage card. Runtime switch: .imgdelivery on|off
+  // (persisted in the settings overrides, this is just the boot default).
+  images: {
+    plainDelivery: parseBool(process.env.PLAIN_IMAGES, true),
   },
 
   // ── externalAdReply card appearance ──────────────────────────────────────

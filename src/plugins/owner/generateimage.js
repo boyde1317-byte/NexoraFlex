@@ -1,19 +1,20 @@
 import { aiAssetGenerator } from '../../assets/aiAssetGenerator.js';
 import { assetValidator } from '../../assets/assetValidator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { sendGeneratedImage } from '../../lib/imageDelivery.js';
 
 export default {
   name: 'generateimage',
   aliases: ['genimage', 'imagine'],
   category: 'owner',
-  description: 'Generates a custom image from a prompt using Pollinations.',
+  description: 'Generates a custom image from a prompt using Cloudflare Workers AI.',
   permissions: {
     owner: true
   },
   cooldown: 5000,
   execute: async ({ m, sock, args }) => {
     if (!aiAssetGenerator.isEnabled()) {
-      return await m.reply.error('Image generation is disabled. Set POLLINATIONS_TOKEN (free key from auth.pollinations.ai).');
+      return await m.reply.error('Image generation is disabled. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
     }
 
     const prompt = args.join(' ').trim();
@@ -33,10 +34,11 @@ export default {
         const buffer = await aiAssetGenerator.generateImage(cleanPrompt, aspectRatio);
         const optimized = assetValidator.optimize(buffer);
 
-        await sock.sendMessage(m.from, {
+        await sendGeneratedImage(sock, m, {
           image: optimized,
-          caption: `✦ *Prompt:* ${cleanPrompt}\n✦ *Ratio:* ${aspectRatio}`
-        }, { quoted: m });
+          caption: `✦ *Prompt:* ${cleanPrompt}\n✦ *Composition:* ${isWide ? 'wide' : 'square'}`,
+          sendOptions: { quoted: m }
+        });
 
       } catch (err) {
         await m.reply.error(`Failed to generate image: ${err.message}`);

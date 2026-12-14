@@ -51,7 +51,7 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 
 ### 🧠 AI
 - **Groq is the model backend** for text and vision (`GROQ_API_KEY`, model overridable with `GROQ_MODEL`); the internal call surface keeps a Gemini-shaped API so older consumers did not have to change, but no Gemini or secondary-provider key is consulted
-- **Pollinations** (`POLLINATIONS_TOKEN`) is the free image-generation fallback for `.logo` / `.generateimage`; disable with `POLLINATIONS_ENABLED=false`, override the model with `POLLINATIONS_MODEL`
+- **Cloudflare Workers AI is the only image provider** (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) — every image command, `.logo` and its themed shortcuts, `.generateimage` and `.generateassets`, runs through it. Default model `@cf/black-forest-labs/flux-1-schnell`, overridable with `CLOUDFLARE_IMAGE_MODEL`; disable with `CLOUDFLARE_ENABLED=false`
 - Chat, code, debug, proofread, translate, brainstorm, vision, step-by-step math with native LaTeX, songwriting, Islamic Q&A, and a supportive listener (`.feelbetter`)
 - Owner-only `.ai` runtime observer: view live process status, memory, uptime, loaded plugins, command statistics, and the bounded recent runtime-log buffer. It is read-only and does not invoke bot commands or repository/shell tasks.
 - `.remix` — reply to a voice note: whisper-large-v3 transcription → style rewrite (corporate, Shakespeare, Gen Z, pirate, Yoda, Gordon Ramsay) → synthesized back as a voice note
@@ -581,13 +581,14 @@ Commands work with any configured prefix (`.` is the default). **469 commands** 
 | `.faketag` | ftag | Send a message that looks like it tags people who are not in the group (owner only). Usage: .faketag &lt;name&gt; \| &lt;text&gt; |
 | `.finduser` | findbyusername, whoisusername | Find a user by WhatsApp username. Usage: .finduser &lt;name&gt; [pin] |
 | `.genai` | genaitest, botbubble | 🧠 Test bench for the GenAI rich response envelope (V2). |
-| `.generateassets` | genassets, makeassets | Regenerates all AI-powered bot assets using Pollinations. |
-| `.generateimage` | genimage, imagine | Generates a custom image from a prompt using Pollinations. |
+| `.generateassets` | genassets, makeassets | Regenerates all AI-powered bot assets using Cloudflare Workers AI. |
+| `.generateimage` | genimage, imagine | Generates a custom image from a prompt using Cloudflare Workers AI (photo or AIRich card, per `.imgdelivery`). |
 | `.goodbye` | gb | Toggle goodbye messages on or off (per-group or global). |
 | `.gp` | getplugin, plugininfo | Browse plugins or inspect a plugin source file with an Airich card. |
 | `.gp2` | getplugin2 | Browse plugins, or send a plugin\u2019s full source in-chat with a copy button (owner only). |
 | `.gpairich` | — | Show the fixed AIRich demo card for the NEXORA MD owner. |
 | `.greetings` | greeting, greets | Toggle welcome AND goodbye messages at once (per-group or global). Usage: .greetings on\|off |
+| `.imgdelivery` | imgstyle, imagedelivery, plainimages | Switch generated images between a normal photo and an AIRich card. Usage: .imgdelivery on\|off |
 | `.levelup` | levelannounce, lvlup | Toggle the level-up announcement card (per-group or global). Usage: .levelup on\|off |
 | `.listprem` | listpremium | List premium users and their remaining premium time (owner only). |
 | `.logoutall` | unpairall, killsessions, sessionpurge | SUPER OWNER ONLY — log out and remove every paired session at once. |
@@ -712,8 +713,9 @@ SUPER_OWNER_NUMBERS="233XXXXXXXXX"
 # AI — free key from console.groq.com (enables chat, vision, code, remix, math)
 GROQ_API_KEY="gsk_..."
 
-# Optional — free image generation for .logo / .generateimage
-POLLINATIONS_TOKEN="..."
+# Image generation for .logo / .generateimage — Cloudflare Workers AI
+CLOUDFLARE_ACCOUNT_ID="..."
+CLOUDFLARE_API_TOKEN="..."
 
 # Optional — server plans shown by .store / .order
 # STORE_PLANS='[{"ram":"1GB","price":10},{"ram":"4GB","price":40}]'
@@ -740,13 +742,13 @@ Everything is read once at boot from the environment (see `.env.example` for the
 | Connection | `RECONNECT_LIMIT`, `CONNECT_TIMEOUT`, `KEEPALIVE_INTERVAL`, `AUTO_RECOVERY`, `AUTO_READ`, `AUTO_STATUS_VIEW` |
 | Rate limits | `RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW`, `COMMAND_COOLDOWN` |
 | Storage | `DB_PATH`, `DB_AUTOSAVE_INTERVAL` |
-| AI | `GROQ_API_KEY`, `GROQ_MODEL`, `POLLINATIONS_TOKEN`, `ENABLE_AI` |
+| AI | `GROQ_API_KEY`, `GROQ_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL`, `CLOUDFLARE_IMAGE_STEPS`, `ENABLE_AI` |
 | Feature flags | `ECONOMY_ENABLED`, `GREETINGS_ENABLED`, `NEWSLETTER_ENABLED`, `GAMES_ENABLED`, `DOWNLOADS_ENABLED`, `GROUP_MGMT_ENABLED`, `STATUS_ENABLED`, `ANTI_CALL`, `HOT_RELOAD` |
 | Group protection | `ANTILINK_WARN_THRESHOLD`, `ANTITAG_THRESHOLD`, `WARN_EXPIRY` |
 | Progression | `XP_MIN`, `XP_MAX`, `XP_COOLDOWN`, `XP_ANNOUNCE`, `XP_LEVELUP_BONUS`, `DAILY_BASE_XP`, `DAILY_BASE_COINS`, `STREAK_MULTIPLIER`, `MAX_STREAK_BONUS` |
 | Integrations | `NEWS_API_KEY`, `SMMRY_API_KEY`, `OMDB_API_KEY`, `MEDIAFIRE_*`, `CATBOX_USERHASH`, `JAKY_API_KEY`, `TELEGRAM_BOT_TOKEN` |
 | Server | `PORT`, `HOST`, `MAX_FILE_SIZE`, `TEMP_DIR`, `LOG_LEVEL`, `NODE_ENV` |
-| Rich output | `NEXORA_RICH_RESPONSE` (`0` disables every rich surface) |
+| Rich output | `NEXORA_RICH_RESPONSE` (`0` disables every rich surface), `PLAIN_IMAGES` (boot default for generated-image delivery) |
 
 `src/telegram/` holds an optional Telegram control panel for the session engine. It is **not wired into this build** — the standalone server never starts it, so nothing there runs unless you import it yourself.
 

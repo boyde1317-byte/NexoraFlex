@@ -213,7 +213,7 @@ export const assetManager = {
   async regenerateAll() {
     const imageGenerationAvailable = aiAssetGenerator.isEnabled();
     if (!imageGenerationAvailable) {
-      throw new Error('Pollinations image generation is not configured. Set POLLINATIONS_TOKEN.');
+      throw new Error('Image generation is not configured. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.');
     }
 
     const db = this.loadAssetsDb();
