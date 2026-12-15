@@ -13,13 +13,35 @@ const BOT_FBID = '867051314767696';
 const RESPONSE_ID = 'cfae2fe7-7960-4d72-b130-f4c76a0ccb6b';
 const ASSISTANT_MESSAGE_ID = 'assistant-msg-08db2738-88ff-4976-8384-8e087be58c0c';
 
-const MARKDOWN = `Alright, this is the standalone forwarded AIRich fixture.
+const TEXT_1 = `Alright, let's open one up. I pulled this from your own baileys fork, so it's the real machinery, not a diagram from the internet.
 
-It bypasses Nexora's AIRich builder and sends the botForwardedMessage envelope directly.
+*Step 1: what actually arrives on the wire*
 
-If this card renders with native text and code, the WhatsApp payload is valid and any difference is in Nexora's normal response path.`;
+When someone sends you "hello", your bot does not receive the word hello. It receives a blob of binary gibberish. WhatsApp compresses everything using a dictionary: common words are replaced by numbers. In your fork, that dictionary lives in \`lib/WABinary/constants.js\` — thousands of entries. The word \`message\` is just a token number. \`receipt\`, \`presence\`, \`enc\`, \`chatstate\` — all tokens. Even phone numbers get packed two digits per byte to save space.
 
-const CODE = `{\n  tag: 'message',\n  attrs: {\n    from: '233XXXXXXXXX@s.whatsapp.net',\n    id: '3EB0A1B2C3D4',\n    t: '1765780000',\n    type: 'text',\n    notify: 'Their Name'\n  },\n  content: [\n    { tag: 'enc', attrs: { v: '2', type: 'msg' }, content: <encrypted bytes> }\n  ]\n}`;
+Fun fact: that constants file is basically WhatsApp's full vocabulary. Browsing it shows you features that exist in the protocol before anyone documents them.
+
+*Step 2: Baileys decodes the envelope*
+
+A function called \`decodeBinaryNode\` (in \`lib/WABinary/decode.js\`) turns the gibberish into a tree. For that "hello" DM, it looks like this:`;
+
+const CODE_1 = `{\n  tag: 'message',\n  attrs: {\n    from: '233XXXXXXXXX@s.whatsapp.net',\n    id: '3EB0A1B2C3D4',\n    t: '1765780000',\n    type: 'text',\n    notify: 'Their Name'\n  },\n  content: [\n    { tag: 'enc', attrs: { v: '2', type: 'msg' }, content: <encrypted bytes> }\n  ]\n}`;
+
+const TEXT_2 = `Notice: *the word "hello" is nowhere in there.* The envelope only says who sent it, when, and what kind it is. The actual text is sealed inside that \`enc\` blob. Baileys decrypts it with the Signal session for that person's device, gets protobuf bytes, decodes those with WAProto, and only _then_ does your plugin see \`{ conversation: 'hello' }\`. Three layers, every single message.
+
+In a group it's slightly different: \`attrs\` gains a \`participant\` (who in the group actually sent it — same field you used in your fake quote keys), and the \`enc\` type becomes \`skmsg\`, meaning group sender-key encryption instead of one-to-one.
+
+*Step 3: stanzas you can read directly*
+
+Not everything is encrypted. Typing indicators and read ticks travel as plain stanzas. When someone reads your message, this arrives:`;
+
+const CODE_2 = `{\n  tag: 'receipt',\n  attrs: { from: '233XXXXXXXXX@s.whatsapp.net', id: '3EB0A1B2C3D4', type: 'read', t: '1765780060' }\n}`;
+
+const TEXT_3 = `That's it. The \`id\` matches the message you sent, \`type: 'read'\` is the blue tick. Baileys turns this into the \`message-receipt.update\` event. Same with \`chatstate\` stanzas for "typing…" — pure envelope, no sealed letter inside, because there's nothing private to protect.
+
+So the mental model: *stanzas are the postal system* — addresses, timestamps, delivery notices, all readable. *The \`enc\` blob is the sealed letter.* WhatsApp's servers are the post office: they see every envelope, never the letters.
+
+Want to see your bot's real traffic? This standalone fixture is the direct wire test for that exact AIRich response shape.`;
 
 const PROOF = {
   version: 1,
@@ -48,16 +70,11 @@ export default {
 
   execute: async ({ m, sock }) => {
     const sections = [
-      section({ __typename: 'GenAIMarkdownTextUXPrimitive', text: MARKDOWN }),
-      section({
-        __typename: 'GenAICodeUXPrimitive',
-        language: '',
-        code_blocks: [{ content: CODE, type: 'DEFAULT' }],
-      }),
-      section({
-        __typename: 'GenAIMarkdownTextUXPrimitive',
-        text: 'Standalone fixture complete. No Nexora AIRich builder was used.',
-      }),
+      section({ __typename: 'GenAIMarkdownTextUXPrimitive', text: TEXT_1 }),
+      section({ __typename: 'GenAICodeUXPrimitive', language: '', code_blocks: [{ content: CODE_1, type: 'DEFAULT' }] }),
+      section({ __typename: 'GenAIMarkdownTextUXPrimitive', text: TEXT_2 }),
+      section({ __typename: 'GenAICodeUXPrimitive', language: '', code_blocks: [{ content: CODE_2, type: 'DEFAULT' }] }),
+      section({ __typename: 'GenAIMarkdownTextUXPrimitive', text: TEXT_3 }),
     ];
 
     const unified = {
@@ -69,7 +86,7 @@ export default {
         jarvis_envelope: JSON.stringify({
           envelope_version: 1,
           stream_event_row: {
-            display_text: MARKDOWN,
+            display_text: [TEXT_1, TEXT_2, TEXT_3].join("\n\n"),
             display_text_ready: true,
             event_name: 'message.assistant',
             is_thread: true,
