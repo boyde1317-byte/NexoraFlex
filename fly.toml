@@ -19,13 +19,6 @@ primary_region = 'iad'
   # but an explicit value survives a rename and non-Fly hosts.
   PUBLIC_BASE_URL = 'https://nexoraflex.fly.dev'
   SESSION_PATH = '/app/data/session'
-  # Approved Android companion-device re-pair. The reset is guarded by a
-  # persistent marker and runs only once; remove these temporary flags after
-  # the phone completes linking.
-  WA_BROWSER = 'android'
-  WA_BROWSER_VERSION = '13'
-  RESET_MAIN_SESSION_ON_BOOT = 'true'
-  PAIRING_STATUS_TOKEN = 'nxf-android-repair-20261215'
 
 [[mounts]]
   source = 'nexora_data'

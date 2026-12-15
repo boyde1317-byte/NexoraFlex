@@ -47,25 +47,6 @@ let mainPairingArmed = true;                    // one fresh code at first boot
 let pairingCodeBudget = Math.max(1, parseInt(process.env.PAIRING_BUDGET || '10', 10));
 let pairingBudgetUsed = 0;
 let lastCodeIssuedAt = 0;
-let currentPairingCode = null;
-
-/**
- * Temporary operational status for the approved main-session re-pair.
- * The code is held in memory only and is returned by server.js only when the
- * caller supplies the separately configured PAIRING_STATUS_TOKEN.
- */
-export function getMainPairingStatus() {
-  return {
-    browser: String(process.env.WA_BROWSER || 'mac').trim().toLowerCase(),
-    browserVersion: process.env.WA_BROWSER_VERSION || null,
-    code: currentPairingCode,
-    issuedAt: lastCodeIssuedAt || null,
-    budgetUsed: pairingBudgetUsed,
-    budget: pairingCodeBudget,
-    registered: !!client.socket?.authState?.creds?.registered,
-    connected: !!client.socket?.user,
-  };
-}
 
 /**
  * Arm a fresh main-session pairing attempt. Exposed for control surfaces
@@ -154,30 +135,6 @@ export async function connectToWhatsApp() {
   const sessionDir = path.resolve(config.sessionPath);
   if (!fs.existsSync(sessionDir)) {
     fs.mkdirSync(sessionDir, { recursive: true });
-  }
-
-  // The Android companion route must start from a clean main auth state, but
-  // the reset must never run again after the first boot or it would erase a
-  // newly completed pairing on every Fly restart. Keep the marker alongside
-  // the main credential files and preserve any extra-session directories.
-  if (String(process.env.RESET_MAIN_SESSION_ON_BOOT || '').toLowerCase() === 'true') {
-    const resetMarker = path.join(sessionDir, '.main-session-reset-complete');
-    if (!fs.existsSync(resetMarker)) {
-      try {
-        for (const f of fs.readdirSync(sessionDir)) {
-          const p = path.join(sessionDir, f);
-          if (fs.statSync(p).isDirectory()) continue;
-          fs.rmSync(p, { force: true });
-        }
-        fs.writeFileSync(resetMarker, `${new Date().toISOString()}\n`, 'utf8');
-        console.log('[CONNECTION] One-shot main session reset complete; extra-session directories preserved.');
-      } catch (err) {
-        console.error('[CONNECTION] One-shot main session reset failed:', err.message || err);
-        throw err;
-      }
-    } else {
-      console.log('[CONNECTION] One-shot main session reset already completed; preserving credentials.');
-    }
   }
 
   // Session persistence diagnostics — answers, from the very first log line,
@@ -302,14 +259,12 @@ export async function connectToWhatsApp() {
     pairingCodeRequested = true;
     mainPairingArmed = false;
     sock.__pairingCodeUsed = true;
-    currentPairingCode = null;
     try {
       const cleanPhone = config.pairing.phoneNumber.replace(/[^0-9]/g, '');
       console.log(`[CONNECTION] Requesting pairing code for: ${cleanPhone}`);
       const code = await sock.requestPairingCode(cleanPhone);
       pairingBudgetUsed += 1;
       lastCodeIssuedAt = Date.now();
-      currentPairingCode = code;
       console.log(`\n${'='.repeat(60)}`);
       console.log(`🔑 WHATSAPP PAIRING CODE: ${code}`);
       console.log(`👉 WhatsApp → Settings → Linked Devices → Link a Device`);
@@ -318,7 +273,6 @@ export async function connectToWhatsApp() {
       console.log(`   digits only (WhatsApp adds the dash itself).`);
       console.log(`${'='.repeat(60)}\n`);
     } catch (err) {
-      currentPairingCode = null;
       pairingCodeRequested = false;
       sock.__pairingCodeUsed = false;
       console.error('[CONNECTION] Failed to request pairing code:', err.message || err);
@@ -352,7 +306,6 @@ export async function connectToWhatsApp() {
       console.log('[CONNECTION] Connecting to WhatsApp servers...');
 
     } else if (connection === 'open') {
-      currentPairingCode = null;
       reconnectAttempts = 0;
       connectionMonitor.recordConnected(sock);
 
@@ -374,7 +327,6 @@ export async function connectToWhatsApp() {
       // on delivery failure for the next boot sweep — nothing to do here.
 
     } else if (connection === 'close') {
-      currentPairingCode = null;
       const statusCode   = lastDisconnect?.error?.output?.statusCode;
       const errorMessage = lastDisconnect?.error?.message || 'Unknown';
       console.log(`[CONNECTION] Disconnect — statusCode: ${statusCode}, reason: ${errorMessage}`);
