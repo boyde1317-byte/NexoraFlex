@@ -10,7 +10,7 @@ import './src/lib/runtimeDiagnostics.js';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { connectToWhatsApp } from './src/core/connection.js';
+import { connectToWhatsApp, getMainPairingStatus } from './src/core/connection.js';
 import { client } from './src/core/client.js';
 import { assetManager } from './src/assets/assetManager.js';
 import { db } from './src/database/db.js';
@@ -179,6 +179,17 @@ app.get('/', (req, res) => {
 });
 
 // ─── Enhanced Health Endpoint ─────────────────────────────────────────────────
+// Temporary operational route for the approved main-session re-pair. It is
+// inert unless PAIRING_STATUS_TOKEN is configured, and never returns the code
+// without an exact token match. Remove the environment variable after pairing.
+app.get('/api/main-pairing', (req, res) => {
+  const expected = String(process.env.PAIRING_STATUS_TOKEN || '');
+  if (!expected || req.get('x-pairing-status-token') !== expected) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+  res.json(getMainPairingStatus());
+});
+
 app.get('/api/health', (req, res) => {
   const memUsage = process.memoryUsage();
   const pluginStats = client.getPluginStats ? client.getPluginStats() : {};
