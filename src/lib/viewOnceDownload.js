@@ -8,7 +8,7 @@
  * therefore pass the callback and manually request one refresh for 404/410
  * failures when the library did not already invoke it.
  */
-import { downloadMediaMessage } from 'baileys';
+import { downloadContentFromMessage, downloadMediaMessage } from 'baileys';
 import { loadMessage, loadMessageWithBody } from './crmStore.js';
 
 const EXPIRED_MEDIA_STATUSES = new Set([404, 410]);
@@ -59,6 +59,7 @@ function recordDiagnostic(diagnostics, stage, outcome, reason, error) {
  */
 async function downloadMessage(message, sock, diagnostics, stage) {
   let reuploadRequested = false;
+  let candidate = message;
   const canRefresh = typeof sock?.updateMediaMessage === 'function';
   const reuploadRequest = canRefresh
     ? async (staleMessage) => {
@@ -84,15 +85,58 @@ async function downloadMessage(message, sock, diagnostics, stage) {
         const refreshed = await reuploadRequest(message);
         if (!refreshed) {
           recordDiagnostic(diagnostics, `${stage} after media refresh`, 'empty', 'media_refresh_returned_no_message');
-          return null;
+        } else {
+          candidate = refreshed;
+          const buffer = await downloadMediaMessage(refreshed, 'buffer', {}, {});
+          if (buffer && buffer.length) return buffer;
+          recordDiagnostic(diagnostics, `${stage} after media refresh`, 'empty', 'refreshed_download_returned_no_bytes');
         }
-        const buffer = await downloadMediaMessage(refreshed, 'buffer', {}, {});
-        if (buffer && buffer.length) return buffer;
-        recordDiagnostic(diagnostics, `${stage} after media refresh`, 'empty', 'refreshed_download_returned_no_bytes');
       } catch (refreshError) {
         recordDiagnostic(diagnostics, `${stage} after media refresh`, 'error', 'media_refresh_or_retry_threw', refreshError);
       }
     }
+  }
+
+  // Some Baileys/WhatsApp combinations reject the high-level wrapper with an
+  // expired-media error even though the archived media node still has enough
+  // fields for the content stream downloader. Try that lower-level path before
+  // declaring the one-view media unrecoverable.
+  const streamed = await downloadMediaStream(candidate?.message, diagnostics, `${stage} direct stream`);
+  if (streamed) return streamed;
+  return null;
+}
+
+function mediaEntry(message) {
+  const content = message?.message || message;
+  if (!content || typeof content !== 'object') return null;
+  for (const [type, streamType] of [
+    ['imageMessage', 'image'],
+    ['videoMessage', 'video'],
+    ['audioMessage', 'audio'],
+    ['pttMessage', 'audio'],
+    ['stickerMessage', 'sticker'],
+    ['documentMessage', 'document'],
+  ]) {
+    if (content[type]) return { media: content[type], streamType };
+  }
+  return null;
+}
+
+async function downloadMediaStream(message, diagnostics, stage) {
+  const entry = mediaEntry(message);
+  if (!entry) {
+    recordDiagnostic(diagnostics, stage, 'skipped', 'media_node_missing');
+    return null;
+  }
+  try {
+    const stream = await downloadContentFromMessage(entry.media, entry.streamType);
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const buffer = Buffer.concat(chunks);
+    if (buffer.length) return buffer;
+    recordDiagnostic(diagnostics, stage, 'empty', 'stream_returned_no_bytes');
+  } catch (error) {
+    recordDiagnostic(diagnostics, stage, 'error', 'stream_download_threw', error);
   }
   return null;
 }
