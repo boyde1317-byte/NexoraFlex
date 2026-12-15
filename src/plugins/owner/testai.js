@@ -1,18 +1,26 @@
 /**
  * testai.js — .testai / .aiwire
  *
- * Owner-only wire test for the Meta-style botForwardedMessage envelope used
- * by WhatsApp's AIRich renderer. The structure follows a captured response:
- * bot metadata, rendering metadata, participant metadata, proof chain,
- * forwarded richResponseMessage, code primitive, and Jarvis passthrough data.
+ * Standalone wire fixture. This intentionally does not import AIRich, the
+ * Nexora rich-response builder, genaiRich, or any shared response helper.
+ * It relays one captured Meta-style payload as directly as possible so the
+ * result tests the WhatsApp payload itself.
  */
-import crypto from 'node:crypto';
 
+const MESSAGE_SECRET = 'W2InrzQiBEfFy1vvVADNYspuDLfyoXBBXPkYpdgECdI=';
 const BOT_JID = '1807055946647697@bot';
 const BOT_FBID = '867051314767696';
-const BLOKS_VERSIONING_ID = 'b95615ba78ad09529ba5e8540450c3d35292592ccff1aaf72016b43cac22838b';
+const RESPONSE_ID = 'cfae2fe7-7960-4d72-b130-f4c76a0ccb6b';
+const ASSISTANT_MESSAGE_ID = 'assistant-msg-08db2738-88ff-4976-8384-8e087be58c0c';
 
-// Captured WhatsApp bot proof used by the reference payload.
+const MARKDOWN = `Alright, this is the standalone forwarded AIRich fixture.
+
+It bypasses Nexora's AIRich builder and sends the botForwardedMessage envelope directly.
+
+If this card renders with native text and code, the WhatsApp payload is valid and any difference is in Nexora's normal response path.`;
+
+const CODE = `{\n  tag: 'message',\n  attrs: {\n    from: '233XXXXXXXXX@s.whatsapp.net',\n    id: '3EB0A1B2C3D4',\n    t: '1765780000',\n    type: 'text',\n    notify: 'Their Name'\n  },\n  content: [\n    { tag: 'enc', attrs: { v: '2', type: 'msg' }, content: <encrypted bytes> }\n  ]\n}`;
+
 const PROOF = {
   version: 1,
   useCase: 1,
@@ -23,7 +31,7 @@ const PROOF = {
   ],
 };
 
-const layout = (primitive) => ({
+const section = (primitive) => ({
   view_model: {
     __typename: 'GenAISingleLayoutViewModel',
     primitive,
@@ -34,96 +42,87 @@ export default {
   name: 'testai',
   aliases: ['aiwire', 'testforwardedai'],
   category: 'owner',
-  description: 'Owner-only test of the captured Meta-style forwarded AIRich envelope.',
+  description: 'Standalone captured Meta-style AIRich wire fixture.',
   cooldown: 5000,
   permissions: { owner: true },
 
   execute: async ({ m, sock }) => {
-    const responseId = crypto.randomUUID();
-    const botResponseId = crypto.randomUUID();
-    const messageId = `assistant-msg-${crypto.randomUUID()}`;
-    const secret = crypto.randomBytes(32);
-    const now = Date.now();
-    const markdown = 'NEXORA forwarded AIRich wire test\n\nThis card arrived through the captured botForwardedMessage envelope.';
-    const code = "{ tag: 'message', attrs: { type: 'text' }, content: [{ tag: 'enc', attrs: { v: '2', type: 'msg' } }] }";
-
     const sections = [
-      layout({ __typename: 'GenAIMarkdownTextUXPrimitive', text: markdown }),
-      layout({
+      section({ __typename: 'GenAIMarkdownTextUXPrimitive', text: MARKDOWN }),
+      section({
         __typename: 'GenAICodeUXPrimitive',
-        language: 'javascript',
-        code_blocks: [{ content: code, type: 'DEFAULT' }],
+        language: '',
+        code_blocks: [{ content: CODE, type: 'DEFAULT' }],
       }),
-      layout({
+      section({
         __typename: 'GenAIMarkdownTextUXPrimitive',
-        text: 'Wire fields: messageSecret, botMetadata, botRenderingConfigMetadata, botForwardedMessage.',
+        text: 'Standalone fixture complete. No Nexora AIRich builder was used.',
       }),
     ];
 
-    const jarvisEnvelope = {
-      envelope_version: 1,
-      stream_event_row: {
-        display_text: markdown,
-        display_text_ready: true,
-        event_name: 'message.assistant',
-        message_id: messageId,
-        occurred_at_ms: now,
-        is_thread: true,
-        payload: {},
-        role: 'assistant',
-        seq: 1,
-        transcript_surface: 'main_chat',
-        visibility: 'public',
-      },
-      reply_to_message_id: '',
-      session_id: responseId,
-    };
-
-    const richResponse = {
-      messageType: 1,
-      unifiedResponse: {
-        data: Buffer.from(JSON.stringify({
-          response_id: responseId,
-          sections,
-          passthrough_payload: {
-            __typename: 'XMSGGenAIJarvisPayload',
-            envelope_schema_version: '1',
-            jarvis_envelope: JSON.stringify(jarvisEnvelope),
+    const unified = {
+      response_id: RESPONSE_ID,
+      sections,
+      passthrough_payload: {
+        __typename: 'XMSGGenAIJarvisPayload',
+        envelope_schema_version: '1',
+        jarvis_envelope: JSON.stringify({
+          envelope_version: 1,
+          stream_event_row: {
+            display_text: MARKDOWN,
+            display_text_ready: true,
+            event_name: 'message.assistant',
+            is_thread: true,
+            message_id: ASSISTANT_MESSAGE_ID,
+            occurred_at_ms: 1797322847805,
+            parent_agent_id: '9a2e4a5a-1919-406e-a448-3a5616843553',
+            payload: {},
+            reply_to_message_id: '',
+            role: 'assistant',
+            seq: 10968,
+            session_id: 'c201cd3c-2cda-4b81-980f-cbb51a6aac05',
+            transcript_surface: 'main_chat',
+            visibility: 'public',
           },
-        })).toString('base64'),
-      },
-      contextInfo: {
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedAiBotMessageInfo: { botJid: BOT_JID },
-        forwardOrigin: 5,
-        botMessageSharingInfo: { forwardScore: 1 },
+        }),
       },
     };
 
-    await sock.relayMessage(
-      m.from,
-      {
-        messageContextInfo: {
-          messageSecret: secret,
-          botMetadata: {
-            botResponseId,
-            verificationMetadata: { proofs: [PROOF] },
-            unifiedResponseMutation: {},
-          },
-          botGroupMetadata: {
-            participantsMetadata: [{ botFbid: BOT_FBID }],
-          },
-          botRenderingConfigMetadata: {
-            bloksVersioningId: BLOKS_VERSIONING_ID,
-            pixelDensity: 1.75,
-          },
+    const payload = {
+      messageContextInfo: {
+        messageSecret: MESSAGE_SECRET,
+        botMetadata: {
+          verificationMetadata: { proofs: [PROOF] },
+          unifiedResponseMutation: {},
+          botResponseId: RESPONSE_ID,
         },
-        botForwardedMessage: {
-          message: { richResponseMessage: richResponse },
+        botGroupMetadata: {
+          participantsMetadata: [{ botFbid: BOT_FBID }],
+        },
+        botRenderingConfigMetadata: {
+          bloksVersioningId: 'b95615ba78ad09529ba5e8540450c3d35292592ccff1aaf72016b43cac22838b',
+          pixelDensity: 1.75,
         },
       },
-      { messageId: crypto.randomUUID().replaceAll('-', '').slice(0, 32).toUpperCase() },
-    );
+      botForwardedMessage: {
+        message: {
+          richResponseMessage: {
+            messageType: 1,
+            unifiedResponse: {
+              data: Buffer.from(JSON.stringify(unified)).toString('base64'),
+            },
+            contextInfo: {
+              forwardingScore: 1,
+              isForwarded: true,
+              forwardedAiBotMessageInfo: { botJid: BOT_JID },
+              forwardOrigin: 5,
+              botMessageSharingInfo: { forwardScore: 1 },
+            },
+          },
+        },
+      },
+    };
+
+    await sock.relayMessage(m.from, payload, {});
   },
 };
