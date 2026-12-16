@@ -19,17 +19,17 @@
  *   .nowplaying                              with an audio/voice message quoted
  *   .nowplaying <title> - <artist>          with an audio quoted, to name it
  *
- * Lyrics are best effort (getLyrics()); a track with none still gets the card.
+ * Lyrics are best effort (lookupLyrics()); a track with none still gets the card.
  * Every send is wrapped: on failure the audio goes out with a text card.
  */
 import capabilities from '../../core/capabilities.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
   isUrl,
-  youtubeSearch,
-  youtubeAudioBuffer,
   whatsappAudioBuffer,
 } from '../../lib/downloader.js';
+import { readFile } from 'node:fs/promises';
+import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 import { lookupLyrics, parseTrack } from '../../lib/lyricsLookup.js';
 import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { prepareWAMessageMedia } from 'baileys';
@@ -53,6 +53,15 @@ const cleanArtist = (value) => String(value || '')
   .replace(/\s*-\s*topic$/i, '')
   .replace(/vevo$/i, '')
   .trim();
+
+/** yt-dlp reports seconds; the card wants 4:11. */
+const formatSeconds = (value) => {
+  const total = Math.round(Number(value) || 0);
+  if (!total) return null;
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+};
 
 /** Trims the lyrics to what the code sheet can carry. */
 const trimLyrics = (lyrics) => (lyrics.length > MAX_LYRICS_CHARS
@@ -91,19 +100,22 @@ async function resolveTrack({ m, args }) {
 
   if (!query) return null;
 
-  let audio;
-  let searchDuration = null;
-  if (isUrl(query)) {
-    audio = await youtubeAudioBuffer(query);
-  } else {
-    const [first] = await youtubeSearch(query);
-    if (!first?.url) throw new Error('No song found for that search.');
-    searchDuration = first.duration || null;
-    audio = await youtubeAudioBuffer(first.url);
+  // yt-dlp owns search resolution AND the download, the same route .testplay
+  // and .dl take. The hosted helpers this used to call are why .np died with a
+  // backend error on a track .testplay downloaded fine.
+  const source = isUrl(query) ? query : `ytsearch1:${query}`;
+  const download = await ytdlpDownload(source, { mode: 'audio' });
+  let raw;
+  try {
+    raw = await readFile(download.file);
+  } finally {
+    await cleanupDownload(download.dir);
   }
 
-  const playable = await whatsappAudioBuffer(audio.buffer, audio.mimetype);
-  const rawTitle = audio.title || query;
+  // mp3 straight out of yt-dlp is already native, but anything else still gets
+  // the container check before WhatsApp sees it.
+  const playable = await whatsappAudioBuffer(raw, download.mimetype || 'audio/mpeg');
+  const rawTitle = download.title || query;
   // "Artist - Title" is the usual YouTube upload shape. Uploaders use the
   // hyphen, the en dash and the em dash interchangeably, so parseTrack() owns
   // the split; the channel name is only a fallback artist.
@@ -113,9 +125,9 @@ async function resolveTrack({ m, args }) {
     buffer: playable.buffer,
     mimetype: playable.mimetype || 'audio/mpeg',
     title: cleanTitle(parsed.title),
-    artist: cleanArtist(parsed.artist || audio.author) || 'Unknown artist',
-    duration: audio.duration || searchDuration || null,
-    source: audio.url || (isUrl(query) ? query : null),
+    artist: cleanArtist(parsed.artist || download.author) || 'Unknown artist',
+    duration: download.duration ? formatSeconds(download.duration) : null,
+    source,
   };
 }
 

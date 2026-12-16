@@ -187,6 +187,13 @@ check('sections still carry the text and the lyrics sheet', () => {
 // ── both card senders must ship the sheet ────────────────────────────────
 // .np and .testplay cannot be exercised without network, so pin the wiring
 // that was missing: the shared lookup plus the heading and the code sheet.
+check('the card no longer rides the dead hosted download helpers', async () => {
+  const source = await readFile(new URL('../src/plugins/media/nowplaying.js', import.meta.url), 'utf8');
+  for (const dead of ['youtubeAudioBuffer', 'youtubeSearch']) {
+    assert.ok(!source.includes(dead), `.np still calls ${dead}, which fails with a backend error`);
+  }
+});
+
 check('every Now Playing sender wires the lyric sheet', async () => {
   const senders = [
     'src/plugins/media/nowplaying.js',
@@ -195,6 +202,7 @@ check('every Now Playing sender wires the lyric sheet', async () => {
   for (const file of senders) {
     const source = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
     assert.ok(source.includes('lookupLyrics'), `${file} does not use the shared lyrics lookup`);
+    assert.ok(source.includes('ytdlpDownload'), `${file} does not download through yt-dlp`);
     assert.ok(source.includes("addCode('text'"), `${file} never adds the code sheet`);
     assert.ok(source.includes('Lyrics**'), `${file} has no lyrics heading`);
   }
