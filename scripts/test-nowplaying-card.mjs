@@ -183,6 +183,31 @@ check('sections still carry the text and the lyrics sheet', () => {
   assert.ok(types.includes('GenAICodeUXPrimitive'), 'no code primitive');
 });
 
+// ── the lyric sheet is the code block the reference shows ─────────────────
+check('the lyrics ride as a GenAICodeUXPrimitive sheet', () => {
+  const codeSection = unified.sections.find(
+    (sec) => sec?.view_model?.primitive?.__typename === 'GenAICodeUXPrimitive',
+  );
+  assert.ok(codeSection, 'no code section in the card');
+  const prim = codeSection.view_model.primitive;
+  assert.equal(prim.language, 'text', 'the sheet must be a text code block');
+  assert.ok(Array.isArray(prim.code_blocks) && prim.code_blocks.length, 'code_blocks is empty');
+  assert.ok(
+    prim.code_blocks.map((b) => b.content).join('').includes('la la la'),
+    'the lyrics text is missing from the sheet',
+  );
+  const sub = richMsg.submessages.find((sm) => sm.messageType === 5);
+  assert.ok(sub?.codeMetadata?.codeBlocks, 'no CODE (5) submessage paired with the sheet');
+});
+
+check('the body names the sheet before the fenced lyrics', () => {
+  const body = env.stream_event_row.display_text;
+  const heading = body.indexOf('**🎶 Lyrics**');
+  assert.ok(heading > -1, 'the body has no lyrics heading');
+  assert.ok(body.indexOf('```text') > heading, 'the fenced lyrics block is missing');
+  assert.ok(body.includes('la la la'), 'the lyrics text never reaches the body');
+});
+
 // ── the ordinary (non-media) rich card must keep its old shape ────────────
 const plain = new AIRich({ user: { id: '0@s.whatsapp.net' } })
   .setTitle('Sources')

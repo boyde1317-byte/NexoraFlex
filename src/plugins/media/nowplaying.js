@@ -29,8 +29,8 @@ import {
   youtubeSearch,
   youtubeAudioBuffer,
   whatsappAudioBuffer,
-  getLyrics,
 } from '../../lib/downloader.js';
+import { lookupLyrics, parseTrack } from '../../lib/lyricsLookup.js';
 import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
@@ -104,15 +104,16 @@ async function resolveTrack({ m, args }) {
 
   const playable = await whatsappAudioBuffer(audio.buffer, audio.mimetype);
   const rawTitle = audio.title || query;
-  // "Artist - Title" is the usual YouTube upload shape.
-  const [maybeArtist, ...maybeTitle] = rawTitle.split(' - ');
-  const split = maybeTitle.length && maybeArtist.length <= 40;
+  // "Artist - Title" is the usual YouTube upload shape. Uploaders use the
+  // hyphen, the en dash and the em dash interchangeably, so parseTrack() owns
+  // the split; the channel name is only a fallback artist.
+  const parsed = parseTrack(rawTitle);
 
   return {
     buffer: playable.buffer,
     mimetype: playable.mimetype || 'audio/mpeg',
-    title: cleanTitle(split ? maybeTitle.join(' - ') : rawTitle),
-    artist: cleanArtist(split ? maybeArtist : audio.author) || 'Unknown artist',
+    title: cleanTitle(parsed.title),
+    artist: cleanArtist(parsed.artist || audio.author) || 'Unknown artist',
     duration: audio.duration || searchDuration || null,
     source: audio.url || (isUrl(query) ? query : null),
   };
@@ -237,12 +238,12 @@ export default {
 
     await withReactionStatus(m, async () => {
       // Lyrics are optional: a lookup failure must not cost the card.
+      // Best effort: the resolver searches by title too, so a channel name in
+      // the artist slot no longer costs the lyric sheet.
       let lyrics = null;
-      if (track.artist && track.artist !== 'Unknown artist') {
-        try {
-          lyrics = await getLyrics(track.artist, track.title);
-        } catch { /* no lyrics, card still ships */ }
-      }
+      try {
+        lyrics = await lookupLyrics({ title: track.title, artist: track.artist });
+      } catch { /* no lyrics, card still ships */ }
 
       const art = await buildNowPlayingArt({
         title: track.title,
