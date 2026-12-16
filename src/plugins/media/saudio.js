@@ -125,11 +125,29 @@ async function runExtract({ sock, m, target, sticker, voice }) {
   // reason .vv needs an archive fallback. It is the only copy that still has
   // the clip when WhatsApp strips it from the quote, and the only copy whose
   // media keys are intact when the quote keeps the node but blanks them.
+  // The archive is the only copy that still has the clip once WhatsApp strips
+  // it from the quote, so a refusal has to say whether the archive even holds
+  // this sticker. Answering "ordinary sticker" to a sound sticker whose
+  // archived copy was stored before sound-sticker decoding landed is the one
+  // reply the owner cannot act on.
+  let archiveNote = 'not consulted';
   const fromArchive = () => {
-    if (!target.key?.id) return null;
+    if (!target.key?.id) {
+      archiveNote = 'no stanza id to look up';
+      return null;
+    }
     const archived = archivedContent(m, target.key.id);
-    const again = archived ? readAudioSticker(archived) : null;
-    return again?.audio ? again : null;
+    if (!archived) {
+      archiveNote = 'no archived copy of that stanza';
+      return null;
+    }
+    const again = readAudioSticker(archived);
+    if (!again?.audio) {
+      archiveNote = `archived copy has no clip${again?.wrapped ? ' (sound sticker, wrapper only)' : ''}`;
+      return null;
+    }
+    archiveNote = 'archived copy has the clip';
+    return again;
   };
 
   if (!isAudioDownloadable(half?.audio)) {
@@ -189,7 +207,18 @@ async function runExtract({ sock, m, target, sticker, voice }) {
     if (half?.audio) {
       return m.reply(`Could not download that sticker's sound. It may have expired.${seen(downloadError)}`);
     }
-    return m.reply(`That sticker has no sound attached — it is an ordinary sticker.${seen()}`);
+    if (archiveNote === 'no archived copy of that stanza') {
+      return m.reply(
+        `I cannot reach the sound on that sticker. WhatsApp strips the clip from quoted copies, so the bot reads it from its own archive, and there is no archived copy of this one. Send the sticker again and reply to that copy.${seen(archiveNote)}`
+      );
+    }
+    if (archiveNote.startsWith('archived copy has no clip')) {
+      const wrapped = archiveNote.includes('wrapper only');
+      return m.reply(wrapped
+        ? `That is a sound sticker, but its archived copy was stored without the clip. That archive entry predates sound-sticker decoding, so the track is gone and nothing can recover it. A sticker the bot receives from now on will work.${seen(archiveNote)}`
+        : `I found no clip in the quote or in the archive for that sticker. If it is a sound sticker, its archive entry predates sound-sticker decoding and the track is gone. A sticker the bot receives from now on will work.${seen(archiveNote)}`);
+    }
+    return m.reply(`That sticker has no sound attached — it is an ordinary sticker.${seen(archiveNote)}`);
   }
 
   const track = await transcodeAudio(buffer);
