@@ -4,7 +4,7 @@
  * Scrape: no.
  * req   : -
  * Type   : ESM
- * sumber code : https://whatsapp.com/channel/0029Vb9fLIaCcW4kBde0TN0b
+ * source code: https://whatsapp.com/channel/0029Vb9fLIaCcW4kBde0TN0b
 */
 
 
@@ -279,7 +279,7 @@ function parseOptions(rawText = "", preset = {}) {
 
   let str = String(rawText || "").trim();
 
-  // Tangkap flag dengan nilai di dalam "...", '...', atau multi-kata sampai --flagBerikutnya / |
+  // Capture flag values inside quotes or multi-word values until the next flag or |
   const extractFlag = (names, cb) => {
     const group = Array.isArray(names) ? names.join("|") : names;
     const re = new RegExp(`(?:^|\\s)--(?:${group})\\s+(?:"([^"]+)"|'([^']+)'|([\\s\\S]*?))(?=\\s+--|\\s*\\||$)`, "gi");
@@ -671,7 +671,7 @@ function createVideoRenderer(baseCanvas, assets, opts, theme, totalDuration, now
   const timeStr = opts.jam || `${hh}:${mm}`;
   const dayStr = daysName[now.getDay()];
   const dateStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const greetClean = bersihkanTeks(opts.nama || "SAYANGKU") || "SAYANGKU";
+  const greetClean = bersihkanTeks(opts.nama || "DEAR") || "DEAR";
   const greetName = greetClean.toUpperCase().slice(0, 16);
   const jpChars = Array.from(opts.jpText || "ルビー").slice(0, 8);
   const bentoCards = [
@@ -1011,7 +1011,7 @@ async function renderCanvasVideo(renderer, totalDuration, audioPath, outputPath)
     ff.on("error", reject);
     ff.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`FFmpeg gagal (${code}): ${errLog.slice(-300)}`));
+      else reject(new Error(`FFmpeg failed (${code}): ${errLog.slice(-300)}`));
     });
     (async () => {
       try {
@@ -1032,31 +1032,31 @@ async function renderCanvasVideo(renderer, totalDuration, audioPath, outputPath)
 
 function formatPresetStatus(preset = {}, prefix = ".", usedCmd = "canvasvid") {
   const bgInfo = preset.bgFile
-    ? "Foto tersimpan"
+    ? "Saved photo"
     : preset.bgUrl
       ? preset.bgUrl
       : preset.bgColors?.length
         ? preset.bgColors.join(" → ")
-        : "Auto (mengikuti tema / foto)";
+        : "Auto (theme / photo)";
   return (
-    `⚙️ *SETELAN CANVASVID KAMU*\n\n` +
-    `• *Nama:* ${preset.nama || "_(pakai nama WA)_"}\n` +
-    `• *Sapaan:* ${preset.sapaan || "_(HI <NAMA>...!!)_"}\n` +
-    `• *ID Pill:* ${preset.idText || "_(nomor WA)_"}\n` +
+    `⚙️ *YOUR CANVASVID SETTINGS*\n\n` +
+    `• *Name:* ${preset.nama || "_(use WhatsApp name)_"}\n` +
+    `• *Greeting:* ${preset.sapaan || "_(HI <NAME>...!!)_"}\n` +
+    `• *ID pill:* ${preset.idText || "_(WhatsApp number)_"}\n` +
     `• *Badge:* ${preset.badge || "Valen"}\n` +
-    `• *Teks Jepang:* ${preset.jpText || "ルビー"}\n` +
-    `• *Lagu:* ${preset.songTitle || "Midnight Sakura"} - ${preset.songArtist || "Valen Studio"}\n` +
-    `• *Spotify:* ${preset.spotifyUrl || "_(tidak ada)_"}\n` +
-    `• *Tema:* ${preset.theme || "sakura"}${preset.accent ? ` (Aksen: ${preset.accent})` : ""}\n` +
+    `• *Japanese text:* ${preset.jpText || "ルビー"}\n` +
+    `• *Song:* ${preset.songTitle || "Midnight Sakura"} - ${preset.songArtist || "Valen Studio"}\n` +
+    `• *Spotify:* ${preset.spotifyUrl || "_(none)_"}\n` +
+    `• *Theme:* ${preset.theme || "sakura"}${preset.accent ? ` (Accent: ${preset.accent})` : ""}\n` +
     `• *Background:* ${bgInfo}\n` +
     `• *Blur BG:* ${preset.bgBlur !== undefined ? preset.bgBlur : "_(auto)_"}\n` +
-    `• *Karakter:* ${preset.charFile ? "Foto tersimpan" : preset.charUrl || "_(reply/auto)_"}\n` +
-    `• *Avatar:* ${preset.avatarFile ? "Foto tersimpan" : preset.avatarUrl || "_(PP WA)_"}\n` +
+    `• *Character:* ${preset.charFile ? "Saved photo" : preset.charUrl || "_(reply/auto)_"}\n` +
+    `• *Avatar:* ${preset.avatarFile ? "Saved photo" : preset.avatarUrl || "_(WhatsApp profile photo)_"}\n` +
     `• *RemoveBG:* ${preset.removebg ? "ON" : "OFF"}\n` +
-    `• *Jam / Tgl:* ${preset.jam || "Auto WIB"} | ${preset.tanggal || "Hari ini"}\n` +
-    `• *Durasi:* ${preset.duration || DEFAULT_DURATION} detik\n\n` +
-    `💡 Ubah cepat: \`${prefix}${usedCmd} set <opsi> <nilai>\`\n` +
-    `🔄 Reset semua: \`${prefix}${usedCmd} reset\`\n` +
+    `• *Time / Date:* ${preset.jam || "Auto local time"} | ${preset.tanggal || "Today"}\n` +
+    `• *Duration:* ${preset.duration || DEFAULT_DURATION} seconds\n\n` +
+    `💡 Quick edit: \`${prefix}${usedCmd} set <option> <value>\`\n` +
+    `🔄 Reset all: \`${prefix}${usedCmd} reset\`\n` +
     `⚡ _Credits: *Valen*_`
   );
 }
@@ -1074,23 +1074,23 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   const mKey = rawArgs.match(/^([a-z0-9_]+)(?:\s+([\s\S]+))?$/i);
   if (!mKey) {
     return balas(
-      `⚙️ *Cara Set Opsi CanvasVid:*\n` +
-      `• \`${prefix}${usedCmd} set nama <Nama Kamu>\`\n` +
-      `• \`${prefix}${usedCmd} set sapaan <Teks Sapaan>\`\n` +
-      `• \`${prefix}${usedCmd} set bg <url / #hex / #hex1,#hex2>\` _(atau reply foto)_\n` +
-      `• \`${prefix}${usedCmd} set char <url>\` _(atau reply foto)_\n` +
-      `• \`${prefix}${usedCmd} set avatar <url>\` _(atau reply foto)_\n` +
-      `• \`${prefix}${usedCmd} set bento1|bento2|bento3 <url>\` _(atau reply foto)_\n` +
-      `• \`${prefix}${usedCmd} set lagu <Judul - Artis>\`\n` +
+      `⚙️ *CanvasVid options:*\n` +
+      `• \`${prefix}${usedCmd} set name <Your Name>\`\n` +
+      `• \`${prefix}${usedCmd} set sapaan <Greeting Text>\`\n` +
+      `• \`${prefix}${usedCmd} set bg <url / #hex / #hex1,#hex2>\` _(or reply with a photo)_\n` +
+      `• \`${prefix}${usedCmd} set char <url>\` _(or reply with a photo)_\n` +
+      `• \`${prefix}${usedCmd} set avatar <url>\` _(or reply with a photo)_\n` +
+      `• \`${prefix}${usedCmd} set bento1|bento2|bento3 <url>\` _(or reply with a photo)_\n` +
+      `• \`${prefix}${usedCmd} set song <Title - Artist>\`\n` +
       `• \`${prefix}${usedCmd} set jp <Katakana>\`\n` +
-      `• \`${prefix}${usedCmd} set id <Teks Pill>\`\n` +
-      `• \`${prefix}${usedCmd} set badge <Teks Badge>\`\n` +
+      `• \`${prefix}${usedCmd} set id <Pill Text>\`\n` +
+      `• \`${prefix}${usedCmd} set badge <Badge Text>\`\n` +
       `• \`${prefix}${usedCmd} set theme sakura|cyber|crimson\`\n` +
       `• \`${prefix}${usedCmd} set accent <#hex>\`\n` +
       `• \`${prefix}${usedCmd} set bgblur <0-30>\`\n` +
-      `• \`${prefix}${usedCmd} set jam <12:25|auto>\`\n` +
-      `• \`${prefix}${usedCmd} set tanggal <10/12/2026|auto>\`\n` +
-      `• \`${prefix}${usedCmd} set durasi <3-30>\`\n` +
+      `• \`${prefix}${usedCmd} set time <12:25|auto>\`\n` +
+      `• \`${prefix}${usedCmd} set date <10/12/2026|auto>\`\n` +
+      `• \`${prefix}${usedCmd} set duration <3-30>\`\n` +
       `• \`${prefix}${usedCmd} set removebg <on|off>\`\n` +
       `• \`${prefix}${usedCmd} set spotify <url|off>\`\n` +
       `• \`${prefix}${usedCmd} reset\`\n\n` +
@@ -1106,7 +1106,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   if (key === "reset") {
     delete presets[userKey];
     await savePresets(presets);
-    return balas("🔄 Semua setelan CanvasVid kamu berhasil di-reset ke bawaan!");
+    return balas("🔄 All CanvasVid settings reset to defaults!");
   }
 
   if (["bg", "background"].includes(key)) {
@@ -1123,7 +1123,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
         cur.bgFile = localPath; delete cur.bgUrl; delete cur.bgColors;
       } else {
         const hex = parseHexList(val);
-        if (!hex) return balas("❌ Masukkan URL gambar, path lokal (`assets/canval.jpg`), warna hex (`#ff4d8d`), atau reply foto!");
+        if (!hex) return balas("❌ Enter an image URL, local path (`assets/canval.jpg`), hex color (`#ff4d8d`), or reply with a photo!");
         cur.bgColors = hex; delete cur.bgUrl; delete cur.bgFile;
       }
     }
@@ -1131,17 +1131,17 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
     if (isResetVal) { delete cur.charUrl; delete cur.charFile; }
     else if (quoted.imgMsg && !val) { cur.charFile = await saveUserAssetImage(userKey, "char", quoted.imgMsg, quoted.imgType); delete cur.charUrl; }
     else if (/^https?:\/\//i.test(val)) { cur.charUrl = val; delete cur.charFile; }
-    else return balas("❌ Masukkan URL gambar atau reply foto karakter!");
+    else return balas("❌ Enter an image URL or reply with a character photo!");
   } else if (["avatar", "pfp", "pp"].includes(key)) {
     if (isResetVal) { delete cur.avatarUrl; delete cur.avatarFile; }
     else if (quoted.imgMsg && !val) { cur.avatarFile = await saveUserAssetImage(userKey, "avatar", quoted.imgMsg, quoted.imgType); delete cur.avatarUrl; }
     else if (/^https?:\/\//i.test(val)) { cur.avatarUrl = val; delete cur.avatarFile; }
-    else return balas("❌ Masukkan URL gambar atau reply foto avatar!");
+    else return balas("❌ Enter an image URL or reply with an avatar photo!");
   } else if (["bento1", "bento2", "bento3"].includes(key)) {
     if (isResetVal) delete cur[key];
     else if (quoted.imgMsg && !val) cur[key] = await saveUserAssetImage(userKey, key, quoted.imgMsg, quoted.imgType);
     else if (/^https?:\/\//i.test(val)) cur[key] = val;
-    else return balas(`❌ Masukkan URL gambar atau reply foto untuk ${key}!`);
+    else return balas(`❌ Enter an image URL or reply with a photo for ${key}!`);
   } else if (["nama", "name"].includes(key)) {
     if (isResetVal || !val) delete cur.nama; else cur.nama = val;
   } else if (["sapaan", "greeting"].includes(key)) {
@@ -1160,26 +1160,26 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   } else if (["artis", "artist"].includes(key)) {
     if (isResetVal || !val) delete cur.songArtist; else cur.songArtist = val;
   } else if (["theme", "tema"].includes(key)) {
-    if (!THEMES[val.toLowerCase()]) return balas("❌ Pilihan tema: `sakura`, `cyber`, atau `crimson`!");
+    if (!THEMES[val.toLowerCase()]) return balas("❌ Theme must be one of: `sakura`, `cyber`, or `crimson`!");
     cur.theme = val.toLowerCase();
   } else if (["accent", "warna", "color"].includes(key)) {
     if (isResetVal) delete cur.accent;
     else {
       const hex = parseHexList(val);
-      if (!hex?.[0]) return balas("❌ Masukkan kode warna hex, contoh: `#00e5ff`");
+      if (!hex?.[0]) return balas("❌ Enter a hex color code, for example: `#00e5ff`");
       cur.accent = hex[0];
     }
   } else if (["bgblur", "blur"].includes(key)) {
     if (isResetVal) delete cur.bgBlur;
     else {
       const n = Number(val);
-      if (Number.isNaN(n)) return balas("❌ Masukkan angka blur 0–30!");
+      if (Number.isNaN(n)) return balas("❌ Enter a blur value from 0–30!");
       cur.bgBlur = Math.min(30, Math.max(0, n));
     }
   } else if (["jam", "time"].includes(key)) {
     if (isResetVal) delete cur.jam;
     else if (/^\d{1,2}:\d{2}$/.test(val)) cur.jam = val;
-    else return balas("❌ Format jam harus `HH:MM`, contoh `12:25`!");
+    else return balas("❌ Time format must be `HH:MM`, for example: `12:25`!");
   } else if (["tanggal", "tgl", "date"].includes(key)) {
     if (isResetVal) delete cur.tanggal;
     else cur.tanggal = val;
@@ -1191,14 +1191,14 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   } else if (["spotify", "sp"].includes(key)) {
     if (isResetVal) delete cur.spotifyUrl;
     else if (/^https?:\/\//i.test(val)) cur.spotifyUrl = val;
-    else return balas("❌ Masukkan URL Spotify yang valid!");
+    else return balas("❌ Enter a valid Spotify URL!");
   } else {
-    return balas(`❌ Opsi \`${key}\` tidak dikenal. Ketik \`${prefix}${usedCmd} set\` untuk melihat daftarnya.`);
+    return balas(`❌ Unknown option \`${key}\`. Type \`${prefix}${usedCmd} set\` to see the list.`);
   }
 
   presets[userKey] = cur;
   await savePresets(presets);
-  return balas(`✅ Berhasil update *${key}*!\n\n` + formatPresetStatus(cur, prefix, usedCmd));
+  return balas(`✅ Updated *${key}*!\n\n` + formatPresetStatus(cur, prefix, usedCmd));
 }
 
 async function ambilFotoProfilUser(sock, m) {
@@ -1226,7 +1226,7 @@ async function ambilFotoProfilUser(sock, m) {
 function buatCaptionMenu7({ nama, menuData, prefix = "." }) {
   const namaBot = String(menuData?.botName || "NEXORA MD").toUpperCase();
   const categories = menuData?.categories || {};
-  const tanggal = new Date().toLocaleDateString("id-ID", {
+  const tanggal = new Date().toLocaleDateString("en-US", {
     timeZone: "Asia/Jakarta",
     weekday: "long",
     day: "numeric",
@@ -1241,18 +1241,18 @@ function buatCaptionMenu7({ nama, menuData, prefix = "." }) {
   const total = entries.reduce((acc, [, commands]) => acc + commands.length, 0);
 
   let teks =
-    `HELLO *${bersihkanTeks(nama) || "KAK"}*, WELCOME TO \`${namaBot}\` 🌸\n\n` +
+    `HELLO *${bersihkanTeks(nama) || "FRIEND"}*, WELCOME TO \`${namaBot}\` 🌸\n\n` +
     `• *Prefix:* \`${prefix}\`\n` +
-    `• *Tanggal:* ${tanggal}\n` +
-    (total > 0 ? `• *Total Fitur:* ${total}\n` : "");
+    `• *Date:* ${tanggal}\n` +
+    (total > 0 ? `• *Total Features:* ${total}\n` : "");
 
   if (entries.length > 0) {
-    teks += `\n*📂 KATEGORI MENU:*\n`;
+    teks += `\n*📂 MENU CATEGORIES:*\n`;
     teks += entries.map(([k, commands]) => `◦ *${String(k).toUpperCase()}* (${commands.length})`).join("\n") + "\n";
   }
 
   teks +=
-    `\n💡 Ketik \`${prefix}help <kategori>\` untuk membuka kategori\n` +
+    `\n💡 Type \`${prefix}help <category>\` to open a category\n` +
     `⚡ _Menu style 7 • ${total} commands_`;
   return teks;
 }
@@ -1278,38 +1278,38 @@ export default {
     if (/^(--help|help|bantuan)$/i.test(rawText)) {
       return balas(
         `🌸 *ANIME GLASS CANVAS VIDEO*\n\n` +
-        `*Cara Pakai Langsung:*\n` +
-        `Reply foto karakter/background (atau foto + audio), lalu ketik:\n` +
-        `> ${prefix}${usedCmd} Nama | Judul - Artis | ヤエミコ | 0851xxx\n\n` +
-        `*Atau Pakai Flag Bebas:*\n` +
-        `• \`--nama Ruby\` • \`--sapaan MY QUEEN\` • \`--badge RUBY\`\n` +
-        `• \`--lagu Cupid - FIFTY FIFTY\` • \`--jp ルビー\` • \`--id 0851xxx\`\n` +
+        `*Direct usage:*\n` +
+        `Reply with a character/background photo (or photo + audio), then type:\n` +
+        `> ${prefix}${usedCmd} Name | Title - Artist | ヤエミコ | 0851xxx\n\n` +
+        `*Or use flexible flags:*\n` +
+        `• \`--name Ruby\` • \`--greeting MY QUEEN\` • \`--badge RUBY\`\n` +
+        `• \`--song Cupid - FIFTY FIFTY\` • \`--jp ルビー\` • \`--id 0851xxx\`\n` +
         `• \`--bg <url / #hex / #hex1,#hex2>\` • \`--bgblur 0..30\`\n` +
         `• \`--char <url>\` • \`--avatar <url>\` • \`--bento1/2/3 <url>\`\n` +
         `• \`--theme sakura|cyber|crimson\` • \`--accent #hex\`\n` +
-        `• \`--jam 12:25\` • \`--tanggal 10/12/2026\` • \`--durasi 8\`\n` +
+        `• \`--time 12:25\` • \`--date 10/12/2026\` • \`--duration 8\`\n` +
         `• \`--removebg\` • \`--spotify <url>\`\n\n` +
-        `*Simpan Setelan Permanen:*\n` +
-        `• \`${prefix}${usedCmd} set bg <url/#hex>\` _(atau reply foto)_\n` +
-        `• \`${prefix}${usedCmd} set nama <Nama>\` _(dan opsi lainnya)_\n` +
-        `• \`${prefix}${usedCmd} config\` _(cek setelan)_ | \`${prefix}${usedCmd} reset\`\n\n` +
+        `*Save settings permanently:*\n` +
+        `• \`${prefix}${usedCmd} set bg <url/#hex>\` _(or reply with a photo)_\n` +
+        `• \`${prefix}${usedCmd} set name <Name>\` _(and other options)_\n` +
+        `• \`${prefix}${usedCmd} config\` _(check settings)_ | \`${prefix}${usedCmd} reset\`\n\n` +
         `⚡ _Credits: *Valen*_`
       );
     }
 
-    if (/^(config|status|cek|setelan)$/i.test(rawText)) {
+    if (/^(config|status|check|settings)$/i.test(rawText)) {
       return balas(formatPresetStatus(presets[userKey] || {}, prefix, usedCmd));
     }
 
     if (/^reset$/i.test(rawText)) {
-      if (isMenu2 && !isOwner) return balas("🔒 Khusus Owner untuk reset setelan Menu2!");
+      if (isMenu2 && !isOwner) return balas("🔒 Owner only to reset Menu2 settings!");
       delete presets[userKey];
       await savePresets(presets);
-      return balas(`🔄 Semua setelan ${isMenu2 ? "Menu2" : "CanvasVid"} berhasil di-reset ke bawaan!`);
+      return balas(`🔄 All ${isMenu2 ? "Menu2" : "CanvasVid"} settings reset to defaults!`);
     }
 
     if (/^set(?:\s+|$)/i.test(rawText)) {
-      if (isMenu2 && !isOwner) return balas("🔒 Khusus Owner untuk mengubah setelan global Menu2!");
+      if (isMenu2 && !isOwner) return balas("🔒 Owner only to change Menu2 global settings!");
       return await handleSetSubcommand({
         rawArgs: rawText.replace(/^set\s*/i, ""),
         m,
@@ -1475,7 +1475,7 @@ export default {
             : (
                 `🌸 *Canvas Glass Video* (${theme.name})\n` +
                 `👤 *${bersihkanTeks(opts.nama) || "Valen"}* | 🎵 _${opts.songTitle} - ${opts.songArtist}_` +
-                (pakaiFallbackChar ? `\n💡 _Tips: Reply foto karaktermu untuk mengganti karakter default!_` : "") +
+                (pakaiFallbackChar ? `\n💡 _Tip: Reply with a character photo to replace the default!_` : "") +
                 `\n⚡ _Credits: *Valen*_`
               ),
         },
@@ -1484,7 +1484,7 @@ export default {
       await m.react("✅").catch(() => {});
     } catch (err) {
       await m.react("❌").catch(() => {});
-      return balas(`❌ Gagal merakit Canvas Video: ${err?.message || err}`);
+      return balas(`❌ Failed to build Canvas Video: ${err?.message || err}`);
     } finally {
       await fs.unlink(outputPath).catch(() => {});
       if (audioDir) await cleanupDownload(audioDir);

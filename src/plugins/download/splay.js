@@ -12,7 +12,7 @@ const FFMPEG_BIN = process.env.FFMPEG_PATH || 'ffmpeg';
 const OPUS_MIME = 'audio/webm;codecs=opus';
 const OPUS_BITRATE = '24k';
 const OPUS_FALLBACKS = ['24k', '22k', '21k', '20k', '19k', '18k', '16k', '14k', '12k'];
-const MAX_AUDIO_B64 = 880000;   // batas asli plugin (kualitas audio dipertahankan)
+const MAX_AUDIO_B64 = 880000;   // original plugin limit (audio quality is preserved)
 
 function extractVideoId(url) {
     const match = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:shorts\/|watch\?v=|embed\/))([a-zA-Z0-9_-]{11})/);
@@ -36,13 +36,13 @@ function sniffAudio(buf) {
 }
 
 async function fetchAudioFile(url, onProgress, headers = {}) {
-    if (!url || !/^https?:\/\//i.test(url)) throw new Error('link audio kosong');
-    if (onProgress) await onProgress(36, 'Mengunduh file audio (0%)...');
+    if (!url || !/^https?:\/\//i.test(url)) throw new Error('audio link is empty');
+    if (onProgress) await onProgress(36, 'Downloading audio file (0%)...');
     const ctrl = new AbortController();
     const HARD_MS = 60000, STALL_MS = 15000;
     let lastMove = Date.now(), reason = '';
-    const hard = setTimeout(() => { reason = 'unduhan kelamaan'; ctrl.abort(); }, HARD_MS);
-    const watch = setInterval(() => { if (Date.now() - lastMove > STALL_MS) { reason = 'unduhan macet'; ctrl.abort(); } }, 2000);
+    const hard = setTimeout(() => { reason = 'download timed out'; ctrl.abort(); }, HARD_MS);
+    const watch = setInterval(() => { if (Date.now() - lastMove > STALL_MS) { reason = 'download stalled'; ctrl.abort(); } }, 2000);
     try {
         const res = await axios.get(url, {
             responseType: 'arraybuffer',
@@ -54,12 +54,12 @@ async function fetchAudioFile(url, onProgress, headers = {}) {
                 lastMove = Date.now();
                 if (!onProgress) return;
                 const mb = (e.loaded / 1048576).toFixed(1);
-                if (e.total) onProgress(36 + Math.round((e.loaded / e.total) * 24), `Mengunduh audio (${mb}/${(e.total / 1048576).toFixed(1)} MB)...`);
-                else onProgress(48, `Mengunduh audio (${mb} MB)...`);
+                if (e.total) onProgress(36 + Math.round((e.loaded / e.total) * 24), `Downloading audio (${mb}/${(e.total / 1048576).toFixed(1)} MB)...`);
+                else onProgress(48, `Downloading audio (${mb} MB)...`);
             }
         });
         const buf = Buffer.from(res.data);
-        if (!sniffAudio(buf)) throw new Error('file bukan audio (server kirim halaman error)');
+        if (!sniffAudio(buf)) throw new Error('file is not audio (server returned an error page)');
         return buf;
     } catch (err) {
         if (reason) throw new Error(reason);
@@ -71,27 +71,27 @@ async function fetchAudioFile(url, onProgress, headers = {}) {
 
 async function scrapeYtmp3(youtubeUrl, onProgress) {
     const videoId = extractVideoId(youtubeUrl);
-    if (!videoId) throw new Error('URL YouTube tidak valid');
+    if (!videoId) throw new Error('Invalid YouTube URL');
     const headers = { 'User-Agent': UA, 'Origin': 'https://id.ytmp3.mobi', 'Referer': 'https://id.ytmp3.mobi/' };
 
-    if (onProgress) await onProgress(8, 'Menghubungi server konversi (Engine 1)...');
+    if (onProgress) await onProgress(8, 'Contacting conversion server (Engine 1)...');
     const initJson = (await axios.get(`https://a.ymcdn.org/api/v1/init?p=y&23=1llum1n471&_=${Math.random()}`, { headers, timeout: 12000, maxHeaderSize: 524288 })).data;
     if (Number(initJson?.error) > 0 || !initJson?.convertURL) throw new Error(`init error ${initJson?.error ?? ''}`);
 
-    if (onProgress) await onProgress(15, 'Meminta stream audio...');
+    if (onProgress) await onProgress(15, 'Requesting audio stream...');
     let url = `${initJson.convertURL}&v=${videoId}&f=mp3&_=${Math.random()}`;
     let cj, hops = 0;
     for (;;) {
         cj = (await axios.get(url, { headers, timeout: 15000, maxHeaderSize: 524288 })).data;
         if (Number(cj?.redirect) > 0 && cj?.redirectURL) {
-            if (++hops > 5) throw new Error('terlalu banyak redirect');
+            if (++hops > 5) throw new Error('too many redirects');
             url = `${cj.redirectURL}&v=${videoId}&f=mp3&_=${Math.random()}`;
             continue;
         }
         break;
     }
     if (Number(cj?.error) > 0) throw new Error(`convert error ${cj.error}`);
-    if (!cj?.downloadURL) throw new Error('link unduhan kosong');
+    if (!cj?.downloadURL) throw new Error('download link is empty');
     if (!cj.progressURL) return cj.downloadURL;
 
     let progress = 0, n = 0;
@@ -99,47 +99,47 @@ async function scrapeYtmp3(youtubeUrl, onProgress) {
         await sleep(1000); n++;
         const pj = (await axios.get(cj.progressURL, { headers, timeout: 10000, maxHeaderSize: 524288 })).data;
         progress = Number(pj?.progress) || 0;
-        if (onProgress) await onProgress(15 + Math.min(20, Math.round((progress / 3) * 15) + Math.min(5, n)), 'Mengonversi audio di server...');
+        if (onProgress) await onProgress(15 + Math.min(20, Math.round((progress / 3) * 15) + Math.min(5, n)), 'Converting audio on the server...');
     }
-    if (progress < 3) throw new Error('konversi kelamaan');
+    if (progress < 3) throw new Error('conversion timed out');
     return cj.downloadURL;
 }
 
 const SAVETUBE_KEY = Buffer.from('C5D58EF67A7584E4A29F6C35BBC4EB12', 'hex');
 async function savetubeUrl(youtubeUrl, onProgress) {
     const videoId = extractVideoId(youtubeUrl);
-    if (!videoId) throw new Error('URL YouTube tidak valid');
-    if (onProgress) await onProgress(15, 'Beralih ke Engine 2 (SaveTube)...');
+    if (!videoId) throw new Error('Invalid YouTube URL');
+    if (onProgress) await onProgress(15, 'Switching to Engine 2 (SaveTube)...');
     const H = { 'Content-Type': 'application/json', 'Origin': 'https://yt.savetube.me', 'Referer': 'https://yt.savetube.me/', 'User-Agent': UA };
 
     const cdn = (await axios.get('https://media.savetube.vip/api/random-cdn', { headers: H, timeout: 12000, maxHeaderSize: 524288 })).data?.cdn;
-    if (!cdn) throw new Error('CDN kosong');
+    if (!cdn) throw new Error('CDN is empty');
     const info = (await axios.post(`https://${cdn}/v2/info`, { url: `https://www.youtube.com/watch?v=${videoId}` }, { headers: H, timeout: 20000, maxHeaderSize: 524288 })).data;
-    if (!info?.data) throw new Error('metadata kosong');
+    if (!info?.data) throw new Error('metadata is empty');
 
     const enc = Buffer.from(info.data, 'base64');
     const dec = crypto.createDecipheriv('aes-128-cbc', SAVETUBE_KEY, enc.subarray(0, 16));
     const meta = JSON.parse(Buffer.concat([dec.update(enc.subarray(16)), dec.final()]).toString('utf8'));
-    if (!meta?.key) throw new Error('key kosong');
+    if (!meta?.key) throw new Error('key is empty');
 
     const dl = (await axios.post(`https://${cdn}/download`, { id: meta.id || videoId, downloadType: 'audio', quality: '128', key: meta.key }, { headers: H, timeout: 30000, maxHeaderSize: 524288 })).data;
     const link = dl?.data?.downloadUrl || dl?.data?.url;
-    if (!link) throw new Error(dl?.message || 'link kosong');
+    if (!link) throw new Error(dl?.message || 'link is empty');
     return link;
 }
 
 async function nexrayUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Beralih ke Engine 3 (Nexray)...');
+    if (onProgress) await onProgress(15, 'Switching to Engine 3 (Nexray)...');
     const r = (await axios.get('https://api.nexray.eu.cc/downloader/ytplay', {
         params: { q: youtubeUrl }, timeout: 35000, maxHeaderSize: 524288, headers: { Accept: 'application/json', 'User-Agent': UA }
     })).data;
     const link = r?.result?.download_url;
-    if (!r?.status || !link) throw new Error('audio tidak tersedia');
+    if (!r?.status || !link) throw new Error('audio is unavailable');
     return link;
 }
 
 async function cobaltUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Beralih ke Engine 4 (Cobalt)...');
+    if (onProgress) await onProgress(15, 'Switching to Engine 4 (Cobalt)...');
     for (const api of ['https://api.cobalt.tools/', 'https://co.wuk.sh/api/json']) {
         try {
             const res = await axios.post(api, { url: youtubeUrl, downloadMode: 'audio', audioFormat: 'mp3', isAudioOnly: true, aFormat: 'mp3' }, {
@@ -148,11 +148,11 @@ async function cobaltUrl(youtubeUrl, onProgress) {
             if (res.data?.url) return res.data.url;
         } catch (_) {}
     }
-    throw new Error('semua instance cobalt mati');
+    throw new Error('all Cobalt instances are unavailable');
 }
 
 async function apiCloudUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Mencoba server API Cloud...');
+    if (onProgress) await onProgress(15, 'Trying the API Cloud server...');
     const BASE = 'https://api-cloud.my.id';
     for (let i = 0; i < 4; i++) {
         const r = (await axios.get(`${BASE}/downloader/ytmp3`, { params: { url: youtubeUrl }, timeout: 40000, maxHeaderSize: 524288, headers: { 'User-Agent': UA } })).data;
@@ -160,10 +160,10 @@ async function apiCloudUrl(youtubeUrl, onProgress) {
         const res = r.result || {};
         if (res.pending) { await sleep(4000); continue; }
         const p = res.proxyUrl || res.mp3Url;
-        if (!p) throw new Error('link kosong');
+        if (!p) throw new Error('link is empty');
         return /^https?:\/\//i.test(p) ? p : BASE + p;
     }
-    throw new Error('konversi belum selesai');
+    throw new Error('conversion did not finish');
 }
 
 function findAudioLink(d, depth = 0) {
@@ -181,11 +181,11 @@ function findAudioLink(d, depth = 0) {
 }
 
 async function azbryUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Mencoba server Azbry...');
+    if (onProgress) await onProgress(15, 'Trying the Azbry server...');
     const r = (await axios.get('https://api.azbry.com/api/download/ytplay2', { params: { q: youtubeUrl }, timeout: 60000, maxHeaderSize: 524288, headers: { 'User-Agent': UA } })).data;
-    if (r?.status === false) throw new Error(r.message || 'API gagal');
+    if (r?.status === false) throw new Error(r.message || 'API failed');
     const link = findAudioLink(r);
-    if (!link) throw new Error('link audio tidak ditemukan');
+    if (!link) throw new Error('audio link not found');
     return link;
 }
 
@@ -220,7 +220,7 @@ async function downloadAudio(track, onProgress) {
                     reasons.push(`${name}: ${String(why).slice(0, 60)}`);
                     failed++;
                     if (done) return;
-                    if (failed >= engines.length) { clearTimeout(nextTimer); done = true; reject(new Error('Semua server audio gagal.\n' + reasons.join('\n'))); }
+                    if (failed >= engines.length) { clearTimeout(nextTimer); done = true; reject(new Error('All audio servers failed.\n' + reasons.join('\n'))); }
                     else launch();
                 }
             })();
@@ -280,7 +280,7 @@ function compressOpusJernih(inputBuffer, bitrate = OPUS_BITRATE, totalDurationSe
                 const curSec = parseInt(timeMatch[1], 10) * 3600 + parseInt(timeMatch[2], 10) * 60 + parseFloat(timeMatch[3]);
                 const ratio = Math.min(1, Math.max(0, curSec / maxDuration));
                 const mappedPct = 62 + Math.round(ratio * 26);
-                onProgress(mappedPct, `Mengompres audio jernih (${fmtTime(curSec)} / ${fmtTime(maxDuration)})...`);
+                onProgress(mappedPct, `Compressing clear audio (${fmtTime(curSec)} / ${fmtTime(maxDuration)})...`);
             }
         });
 
@@ -304,8 +304,8 @@ function compressOpusJernih(inputBuffer, bitrate = OPUS_BITRATE, totalDurationSe
 }
 
 // ============================================================
-// KIRIM RICH HTML - jalur yang sama dengan plugins/downloader/play2.js (Ichigo/Alya)
-// 1) placeholder AIRich -> 2) di-EDIT jadi kartu player -> 3) fallback sendAIRich -> 4) fallback relay mentah
+// SEND RICH HTML - same path as plugins/downloader/play2.js (Ichigo/Alya)
+// 1) placeholder AIRich -> 2) EDIT into a player card -> 3) fallback sendAIRich -> 4) raw relay fallback
 // ============================================================
 const BOT_JID = '867051314767696@bot';
 const CARD_TITLE = '🎧 Now Playing';
@@ -343,7 +343,7 @@ async function sendRichHtml(conn, m, html) {
     const chat = m.chat || m.key?.remoteJid;
     let sent = null;
     try {
-        sent = await conn.sendAIRich(chat, (r) => r.addText('🎵 Menyiapkan lagu…'), { quoted: m, bypassDownload: true });
+        sent = await conn.sendAIRich(chat, (r) => r.addText('🎵 Preparing song…'), { quoted: m, bypassDownload: true });
         if (!sent || !sent.key || !sent.key.id) sent = null;
     } catch { sent = null; }
 
@@ -360,7 +360,7 @@ async function sendRichHtml(conn, m, html) {
             r.addSection(richSection(html));
         }, { quoted: m });
     } catch (e) {
-        console.error('[splay] sendAIRich gagal, pakai relay:', e?.message || e);
+        console.error('[splay] sendAIRich failed; using relay:', e?.message || e);
         await relayRich(conn, chat, html);
     }
 }
@@ -651,11 +651,11 @@ body{background:transparent;display:flex;justify-content:center;width:100%;color
 ${audioHtml}
 <div class="top">
   <button class="ib" id="chev"><svg viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg></button>
-  <div class="from"><small>SEDANG DIPUTAR DARI</small><b>${BRAND}</b></div>
+  <div class="from"><small>NOW PLAYING FROM</small><b>${BRAND}</b></div>
   <button class="fx" id="fx">FX</button>
 </div>
-<div class="fxp" id="fxp"><button id="f1">BASS BOOST</button><button id="f2">SUARA JERNIH</button><button id="f3">8D SPASIAL</button></div>
-<div class="stat"><div class="dot"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div><span id="st">Memuat audio...</span><div class="eq"><i></i><i></i><i></i><i></i></div></div>
+<div class="fxp" id="fxp"><button id="f1">BASS BOOST</button><button id="f2">CLEAR SOUND</button><button id="f3">8D SPATIAL</button></div>
+<div class="stat"><div class="dot"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div><span id="st">Loading audio...</span><div class="eq"><i></i><i></i><i></i><i></i></div></div>
 <div class="stage" id="stage">
   <div class="disc"><div class="sp"></div></div>
   <div class="cw" id="cw">${coverHtml}<div class="chip l">OPUS ${String(bitrate).toUpperCase()}</div><div class="chip r"><div class="eq"><i></i><i></i><i></i><i></i></div></div></div>
@@ -675,15 +675,15 @@ ${audioHtml}
   <button class="ib rep" id="rp"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg></button>
 </div>
 <div class="vol"><button class="ib" id="mu"><svg id="iv" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button><input id="vl" type="range" min="0" max="100" value="100"></div>
-<div class="bt"><button class="tmr" id="tmr">TIMER TIDUR</button><span class="br">${BRAND}</span><button class="ib" id="inb"><svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg></button></div>
-<div class="inf" id="inf"><h4>INFO LAGU</h4>
-  <div><span>Judul</span><span>${escHtml(track.title)}</span></div>
-  <div><span>Artis</span><span>${escHtml(track.artist)}</span></div>
-  <div><span>Durasi</span><span>${fmtTime(total)}</span></div>
-  <div><span>Dilihat</span><span>${escHtml(String(info.views ?? '-'))}</span></div>
+<div class="bt"><button class="tmr" id="tmr">SLEEP TIMER</button><span class="br">${BRAND}</span><button class="ib" id="inb"><svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg></button></div>
+<div class="inf" id="inf"><h4>SONG INFO</h4>
+  <div><span>Title</span><span>${escHtml(track.title)}</span></div>
+  <div><span>Artist</span><span>${escHtml(track.artist)}</span></div>
+  <div><span>Duration</span><span>${fmtTime(total)}</span></div>
+  <div><span>Views</span><span>${escHtml(String(info.views ?? '-'))}</span></div>
   <div><span>Audio</span><span>Opus ${bitrate} mono 48 kHz</span></div>
-  <div><span>Sumber</span><span>YouTube</span></div>
-  <button id="inx">TUTUP</button></div>
+  <div><span>Source</span><span>YouTube</span></div>
+  <button id="inx">CLOSE</button></div>
 </div>
 
 <script>
@@ -709,7 +709,7 @@ ${audioHtml}
   peaks=fake();
   function setUI(){pl.className='pl'+(playing?' on':'')+(pl.className.indexOf('mini')>-1?' mini':'');
     $('ip').style.display=playing?'none':'block';$('ia').style.display=playing?'block':'none';
-    st.textContent=!buf?'Memuat audio...':(playing?'Memutar sekarang':'Dijeda')}
+    st.textContent=!buf?'Loading audio...':(playing?'Playing now':'Paused')}
   function start(off){if(!ctx||!buf)return;if(ctx.state==='suspended'){try{ctx.resume()}catch(e){}}
     stop();src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.loop=loop;src.connect(nodes.bass);
     off=Math.max(0,Math.min(off,buf.duration-.05));src.onended=function(){if(src===this&&playing&&!loop&&pos()>=buf.duration-.3){playing=false;baseOff=0;setUI()}};
@@ -717,12 +717,12 @@ ${audioHtml}
   function stop(){if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
   function pause(){if(!playing)return;baseOff=pos();stop();playing=false;setUI()}
   function seek(t){t=Math.max(0,Math.min(dur()-.05,t));if(playing)start(t);else baseOff=t}
-  if(elSrc){var c0=mkCtx();if(c0){try{c0.decodeAudioData(dataUriToBuf(elSrc.src),function(b){buf=b;peaks=makePeaks(b);$('td').textContent=fmt(b.duration);pp.disabled=false;setUI()},function(){st.textContent='Audio gagal dimuat'})}catch(e){st.textContent='Audio gagal dimuat'}}}else{st.textContent='Audio tidak tersedia'}
+  if(elSrc){var c0=mkCtx();if(c0){try{c0.decodeAudioData(dataUriToBuf(elSrc.src),function(b){buf=b;peaks=makePeaks(b);$('td').textContent=fmt(b.duration);pp.disabled=false;setUI()},function(){st.textContent='Audio failed to load'})}catch(e){st.textContent='Audio failed to load'}}}else{st.textContent='Audio unavailable'}
   pp.onclick=function(){if(!buf)return;if(playing)pause();else{if(baseOff>=buf.duration-.3)baseOff=0;start(baseOff)}};
   $('rw').onclick=function(){seek(pos()-10)};$('ff').onclick=function(){seek(pos()+10)};
   var SP=[1,1.25,1.5,.75];var si=0;$('spd').onclick=function(){si=(si+1)%SP.length;rate=SP[si];this.textContent=(rate===1?'1':String(rate).replace(/^0/,''))+'x';this.className='sp1'+(rate!==1?' act':'');if(playing)start(pos())};
   var ft=0;function flash(m){st.textContent=m;clearTimeout(ft);ft=setTimeout(setUI,1700)}
-  $('rp').onclick=function(){loop=!loop;this.classList.toggle('act',loop);this.classList.remove('spin');void this.offsetWidth;this.classList.add('spin');if(src)src.loop=loop;flash(loop?'Ulangi lagu: aktif':'Ulangi lagu: mati')};
+  $('rp').onclick=function(){loop=!loop;this.classList.toggle('act',loop);this.classList.remove('spin');void this.offsetWidth;this.classList.add('spin');if(src)src.loop=loop;flash(loop?'Repeat: on':'Repeat: off')};
   var NS='http://www.w3.org/2000/svg',HP='M12 20.8l-1.2-1.1C5.8 15.2 2.8 12.5 2.8 9c0-2.8 2.2-5 5-5 1.6 0 3.1.7 4.2 1.9C13.1 4.7 14.6 4 16.2 4c2.8 0 5 2.2 5 5 0 3.5-3 6.2-8 10.7L12 20.8z';
   var PLAYG='<svg viewBox="0 0 24 24"><path d="M8 5.14v14l11-7-11-7z"/></svg>',PAUSEG='<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
   $('cw').onclick=function(){if(!buf)return;var box=this,cv0=box.querySelector('.cover');
@@ -733,7 +733,7 @@ ${audioHtml}
     setTimeout(function(){if(r.parentNode)r.parentNode.removeChild(r);if(gl.parentNode)gl.parentNode.removeChild(gl)},750)};
   $('ht').onclick=function(){var btn=this,on=btn.classList.toggle('on2');btn.classList.remove('pop');void btn.offsetWidth;btn.classList.add('pop');
     if(on){for(var i=0;i<7;i++){(function(i){var h=document.createElementNS(NS,'svg');h.setAttribute('viewBox','0 0 24 24');h.setAttribute('class','hb');var pa=document.createElementNS(NS,'path');pa.setAttribute('d',HP);h.appendChild(pa);var a=i/7*6.283;h.style.setProperty('--dx',Math.round(Math.cos(a)*28)+'px');h.style.setProperty('--dy',Math.round(Math.sin(a)*28)+'px');btn.appendChild(h);setTimeout(function(){if(h.parentNode)h.parentNode.removeChild(h)},800)})(i)}}
-    flash(on?'Ditambahkan ke favorit':'Dihapus dari favorit')};
+    flash(on?'Added to favorites':'Removed from favorites')};
   function applyVol(){var v=muted?0:vol;if(nodes.gain)nodes.gain.gain.value=v;var p=Math.round(v*100);$('vl').style.setProperty('--p',p+'%');$('iv').innerHTML=v===0?'<path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.4 2.4c.1-.2.1-.4.1-.6zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12c0-4.3-3-7.9-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3 3 4.3 7.7 9H3v6h4l5 5v-6.7l4.2 4.2c-.7.5-1.4.9-2.2 1.1v2.1a9 9 0 0 0 3.7-1.8l2 2 1.3-1.3L4.3 3zM12 4 9.9 6.1 12 8.2V4z"/>':'<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/>'}
   $('vl').oninput=function(){vol=this.value/100;muted=false;applyVol()};$('mu').onclick=function(){muted=!muted;applyVol()};applyVol();
   $('chev').onclick=function(){pl.className=pl.className.indexOf('mini')>-1?pl.className.replace(' mini',''):pl.className+' mini';setTimeout(chkMq,380)};
@@ -741,8 +741,8 @@ ${audioHtml}
   function fxSet(){if(!ctx)return;nodes.bass.gain.value=fx.bass?9:0;nodes.treb.gain.value=fx.treb?6:0;if(nodes.pan&&!fx.s8d)nodes.pan.pan.value=0}
   function tg(id,k){$(id).onclick=function(){fx[k]=!fx[k];this.className=fx[k]?'act':'';fxSet()}}tg('f1','bass');tg('f2','treb');tg('f3','s8d');
   var TM=[0,5,10,15,30],lastTl='';
-  function tmrLabel(){var t='TIMER TIDUR';if(sleepAt){t='TIDUR '+fmt(Math.max(0,(sleepAt-Date.now())/1000))}if(t!==lastTl){lastTl=t;$('tmr').textContent=t}$('tmr').className='tmr'+(sleepAt?' act':'')}
-  $('tmr').onclick=function(){sleepIdx=(sleepIdx+1)%TM.length;sleepAt=TM[sleepIdx]?Date.now()+TM[sleepIdx]*60000:0;tmrLabel();flash(TM[sleepIdx]?('Musik berhenti otomatis dalam '+TM[sleepIdx]+' menit'):'Timer tidur dimatikan')};
+  function tmrLabel(){var t='SLEEP TIMER';if(sleepAt){t='SLEEP '+fmt(Math.max(0,(sleepAt-Date.now())/1000))}if(t!==lastTl){lastTl=t;$('tmr').textContent=t}$('tmr').className='tmr'+(sleepAt?' act':'')}
+  $('tmr').onclick=function(){sleepIdx=(sleepIdx+1)%TM.length;sleepAt=TM[sleepIdx]?Date.now()+TM[sleepIdx]*60000:0;tmrLabel();flash(TM[sleepIdx]?('Music stops automatically in '+TM[sleepIdx]+' minutes'):'Sleep timer off')};
   $('inb').onclick=function(){$('inf').className='inf show'};$('inx').onclick=function(){$('inf').className='inf'};
   function sizeCv(){var w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr}}
   var sv=0;
@@ -768,7 +768,7 @@ ${audioHtml}
     smooth();
     $('ring').style.strokeDashoffset=String(circ*(1-sv));
     if(fx.s8d&&nodes.pan&&ctx)nodes.pan.pan.value=Math.sin(ctx.currentTime*.9)*.9;
-    tmrLabel();if(sleepAt&&Date.now()>=sleepAt){sleepAt=0;sleepIdx=0;tmrLabel();flash('Timer tidur selesai, musik dihentikan');if(playing){if(nodes.gain){nodes.gain.gain.setTargetAtTime(0,ctx.currentTime,.4)}setTimeout(function(){pause();applyVol()},1500)}}
+    tmrLabel();if(sleepAt&&Date.now()>=sleepAt){sleepAt=0;sleepIdx=0;tmrLabel();flash('Sleep timer finished; music stopped');if(playing){if(nodes.gain){nodes.gain.gain.setTargetAtTime(0,ctx.currentTime,.4)}setTimeout(function(){pause();applyVol()},1500)}}
     draw();requestAnimationFrame(tick)}
   tick();setUI();
 })();
@@ -814,7 +814,7 @@ async function processPlayHtml(conn, m, videoData) {
                 if (kbps <= 8) break;
                 kbps = Math.max(8, Math.min(kbps - 1, Math.floor(kbps * Math.pow(MAX_AUDIO_B64 / audioDataUri.length, 0.35))));
             }
-            if (audioDataUri.length > MAX_AUDIO_B64) throw new Error('Lagu terlalu panjang untuk dikirim sebagai player.');
+            if (audioDataUri.length > MAX_AUDIO_B64) throw new Error('Song is too long to send as a player.');
         }
 
         const accent = await accentFrom(thumb);
@@ -829,7 +829,7 @@ async function processPlayHtml(conn, m, videoData) {
     } catch (e) {
         console.error('[splay]', e.message);
         await react('❌');
-        try { await conn.sendMessage(chat, { text: `❌ Gagal memproses lagu.\n\n${e.message}` }, { quoted: m }); } catch (_) {}
+        try { await conn.sendMessage(chat, { text: `❌ Failed to process song.\n\n${e.message}` }, { quoted: m }); } catch (_) {}
     }
 }
 
@@ -866,9 +866,9 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
             await react('❌');
             return reply(
                 `🎵 *SPOTIFY PLAYER (RICH HTML)*\n\n` +
-                `📌 *Cara Penggunaan:*\n` +
-                `• \`${pfx}${cmd} <judul lagu>\`\n\n` +
-                `💡 *Contoh:*\n` +
+                `📌 *How to use:*\n` +
+                `• \`${pfx}${cmd} <song title>\`\n\n` +
+                `💡 *Example:*\n` +
                 `\`${pfx}${cmd} asmalibrasi\``
             );
         }
@@ -876,7 +876,7 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
         await react('⏳');
 
         const videos = await searchYouTube(query);
-        if (!videos.length) throw new Error('Lagu tidak ditemukan di YouTube.');
+        if (!videos.length) throw new Error('Song not found on YouTube.');
 
         const video = videos[0];
 
@@ -903,7 +903,7 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
                         degreesLatitude: 0,
                         degreesLongitude: 0,
                         name: shortTitle,
-                        address: `${video.author?.name || 'YouTube'} • ${video.duration || '-'} • Sedang mengirim player...`,
+                        address: `${video.author?.name || 'YouTube'} • ${video.duration || '-'} • Sending player...`,
                         ...(thumbnail ? { jpegThumbnail: thumbnail } : {})
                     }
                 }, { quoted: m });
