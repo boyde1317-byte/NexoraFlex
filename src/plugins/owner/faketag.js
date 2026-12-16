@@ -89,7 +89,7 @@ export default {
     const input = String((args || []).join(' ').trim());
     if (!input) {
       return m.reply(
-        `*Multi format:*\n${prefix}${cmd} join ada @Mark Zuckerberg|@Meta Ai| text\n${prefix}${cmd} https://link.com\njoin @A|@B| jir\n\n*Old format:*\n${prefix}${cmd} Mark Zuckerberg\n${prefix}${cmd} Mark Zuckerberg | halo semua`
+        `*Multi format:*\n${prefix}${cmd} join @Mark Zuckerberg|@Meta Ai| text\n${prefix}${cmd} https://link.com\njoin @A|@B| hey\n\n*Old format:*\n${prefix}${cmd} Mark Zuckerberg\n${prefix}${cmd} Mark Zuckerberg | hello everyone`
       );
     }
     let groupMentions = [];

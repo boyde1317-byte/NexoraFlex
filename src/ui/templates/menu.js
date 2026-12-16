@@ -115,7 +115,7 @@ export const menuTemplate = (menuData) => {
   lines.push('');
 
   // ── Badge legend ─────────────────────────────────────────────────────
-  lines.push(`┌-------○ 「 🤖 ${boldSans('Keterangan')} 」`);
+  lines.push(`┌-------○ 「 🤖 ${boldSans('Legend')} 」`);
   lines.push(`| Ⓞ = ${toSmallcaps('owner only')}`);
   lines.push(`| ⓟ = ${toSmallcaps('premium only')}`);
   lines.push(`| Ⓥ = ${toSmallcaps('vip only')}`);

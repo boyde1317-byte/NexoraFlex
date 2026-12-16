@@ -2,7 +2,7 @@
  * delcmd.js — remove a sticker-to-command binding.
  *
  * Ported from Rem Bot's cmd-del.js. Refuses locked bindings, and unlike the
- * original it names what it removed instead of a bare "Berhasil!".
+ * original it names what it removed instead of a bare "Success!".
  */
 import { db } from '../../database/db.js';
 import { deleteStickerCommand, findByCommand } from '../../lib/stickerCommand.js';

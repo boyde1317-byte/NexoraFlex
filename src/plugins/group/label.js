@@ -14,7 +14,7 @@
  *   .label Lynna            set the tag
  *   .label Lynna --admin    tag plus the admin badge (needs proto support)
  *   .label --admin          badge only, empty tag
- *   .label hapus            clear the tag (also: delete, del, off, reset)
+ *   .label remove            clear the tag (also: delete, del, off, reset)
  *
  * Badge note: the admin badge is `memberLabel.showAdminBadge`. The Baileys
  * proto this repo pins only defines `label` and `labelTimestamp`, so the field
@@ -26,7 +26,7 @@ const MAX_LABEL = 30;
 const INVALID_CHARS = /[^\p{L}\p{N} ]/gu;
 const ADMIN_FLAG = /(^|\s)--admin(?=\s|$)/gi;
 const CLEAR_FLAG = /(^|\s)--clear(?=\s|$)/gi;
-const DELETE_WORDS = /^(hapus|delete|del|off|reset|clear)$/i;
+const DELETE_WORDS = /^(remove|delete|del|off|reset|clear)$/i;
 
 /** GROUP_MEMBER_LABEL_CHANGE in WAProto. */
 const LABEL_CHANGE_TYPE = proto?.Message?.ProtocolMessage?.Type?.GROUP_MEMBER_LABEL_CHANGE ?? 30;
@@ -80,7 +80,7 @@ export default {
   name: 'label',
   aliases: ['tag', 'setlabel'],
   category: 'group',
-  description: "Set the bot's own member tag in a group. Usage: .label <text> [--admin], .label hapus",
+  description: "Set the bot's own member tag in a group. Usage: .label <text> [--admin], .label remove",
   permissions: { groupOnly: true, owner: true },
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
@@ -93,7 +93,7 @@ export default {
         + `\`${p} <text>\` → set the tag\n`
         + `\`${p} <text> --admin\` → tag plus admin badge\n`
         + `\`${p} --admin\` → badge only, empty tag\n`
-        + `\`${p} hapus\` → clear the tag\n\n`
+        + `\`${p} remove\` → clear the tag\n\n`
         + `Example:\n\`${p} Lynna --admin\``,
       );
     }
@@ -117,8 +117,8 @@ export default {
     if (!deleting && !label && wantAdmin) {
       return await m.reply(
         BADGE_SUPPORTED
-          ? 'Give the badge request some text too, or use `.label hapus` to clear the tag.'
-          : 'The admin badge needs a newer Baileys proto than the one pinned here, so there is nothing to send. Add text to set a tag, or `.label hapus` to clear it.',
+          ? 'Give the badge request some text too, or use `.label remove` to clear the tag.'
+          : 'The admin badge needs a newer Baileys proto than the one pinned here, so there is nothing to send. Add text to set a tag, or `.label remove` to clear it.',
       );
     }
 

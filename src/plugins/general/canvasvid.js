@@ -290,19 +290,19 @@ function parseOptions(rawText = "", preset = {}) {
     });
   };
 
-  extractFlag(["theme", "tema"], (v) => {
+  extractFlag(["theme"], (v) => {
     const t = v.toLowerCase();
     if (THEMES[t]) opts.theme = t;
   });
-  extractFlag(["accent", "warna", "color"], (v) => {
+  extractFlag(["accent", "color"], (v) => {
     const hex = parseHexList(v);
     if (hex?.[0]) opts.accent = hex[0];
   });
-  extractFlag(["durasi", "duration"], (v) => {
+  extractFlag(["duration"], (v) => {
     opts.duration = Math.min(MAX_DURATION, Math.max(3, Number(v) || DEFAULT_DURATION));
   });
   extractFlag(["bg", "background"], (v) => {
-    if (/^(auto|default|none|hapus)$/i.test(v)) {
+    if (/^(auto|default|none|remove)$/i.test(v)) {
       opts.bgUrl = ""; opts.bgColors = null; opts.bgFile = "";
     } else if (/^https?:\/\//i.test(v)) {
       opts.bgUrl = v; opts.bgColors = null; opts.bgFile = "";
@@ -320,7 +320,7 @@ function parseOptions(rawText = "", preset = {}) {
     const n = Number(v);
     if (!Number.isNaN(n)) opts.bgBlur = Math.min(30, Math.max(0, n));
   });
-  extractFlag(["char", "karakter"], (v) => {
+  extractFlag(["char"], (v) => {
     if (/^https?:\/\//i.test(v)) { opts.charUrl = v; opts.charFile = ""; }
   });
   extractFlag(["avatar", "pfp", "pp"], (v) => {
@@ -330,18 +330,18 @@ function parseOptions(rawText = "", preset = {}) {
   extractFlag(["bento2"], (v) => { if (/^https?:\/\//i.test(v)) opts.bento2 = v; });
   extractFlag(["bento3"], (v) => { if (/^https?:\/\//i.test(v)) opts.bento3 = v; });
   extractFlag(["spotify", "sp"], (v) => { if (/^https?:\/\//i.test(v)) opts.spotifyUrl = v; });
-  extractFlag(["jam", "time"], (v) => {
+  extractFlag(["time"], (v) => {
     if (/^\d{1,2}:\d{2}$/.test(v)) opts.jam = v;
   });
-  extractFlag(["tanggal", "tgl", "date"], (v) => { opts.tanggal = v; });
+  extractFlag(["date"], (v) => { opts.tanggal = v; });
   extractFlag(["jp", "katakana"], (v) => { opts.jpText = v; });
-  extractFlag(["id", "nomor"], (v) => { opts.idText = v; });
+  extractFlag(["id", "number"], (v) => { opts.idText = v; });
   extractFlag(["badge"], (v) => { opts.badge = v; });
-  extractFlag(["sapaan", "greeting"], (v) => { opts.sapaan = v; });
-  extractFlag(["judul", "title"], (v) => { opts.songTitle = v; });
-  extractFlag(["artis", "artist"], (v) => { opts.songArtist = v; });
-  extractFlag(["lagu", "song", "musik"], (v) => { parseSongPair(v, opts); });
-  extractFlag(["nama", "name"], (v) => { opts.nama = v; });
+  extractFlag(["greeting"], (v) => { opts.sapaan = v; });
+  extractFlag(["title"], (v) => { opts.songTitle = v; });
+  extractFlag(["artist"], (v) => { opts.songArtist = v; });
+  extractFlag(["song", "music"], (v) => { parseSongPair(v, opts); });
+  extractFlag(["name"], (v) => { opts.nama = v; });
 
   if (/--nobgblur\b/i.test(str)) {
     opts.bgBlur = 0;
@@ -1076,7 +1076,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
     return balas(
       `⚙️ *CanvasVid options:*\n` +
       `• \`${prefix}${usedCmd} set name <Your Name>\`\n` +
-      `• \`${prefix}${usedCmd} set sapaan <Greeting Text>\`\n` +
+      `• \`${prefix}${usedCmd} set greeting <Greeting Text>\`\n` +
       `• \`${prefix}${usedCmd} set bg <url / #hex / #hex1,#hex2>\` _(or reply with a photo)_\n` +
       `• \`${prefix}${usedCmd} set char <url>\` _(or reply with a photo)_\n` +
       `• \`${prefix}${usedCmd} set avatar <url>\` _(or reply with a photo)_\n` +
@@ -1101,7 +1101,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   const key = mKey[1].toLowerCase();
   const val = (mKey[2] || "").trim();
   const cur = presets[userKey] || {};
-  const isResetVal = /^(auto|default|none|off|hapus|reset)$/i.test(val);
+  const isResetVal = /^(auto|default|none|off|remove|reset)$/i.test(val);
 
   if (key === "reset") {
     delete presets[userKey];
@@ -1127,7 +1127,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
         cur.bgColors = hex; delete cur.bgUrl; delete cur.bgFile;
       }
     }
-  } else if (["char", "karakter"].includes(key)) {
+  } else if (["char"].includes(key)) {
     if (isResetVal) { delete cur.charUrl; delete cur.charFile; }
     else if (quoted.imgMsg && !val) { cur.charFile = await saveUserAssetImage(userKey, "char", quoted.imgMsg, quoted.imgType); delete cur.charUrl; }
     else if (/^https?:\/\//i.test(val)) { cur.charUrl = val; delete cur.charFile; }
@@ -1142,27 +1142,27 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
     else if (quoted.imgMsg && !val) cur[key] = await saveUserAssetImage(userKey, key, quoted.imgMsg, quoted.imgType);
     else if (/^https?:\/\//i.test(val)) cur[key] = val;
     else return balas(`❌ Enter an image URL or reply with a photo for ${key}!`);
-  } else if (["nama", "name"].includes(key)) {
+  } else if (["name"].includes(key)) {
     if (isResetVal || !val) delete cur.nama; else cur.nama = val;
-  } else if (["sapaan", "greeting"].includes(key)) {
+  } else if (["greeting"].includes(key)) {
     if (isResetVal || !val) delete cur.sapaan; else cur.sapaan = val;
-  } else if (["id", "nomor"].includes(key)) {
+  } else if (["id", "number"].includes(key)) {
     if (isResetVal || !val) delete cur.idText; else cur.idText = val;
   } else if (key === "badge") {
     if (isResetVal || !val) delete cur.badge; else cur.badge = val;
   } else if (["jp", "katakana"].includes(key)) {
     if (isResetVal || !val) delete cur.jpText; else cur.jpText = val;
-  } else if (["lagu", "song", "musik"].includes(key)) {
+  } else if (["song", "music"].includes(key)) {
     if (isResetVal || !val) { delete cur.songTitle; delete cur.songArtist; }
     else { const tmp = {}; parseSongPair(val, tmp); cur.songTitle = tmp.songTitle; if (tmp.songArtist) cur.songArtist = tmp.songArtist; }
-  } else if (["judul", "title"].includes(key)) {
+  } else if (["title"].includes(key)) {
     if (isResetVal || !val) delete cur.songTitle; else cur.songTitle = val;
-  } else if (["artis", "artist"].includes(key)) {
+  } else if (["artist"].includes(key)) {
     if (isResetVal || !val) delete cur.songArtist; else cur.songArtist = val;
-  } else if (["theme", "tema"].includes(key)) {
+  } else if (["theme"].includes(key)) {
     if (!THEMES[val.toLowerCase()]) return balas("❌ Theme must be one of: `sakura`, `cyber`, or `crimson`!");
     cur.theme = val.toLowerCase();
-  } else if (["accent", "warna", "color"].includes(key)) {
+  } else if (["accent", "color"].includes(key)) {
     if (isResetVal) delete cur.accent;
     else {
       const hex = parseHexList(val);
@@ -1176,14 +1176,14 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
       if (Number.isNaN(n)) return balas("❌ Enter a blur value from 0–30!");
       cur.bgBlur = Math.min(30, Math.max(0, n));
     }
-  } else if (["jam", "time"].includes(key)) {
+  } else if (["time"].includes(key)) {
     if (isResetVal) delete cur.jam;
     else if (/^\d{1,2}:\d{2}$/.test(val)) cur.jam = val;
     else return balas("❌ Time format must be `HH:MM`, for example: `12:25`!");
-  } else if (["tanggal", "tgl", "date"].includes(key)) {
+  } else if (["date"].includes(key)) {
     if (isResetVal) delete cur.tanggal;
     else cur.tanggal = val;
-  } else if (["durasi", "duration"].includes(key)) {
+  } else if (["duration"].includes(key)) {
     if (isResetVal) delete cur.duration;
     else cur.duration = Math.min(MAX_DURATION, Math.max(3, Number(val) || DEFAULT_DURATION));
   } else if (key === "removebg") {
@@ -1275,7 +1275,7 @@ export default {
     const userKey = isMenu2 ? "__menu7__" : getUserKey(m);
     const presets = await loadPresets();
 
-    if (/^(--help|help|bantuan)$/i.test(rawText)) {
+    if (/^(--help|help)$/i.test(rawText)) {
       return balas(
         `🌸 *ANIME GLASS CANVAS VIDEO*\n\n` +
         `*Direct usage:*\n` +

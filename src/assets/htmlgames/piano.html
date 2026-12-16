@@ -88,7 +88,7 @@ function updUI(){
  if(fullSong.length==0) melodyEl.innerHTML="🎵 Your melody appears here...<br><span style='font-size:8px;color:#6a6a7a'>Every correct note adds +1 note to your track</span>";
  else {
    let pretty=fullSong.map(k=>"<b>"+k.dataset.n+"</b>").join(" <span style='color:#444'>•</span> ");
-   melodyEl.innerHTML="🎶 <b style='color:#ffcc00'>YOUR TRACK ("+fullSong.length+" nada):</b><br>"+pretty;
+   melodyEl.innerHTML="🎶 <b style='color:#ffcc00'>YOUR TRACK ("+fullSong.length+" notes):</b><br>"+pretty;
  }
 }
 
@@ -96,7 +96,7 @@ function newSong(){
  getCtx(); seq=[]; user=[]; fullSong=[]; level=2; inGame=true; playing=false; jewel=false; diamond=false;
  rewardEl.textContent=""; 
  for(let i=0;i<level;i++) seq.push(rnd());
- levelEl.textContent="🎧 LEVEL "+level+" - Hafalkan "+level+" opening notes";
+ levelEl.textContent="🎧 LEVEL "+level+" - Memorize "+level+" opening notes";
  noteEl.textContent="Playing the opening..."; updUI();
  setTimeout(playSeq,500);
  document.getElementById('gameBtn').classList.add('on'); document.getElementById('freeBtn').classList.remove('on');
@@ -116,10 +116,10 @@ function playSeq(){
 
 function replayFull(){
  if(fullSong.length==0){noteEl.textContent="No track yet! Play first";return}
- noteEl.textContent="▶️ Memutar track kamu ("+fullSong.length+" nada)...";
+ noteEl.textContent="▶️ Playing your track ("+fullSong.length+" notes)...";
  let i=0;
  let iv=setInterval(()=>{
-  if(i>=fullSong.length){clearInterval(iv);noteEl.textContent="✅ Track selesai - Lanjut bikin lagi!";return}
+  if(i>=fullSong.length){clearInterval(iv);noteEl.textContent="✅ Track complete — keep creating!";return}
   let k=fullSong[i]; k.classList.add('on'); playGrand(parseFloat(k.dataset.f),0.85);
   setTimeout(()=>k.classList.remove('on'),240);
   i++;
@@ -128,13 +128,13 @@ function replayFull(){
 
 function checkReward(){
  if(level==5 && !jewel){
-  jewel=true; rewardEl.innerHTML="💎 <b>GOT 1 JEWEL!</b> 💎 - Track makin waer!";
-  levelEl.textContent="🎉 LEVEL 5 - JEWEL DIDAPAT! Lanjut...";
+  jewel=true; rewardEl.innerHTML="💎 <b>GOT 1 JEWEL!</b> 💎 - Track is getting wilder!";
+  levelEl.textContent="🎉 LEVEL 5 - JEWEL EARNED! Continue...";
   for(let j=0;j<12;j++){let d=document.createElement('div');d.textContent='💎';d.style.position='fixed';d.style.left=Math.random()*100+'vw';d.style.top='-10px';d.style.fontSize='20px';d.style.animation='fall 1.4s linear forwards';d.style.zIndex=99;document.body.appendChild(d);setTimeout(()=>d.remove(),1500)}
  }
  if(level==8 && !diamond){
-  diamond=true; rewardEl.innerHTML="💠 <b>JACKPOT! 100 DIAMOND!</b> 💠 + Track waer!";
-  levelEl.textContent="🏆 LEVEL 8 - 100 DIAMOND! Track makin panjang = makin waer!";
+  diamond=true; rewardEl.innerHTML="💠 <b>JACKPOT! 100 DIAMOND!</b> 💠 + Piano track!";
+  levelEl.textContent="🏆 LEVEL 8 - 100 DIAMONDS! Longer tracks are wilder!";
   for(let j=0;j<24;j++){let d=document.createElement('div');d.textContent=j%2?'💠':'💎';d.style.position='fixed';d.style.left=Math.random()*100+'vw';d.style.top='-10px';d.style.fontSize='22px';d.style.animation='fall '+(1+Math.random())+'s linear forwards';d.style.zIndex=99;document.body.appendChild(d);setTimeout(()=>d.remove(),2000)}
  }
  if(level>=12){
@@ -145,8 +145,8 @@ function checkReward(){
 
 function fail(){
  inGame=false;
- levelEl.textContent="💔 GAGAL di level "+level+" - Track cut at "+fullSong.length+" nada";
- noteEl.textContent="Salah! Tapi track kamu "+fullSong.length+" nada sudah ke-save! Tap REPLAY";
+ levelEl.textContent="💔 FAILED at level "+level+" - Track cut at "+fullSong.length+" notes";
+ noteEl.textContent="Wrong! But your track "+fullSong.length+" notes is saved! Tap REPLAY";
  rewardEl.textContent=fullSong.length>=5?"💾 Track "+fullSong.length+" notes saved - tap REPLAY to listen":"";
  document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),300);
 }
@@ -160,9 +160,9 @@ keys.forEach(k=>{
   let idx=user.length-1;
   if(user[idx]!==seq[idx]){fail();return}
   noteEl.textContent="✅ "+k.dataset.n+" ("+user.length+"/"+seq.length+")";
-  // kalau baru benar dan belum ada di fullSong untuk level ini, tambah ke track
+  // if the new answer is correct and is not yet in fullSong for this level, add it to the track
   if(user.length==seq.length){
-   // tambah nada terakhir ke fullSong (yang baru)
+   // add the latest note to fullSong (the new one)
    let newNote=seq[seq.length-1];
    if(fullSong.length<seq.length) fullSong.push(newNote);
    checkReward();
@@ -170,8 +170,8 @@ keys.forEach(k=>{
    level++;
    let nextNote=rnd();
    seq.push(nextNote);
-   levelEl.textContent="🎼 LEVEL "+level+" - Track "+fullSong.length+" nada, hafalkan "+seq.length+" nada";
-   noteEl.textContent="Mantap! Track kamu nambah 1 nada jadi "+fullSong.length+"! Lanjut...";
+   levelEl.textContent="🎼 LEVEL "+level+" - Track "+fullSong.length+" notes, memorize "+seq.length+" notes";
+   noteEl.textContent="Great! Your track gained one note and now has "+fullSong.length+"! Continue...";
    setTimeout(playSeq,1100);
   }
  };
@@ -181,15 +181,15 @@ keys.forEach(k=>{
 document.getElementById('gameBtn').onclick=newSong;
 document.getElementById('freeBtn').onclick=()=>{
  inGame=false;playing=false;rewardEl.textContent="";document.getElementById('freeBtn').classList.add('on');document.getElementById('gameBtn').classList.remove('on');levelEl.textContent='Free Play - compose freely';noteEl.textContent='Free play - every note joins the track';lvlEl.textContent='FREE';
- // di free, setiap tekan masuk ke track
+ // in free play, every press is added to the track
  let freeHandler=(k)=>{ if(!fullSong.includes(k) || true){ if(fullSong.length==0 || fullSong[fullSong.length-1]!==k){ fullSong.push(k); updUI(); checkReward(); } } };
- // override untuk free
+ // override for free
  keys.forEach(k=>{
   k.onclick=null;
   k.addEventListener('pointerdown', (e)=>{
    if(document.getElementById('freeBtn').classList.contains('on')){
     getCtx(); playGrand(parseFloat(k.dataset.f),1.1);
-    if(fullSong.length==0 || fullSong[fullSong.length-1]!==k){ fullSong.push(k); updUI(); noteEl.textContent="➕ "+k.dataset.n+" ditambah ke track ("+fullSong.length+" nada)"; }
+    if(fullSong.length==0 || fullSong[fullSong.length-1]!==k){ fullSong.push(k); updUI(); noteEl.textContent="➕ "+k.dataset.n+" added to the track ("+fullSong.length+" notes)"; }
    }
   });
  });
@@ -197,12 +197,12 @@ document.getElementById('freeBtn').onclick=()=>{
 document.getElementById('replayBtn').onclick=replayFull;
 document.getElementById('soundBtn').onclick=function(){soundOn=!soundOn;this.textContent=soundOn?"🔊":"🔇"; if(soundOn)getCtx();};
 document.getElementById('saveBtn').onclick=()=>{
- if(fullSong.length==0){noteEl.textContent="Belum ada track!";return}
+ if(fullSong.length==0){noteEl.textContent="No track yet!";return}
  let txt=fullSong.map(k=>k.dataset.n+"("+k.dataset.f+"Hz)").join(" -> ");
- noteEl.textContent="💾 Track disimpan: "+fullSong.length+" nada";
+ noteEl.textContent="💾 Track saved: "+fullSong.length+" notes";
  rewardEl.textContent="Track: "+fullSong.map(k=>k.dataset.n).join("-");
- try{ navigator.clipboard.writeText("Track Piano Waer "+fullSong.length+" nada: "+fullSong.map(k=>k.dataset.n).join(" ")); }catch(e){}
+ try{ navigator.clipboard.writeText("Track Piano Waer "+fullSong.length+" notes: "+fullSong.map(k=>k.dataset.n).join(" ")); }catch(e){}
 };
-document.getElementById('clearBtn').onclick=()=>{fullSong=[];seq=[];user=[];level=2;inGame=false;updUI();levelEl.textContent="Cleared - NEW SONG untuk track baru";noteEl.textContent="Siap bikin track waer baru?";rewardEl.textContent="";};
+document.getElementById('clearBtn').onclick=()=>{fullSong=[];seq=[];user=[];level=2;inGame=false;updUI();levelEl.textContent="Cleared - NEW SONG for a new track";noteEl.textContent="Ready to make a new track?";rewardEl.textContent="";};
 updUI();
 </script></body></html>

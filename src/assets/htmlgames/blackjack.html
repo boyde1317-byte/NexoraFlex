@@ -75,7 +75,7 @@ html,body{background:transparent;color:var(--ink);font-family:var(--sys);overflo
   <div class="btns"><button class="btn" id="clr">Again</button><button class="btn p" id="deal">Deal</button></div>
  </div>
  <div id="playui" class="hide">
-  <div class="btns"><button class="btn p" id="hit">Raise</button><button class="btn" id="stand">Cukup</button><button class="btn" id="dbl">Double</button></div>
+  <div class="btns"><button class="btn p" id="hit">Raise</button><button class="btn" id="stand">Stand</button><button class="btn" id="dbl">Double</button></div>
  </div>
 <div class="credit">Created by <b>YannRzy Tech</b></div>
 </div></div>
@@ -135,7 +135,7 @@ $('deal').onclick=async()=>{
  bank-=bet;renderBank();P=[];D=[];renderHands(true);
  const seq=[[P],[D],[P],[D]];
  for(const [h] of seq){h.push(draw());renderHands(true);await sleep(260)}
- show('play');setStatus('Giliranmu.');
+ show('play');setStatus('Your turn.');
  $('dbl').disabled=bank<bet;
  if(isBJ(P)||isBJ(D)){await finish()}
  busy=false;
@@ -159,18 +159,18 @@ async function finish(){
  }
  const pt=total(P),dt=total(D);let res,pay=0,msg,k;
  if(pb&&db){res='push';pay=bet;msg='Both blackjack. Push, bet returned.';k='draw'}
- else if(pb){res='bj';pay=bet+Math.floor(bet*1.5);msg='Blackjack. Dibayar 3:2, kamu dapat +'+Math.floor(bet*1.5)+'.';k='win'}
+ else if(pb){res='bj';pay=bet+Math.floor(bet*1.5);msg='Blackjack. Paid 3:2, you receive +'+Math.floor(bet*1.5)+'.';k='win'}
  else if(db){res='lose';msg='Dealer blackjack. You lose '+bet+'.';k='lose'}
- else if(pt>21){res='lose';msg='Bust di '+pt+'. You lose '+bet+'.';k='lose'}
- else if(dt>21){res='win';pay=bet*2;msg='Dealer bust di '+dt+'. You menang +'+bet+'.';k='win'}
- else if(pt>dt){res='win';pay=bet*2;msg=pt+' lawan '+dt+'. You menang +'+bet+'.';k='win'}
- else if(pt<dt){res='lose';msg=pt+' lawan '+dt+'. You lose '+bet+'.';k='lose'}
- else{res='push';pay=bet;msg='Sama-sama '+pt+'. Push, bet returned.';k='draw'}
+ else if(pt>21){res='lose';msg='Bust at '+pt+'. You lose '+bet+'.';k='lose'}
+ else if(dt>21){res='win';pay=bet*2;msg='Dealer bust at '+dt+'. You win +'+bet+'.';k='win'}
+ else if(pt>dt){res='win';pay=bet*2;msg=pt+' versus '+dt+'. You win +'+bet+'.';k='win'}
+ else if(pt<dt){res='lose';msg=pt+' versus '+dt+'. You lose '+bet+'.';k='lose'}
+ else{res='push';pay=bet;msg='Both players have '+pt+'. Push, bet returned.';k='draw'}
  bank+=pay;
  if(bank<10){bank=1000;msg+=' Out of coins, balance topped back up to 1000.'}
  renderBank();setStatus(msg,k);
  bet=Math.min(baseBet,bank);
- show('bet');$('deal').textContent='Ronde baru';renderBet();
+ show('bet');$('deal').textContent='New round';renderBet();
 }
 renderBank();renderBet();
 </script></body></html>

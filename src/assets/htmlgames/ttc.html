@@ -399,30 +399,30 @@ html, body {
     <div class="status" aria-live="polite">
       <div class="status__turn">
         <span class="status__indicator" id="indicator"></span>
-        <span id="status-text">Giliranmu</span>
+        <span id="status-text">Your turn</span>
       </div>
       <div class="status__score">
-        <span>Kamu<b id="score-x">0</b></span>
-        <span>Seri<b id="score-d">0</b></span>
+        <span>You<b id="score-x">0</b></span>
+        <span>Draw<b id="score-d">0</b></span>
         <span>AI<b id="score-o">0</b></span>
       </div>
     </div>
-    <div class="board" id="board" role="grid" aria-label="Papan permainan tiga kali tiga"></div>
+    <div class="board" id="board" role="grid" aria-label="Three-by-three game board"></div>
     <div class="levels">
-      <div class="levels__label">Tingkat lawan</div>
-      <div class="levels__list" id="levels-list" role="radiogroup" aria-label="Tingkat kesulitan"></div>
+      <div class="levels__label">Opponent level</div>
+      <div class="levels__list" id="levels-list" role="radiogroup" aria-label="Difficulty level"></div>
     </div>
     <div class="footer">
-      <button class="footer__reset" id="reset">Ulang papan</button>
+      <button class="footer__reset" id="reset">Reset board</button>
     </div>
   </div>
 </main>
 <div class="modal" id="modal" hidden>
   <div class="modal__backdrop" id="modal-backdrop"></div>
   <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <h2 class="modal__title" id="modal-title">Kamu menang</h2>
-    <p class="modal__sub" id="modal-sub">Bagus sekali. Mau coba lagi?</p>
-    <button class="modal__retry" id="modal-retry">Coba lagi</button>
+    <h2 class="modal__title" id="modal-title">You win</h2>
+    <p class="modal__sub" id="modal-sub">Great job. Try again?</p>
+    <button class="modal__retry" id="modal-retry">Try again</button>
   </div>
 </div>
 <script>
@@ -430,19 +430,19 @@ let audioCtx=null;
 function getAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();}if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx;}
 function playTone(freq,duration=0.3,type='sine'){const ctx=getAudio();const osc=ctx.createOscillator();const gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);gain.gain.setValueAtTime(0.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(0.35,ctx.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+duration+0.05);}
 const state={ board:Array(9).fill(null), human:'X',ai:'O', turn:'X', over:false,winner:null,line:null, thinking:false, level:2, scores:{X:0,O:0,D:0}};
-const LEVELS=[ {name:'Pemula'}, {name:'Terlatih'}, {name:'Taktisi'}, {name:'Master'}];
+const LEVELS=[ {name:'Beginner'}, {name:'Trained'}, {name:'Tactician'}, {name:'Master'}];
 const WIN_LINES=[ [0,1,2],[3,4,5],[6,7,8], [0,3,6],[1,4,7],[2,5,8], [0,4,8],[2,4,6]];
 const $=id=>document.getElementById(id);
 const boardEl=$('board'),statusText=$('status-text'),indicator=$('indicator');
 const levelsList=$('levels-list');
 const scoreX=$('score-x'),scoreO=$('score-o'),scoreD=$('score-d');
 const modal=$('modal');
-function buildBoard(){ boardEl.innerHTML=''; for(let i=0;i<9;i++){ const c=document.createElement('button'); c.className='cell'; c.setAttribute('role','gridcell'); c.setAttribute('aria-label','Kotak '+(i+1)); c.dataset.idx=i; c.addEventListener('click',()=>onCell(i)); boardEl.appendChild(c); }}
+function buildBoard(){ boardEl.innerHTML=''; for(let i=0;i<9;i++){ const c=document.createElement('button'); c.className='cell'; c.setAttribute('role','gridcell'); c.setAttribute('aria-label','Cell '+(i+1)); c.dataset.idx=i; c.addEventListener('click',()=>onCell(i)); boardEl.appendChild(c); }}
 function buildLevels(){ levelsList.innerHTML=''; LEVELS.forEach((lvl,i)=>{ const b=document.createElement('button'); b.className='level'+(i===state.level?' is-active':''); b.setAttribute('role','radio'); b.setAttribute('aria-checked',i===state.level?'true':'false'); b.textContent=lvl.name; b.addEventListener('click',()=>setLevel(i)); levelsList.appendChild(b); });}
 function setLevel(i){ state.level=i; document.querySelectorAll('.level').forEach((el,idx)=>{ const on=idx===i; el.classList.toggle('is-active',on); el.setAttribute('aria-checked',on?'true':'false'); }); resetBoard();}
 function markSVG(v){ if(v==='X'){ return '<svg class=\"mark__svg\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid meet\"><path d=\"M 22 22 L 78 78\"/><path d=\"M 78 22 L 22 78\"/></svg>'; } return '<svg class=\"mark__svg\" viewBox=\"0 0 100 100\" preserveAspectRatio=\"xMidYMid meet\"><circle cx=\"50\" cy=\"50\" r=\"30\"/></svg>';}
 function renderCell(i){ const cell=boardEl.children[i]; const v=state.board[i]; const existing=cell.querySelector('.mark'); if(v){ if(!existing){ const m=document.createElement('div'); m.className='mark mark--'+v.toLowerCase(); m.innerHTML=markSVG(v); cell.appendChild(m); } cell.disabled=true; } else { if(existing) existing.remove(); cell.disabled=state.over||state.thinking||state.turn!==state.human; } const isWin=!!(state.line&&state.line.includes(i)); cell.classList.toggle('is-winning',isWin); cell.classList.toggle('is-winning-x',isWin&&state.winner==='X');}
-function render(){ for(let i=0;i<9;i++) renderCell(i); if(state.over){ if(state.winner==='X'){statusText.textContent='Kamu menang';indicator.className='status__indicator';} else if(state.winner==='O'){statusText.textContent='AI menang';indicator.className='status__indicator is-o';} else {statusText.textContent='Seri';indicator.className='status__indicator';} } else if(state.thinking){ statusText.textContent='AI berpikir…'; indicator.className='status__indicator is-o is-thinking'; } else { statusText.textContent=state.turn===state.human?'Giliranmu':'Giliran AI'; indicator.className='status__indicator'+(state.turn===state.ai?' is-o':''); } scoreX.textContent=state.scores.X; scoreO.textContent=state.scores.O; scoreD.textContent=state.scores.D;}
+function render(){ for(let i=0;i<9;i++) renderCell(i); if(state.over){ if(state.winner==='X'){statusText.textContent='You win';indicator.className='status__indicator';} else if(state.winner==='O'){statusText.textContent='AI wins';indicator.className='status__indicator is-o';} else {statusText.textContent='Draw';indicator.className='status__indicator';} } else if(state.thinking){ statusText.textContent='AI is thinking…'; indicator.className='status__indicator is-o is-thinking'; } else { statusText.textContent=state.turn===state.human?'Your turn':'AI turn'; indicator.className='status__indicator'+(state.turn===state.ai?' is-o':''); } scoreX.textContent=state.scores.X; scoreO.textContent=state.scores.O; scoreD.textContent=state.scores.D;}
 function onCell(i){ if(state.over||state.thinking) return; if(state.board[i]!==null) return; if(state.turn!==state.human) return; state.board[i]=state.human; playTone(600, 0.1, 'sine'); renderCell(i); const r=checkWinner(state.board); if(r){endGame(r);return;} state.turn=state.ai; state.thinking=true; render(); setTimeout(aiMove,380+Math.random()*340);}
 function aiMove(){ if(!state.thinking) return; const m=chooseAIMove(); if(m===null){state.thinking=false;render();return;} state.board[m]=state.ai; playTone(300, 0.1, 'sine'); renderCell(m); state.thinking=false; const r=checkWinner(state.board); if(r){endGame(r);} else {state.turn=state.human;render();}}
 function chooseAIMove(){ const empty=state.board.map((v,i)=>v===null?i:-1).filter(i=>i>=0); if(!empty.length) return null; const L=state.level; if(L===0) return empty[Math.floor(Math.random()*empty.length)]; if(L===1){ const win=findImmediate(state.board,state.ai); if(win!==null) return win; if(Math.random()>0.15){ const block=findImmediate(state.board,state.human); if(block!==null) return block; } if(state.board[4]===null) return 4; if(Math.random()>0.2){ const corners=[0,2,6,8].filter(i=>state.board[i]===null); if(corners.length) return corners[Math.floor(Math.random()*corners.length)]; } return empty[Math.floor(Math.random()*empty.length)]; } if(L===2){ if(Math.random()<0.10) return empty[Math.floor(Math.random()*empty.length)]; return minimaxMove(state.board,state.ai,4); } return minimaxMove(state.board,state.ai,9);}
@@ -451,7 +451,7 @@ function minimaxMove(board,player,maxDepth){ let best=-Infinity,moves=[]; for(le
 function minimax(board,current,depth,maxDepth,alpha,beta){ const r=checkWinner(board); if(r){ if(r.winner==='O') return 10-depth; if(r.winner==='X') return depth-10; return 0; } if(depth>=maxDepth) return 0; const isMax=current==='O'; let best=isMax?-Infinity:Infinity; for(let i=0;i<9;i++){ if(board[i]!==null) continue; board[i]=current; const s=minimax(board,current==='O'?'X':'O',depth+1,maxDepth,alpha,beta); board[i]=null; if(isMax){best=Math.max(best,s);alpha=Math.max(alpha,s);} else {best=Math.min(best,s);beta=Math.min(beta,s);} if(beta<=alpha) break; } return best;}
 function checkWinner(board){ for(const line of WIN_LINES){ const [a,b,c]=line; if(board[a]&&board[a]===board[b]&&board[a]===board[c]){ return {winner:board[a],line}; } } if(board.every(v=>v!==null)) return {winner:'D',line:null}; return null;}
 function endGame(r){if(r.winner==='X'){setTimeout(()=>playTone(880,0.4,'sine'),100);setTimeout(()=>playTone(1100,0.4,'sine'),300);}else if(r.winner==='O'){setTimeout(()=>playTone(200,0.5,'sawtooth'),100);}else{setTimeout(()=>playTone(300,0.3,'square'),100);} state.over=true; state.winner=r.winner; state.line=r.line; if(r.winner==='X') state.scores.X++; else if(r.winner==='O') state.scores.O++; else state.scores.D++; render(); if(r.line){ setTimeout(()=>drawWinningLine(r.line,r.winner),220); setTimeout(()=>showModal(r.winner),950); } else { setTimeout(()=>showModal(r.winner),400); }}
-function showModal(winner){ const title=$('modal-title'); const sub=$('modal-sub'); if(winner==='X'){ title.textContent='Kamu menang'; title.className='modal__title'; sub.textContent='Bagus sekali. Mau coba lagi?'; } else if(winner==='O'){ title.textContent='AI menang'; title.className='modal__title is-o'; sub.textContent='Kali ini lawan lebih baik. Ulangi?'; } else { title.textContent='Seri'; title.className='modal__title'; sub.textContent='Imbang. Main sekali lagi?'; } modal.hidden=false; void modal.offsetWidth; modal.classList.add('is-open'); setTimeout(()=>$('modal-retry').focus(),80);}
+function showModal(winner){ const title=$('modal-title'); const sub=$('modal-sub'); if(winner==='X'){ title.textContent='You win'; title.className='modal__title'; sub.textContent='Great job. Try again?'; } else if(winner==='O'){ title.textContent='AI wins'; title.className='modal__title is-o'; sub.textContent='The opponent did better this time. Play again?'; } else { title.textContent='Draw'; title.className='modal__title'; sub.textContent='It is a tie. Play one more time?'; } modal.hidden=false; void modal.offsetWidth; modal.classList.add('is-open'); setTimeout(()=>$('modal-retry').focus(),80);}
 function hideModal(){ modal.classList.remove('is-open'); setTimeout(()=>{modal.hidden=true;},350);}
 function drawWinningLine(line,winner){ const rect=boardEl.getBoundingClientRect(); const s=boardEl.children[line[0]].getBoundingClientRect(); const e=boardEl.children[line[2]].getBoundingClientRect(); const x1=s.left+s.width/2-rect.left; const y1=s.top+s.height/2-rect.top; const x2=e.left+e.width/2-rect.left; const y2=e.top+e.height/2-rect.top; const len=Math.hypot(x2-x1,y2-y1); const ang=Math.atan2(y2-y1,x2-x1); const el=document.createElement('div'); el.className='winning-line'+(winner==='X'?' is-x':''); el.style.left=x1+'px'; el.style.top=y1+'px'; el.style.width=len+'px'; el.style.transform='translateY(-50%) rotate('+ang+'rad) scaleX(0)'; el.style.transition='transform .55s cubic-bezier(0.65,0,0.35,1)'; boardEl.appendChild(el); requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.transform='translateY(-50%) rotate('+ang+'rad) scaleX(1)'; }));}
 function resetBoard(){ hideModal(); state.board=Array(9).fill(null); state.turn=state.human; state.over=false;state.winner=null;state.line=null; state.thinking=false; const wl=boardEl.querySelector('.winning-line'); if(wl) wl.remove(); render();}
