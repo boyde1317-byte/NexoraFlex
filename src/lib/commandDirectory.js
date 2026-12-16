@@ -8,7 +8,7 @@
  */
 
 import { client } from '../core/client.js';
-import { config } from '../../config/index.js';
+import { getPrefixSettings } from './prefixSettings.js';
 
 export const CATEGORY_EMOJI = {
   general: '⚙️', download: '⬇️', ai: '🧠', web: '🌐', economy: '💰',
@@ -61,10 +61,9 @@ export function matchCategory(token, byCat) {
 /** Full resolver: strips the bot prefix, then matches name or alias. */
 export function resolveCommand(token) {
   if (!token) return null;
-  const p = config.prefix?.[0] || '.';
   let t = String(token).trim().toLowerCase();
-  for (const pref of (Array.isArray(config.prefix) ? config.prefix : [p])) {
-    if (t.startsWith(pref)) t = t.slice(pref.length);
+  for (const pref of getPrefixSettings().acceptedPrefixes) {
+    if (pref && t.startsWith(pref)) { t = t.slice(pref.length); break; }
   }
   if (!t) return null;
   if (client.commands.has(t)) return client.commands.get(t);

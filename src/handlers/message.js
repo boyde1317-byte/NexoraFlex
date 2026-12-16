@@ -5,6 +5,7 @@ import { client } from '../core/client.js';
 import { findCustomCommand } from '../plugins/group/customcmd.js';
 import { handleHorrorReply } from '../plugins/fun/horror.js';
 import { db } from '../database/db.js';
+import { getPrefixSettings, parseCommandInput } from '../lib/prefixSettings.js';
 import { commandCost, chargeCoins, refundCoins, EARN_HINT } from '../economy/spending.js';
 import { serialize, resolvePhoneJid } from '../core/serializer.js';
 import { checkStickerCommand } from '../lib/stickerCommand.js';
@@ -283,6 +284,16 @@ try {
   const sender = m.sender;
   const botScope = getBotScope(sock);
   const isGroupMsg = m.isGroup;
+  const prefixSettings = getPrefixSettings();
+  const commandInput = parseCommandInput(body, prefixSettings);
+  const candidateCommandName = commandInput?.text.trim().split(/\s+/)[0]?.toLowerCase();
+  const resolvedCandidate = candidateCommandName
+    ? (client.aliases.get(candidateCommandName) || candidateCommandName)
+    : '';
+  const candidateCommand = resolvedCandidate ? client.commands.get(resolvedCandidate) : null;
+  const isCommandMessage = Boolean(commandInput && (
+    commandInput.hadPrefix || (commandInput.noPrefixMode && candidateCommand)
+  ));
 
   // ── Country → language, once per person ─────────────────────────────
   // The first message a number sends is the only onboarding hook the bot has,
@@ -557,8 +568,7 @@ try {
   if (!m.fromMe && body) {
     try {
       const senderData = db.getUser(sender);
-      const isAfkCommand = config.prefix.some(p => body.startsWith(p))
-        && body.slice(1).trim().split(/\s+/)[0]?.toLowerCase() === 'afk';
+      const isAfkCommand = isCommandMessage && resolvedCandidate === 'afk';
 
       if (senderData.afk?.active && !isAfkCommand) {
         db.setUser(sender, { afk: { active: false } });
@@ -596,7 +606,7 @@ try {
   // A message containing only a public URL behaves like `.dl <url>`. Keep
   // this before casual AI so an enabled chatbot cannot consume media links,
   // but after moderation so group link policies still win.
-  if (!m.fromMe && !config.prefix.some(p => body.startsWith(p))) {
+  if (!m.fromMe && !isCommandMessage) {
     const downloadUrl = standaloneDownloadUrl(body);
     const downloadCommand = downloadUrl && client.commands.get('download');
     if (downloadCommand) {
@@ -623,7 +633,7 @@ try {
           sender,
           args: [downloadUrl],
           body,
-          prefix: config.prefix[0] || '.',
+          prefix: prefixSettings.displayPrefix,
           isGroup: isGroupMsg,
           isOwner,
           rawMessage,
@@ -776,7 +786,7 @@ try {
 
   // Active horror investigations accept a casual exact A/B/C reply. This is
   // intentionally narrow so ordinary chat messages are never intercepted.
-  if ((body.trim() || m.type === 'stickerMessage') && !config.prefix.some(p => body.startsWith(p))) {
+  if ((body.trim() || m.type === 'stickerMessage') && !isCommandMessage) {
     if (body.trim() && await handleHorrorReply(m, body, sock)) return;
 
     // A `.ai <query>` starts a short-lived, participant-owned conversation.
@@ -801,7 +811,7 @@ try {
             sender,
             args: body.trim() ? [body.trim()] : [],
             body: body.trim(),
-            prefix: config.prefix[0] || '.',
+            prefix: prefixSettings.displayPrefix,
             isGroup: isGroupMsg,
             rawMessage,
             db,
@@ -835,7 +845,7 @@ try {
             sender,
             args: body.trim() ? [body.trim()] : [],
             body: body.trim(),
-            prefix: config.prefix[0] || '.',
+            prefix: prefixSettings.displayPrefix,
             isGroup: isGroupMsg,
             rawMessage,
             db,
@@ -855,11 +865,12 @@ try {
   // ── First-time user onboarding removed (was spamming groups) ──
 
 
-  // Only respond to prefixed commands
-  const prefix = config.prefix.find(p => body.startsWith(p));
-  if (!prefix) return;
+  // In no-prefix mode, only dispatch text that resolves to a real command;
+  // ordinary conversation still reaches the passive AI and chat features.
+  if (!commandInput || !isCommandMessage) return;
 
-  const args = body.slice(prefix.length).trim().split(/\s+/);
+  const prefix = commandInput.hadPrefix ? commandInput.prefix : prefixSettings.displayPrefix;
+  const args = commandInput.text.trim().split(/\s+/);
   const commandName = args.shift()?.toLowerCase();
   if (!commandName) return;
 
