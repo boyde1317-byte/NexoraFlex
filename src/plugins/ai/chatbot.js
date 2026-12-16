@@ -15,7 +15,7 @@ export default {
   name: 'chatbot',
   aliases: ['autoreply', 'aireply'],
   category: 'ai',
-  description: 'Toggle AI auto-replies to non-command text and stickers. Usage: .chatbot on/off',
+  description: 'Manage AI auto-replies; using .ai activates them automatically. Usage: .chatbot on/off',
   cooldown: 3000,
   permissions: { owner: true, admin: true },
   execute: async ({ m, args, prefix }) => {
@@ -38,6 +38,7 @@ export default {
         asciiBuilder.box('Chatbot', [
           `AI auto-reply is currently: ${current ? '✅ ON' : '❌ OFF'}`,
           `Scope: ${isGroup ? 'This group' : 'Your DM'}`,
+          `Using ${p}ai activates replies automatically; they stay on until disabled.`,
           ``,
           `Usage:`,
           `  \`${p}chatbot on\`  — Enable AI auto-reply`,

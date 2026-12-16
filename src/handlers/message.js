@@ -789,19 +789,22 @@ try {
   if ((body.trim() || m.type === 'stickerMessage') && !isCommandMessage) {
     if (body.trim() && await handleHorrorReply(m, body, sock)) return;
 
-    // A `.ai <query>` starts a short-lived, participant-owned conversation.
-    // While it is active, only that starter may send unprefixed follow-ups;
-    // other group members must not be mistaken for the conversation owner or
-    // feed unrelated text into the owner's AI history.
-    const aiSession = getActiveAiSession(botScope, jid);
+    // `.ai` automatically enables persistent replies for this chat. No idle
+    // timer or starter-only group gate interrupts the conversation flow.
+    const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
+    const chatbotEnabled = isGroupMsg
+      ? db.getGroup(jid)?.chatbot
+      : db.getUser(sender)?.chatbot;
+    const aiSession = !m.fromMe && chatbotEnabled && casualAiAllowed
+      ? getActiveAiSession(botScope, jid)
+      : null;
     if (aiSession) {
-      const ownedAiSession = getAiSessionForSender(botScope, jid, sender);
-      if (!ownedAiSession) return;
-
+      const starterSession = getAiSessionForSender(botScope, jid, sender);
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
-        touchAiSession(botScope, jid, sender);
-        m._aiSessionParticipantMetadata = ownedAiSession.participantMetadata;
+        touchAiSession(botScope, jid);
+        if (aiSession.conversationKey) m._aiSessionConversationKey = aiSession.conversationKey;
+        if (starterSession) m._aiSessionParticipantMetadata = starterSession.participantMetadata;
         try {
           m._activeCommand = 'ai';
           await aiCommand.execute({
@@ -826,13 +829,6 @@ try {
         return;
       }
     }
-
-    // `.chatbot on` enables ambient replies in this chat. Keep it opt-in,
-    // never answer the bot's own messages, and honor private/silent mode.
-    const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
-    const chatbotEnabled = isGroupMsg
-      ? db.getGroup(jid)?.chatbot
-      : db.getUser(sender)?.chatbot;
     if (chatbotEnabled && !m.fromMe && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed) {
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
@@ -876,14 +872,9 @@ try {
 
   const resolvedName = client.aliases.get(commandName) || commandName;
   const command = client.commands.get(resolvedName);
-
-  // Do not let another participant hijack an active `.ai` conversation with
-  // their own command. After the session sleeps, a new explicit `.ai` command
-  // may establish a new owner; while active, only the original starter may
-  // restart/continue its history.
   if (resolvedName === 'ai') {
     const activeAiSession = getActiveAiSession(botScope, jid);
-    if (activeAiSession && !getAiSessionForSender(botScope, jid, sender)) return;
+    if (activeAiSession?.conversationKey) m._aiSessionConversationKey = activeAiSession.conversationKey;
   }
 
   // ── Silent (private) mode ─────────────────────────────────────────────

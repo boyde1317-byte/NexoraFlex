@@ -618,7 +618,8 @@ export default {
       ? buildRawProtoContext(rawMessage, m, { full: true })
       : '';
     const prompt = await buildReferencedPrompt(m, sock, typedPrompt, rawProtoContext);
-    const { conversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
+    const { conversationKey: defaultConversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
+    const conversationKey = m._aiSessionConversationKey || defaultConversationKey;
 
     // ── Handle reset/clear subcommand ──────────────────────────────────
     const sub = args[0]?.toLowerCase();
@@ -635,11 +636,12 @@ export default {
       );
     }
 
-    // One explicit `.ai <query>` claims this chat for the initiating
-    // participant for 30 seconds. The handler uses this ownership to route
-    // follow-up messages without another prefix while ignoring other group
-    // participants. The history key is intentionally stable, so a later
-    // `.ai <query>` continues the same conversation after expiry.
+    // Start or continue the ongoing chat thread. Any participant can reply,
+    // the stored conversation key keeps the thread coherent, and no idle timer
+    // expires it. Using `.ai` enables ambient AI replies for this chat.
+    if (m.isGroup) db.setGroup(m.from, { chatbot: true });
+    else db.setUser(m.sender, { chatbot: true });
+
     startAiSession({
       botScope: getBotScope(sock),
       chatJid: m.from,

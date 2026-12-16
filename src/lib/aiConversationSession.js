@@ -1,14 +1,10 @@
 /**
- * aiConversationSession.js — short-lived .ai conversation ownership.
+ * aiConversationSession.js — ongoing .ai conversation state.
  *
- * A session is deliberately separate from the AI history. The session decides
- * who may speak to the assistant without repeating `.ai`; the history key is
- * kept stable by the .ai command so a later `.ai <query>` can continue after
- * the session sleeps.
+ * Sessions stay active until explicitly cleared or replaced. They track the
+ * initial participant only for identity-aware context; they do not restrict
+ * who can continue a chat.
  */
-
-export const AI_SESSION_TTL_MS = 30_000;
-
 const sessions = new Map();
 
 function comparableJid(value) {
@@ -45,17 +41,10 @@ function sessionKey(botScope, chatJid) {
   return `${String(botScope || 'main')}:${String(chatJid || '')}`;
 }
 
-function removeExpired(now = Date.now()) {
-  for (const [key, session] of sessions) {
-    if (!session || session.expiresAt <= now) sessions.delete(key);
-  }
-}
-
 /** Start or replace the active AI owner for one chat. */
 export function startAiSession({ botScope = 'main', chatJid, starterJid, conversationKey, participantMetadata } = {}) {
   if (!chatJid || !starterJid) return null;
   const now = Date.now();
-  removeExpired(now);
   const session = {
     botScope: String(botScope || 'main'),
     chatJid: String(chatJid),
@@ -64,24 +53,18 @@ export function startAiSession({ botScope = 'main', chatJid, starterJid, convers
     participantMetadata: participantMetadata || null,
     startedAt: now,
     lastActivityAt: now,
-    expiresAt: now + AI_SESSION_TTL_MS,
   };
   sessions.set(sessionKey(botScope, chatJid), session);
   return { ...session };
 }
 
-/** Return the active session for a chat, or null after 30 seconds idle. */
+/** Return the session for a chat until explicitly cleared or replaced. */
 export function getActiveAiSession(botScope, chatJid) {
-  const key = sessionKey(botScope, chatJid);
-  const session = sessions.get(key);
-  if (!session || session.expiresAt <= Date.now()) {
-    sessions.delete(key);
-    return null;
-  }
-  return { ...session };
+  const session = sessions.get(sessionKey(botScope, chatJid));
+  return session ? { ...session } : null;
 }
 
-/** Return the session only when the current sender is its owner. */
+/** Return starter metadata for identity matching; this is not a chat gate. */
 export function getAiSessionForSender(botScope, chatJid, senderJid) {
   const session = getActiveAiSession(botScope, chatJid);
   if (!session || !sameAiParticipant(
@@ -91,16 +74,11 @@ export function getAiSessionForSender(botScope, chatJid, senderJid) {
   return session;
 }
 
-/** Refresh inactivity expiry after accepting a starter message. */
-export function touchAiSession(botScope, chatJid, senderJid) {
-  const session = getAiSessionForSender(botScope, chatJid, senderJid);
+/** Record activity without expiring the chat or restricting participants. */
+export function touchAiSession(botScope, chatJid) {
+  const session = getActiveAiSession(botScope, chatJid);
   if (!session) return null;
-  const now = Date.now();
-  const updated = {
-    ...session,
-    lastActivityAt: now,
-    expiresAt: now + AI_SESSION_TTL_MS,
-  };
+  const updated = { ...session, lastActivityAt: Date.now() };
   sessions.set(sessionKey(botScope, chatJid), updated);
   return { ...updated };
 }
@@ -114,7 +92,6 @@ export function clearAiSessions() {
 }
 
 export default {
-  AI_SESSION_TTL_MS,
   startAiSession,
   getActiveAiSession,
   getAiSessionForSender,
