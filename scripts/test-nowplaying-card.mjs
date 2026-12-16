@@ -11,6 +11,7 @@
  */
 import crypto from 'crypto';
 import assert from 'node:assert';
+import { readFile } from 'node:fs/promises';
 import { AIRich } from '../src/lib/NIXCODE.js';
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -181,6 +182,22 @@ check('sections still carry the text and the lyrics sheet', () => {
   const types = (unified.sections || []).map((s) => s.view_model?.primitive?.__typename);
   assert.ok(types.includes('GenAIMarkdownTextUXPrimitive'), 'no text primitive');
   assert.ok(types.includes('GenAICodeUXPrimitive'), 'no code primitive');
+});
+
+// ── both card senders must ship the sheet ────────────────────────────────
+// .np and .testplay cannot be exercised without network, so pin the wiring
+// that was missing: the shared lookup plus the heading and the code sheet.
+check('every Now Playing sender wires the lyric sheet', async () => {
+  const senders = [
+    'src/plugins/media/nowplaying.js',
+    'src/plugins/owner/playtest.js',
+  ];
+  for (const file of senders) {
+    const source = await readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+    assert.ok(source.includes('lookupLyrics'), `${file} does not use the shared lyrics lookup`);
+    assert.ok(source.includes("addCode('text'"), `${file} never adds the code sheet`);
+    assert.ok(source.includes('Lyrics**'), `${file} has no lyrics heading`);
+  }
 });
 
 // ── the lyric sheet is the code block the reference shows ─────────────────

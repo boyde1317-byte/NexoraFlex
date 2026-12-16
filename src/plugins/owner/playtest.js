@@ -13,6 +13,7 @@ import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { isUrl } from '../../lib/downloader.js';
+import { lookupLyrics } from '../../lib/lyricsLookup.js';
 import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 
@@ -50,6 +51,13 @@ export default {
 
       const title = download.title || query;
       const artist = download.author || 'Unknown artist';
+
+      // Same lookup .np uses. Best effort: a miss just means no sheet.
+      let lyricsBody = null;
+      try {
+        const lyrics = await lookupLyrics({ title, artist });
+        if (lyrics) lyricsBody = lyrics.length > 4000 ? `${lyrics.slice(0, 4000)}\n\u2026` : lyrics;
+      } catch { /* the card still ships without lyrics */ }
       const coverUrl = download.thumbnail || ASSET_URLS.thumbnail;
       const testId = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
       const root = `sandbox://workspace/nexora-playtest/${testId}`;
@@ -71,16 +79,16 @@ export default {
       const audioResource = `${root}/${safeResourcePart(title)}.mp3`;
       const coverResource = `${root}/cover.jpg`;
       const cardResource = `${root}/card.jpg`;
-      // Media only appears where the body points at a registered resource.
-      const displayText =
-        `\u2726 **NOW PLAYING** \u2726\n\n` +
-        `**\ud83c\udfb5 ${title}**\n` +
-        `\ud83c\udfa4 ${artist}\n` +
-        `\u23f1 ${download.duration || 'Unknown'}\n\n` +
-        `![${String(title).replace(/[\[\]()]/g, '')}](${audioResource})\n` +
-        `![Cover](${coverResource})\n` +
-        `![Now Playing](${cardResource})\n\n` +
-        `\u2726 Played with love by **NEXORA MD** \u2726`;
+      // Media only appears where the body points at a registered resource,
+      // and the lyric sheet is the fenced block the reference card shows.
+      const displayText = [
+        `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${title}**\n\ud83c\udfa4 ${artist}\n\u23f1 ${download.duration || 'Unknown'}`,
+        `![${String(title).replace(/[\[\]()]/g, '')}](${audioResource})`,
+        `![Cover](${coverResource})`,
+        `![Now Playing](${cardResource})`,
+        lyricsBody ? `**\ud83c\udfb6 Lyrics**\n\n\`\`\`text\n${lyricsBody}\n\`\`\`` : null,
+        `\u2726 Played with love by **NEXORA MD** \u2726`,
+      ].filter(Boolean).join('\n\n');
       const rich = new AIRich(sock).setLegacyMediaEnvelope({ displayText });
       rich.addJarvisMedia({
         resource: audioResource,
@@ -106,6 +114,10 @@ export default {
       rich.addText(`Audio: ⁨${title}⁩`);
       rich.addText('Photo: ⁨Cover⁩');
       rich.addText('Photo: ⁨Now Playing⁩');
+      if (lyricsBody) {
+        rich.addText('🎶 **Lyrics**');
+        rich.addCode('text', lyricsBody);
+      }
       rich.addText('✦ Played with love by **NEXORA MD** ✦');
 
       await rich.send(m.from, { quoted: m });
