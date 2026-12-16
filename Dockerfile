@@ -4,7 +4,7 @@ WORKDIR /app
 
 # git + ca-certificates are needed to fetch the baileys git dependency —
 # node:20-slim ships neither. Must come BEFORE any git command below.
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates ffmpeg curl \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates ffmpeg curl gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # yt-dlp is the self-hosted fallback source for Instagram: the hosted route is
@@ -35,13 +35,18 @@ RUN npm ci --omit=dev || npm install --omit=dev
 # Copy application code
 COPY . .
 
-# Ensure session and temp directories exist
-RUN mkdir -p session /tmp/nexora-media
+# Ensure session, persistent data, and temp directories exist
+RUN mkdir -p session data /tmp/nexora-media
 
 # Create a non-root user and switch to it for security
 RUN groupadd -r botuser && useradd -r -g botuser -d /app botuser && \
     chown -R botuser:botuser /app
-USER botuser
+# Railway attaches volumes as root-owned after the image is built. The entrypoint
+# fixes the mounted path's ownership, then drops privileges before launching Node.
+COPY docker-entrypoint.sh /usr/local/bin/nexoraflex-entrypoint
+RUN chmod 0755 /usr/local/bin/nexoraflex-entrypoint
+USER root
+ENTRYPOINT ["/usr/local/bin/nexoraflex-entrypoint"]
 
 # Expose the web server port
 EXPOSE 3000

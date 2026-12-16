@@ -41,6 +41,10 @@ credentials rather than require pairing again. Confirm the boot log reports
 For Railway, attach a persistent volume at the service's configured session
 and database paths (`SESSION_PATH` and `DB_PATH`).
 
+Railway mounts volumes as root-owned. The Docker entrypoint fixes ownership of
+the mounted path at startup, then drops privileges to `botuser`; keep
+`RAILWAY_RUN_UID` unset so the app itself does not run as root.
+
 The web port is `3000` (`PORT` env is respected); health endpoint is
 `/api/health`.
 
