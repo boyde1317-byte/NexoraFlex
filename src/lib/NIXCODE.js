@@ -46,6 +46,30 @@ const VERSION = '4.5';
 import { generateWAMessageFromContent, prepareWAMessageMedia } from 'baileys';
 import crypto from 'crypto';
 
+/**
+ * Verification block carried by the media-carrying cards that actually paint.
+ *
+ * Copied verbatim from a working payload (Hoshino Ai Bot's play4). It is not a
+ * real signature: the certificate chain is a marker string plus filler. The
+ * client does not verify it, but it does expect the field to be present before
+ * it will render a bot-authored card with a media mutation, so it rides along
+ * with the legacy media envelope only. Text-only rich responses never include
+ * it.
+ */
+const JARVIS_VERIFICATION_METADATA = {
+	proofs: [
+		{
+			version: 1,
+			useCase: 1,
+			signature: 'TklYRUwuTWVzc2FnZUJ1aWxkZXJWNC44LVZlcmlmaWNhdGlvblNpZ25hdHVyZS5NZXRhZGF0YSBh84VCMGDb0A==',
+			certificateChain: [
+				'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',
+			],
+		},
+	],
+};
+
 function extractIE(text, { extract = true, hyperlink = true, citation = true, latex = true } = {}) {
 	if (!extract) {
 		return {
@@ -715,6 +739,7 @@ class AIRich extends BaseBuilder {
 		/** Match the legacy CRM3 media-card envelope used by working clients. */
 		setLegacyMediaEnvelope({ displayText = '' } = {}) {
 			this._legacyMediaEnvelope = true;
+			const nowMs = Date.now();
 			this._streamEventRow = {
 				display_text: String(displayText),
 				display_text_ready: true,
@@ -722,8 +747,14 @@ class AIRich extends BaseBuilder {
 				event_name: 'message.assistant',
 				is_thread: true,
 				message_id: `assistant-msg-${crypto.randomUUID()}`,
+				occurred_at_ms: nowMs,
+				parent_agent_id: crypto.randomUUID(),
+				payload: {},
+				reply_to_message_id: crypto.randomUUID(),
+				resources: [],
 				role: 'assistant',
 				seq: 1,
+				session_id: crypto.randomUUID(),
 				transcript_surface: 'main_chat',
 				visibility: 'public',
 			};
@@ -810,7 +841,12 @@ class AIRich extends BaseBuilder {
 		if (typeof resource !== 'string' || !resource) throw new TypeError('Jarvis resource must be a non-empty string');
 		const prepared = media?.audioMessage || media?.imageMessage || media?.videoMessage || media?.documentMessage || media;
 		if (!prepared || typeof prepared !== 'object') throw new TypeError('Prepared media message is required');
-		const token = crypto.randomBytes(32).toString('hex');
+		// The token is the sha256 of the resource path, not a random value. The
+		// working payloads (Meta's own cards, the Hoshino play4 plugin) derive
+		// it that way, so the client can recompute it from the path it is handed.
+		// A random token leaves file_metadata pointing at a URL nothing can
+		// resolve, which is exactly how the media slot stayed empty.
+		const token = crypto.createHash('sha256').update(resource).digest('hex');
 		const url = `jarvis-media://${token}`;
 		const id = crypto.createHash('sha256').update(url).digest('hex');
 		const b64 = (v) => (typeof v === 'string' ? v : v == null ? undefined : Buffer.from(v).toString('base64'));
@@ -1650,10 +1686,18 @@ class AIRich extends BaseBuilder {
 		if (this._legacyMediaEnvelope) {
 			return {
 				messageContextInfo: {
+					messageSecret: crypto.randomBytes(32),
 					botMetadata: {
+						verificationMetadata: JARVIS_VERIFICATION_METADATA,
 						...(this._mediaDetailsMetadataList.length
 							? { unifiedResponseMutation: { mediaDetailsMetadataList: this._mediaDetailsMetadataList } }
 							: {}),
+					},
+					limitSharingV2: {
+						sharingLimited: false,
+						trigger: 1,
+						limitSharingSettingTimestamp: Date.now(),
+						initiatedByMe: true,
 					},
 				},
 				...this._extraPayload,
@@ -1670,6 +1714,9 @@ class AIRich extends BaseBuilder {
 							contextInfo: {
 								forwardingScore: 2,
 								isForwarded: true,
+								// Without this the client does not treat the bubble as a
+								// bot-authored card, so the media mutation is ignored.
+								forwardedAiBotMessageInfo: { botJid: '867051314767696@bot' },
 								forwardOrigin: 5,
 								botMessageSharingInfo: { forwardScore: 2 },
 							},

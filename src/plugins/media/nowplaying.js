@@ -7,12 +7,12 @@
  * (TEXT=2, GRID_IMAGE=1, CODE=5), `unifiedResponse.data` as base64 of the
  * escaped JSON, `forwardedAiBotMessageInfo.botJid`, `forwardOrigin: 4`.
  *
- * Why not the mediaDetailsMetadataList envelope: that capture is a card
- * WhatsApp's OWN AI bot produced server-side. Its media entries resolve
- * against Meta's internal `jarvis-media://` sandbox and a signed
- * `unifiedResponseMutation`; a third-party relay can copy the JSON, but the
- * client has nothing to resolve it against, so it never paints. The audio
- * therefore rides as a normal audio message right after the card.
+ * The media itself rides in the mutation after all. A copy of the envelope
+ * with random jarvis tokens and no `![alt](path)` markers in display_text
+ * never painted, which made it look like a third-party relay could not do
+ * this at all. The working payload (Hoshino play4) derives each token from
+ * the resource path and points the body at it, and that does paint: see
+ * scripts/test-nowplaying-card.mjs for the link chain it depends on.
  *
  * Usage:
  *   .nowplaying <song name | YouTube URL>   search, download, then build the card
@@ -136,6 +136,9 @@ function fallbackText(track, lyrics) {
 /** Bidi isolates, exactly as the reference card wraps media names. */
 const iso = (text) => `\u2068${text}\u2069`;
 
+/** Alt text inside `![...]` cannot carry brackets or parens. */
+const altText = (text) => String(text || '').replace(/[\[\]()]/g, '').trim();
+
 const safePart = (value) => String(value || 'track')
   .replace(/[^a-z0-9._-]+/gi, '_')
   .slice(0, 80) || 'track';
@@ -163,15 +166,22 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   const brandName = brand.display?.name || brand.name;
   const slug = safePart(track.title);
   const root = `sandbox://workspace/nowplaying/${Date.now()}-${slug}`;
+  const audioResource = `${root}/${slug}.mp3`;
+  const coverResource = `${root}/cover.jpg`;
+  const cardResource = `${root}/card.jpg`;
   const header = `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${track.title}**\n`
     + `\ud83c\udfa4 ${track.artist}\n\u23f1 ${track.duration || 'Unknown'}`;
   const lyricsBody = lyrics ? trimLyrics(lyrics) : null;
 
+  // The body WhatsApp paints is this display_text, and media only appears where
+  // the markdown points at a registered resource: `![alt](sandbox://path)`. The
+  // "Audio: <title>" / "Photo: <name>" lines the card used to carry name the
+  // slots but place nothing, so the bubble arrived with no cover and no player.
   const displayText = [
     header,
-    audio ? `Audio: ${iso(track.title)}` : null,
-    cover ? `Photo: ${iso('Cover')}` : null,
-    card ? `Photo: ${iso('Now Playing')}` : null,
+    audio ? `![${altText(`${track.title} - ${track.artist}`)}](${audioResource})` : null,
+    cover ? `![${altText('Cover')}](${coverResource})` : null,
+    card ? `![${altText('Now Playing')}](${cardResource})` : null,
     lyricsBody ? `**\ud83c\udfb6 Lyrics**\n\n\`\`\`text\n${lyricsBody}\n\`\`\`` : null,
     `\u2726 Played with love by **${brandName}** \u2726`,
   ].filter(Boolean).join('\n\n');
@@ -179,7 +189,7 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   const rich = new AIRich(sock).setLegacyMediaEnvelope({ displayText });
   if (audio) {
     rich.addJarvisMedia({
-      resource: `${root}/${slug}.mp3`,
+      resource: audioResource,
       media: audio,
       filename: `${slug}.mp3`,
       mediaType: 'audio',
@@ -188,12 +198,12 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   }
   if (cover) {
     rich.addJarvisMedia({
-      resource: `${root}/cover.jpg`, media: cover, filename: 'cover.jpg', mediaType: 'image',
+      resource: coverResource, media: cover, filename: 'cover.jpg', mediaType: 'image',
     });
   }
   if (card) {
     rich.addJarvisMedia({
-      resource: `${root}/card.jpg`, media: card, filename: 'card.jpg', mediaType: 'image',
+      resource: cardResource, media: card, filename: 'card.jpg', mediaType: 'image',
     });
   }
 

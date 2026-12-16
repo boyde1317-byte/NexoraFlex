@@ -71,15 +71,16 @@ export default {
       const audioResource = `${root}/${safeResourcePart(title)}.mp3`;
       const coverResource = `${root}/cover.jpg`;
       const cardResource = `${root}/card.jpg`;
+      // Media only appears where the body points at a registered resource.
       const displayText =
-        `✦ **NOW PLAYING** ✦\n\n` +
-        `**🎵 ${title}**\n` +
-        `🎤 ${artist}\n` +
-        `⏱ ${download.duration || 'Unknown'}\n\n` +
-        `Audio: ⁨${title}⁩\n` +
-        `Photo: ⁨Cover⁩\n` +
-        `Photo: ⁨Now Playing⁩\n\n` +
-        `✦ Played with love by **NEXORA MD** ✦`;
+        `\u2726 **NOW PLAYING** \u2726\n\n` +
+        `**\ud83c\udfb5 ${title}**\n` +
+        `\ud83c\udfa4 ${artist}\n` +
+        `\u23f1 ${download.duration || 'Unknown'}\n\n` +
+        `![${String(title).replace(/[\[\]()]/g, '')}](${audioResource})\n` +
+        `![Cover](${coverResource})\n` +
+        `![Now Playing](${cardResource})\n\n` +
+        `\u2726 Played with love by **NEXORA MD** \u2726`;
       const rich = new AIRich(sock).setLegacyMediaEnvelope({ displayText });
       rich.addJarvisMedia({
         resource: audioResource,
