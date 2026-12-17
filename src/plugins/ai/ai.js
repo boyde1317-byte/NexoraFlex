@@ -636,9 +636,9 @@ export default {
       );
     }
 
-    // Start or continue the ongoing chat thread. Any participant can reply,
-    // the stored conversation key keeps the thread coherent, and no idle timer
-    // expires it. Using `.ai` enables ambient AI replies for this chat.
+    // Start or continue the ongoing chat thread without an idle timeout.
+    // Group replies remain address-gated: passive messages must mention or
+    // reply to the bot, even when this conversation context is active.
     if (m.isGroup) db.setGroup(m.from, { chatbot: true });
     else db.setUser(m.sender, { chatbot: true });
 

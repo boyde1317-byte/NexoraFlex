@@ -1,9 +1,9 @@
 /**
  * aiConversationSession.js — ongoing .ai conversation state.
  *
- * Sessions stay active until explicitly cleared or replaced. They track the
- * initial participant only for identity-aware context; they do not restrict
- * who can continue a chat.
+ * Sessions stay active until explicitly cleared or replaced and preserve the
+ * starter identity for context. Group auto-replies still require a bot mention
+ * or reply, regardless of who started the session.
  */
 const sessions = new Map();
 
@@ -64,7 +64,7 @@ export function getActiveAiSession(botScope, chatJid) {
   return session ? { ...session } : null;
 }
 
-/** Return starter metadata for identity matching; this is not a chat gate. */
+/** Return starter metadata for identity-aware conversation context. */
 export function getAiSessionForSender(botScope, chatJid, senderJid) {
   const session = getActiveAiSession(botScope, chatJid);
   if (!session || !sameAiParticipant(

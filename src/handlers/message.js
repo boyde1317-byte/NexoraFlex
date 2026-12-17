@@ -50,6 +50,7 @@ import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
 import { getBotScope } from '../lib/botScope.js';
+import { canAutoReplyInGroup, isAddressedToBot } from '../lib/aiReplyGate.js';
 import {
   getActiveAiSession,
   getAiSessionForSender,
@@ -789,17 +790,27 @@ try {
   if ((body.trim() || m.type === 'stickerMessage') && !isCommandMessage) {
     if (body.trim() && await handleHorrorReply(m, body, sock)) return;
 
-    // `.ai` automatically enables persistent replies for this chat. No idle
-    // timer or starter-only group gate interrupts the conversation flow.
+    // `.ai` keeps conversation context, but never grants permission to answer
+    // unrelated group traffic. Passive group replies require a mention or a
+    // reply to the bot, even when a session is still active.
     const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;
-    const aiSession = !m.fromMe && chatbotEnabled && casualAiAllowed
+    const activeAiSession = !m.fromMe && chatbotEnabled && casualAiAllowed
       ? getActiveAiSession(botScope, jid)
       : null;
+    const starterSession = activeAiSession
+      ? getAiSessionForSender(botScope, jid, sender)
+      : null;
+    const addressedToBot = isGroupMsg && isAddressedToBot({
+      rawMessage,
+      message: m,
+      botJid: sock.user?.id,
+    });
+    const groupAiAllowed = !isGroupMsg || canAutoReplyInGroup({ addressedToBot });
+    const aiSession = activeAiSession && groupAiAllowed ? activeAiSession : null;
     if (aiSession) {
-      const starterSession = getAiSessionForSender(botScope, jid, sender);
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
         touchAiSession(botScope, jid);
@@ -829,7 +840,7 @@ try {
         return;
       }
     }
-    if (chatbotEnabled && !m.fromMe && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed) {
+    if (chatbotEnabled && !m.fromMe && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed && groupAiAllowed) {
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
         try {
