@@ -807,6 +807,8 @@ try {
       rawMessage,
       message: m,
       botJid: sock.user?.id,
+      botName: sock.user?.name || config.botName || 'Nexora',
+      text: body,
     });
     const groupAiAllowed = !isGroupMsg || canAutoReplyInGroup({ addressedToBot });
     const aiSession = activeAiSession && groupAiAllowed ? activeAiSession : null;

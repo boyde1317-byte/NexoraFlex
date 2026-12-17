@@ -4,6 +4,10 @@ import { canAutoReplyInGroup, isAddressedToBot } from '../src/lib/aiReplyGate.js
 const botJid = '15551234567:4@s.whatsapp.net';
 
 assert.equal(isAddressedToBot({ botJid, message: {} }), false, 'ordinary message is not addressed to the bot');
+assert.equal(isAddressedToBot({ botJid, botName: 'Nexora', text: 'Nexora, can you help?' }), true, 'a direct name address is answered');
+assert.equal(isAddressedToBot({ botJid, botName: 'Nexora', text: 'Hey Nexora can you help?' }), true, 'a greeting followed by the bot name is answered');
+assert.equal(isAddressedToBot({ botJid, botName: 'Nexora', text: 'I like Nexora, it is funny.' }), false, 'incidental name mentions do not trigger replies');
+assert.equal(isAddressedToBot({ botJid, botName: 'Nexora', text: 'Nexoraflex is a project.' }), false, 'a longer word starting with the bot name does not trigger replies');
 assert.equal(isAddressedToBot({ botJid: '', message: { mentionedJid: [botJid] } }), false, 'missing bot identity fails closed');
 assert.equal(isAddressedToBot({
   botJid,
