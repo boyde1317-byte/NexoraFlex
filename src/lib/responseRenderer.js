@@ -68,16 +68,42 @@ async function getResponseImage() {
   return responseImagePromise;
 }
 
-export async function sendDocumentResponse(sock, jid, text, { contextInfo, quoted, ...options } = {}) {
+function safeRecipientName(value) {
+  const name = [...String(value || 'there')]
+    .filter((char) => {
+      const code = char.charCodeAt(0);
+      return code >= 32 && code !== 127 && !/[<>:"/\\|?*]/.test(char);
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  return name || 'there';
+}
+
+function greetingFileName(recipientName, date = new Date()) {
+  const hour = date.getUTCHours();
+  const greeting = hour < 12 ? 'good morning' : hour < 17 ? 'good afternoon' : 'good evening';
+  return `Hey ${safeRecipientName(recipientName)}, ${greeting}.jpg`;
+}
+
+export async function sendDocumentResponse(sock, jid, text, {
+  contextInfo,
+  quoted,
+  recipientName,
+  ...options
+} = {}) {
   const imageBuffer = await getResponseImage();
   const officialContext = buildDocumentResponseContext(jid);
   return sock.sendMessage(jid, {
     document: imageBuffer,
     mimetype: 'image/jpeg',
-    fileName: 'NEXORA response.jpg',
+    fileName: greetingFileName(recipientName),
     caption: text,
     jpegThumbnail: imageBuffer,
     contextInfo: { ...officialContext, ...(contextInfo || {}) },
     ...options,
+    // Cosmetic document metadata requested for the Nexora response style.
+    fileLength: 999,
   }, quoted ? { quoted } : {});
 }

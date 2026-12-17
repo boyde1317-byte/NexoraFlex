@@ -582,6 +582,7 @@ export async function serialize(rawMessage, sock) {
     if (responseMode === 'documentMessage') {
       return await sendDocumentResponse(sock, message.from, text, {
         contextInfo: finalContextInfo,
+        recipientName: rawMessage.pushName || message.sender?.split('@')[0] || 'there',
         ...sendOptions,
       });
     }
