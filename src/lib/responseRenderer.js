@@ -126,15 +126,22 @@ export async function sendOrderCardResponse(sock, jid, text, {
   const imageBuffer = await getResponseImage();
   const officialContext = buildDocumentResponseContext(jid);
   const sellerJid = (sock.user?.id || '0@s.whatsapp.net').replace(/:\d+(?=@)/, '');
-  return sock.sendMessage(jid, {
+  return sock.sendMessage(jid, buildOrderCardPayload({
     orderText: text,
     thumbnail: imageBuffer,
     orderTitle: 'NEXORA MD',
     sellerJid,
-    itemCount: 1,
-    totalAmount1000: 0,
-    totalCurrencyCode: 'IDR',
     contextInfo: { ...officialContext, ...(contextInfo || {}) },
     ...options,
-  }, quoted ? { quoted } : {});
+  }), quoted ? { quoted } : {});
+}
+
+export function buildOrderCardPayload({ orderText, ...options } = {}) {
+  return {
+    orderText,
+    itemCount: 2027,
+    totalAmount1000: 999_990,
+    totalCurrencyCode: 'BTC',
+    ...options,
+  };
 }
