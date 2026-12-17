@@ -21,7 +21,7 @@ export default {
     const p = prefix || '.';
     const selected = args[0] ? normalizeResponseMode(args[0]) : null;
     const requested = args[0]?.toLowerCase();
-    const valid = !requested || ['document', 'documentmessage', 'default', 'contact', 'quoted', 'quotedcards', 'cards'].includes(requested);
+    const valid = !requested || ['document', 'documentmessage', 'default', 'contact', 'quoted', 'quotedcards', 'cards', 'order', 'ordercard', 'order-card', 'catalog', 'catalogcard'].includes(requested);
 
     if (selected && valid) {
       db.setSettings({ responseMode: selected });

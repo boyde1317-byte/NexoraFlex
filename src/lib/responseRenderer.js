@@ -20,6 +20,11 @@ export const RESPONSE_MODES = Object.freeze({
     title: '🃏 All quoted reply cards',
     description: 'Use the existing quoted card on every reply',
   },
+  orderCard: {
+    key: 'orderCard',
+    title: '🛍️ Order card reply',
+    description: 'Render replies as a WhatsApp catalog-style card',
+  },
 });
 
 const MODE_ALIASES = new Map([
@@ -30,6 +35,11 @@ const MODE_ALIASES = new Map([
   ['quoted', 'quotedCards'],
   ['quotedcards', 'quotedCards'],
   ['cards', 'quotedCards'],
+  ['order', 'orderCard'],
+  ['ordercard', 'orderCard'],
+  ['order-card', 'orderCard'],
+  ['catalog', 'orderCard'],
+  ['catalogcard', 'orderCard'],
 ]);
 
 export function normalizeResponseMode(value) {
@@ -105,5 +115,26 @@ export async function sendDocumentResponse(sock, jid, text, {
     ...options,
     // Cosmetic byte metadata: 999 KiB, so clients display a value near 999 KB.
     fileLength: 999 * 1024,
+  }, quoted ? { quoted } : {});
+}
+
+export async function sendOrderCardResponse(sock, jid, text, {
+  contextInfo,
+  quoted,
+  ...options
+} = {}) {
+  const imageBuffer = await getResponseImage();
+  const officialContext = buildDocumentResponseContext(jid);
+  const sellerJid = (sock.user?.id || '0@s.whatsapp.net').replace(/:\d+(?=@)/, '');
+  return sock.sendMessage(jid, {
+    orderText: text,
+    thumbnail: imageBuffer,
+    orderTitle: 'NEXORA MD',
+    sellerJid,
+    itemCount: 1,
+    totalAmount1000: 0,
+    totalCurrencyCode: 'IDR',
+    contextInfo: { ...officialContext, ...(contextInfo || {}) },
+    ...options,
   }, quoted ? { quoted } : {});
 }

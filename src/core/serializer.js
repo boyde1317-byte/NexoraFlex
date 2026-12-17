@@ -10,6 +10,7 @@ import {
   buildDocumentResponseContext,
   getResponseMode,
   sendDocumentResponse,
+  sendOrderCardResponse,
 } from '../lib/responseRenderer.js';
 
 /**
@@ -583,6 +584,13 @@ export async function serialize(rawMessage, sock) {
       return await sendDocumentResponse(sock, message.from, text, {
         contextInfo: finalContextInfo,
         recipientName: rawMessage.pushName || message.sender?.split('@')[0] || 'there',
+        ...sendOptions,
+      });
+    }
+
+    if (responseMode === 'orderCard') {
+      return await sendOrderCardResponse(sock, message.from, text, {
+        contextInfo: finalContextInfo,
         ...sendOptions,
       });
     }
