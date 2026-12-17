@@ -35,6 +35,9 @@ const canvasvidMenu = {
     const rows = categoryRows(menuData);
     const secret = crypto.randomBytes(32);
     const stanzaId = m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase();
+    const displayName = String(m.pushName || 'NEXORA USER').trim().slice(0, 24);
+    const senderNumber = String(m.senderPn || m.sender || '').split('@')[0].replace(/\D/g, '');
+    const menuTimeZone = process.env.CANVAS_MENU_TIMEZONE || 'Africa/Accra';
 
     // Render the canvas without sending it yet. It is uploaded into the
     // interactive header below so the painted canvas and controls are one
@@ -56,6 +59,16 @@ const canvasvidMenu = {
       menuMode: true,
       menuData,
       returnVideo: true,
+      canvasOptions: {
+        nama: displayName,
+        idText: senderNumber || String(menuData?.botName || 'NEXORA').slice(0, 16),
+        badge: String(menuData?.botName || 'NEXORA').slice(0, 7),
+        sapaan: `HI ${displayName.toUpperCase()}...!!`,
+        jpText: 'ネクソラ',
+        songTitle: String(menuData?.botName || 'NEXORA MD'),
+        songArtist: String(menuData?.ownerName || 'WhatsApp Bot'),
+        timeZone: menuTimeZone,
+      },
     });
 
     let headerVideo = null;

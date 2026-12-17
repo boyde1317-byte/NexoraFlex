@@ -241,6 +241,30 @@ function parseCustomDate(str, fallbackDate) {
   return dt;
 }
 
+function wallClockDate(timeZone = "Asia/Jakarta", source = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(source).reduce((acc, part) => {
+    if (part.type !== "literal") acc[part.type] = part.value;
+    return acc;
+  }, {});
+  return new Date(Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+    Number(parts.second),
+  ));
+}
+
 function parseSongPair(val, opts) {
   const parts = String(val || "").split(/\s*-\s*/);
   if (parts[0]) opts.songTitle = parts[0].trim();
@@ -274,6 +298,7 @@ function parseOptions(rawText = "", preset = {}) {
     removebg: Boolean(preset.removebg),
     jam: preset.jam || "",
     tanggal: preset.tanggal || "",
+    timeZone: preset.timeZone || "",
     gifMode: null,
   };
 
@@ -1223,11 +1248,11 @@ async function ambilFotoProfilUser(sock, m) {
   return null;
 }
 
-function buatCaptionMenu7({ nama, menuData, prefix = "." }) {
+function buatCaptionMenu7({ nama, menuData, prefix = ".", timeZone = "Africa/Accra" }) {
   const namaBot = String(menuData?.botName || "NEXORA MD").toUpperCase();
   const categories = menuData?.categories || {};
-  const tanggal = new Date().toLocaleDateString("en-US", {
-    timeZone: "Asia/Jakarta",
+  const tanggal = new Date().toLocaleDateString("id-ID", {
+    timeZone,
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -1263,7 +1288,7 @@ export default {
   category: "media",
   description: "Create an animated glassmorphism menu video. Reply to an image and use .canvasvid",
   cooldown: 15000,
-  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null, returnVideo = false }) => {
+  execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null, returnVideo = false, canvasOptions = null }) => {
     const p = prefix || config.prefix?.[0] || ".";
     const usedCmd = "canvasvid";
     const isMenu2 = Boolean(menuMode);
@@ -1324,6 +1349,7 @@ export default {
 
     const activePreset = isMenu2 ? { ...(presets.__menu2__ || {}), nama: "" } : (presets[userKey] || {});
     const opts = parseOptions(rawText, activePreset);
+    if (canvasOptions && typeof canvasOptions === "object") Object.assign(opts, canvasOptions);
     if (!opts.nama) {
       opts.nama = m.pushName || "USER";
     }
@@ -1446,9 +1472,10 @@ export default {
           }
         : baseTheme;
 
-      const nowWib = parseCustomDate(opts.tanggal, new Date(Date.now() + 7 * 3600 * 1000));
-      const baseCanvas = await buildStaticBaseLayer(assets, opts, theme, nowWib);
-      const renderer = createVideoRenderer(baseCanvas, assets, opts, theme, opts.duration, nowWib);
+      const timeZone = opts.timeZone || (isMenu2 ? (process.env.CANVAS_MENU_TIMEZONE || "Africa/Accra") : "Asia/Jakarta");
+      const nowInZone = parseCustomDate(opts.tanggal, wallClockDate(timeZone));
+      const baseCanvas = await buildStaticBaseLayer(assets, opts, theme, nowInZone);
+      const renderer = createVideoRenderer(baseCanvas, assets, opts, theme, opts.duration, nowInZone);
 
       const kirimSebagaiGif = opts.gifMode !== null ? opts.gifMode : (isMenu2 || !audioPath);
       if (kirimSebagaiGif) audioPath = null;
@@ -1471,7 +1498,7 @@ export default {
           gifPlayback: kirimSebagaiGif,
           mimetype: "video/mp4",
           caption: isMenu2
-            ? buatCaptionMenu7({ nama: opts.nama, menuData, prefix: p })
+            ? buatCaptionMenu7({ nama: opts.nama, menuData, prefix: p, timeZone })
             : (
                 `🌸 *Canvas Glass Video* (${theme.name})\n` +
                 `👤 *${bersihkanTeks(opts.nama) || "Valen"}* | 🎵 _${opts.songTitle} - ${opts.songArtist}_` +
