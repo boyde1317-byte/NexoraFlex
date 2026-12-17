@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-const RESPONSE_THUMBNAIL = new URL('../../media/tests/nexora-compatibility.png', import.meta.url);
+const RESPONSE_IMAGE = new URL('../../media/nexora-response.jpg', import.meta.url);
 
 export const DEFAULT_RESPONSE_MODE = 'documentMessage';
 
@@ -62,21 +62,21 @@ export function buildDocumentResponseContext(jid) {
   };
 }
 
-let thumbnailPromise;
-async function getResponseThumbnail() {
-  thumbnailPromise ||= readFile(RESPONSE_THUMBNAIL);
-  return thumbnailPromise;
+let responseImagePromise;
+async function getResponseImage() {
+  responseImagePromise ||= readFile(RESPONSE_IMAGE);
+  return responseImagePromise;
 }
 
 export async function sendDocumentResponse(sock, jid, text, { contextInfo, quoted, ...options } = {}) {
-  const thumbnail = await getResponseThumbnail();
+  const imageBuffer = await getResponseImage();
   const officialContext = buildDocumentResponseContext(jid);
   return sock.sendMessage(jid, {
-    document: thumbnail,
-    mimetype: 'image/png',
-    fileName: 'NEXORA response',
+    document: imageBuffer,
+    mimetype: 'image/jpeg',
+    fileName: 'NEXORA response.jpg',
     caption: text,
-    jpegThumbnail: thumbnail,
+    jpegThumbnail: imageBuffer,
     contextInfo: { ...officialContext, ...(contextInfo || {}) },
     ...options,
   }, quoted ? { quoted } : {});
