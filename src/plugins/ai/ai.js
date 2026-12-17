@@ -26,7 +26,9 @@ import { buildBrandContactQuote } from '../../lib/brandContact.js';
 import {
   startAiSession,
   clearAiSession,
+  getActiveAiSession,
 } from '../../lib/aiConversationSession.js';
+import { disableAiForChat } from '../../lib/aiChatControl.js';
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -554,11 +556,27 @@ export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and read-only live-runtime diagnostics. Usage: .ai <message> | .ai reset',
+  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and read-only live-runtime diagnostics. Usage: .ai <message> | .ai off | .ai reset',
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
+    if (args.length === 1 && args[0]?.toLowerCase() === 'off') {
+      if (m.isGroup && !(await m.isOwner) && !(await m.isAdmin())) {
+        return await m.reply.error('Only a group admin or the bot owner can turn AI auto-replies off for this group.');
+      }
+      disableAiForChat({
+        m,
+        db,
+        botScope: getBotScope(sock),
+        getActiveAiSession,
+        clearAiSession,
+        clearConversation,
+      });
+      return await m.reply.success(
+        `AI auto-reply is off for ${m.isGroup ? 'this group' : 'your DM'}. Use \`${p}ai <message>\` to start it again.`
+      );
+    }
     if (isRuntimeRequest(requestText)) {
       if (!(await m.isOwner)) return m.reply('Live runtime and log access is restricted to the configured owner.');
       try {
@@ -631,7 +649,7 @@ export default {
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group "Exact group name"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai reset\` — wipe context and start fresh`,
+        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group "Exact group name"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai off\` — disable auto-replies in this chat\n\`${p}ai reset\` — wipe context and start fresh`,
         'NEXORA • AI Chat'
       );
     }
