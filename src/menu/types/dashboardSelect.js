@@ -4,7 +4,8 @@
  * Ported from the AZIM / astrobot "select card" menu: an interactiveMessage
  * whose entire copy rides in the grey `footer` (the body keeps a single
  * zero-width space, the dimCard house style), an image header, and a
- * nativeFlowMessage row of single_select + cta_url + quick_reply buttons.
+ * nativeFlowMessage bottom sheet containing a promotion-styled single_select,
+ * cta_url, and quick_reply buttons.
  * The picker carries three sections: a first-step register row, every live
  * command category, and an owner-info section.
  *
@@ -120,10 +121,63 @@ function buildSections({ p, name, botName, totalCommands, categories }) {
   ];
 }
 
+export function buildMenu6MessageParams({ botName, webLink = WEB_LINK, now = Date.now() }) {
+  return {
+    limited_time_offer: {
+      text: botName,
+      url: webLink,
+      copy_code: toSmallcaps(botName),
+      // This fork/client expects milliseconds here. Keep the banner active,
+      // matching the far-future timestamp used by its native-flow builders.
+      expiration_time: now * 999,
+    },
+    bottom_sheet: {
+      in_thread_buttons_limit: 0,
+      divider_indices: [1, 2],
+      list_title: botName,
+      button_title: '\u25b8',
+    },
+    tap_target_configuration: {
+      title: `${botName} OFFICIAL`,
+      description: brand.description || 'WhatsApp automation framework',
+      canonical_url: webLink,
+      domain: webLink,
+      button_index: 0,
+    },
+  };
+}
+
+export function buildMenu6Buttons({ p, sections, webLink = WEB_LINK }) {
+  return [
+    {
+      name: 'single_select',
+      buttonParamsJson: JSON.stringify({
+        title: 'S E L E C T',
+        icon: 'PROMOTION',
+        sections,
+      }),
+    },
+    {
+      name: 'cta_url',
+      buttonParamsJson: JSON.stringify({
+        display_text: 'Owner',
+        url: webLink,
+      }),
+    },
+    {
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: 'Menu All',
+        id: `${p}help`,
+      }),
+    },
+  ];
+}
+
 export const dashboardSelectMenu = {
   id: 6,
   name: 'dashboardSelect',
-  description: 'Select card — image header, dashboard footer, category picker + CTA/quick-reply row',
+  description: 'Select card — image header, dashboard footer, promotion-styled category picker in a bottom sheet',
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
@@ -163,27 +217,7 @@ export const dashboardSelectMenu = {
       categories: menuData.categories,
     });
 
-    const messageParams = {
-      limited_time_offer: {
-        text: botName,
-        url: WEB_LINK,
-        copy_code: toSmallcaps(botName),
-        expiration_time: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60),
-      },
-      bottom_sheet: {
-        in_thread_buttons_limit: 1,
-        divider_indices: [1, 2],
-        list_title: botName,
-        button_title: '\u25b8',
-      },
-      tap_target_configuration: {
-        title: `${botName} OFFICIAL`,
-        description: brand.description || 'WhatsApp automation framework',
-        canonical_url: WEB_LINK,
-        domain: WEB_LINK,
-        button_index: 0,
-      },
-    };
+    const messageParams = buildMenu6MessageParams({ botName });
 
     const interactiveMessage = {
       header: headerImage
@@ -192,29 +226,7 @@ export const dashboardSelectMenu = {
       body: { text: DIM_BODY },
       footer: { text: footerText },
       nativeFlowMessage: {
-        buttons: [
-          {
-            name: 'single_select',
-            buttonParamsJson: JSON.stringify({
-              title: 'S E L E C T',
-              sections,
-            }),
-          },
-          {
-            name: 'cta_url',
-            buttonParamsJson: JSON.stringify({
-              display_text: 'Owner',
-              url: WEB_LINK,
-            }),
-          },
-          {
-            name: 'quick_reply',
-            buttonParamsJson: JSON.stringify({
-              display_text: 'Menu All',
-              id: `${p}help`,
-            }),
-          },
-        ],
+        buttons: buildMenu6Buttons({ p, sections }),
         messageParamsJson: JSON.stringify(messageParams),
       },
       contextInfo: {
