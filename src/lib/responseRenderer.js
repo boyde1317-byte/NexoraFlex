@@ -103,7 +103,7 @@ export async function sendDocumentResponse(sock, jid, text, {
     jpegThumbnail: imageBuffer,
     contextInfo: { ...officialContext, ...(contextInfo || {}) },
     ...options,
-    // Cosmetic document metadata requested for the Nexora response style.
-    fileLength: 999,
+    // Cosmetic byte metadata: 999 KiB, so clients display a value near 999 KB.
+    fileLength: 999 * 1024,
   }, quoted ? { quoted } : {});
 }
