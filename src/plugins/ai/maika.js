@@ -6,6 +6,7 @@
 
 const API_URL = 'https://maikaverse.cv/v1/chat/completions';
 const DEFAULT_MODEL = 'deepseek-v4-1-flash-1214-uncensored';
+const PUBLIC_API_KEY = 'BansosAdmin';
 const REQUEST_TIMEOUT_MS = 60_000;
 
 function getInput(m, args = []) {
@@ -21,8 +22,9 @@ function extractReply(data) {
 }
 
 async function requestMaika(prompt) {
-  const apiKey = String(process.env.MAIKAVERSE_API_KEY || '').trim();
-  if (!apiKey) throw new Error('MAIKAVERSE_API_KEY is not configured');
+  // MaikaVerse currently publishes this client-safe key on its own homepage.
+  // Keep MAIKAVERSE_API_KEY as an override in case the public key changes.
+  const apiKey = String(process.env.MAIKAVERSE_API_KEY || PUBLIC_API_KEY).trim();
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -76,10 +78,6 @@ export default {
       return await m.reply(`Ask Maika something.\n\nExample:\n${p}maika explain quantum computing simply`);
     }
 
-    if (!process.env.MAIKAVERSE_API_KEY) {
-      return await m.reply.error('MaikaVerse is not configured. Set MAIKAVERSE_API_KEY in the app secrets.');
-    }
-
     await m.react('⏳').catch(() => {});
     try {
       const reply = await requestMaika(input);
@@ -93,4 +91,4 @@ export default {
   },
 };
 
-export { API_URL, DEFAULT_MODEL, extractReply, requestMaika };
+export { API_URL, DEFAULT_MODEL, PUBLIC_API_KEY, extractReply, requestMaika };
