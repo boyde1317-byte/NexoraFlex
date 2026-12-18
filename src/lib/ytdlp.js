@@ -74,6 +74,11 @@ export function resetCookieCache() {
   cookiePathCache = undefined;
 }
 
+function cookieArgs() {
+  const p = resolveCookiePath();
+  return p ? ['--cookies', path.resolve(p)] : [];
+}
+
 const ANONYMOUS_CLIENTS = ['tv_embedded', 'android_vr', 'web_safari'];
 
 function anonymousClientArgs(client) {
@@ -259,13 +264,14 @@ export async function ytdlpExtract(url, { timeoutMs = 90000 } = {}) {
  */
 export async function ytdlpDownload(url, { mode = 'audio', maxHeight = 720, timeoutMs = 240000, tmpRoot = '/tmp' } = {}) {
   const workdir = await mkdtemp(path.join(tmpRoot, 'nexora-yt-'));
+  const cookiePath = resolveCookiePath();
   const args = [
     '--no-warnings',
     '--ignore-config',
     '--no-playlist',
     '--no-progress',
     '--socket-timeout', '20',
-    ...cookieArgs(),
+    ...(cookiePath ? cookieArgs() : anonymousClientArgs(ANONYMOUS_CLIENTS[0])),
   ];
 
   let ext;
