@@ -74,9 +74,10 @@ export function resetCookieCache() {
   cookiePathCache = undefined;
 }
 
-function cookieArgs() {
-  const p = resolveCookiePath();
-  return p ? ['--cookies', path.resolve(p)] : [];
+const ANONYMOUS_CLIENTS = ['tv_embedded', 'android_vr', 'web_safari'];
+
+function anonymousClientArgs(client) {
+  return ['--extractor-args', `youtube:player_client=${client}`];
 }
 
 /** An error whose `code` says what actually went wrong. */
@@ -183,50 +184,65 @@ export function pickStreams(info, { maxHeight = 720 } = {}) {
  * @returns {Promise<{title,author,thumbnail,duration,mp3,mp4,mime,height}>}
  */
 export async function ytdlpExtract(url, { timeoutMs = 90000 } = {}) {
-  const stdout = await run(
-    [
-      '-j',
-      '--no-warnings',
-      '--ignore-config',
-      '--no-playlist',
-      '--socket-timeout', '20',
-      ...cookieArgs(),
-      url,
-    ],
-    { timeoutMs },
-  );
+  const cookiePath = resolveCookiePath();
+  const attempts = [null, ...(cookiePath ? [] : ANONYMOUS_CLIENTS)];
+  let lastError;
 
-  // yt-dlp prints one JSON object per entry, normally on a single line — but
-  // not always (a pretty-printed dump is still valid). Try the whole body
-  // first, then fall back to the first JSON line so neither shape is rejected.
-  const body = String(stdout).trim();
-  if (!body) throw tagged('EXTRACT_FAILED', 'yt-dlp returned no metadata');
-  let info;
-  try {
-    info = JSON.parse(body);
-  } catch {
-    const line = body.split('\n').find((l) => l.trim().startsWith('{'));
-    if (!line) throw tagged('EXTRACT_FAILED', 'yt-dlp returned no JSON metadata');
+  for (const client of attempts) {
     try {
-      info = JSON.parse(line);
-    } catch {
-      throw tagged('EXTRACT_FAILED', 'yt-dlp returned unreadable metadata');
+      const stdout = await run(
+        [
+          '-j',
+          '--no-warnings',
+          '--ignore-config',
+          '--no-playlist',
+          '--socket-timeout', '20',
+          ...(client ? anonymousClientArgs(client) : []),
+          ...(cookiePath ? ['--cookies', path.resolve(cookiePath)] : []),
+          url,
+        ],
+        { timeoutMs },
+      );
+
+      // yt-dlp prints one JSON object per entry, normally on a single line — but
+      // not always (a pretty-printed dump is still valid). Try the whole body
+      // first, then fall back to the first JSON line so neither shape is rejected.
+      const body = String(stdout).trim();
+      if (!body) throw tagged('EXTRACT_FAILED', 'yt-dlp returned no metadata');
+      let info;
+      try {
+        info = JSON.parse(body);
+      } catch {
+        const line = body.split('\n').find((l) => l.trim().startsWith('{'));
+        if (!line) throw tagged('EXTRACT_FAILED', 'yt-dlp returned no JSON metadata');
+        try {
+          info = JSON.parse(line);
+        } catch {
+          throw tagged('EXTRACT_FAILED', 'yt-dlp returned unreadable JSON metadata');
+        }
+      }
+      const { audio, video } = pickStreams(info);
+      if (!audio && !video) throw tagged('NO_STREAMS', 'yt-dlp found no downloadable streams');
+
+      return {
+        title: info.title,
+        author: info.uploader || info.channel,
+        thumbnail: info.thumbnail,
+        duration: info.duration,
+        mp3: audio?.url,
+        mp3Mime: audio?.ext === 'webm' ? 'audio/webm' : 'audio/mp4',
+        mp4: video?.url,
+        height: video?.height,
+        usedCookies: !!cookiePath,
+        client: client || 'default',
+      };
+    } catch (err) {
+      lastError = err;
+      if (err.code === 'NO_BINARY' || err.code === 'TIMEOUT') break;
     }
   }
-  const { audio, video } = pickStreams(info);
-  if (!audio && !video) throw tagged('NO_STREAMS', 'yt-dlp found no downloadable stream');
 
-  return {
-    title: info.title,
-    author: info.uploader || info.channel,
-    thumbnail: info.thumbnail,
-    duration: info.duration,
-    mp3: audio?.url,
-    mp3Mime: audio?.ext === 'webm' ? 'audio/webm' : 'audio/mp4',
-    mp4: video?.url,
-    height: video?.height,
-    usedCookies: !!resolveCookiePath(),
-  };
+  throw lastError || tagged('EXTRACT_FAILED', 'yt-dlp could not extract that video');
 }
 
 /**
