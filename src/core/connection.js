@@ -116,6 +116,8 @@ export function getConnectionState() {
     totalErrors:        health.totalErrors,
     lastIncomingTime:   health.lastIncomingAge != null ? Date.now() - health.lastIncomingAge : null,
     lastOutgoingTime:   health.lastOutgoingAge != null ? Date.now() - health.lastOutgoingAge : null,
+    lastHealthyTime:    health.lastHealthyAge != null ? Date.now() - health.lastHealthyAge : null,
+    lastHealthyAge:     health.lastHealthyAge,
     reconnectHistory:   connectionMonitor.getReconnectHistory(),
     stateHistory:       history,
     uptime:             health.uptime,

@@ -10,7 +10,7 @@ import './src/lib/runtimeDiagnostics.js';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { connectToWhatsApp } from './src/core/connection.js';
+import { connectToWhatsApp, getConnectionState } from './src/core/connection.js';
 import { client } from './src/core/client.js';
 import { assetManager } from './src/assets/assetManager.js';
 import { db } from './src/database/db.js';
@@ -184,15 +184,23 @@ app.get('/api/health', (req, res) => {
   const pluginStats = client.getPluginStats ? client.getPluginStats() : {};
   const totalExecutions = Object.values(pluginStats).reduce((sum, s) => sum + (s.executions || 0), 0);
   const totalErrors = Object.values(pluginStats).reduce((sum, s) => sum + (s.errors || 0), 0);
+  const connection = getConnectionState();
 
   res.json({
-    status: 'healthy',
+    status: connection.current === 'connected' ? 'healthy' : 'degraded',
     version: brand.version,
     uptime: process.uptime(),
     uptimeFormatted: formatUptime(process.uptime()),
     botActive: !!client.socket,
-    botConnected: client.socket?.user ? true : false,
+    botConnected: connection.current === 'connected' && !!client.socket?.user,
     botName: client.socket?.user?.name || null,
+    whatsapp: {
+      state: connection.current,
+      lastIncomingTime: connection.lastIncomingTime,
+      lastOutgoingTime: connection.lastOutgoingTime,
+      lastHealthyTime: connection.lastHealthyTime,
+      lastHealthyAge: connection.lastHealthyAge,
+    },
     memory: {
       rssMb: Math.round(memUsage.rss / 1024 / 1024),
       heapUsedMb: Math.round(memUsage.heapUsed / 1024 / 1024),

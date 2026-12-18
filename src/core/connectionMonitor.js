@@ -138,18 +138,32 @@ export class HeartbeatMonitor {
     this.monitor = monitor;
     this.lastIncoming = null;
     this.lastOutgoing = null;
+    this.lastHealthy = null;
     this.latency = 0;
     this.checkInterval = null;
     this._stallWarningLogged = false;
+    this._probeInFlight = false;
   }
 
   recordIncoming() {
     this.lastIncoming = Date.now();
+    this.lastHealthy = this.lastIncoming;
     this._stallWarningLogged = false;
   }
 
   recordOutgoing() {
     this.lastOutgoing = Date.now();
+    this.lastHealthy = this.lastOutgoing;
+  }
+
+  recordConnection() {
+    this.lastHealthy = Date.now();
+    this._stallWarningLogged = false;
+  }
+
+  recordHeartbeat() {
+    this.lastHealthy = Date.now();
+    this._stallWarningLogged = false;
   }
 
   recordLatency(ms) {
@@ -169,12 +183,18 @@ export class HeartbeatMonitor {
         const now = Date.now();
         const STALL_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 
-        if (this.lastIncoming) {
-          const age = now - this.lastIncoming;
+        if (this.lastHealthy) {
+          const age = now - this.lastHealthy;
           if (age >= STALL_THRESHOLD_MS) {
             if (!this._stallWarningLogged) {
-              console.warn('[CONNECTION_MONITOR] Warning: No messages received for 5 minutes while connected.');
+              console.warn('[CONNECTION_MONITOR] Warning: No socket activity for 5 minutes while connected; probing WhatsApp.');
               this._stallWarningLogged = true;
+            }
+            if (!this._probeInFlight) {
+              this._probeInFlight = true;
+              Promise.resolve(this.monitor?.probeSocket())
+                .catch((err) => console.error('[CONNECTION_MONITOR] Stale-socket probe failed:', err.message || err))
+                .finally(() => { this._probeInFlight = false; });
             }
           } else {
             this._stallWarningLogged = false;
@@ -206,6 +226,7 @@ export class HeartbeatMonitor {
     const state = this.monitor ? this.monitor.getState() : 'disconnected';
     const lastIncomingAge = this.lastIncoming ? (now - this.lastIncoming) : null;
     const lastOutgoingAge = this.lastOutgoing ? (now - this.lastOutgoing) : null;
+    const lastHealthyAge = this.lastHealthy ? (now - this.lastHealthy) : null;
 
     const metrics = this.monitor ? this.monitor.getMetrics() : { messagesReceived: 0, messagesSent: 0, errorsCaught: 0 };
     const totalMessages = (metrics.messagesReceived || 0) + (metrics.messagesSent || 0);
@@ -216,6 +237,7 @@ export class HeartbeatMonitor {
       state,
       lastIncomingAge,
       lastOutgoingAge,
+      lastHealthyAge,
       totalMessages,
       totalErrors,
       uptime
@@ -444,6 +466,7 @@ export class ConnectionMonitor {
   recordConnected(sock = null) {
     this.transitionTo('connected', 'Connection open');
     this.reconnectDiagnostics.recordSuccess();
+    this.heartbeat.recordConnection();
     if (sock) {
       this.attachSocket(sock);
     }
@@ -478,6 +501,24 @@ export class ConnectionMonitor {
   recordOutgoingMessage() {
     this.heartbeat.recordOutgoing();
     this.metrics.recordOutgoingMessage();
+  }
+
+  async probeSocket() {
+    const sock = this.socket;
+    if (!sock || this.getState() !== 'connected') return;
+
+    try {
+      if (typeof sock.sendPresenceUpdate !== 'function') {
+        throw new Error('WhatsApp socket has no presence probe');
+      }
+      await sock.sendPresenceUpdate('available');
+      this.heartbeat.recordHeartbeat();
+      console.log('[CONNECTION_MONITOR] WhatsApp presence probe succeeded; socket is alive.');
+    } catch (err) {
+      console.warn('[CONNECTION_MONITOR] WhatsApp presence probe failed; closing stale socket for reconnect.');
+      try { sock.end(err); } catch (_) {}
+      throw err;
+    }
   }
 
   recordCommandExecuted(cmdName = null) {
