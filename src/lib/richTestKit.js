@@ -17,6 +17,7 @@ import {
 import { AIRich } from './NIXCODE.js';
 import { hoistAfterRelay, rehostRichCardMedia } from './richMediaHoist.js';
 import { baileysBridge } from '../core/baileysBridge.js';
+import { tiktokDownload } from './downloader.js';
 import { sendUnifiedRich, productItemCard, markdownText, extWidget, followUpPills, singleSection, hScrollSection } from './vipRichKit.js';
 import { BAR_PROBES, resolveBarProbe, barSlots, buildBarCarrier } from './galaxyBar.js';
 
@@ -712,26 +713,26 @@ export async function testV2Map(sock, jid, quoted) {
 }
 
 /**
- * V2 Reel — base64-encoded video carousel.
+ * V2 Reel — download one TikTok and send it through the base64 carousel.
  */
-export async function testV2Reel(sock, jid, quoted) {
-  const reels = [
-    {
-      title:          'V2 Reel Demo',
-      profileIconUrl: 'https://i.pravatar.cc/150?img=20',
-      thumbnailUrl:   'https://picsum.photos/id/240/400/600',
-      videoUrl:       'https://www.w3schools.com/html/mov_bbb.mp4',
-    },
-    {
-      title:          'V2 Reel Demo 2',
-      profileIconUrl: 'https://i.pravatar.cc/150?img=21',
-      thumbnailUrl:   'https://picsum.photos/id/241/400/600',
-      videoUrl:       'https://www.w3schools.com/html/mov_bbb.mp4',
-    },
-  ];
+export async function testV2Reel(sock, jid, quoted, args = []) {
+  const url = args[0];
+  if (!url || !/^https?:\/\/(?:www\.)?(?:vm\.|vt\.)?tiktok\.com\//i.test(url)) {
+    throw new Error('Usage: .testrich v2reel <TikTok URL>');
+  }
+
+  const data = await tiktokDownload(url);
+  if (!data.video) throw new Error('TikTok returned no playable video for the V2 carousel.');
+
+  const reels = [{
+    title:          data.title || 'TikTok V2 Reel',
+    profileIconUrl: data.thumbnail || '',
+    thumbnailUrl:   data.thumbnail || '',
+    videoUrl:       data.video,
+  }];
   const generated = generateReelContentV2(reels, quoted, { primitiveStyle: 'nixcode',
-    headerText: '🧪 V2 Reel Content — Video Carousel',
-    footer: 'NEXORA-MD • base64 unifiedResponse',
+    headerText: '🎬 V2 Reel Carousel — TikTok Download',
+    footer: 'NEXORA-MD • TikTok extractor → V2 carousel',
     contentType: 'CAROUSEL',
   });
   await _relayGenerated(sock, jid, generated, { quoted });
@@ -1444,10 +1445,10 @@ export const RICH_TESTS = [
   { id: 'msfb',        label: '📘 AIRich FB Combo',    fn: testMoonsonFbCombo,   group: 'AIRich' },
 ];
 
-export async function runRichTest(sock, jid, testId, quoted) {
+export async function runRichTest(sock, jid, testId, quoted, args = []) {
   const test = RICH_TESTS.find(t => t.id === testId);
   if (!test) throw new Error('Unknown test: ' + testId);
-  return test.fn(sock, jid, quoted);
+  return test.fn(sock, jid, quoted, args);
 }
 
 export async function runAllRichTests(sock, jid, quoted) {

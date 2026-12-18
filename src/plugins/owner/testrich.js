@@ -9,6 +9,7 @@
  *   .testrich              → native select picker with all tests
  *   .testrich v1table       → run V1 table generator
  *   .testrich v2code        → run V2 code block generator
+ *   .testrich v2reel <url>  → download TikTok and send V2 Reel Carousel
  *   .testrich all           → run every test in sequence
  *   .testrich list          → text list of all available tests
  *
@@ -110,7 +111,7 @@ export default {
     }
 
     try {
-      const result = await runRichTest(sock, m.from, type, m);
+      const result = await runRichTest(sock, m.from, type, m, args.slice(1));
       console.log('[testrich] ' + type + ': ' + result);
     } catch (err) {
       await m.reply.error('Test "' + type + '" failed: ' + err.message);
