@@ -7,8 +7,8 @@ import {
 } from '../../lib/downloader.js';
 import { readFile } from 'node:fs/promises';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
-import { lookupLyrics, parseTrack } from '../../lib/lyricsLookup.js';
-import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
+import { lookupLyrics, parseTrack } from '../../lib/webApis.js';
+import { buildNowPlayingArt } from '../../lib/media.js';
 import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import brand from '../../../config/brand.js';

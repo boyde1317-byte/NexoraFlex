@@ -1,4 +1,4 @@
-import { greyCopy, DIM_BODY } from '../../lib/dimCard.js';
+import { greyCopy, DIM_BODY } from '../../lib/galaxyBar.js';
 // Menu 3 (commandDirectory): stat card + category picker drilling into
 // `help <category>`, with the full text menu as fallback.
 

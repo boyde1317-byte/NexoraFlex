@@ -1,5 +1,5 @@
 import { getAiClient, hasApiKey } from './aiClient.js';
-import { buildAISystemPrompt, detectRichIntent } from '../lib/aiRichFormat.js';
+import { buildAISystemPrompt, detectRichIntent } from '../lib/aiRichReply.js';
 
 // ── Conversation memory ──────────────────────────────────────────────────────
 // Per-conversation history for multi-turn AI chat. Callers scope history to a

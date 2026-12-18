@@ -1,4 +1,4 @@
-import { getQuotedStickerHash, addStickerCommand, findByCommand } from '../../lib/stickerCommand.js';
+import { getQuotedStickerHash, addStickerCommand, findByCommand } from '../../lib/stickers.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { client } from '../../core/client.js';
 import { fill } from '../../../config/strings.js';

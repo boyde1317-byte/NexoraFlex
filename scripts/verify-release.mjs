@@ -343,7 +343,7 @@ await check('A2UI menu picker carries every category', () => {
 await check('command VIP surfaces build valid envelopes', async () => {
   const sent = [];
   const fakeSock = { user: { id: '1@s.whatsapp.net' }, relayMessage: async (j, m) => { sent.push(m); return 'OK'; } };
-  const surfaces = await import(join(root, 'src/lib/vipSurfaces.js'));
+  const surfaces = await import(join(root, 'src/lib/vip.js'));
 
   await surfaces.sendStatsRich(fakeSock, 'g@g.us', { markdown: '🟢 *Status:* Online', headline: '✅ Online' });
   await surfaces.sendAboutRich(fakeSock, 'g@g.us', { markdown: '*» USER*', body: 'About', status: '🟢 Online' });
@@ -368,7 +368,7 @@ await check('command VIP surfaces build valid envelopes', async () => {
 await check('no Indonesian strings in the new card surfaces', async () => {
   const files = [
     'src/lib/messageBuilder.js',
-    'src/lib/startCard.js',
+    'src/lib/cards.js',
     'src/plugins/general/start.js',
     'src/plugins/general/messagebuilder.js',
     'src/menu/types/atlasMenu.js',
@@ -951,7 +951,7 @@ await check('atlas menu indexes the live registry', async () => {
 });
 
 await check('sticker annotation builds a real annotation', async () => {
-  const mod = await import(join(root, 'src/lib/stickerAnnotation.js'));
+  const mod = await import(join(root, 'src/lib/stickers.js'));
   const { default: sharp } = await import('sharp');
 
   const png = await sharp({
@@ -1061,7 +1061,7 @@ await check('.start ships all four Start chatting wire forms', async () => {
 });
 
 await check('.credits opens the brand sheet, not a vCard bubble', async () => {
-  const { sendBrandSheet, renderSections } = await import(join(root, 'src/lib/brandSheet.js'));
+  const { sendBrandSheet, renderSections } = await import(join(root, 'src/lib/cards.js'));
   assert(/» \*/.test(renderSections([{ heading: 'H', lines: ['a', 'b'] }])), 'section renderer lost its headings');
 
   const creditsPlugin = (await import(join(root, 'src/plugins/general/credits.js'))).default;
@@ -1141,7 +1141,7 @@ await check('ping defaults to the in-chat html monitor', async () => {
 
 await check('.credits card carries the brand contact bubble', async () => {
   const { buildBrandContactQuote } = await import(join(root, 'src/lib/brand.js'));
-  const { sendCreditsRich } = await import(join(root, 'src/lib/vipSurfaces.js'));
+  const { sendCreditsRich } = await import(join(root, 'src/lib/vip.js'));
   const relayed = [];
   const sock = { user: { id: '1@s.whatsapp.net' }, relayMessage: async (_j, c) => { relayed.push(c); return 'MID'; } };
   await sendCreditsRich(sock, 'g@g.us', { markdown: 'body', title: 'NEXORA-MD', quoted: buildBrandContactQuote() });
@@ -1338,7 +1338,7 @@ await check('menu 12 rides the AI rich response card', async () => {
   // does. Menu 16 now sends that card first: markdown intro, category table,
   // follow-up pills, metadata footer, all inside botForwardedMessage.
   const mod = await import(join(root, 'src/menu/types/a2uiSurface.js'));
-  const { RichSections, decodeRichCard } = await import(join(root, 'src/lib/richSections.js'));
+  const { RichSections, decodeRichCard } = await import(join(root, 'src/lib/rich.js'));
   const cats = { general: new Array(9).fill({ name: 'g' }), ai: new Array(4).fill({ name: 'a' }) };
   const wire = [];
   const sock = {
@@ -1578,7 +1578,7 @@ await check('owner audit commands are registered', () => {
 });
 
 // ── HTML cards (GenAIaeacdsnwHtmlPrimitive) ──────────────────────────────────
-const htmlCard = await import(join(root, 'src/lib/htmlCard.js'));
+const htmlCard = await import(join(root, 'src/lib/cards.js'));
 const ownerCardLib = await import(join(root, 'src/lib/genaiRich.js'));
 
 // Default encoding is raw UTF-8 JSON — the shape .alpha renders on device.
@@ -1700,7 +1700,7 @@ await check('the html card commands are registered', () => {
 });
 
 // ── File inspection (documents + archives) ───────────────────────────────────
-const inspector = await import(join(root, 'src/lib/fileInspector.js'));
+const inspector = await import(join(root, 'src/lib/fileFormats.js'));
 const formats = await import(join(root, 'src/lib/fileFormats.js'));
 const { zipSync, strToU8 } = await import('fflate');
 
@@ -1983,7 +1983,7 @@ await check('core message modules still import', async () => {
 section('AI rich formatting');
 
 const { RICH_FORMAT_CONTRACT, buildAISystemPrompt, detectRichIntent } =
-  await import(join(root, 'src/lib/aiRichFormat.js'));
+  await import(join(root, 'src/lib/aiRichReply.js'));
 const {
   parseAIMarkdown,
   buildAIMarkdownMessage,
@@ -2209,7 +2209,7 @@ const brand = (await import(join(root, 'config/brand.js'))).default;
 await check('rich cards never ship an empty bubble', async () => {
   // A rich response with submessages: [] and no messageSecret arrives silent on
   // clients that cannot paint unifiedResponse. Menu 12 did exactly that.
-  const { RichSections } = await import(join(root, 'src/lib/richSections.js'));
+  const { RichSections } = await import(join(root, 'src/lib/rich.js'));
   const card = new RichSections({ user: { id: '233:1@s.whatsapp.net' } })
     .setTitle('T')
     .addText('hello')
@@ -2280,7 +2280,7 @@ await check('crm archive is wired and owner-only', async () => {
 });
 
 await check('gallery card inlines images and stays inside the budget', async () => {
-  const g = await import(join(root, 'src/lib/galleryCard.js'));
+  const g = await import(join(root, 'src/lib/cards.js'));
   // A fake fetch: two small images, one oversize, one 404 — the oversize and the
   // failure must be dropped, never pushed in anyway.
   const png = Buffer.alloc(1200, 7);
@@ -2355,7 +2355,7 @@ await check('README + CHANGELOG reference the current release', () => {
 section('Sound stickers');
 
 const soundSticker = await import(join(root, 'src/lib/soundSticker.js'));
-const stickerLink = await import(join(root, 'src/lib/audioStickerLink.js'));
+const stickerLink = await import(join(root, 'src/lib/stickers.js'));
 const { proto } = await import('baileys');
 
 await check('sound-sticker caps match native WhatsApp limits', () => {
@@ -2775,7 +2775,7 @@ await check('the db/crm3 store round-trips', () => {
 section('View once');
 
 const viewOnce = await import(join(root, 'src/lib/viewOnce.js'));
-const viewOnceDownload = await import(join(root, 'src/lib/viewOnceDownload.js'));
+const viewOnceDownload = await import(join(root, 'src/lib/viewOnce.js'));
 
 const voMedia = (extra = {}) => ({
   url: 'https://mmg.whatsapp.net/image.enc',

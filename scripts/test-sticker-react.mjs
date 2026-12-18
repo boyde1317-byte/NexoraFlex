@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 
-import { buildAnnotationMessage, STICKER_ANNOTATION } from '../src/lib/stickerAnnotation.js';
+import { buildAnnotationMessage, STICKER_ANNOTATION } from '../src/lib/stickers.js';
 import { readAudioSticker } from '../src/lib/soundSticker.js';
 import rstc, { selectReactionStickers } from '../src/plugins/owner/stickerReact.js';
 import unrstc from '../src/plugins/owner/unrstc.js';
@@ -14,7 +14,7 @@ import {
   trackSentReaction,
   takeSentReactions,
   upsertReactionSticker,
-} from '../src/lib/stickerReactStore.js';
+} from '../src/lib/stickers.js';
 import { db } from '../src/database/db.js';
 
 const original = db.getSettings().stickerReactions;

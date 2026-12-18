@@ -1,10 +1,10 @@
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { sendCreditsRich } from '../../lib/vipSurfaces.js';
+import { sendCreditsRich } from '../../lib/vip.js';
 import { capabilities } from '../../core/capabilities.js';
 import { buildNavigationButton } from '../../menu/buttonKit.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { buildBrandContactQuote } from '../../lib/brand.js';
-import { sendBrandSheet } from '../../lib/brandSheet.js';
+import { sendBrandSheet } from '../../lib/cards.js';
 import credits from '../../core/credits.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';

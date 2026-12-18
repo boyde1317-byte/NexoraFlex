@@ -1,4 +1,4 @@
-import { getImageDeliveryMode, setImageDeliveryMode, PLAIN } from '../../lib/imageDelivery.js';
+import { getImageDeliveryMode, setImageDeliveryMode, PLAIN } from '../../lib/media.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

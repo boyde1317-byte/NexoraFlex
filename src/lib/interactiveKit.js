@@ -73,7 +73,7 @@
 
 import capabilities from '../core/capabilities.js';
 import { baileysBridge } from '../core/baileysBridge.js';
-import { aiQuoted } from './aiQuote.js';
+import { aiQuoted } from './ai.js';
 import { buildAdReplyContext } from './waUtils.js';
 
 // ─────────────────────────────────────────────────────────────────────────────

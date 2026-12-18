@@ -1,4 +1,4 @@
-import { sendBrandSheet, renderSections } from '../../lib/brandSheet.js';
+import { sendBrandSheet, renderSections } from '../../lib/cards.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { config } from '../../../config/index.js';

@@ -1,7 +1,7 @@
 // Untrusted files: identify by magic bytes, list archives without
 // unpacking, extract text under a byte cap. Nothing executed or written.
-import { inspectBuffer, LIMITS, bytes } from '../../lib/fileInspector.js';
-import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
+import { inspectBuffer, LIMITS, bytes } from '../../lib/fileFormats.js';
+import { sendHtmlCard, htmlShell } from '../../lib/cards.js';
 import brand from '../../../config/brand.js';
 import { fill } from '../../../config/strings.js';
 

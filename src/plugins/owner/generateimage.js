@@ -1,7 +1,7 @@
 import { aiAssetGenerator } from '../../assets/aiAssetGenerator.js';
 import { assetValidator } from '../../assets/assetValidator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { sendGeneratedImage } from '../../lib/imageDelivery.js';
+import { sendGeneratedImage } from '../../lib/media.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

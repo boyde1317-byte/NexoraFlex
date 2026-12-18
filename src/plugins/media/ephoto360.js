@@ -1,4 +1,4 @@
-import { jaky } from '../../lib/jakyApi.js';
+import { jaky } from '../../lib/webApis.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

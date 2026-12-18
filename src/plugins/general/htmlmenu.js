@@ -1,7 +1,7 @@
 import { client } from '../../core/client.js';
 import brand from '../../../config/brand.js';
 import { buildCategoryIndex, categoryEmoji, titleize } from '../../lib/commandDirectory.js';
-import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
+import { sendHtmlCard, htmlShell } from '../../lib/cards.js';
 import { formatUptime } from '../../lib/text.js';
 import { strings, fill } from '../../../config/strings.js';
 

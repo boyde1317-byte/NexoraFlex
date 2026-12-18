@@ -1,4 +1,4 @@
-import { getStickerTarget, stickerToMedia } from '../../lib/stickerMedia.js';
+import { getStickerTarget, stickerToMedia } from '../../lib/stickers.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

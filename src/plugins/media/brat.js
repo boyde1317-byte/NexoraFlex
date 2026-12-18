@@ -1,6 +1,6 @@
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { renderBrat, MAX_TEXT } from '../../lib/bratCanvas.js';
+import { renderBrat, MAX_TEXT } from '../../lib/media.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

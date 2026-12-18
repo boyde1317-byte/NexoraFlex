@@ -1,51 +1,33 @@
-/**
- * fileFormats.js — the format layer behind .inspect.
- *
- * fileInspector.js owns archives and the office/PDF path. This file is the
- * long tail: every other extension a person can forward to a bot. Nothing here
- * executes the file, extracts to disk or shells out with the buffer as an
- * argument — ffprobe reads a temp copy that is deleted immediately, and every
- * other reader is pure parsing with byte ceilings.
- *
- * Contract: inspectByFormat() returns a partial report (family, parts, text,
- * warnings) or null when the format is not one of ours. It never throws.
- */
+// The .inspect readers: format detection and parsing for forwarded files.
+// Nothing executes, extracts to disk, or inflates without a ceiling;
+// inspectByFormat() returns a partial report or null and never throws.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { inflateSync, gunzipSync } from 'fflate';
 
-/** Extension → the word a person recognises. Drives the card's headline. */
 export const FAMILY_BY_EXT = {
-  // images
   png: 'Image', jpg: 'Image', jpeg: 'Image', gif: 'Image', webp: 'Image', bmp: 'Image', tif: 'Image', tiff: 'Image',
   heic: 'Image', heif: 'Image', avif: 'Image', ico: 'Image', svg: 'Image', psd: 'Image', raw: 'Image', cr2: 'Image', nef: 'Image',
-  // audio
   mp3: 'Audio', m4a: 'Audio', aac: 'Audio', ogg: 'Audio', oga: 'Audio', opus: 'Audio', wav: 'Audio', flac: 'Audio',
   amr: 'Audio', mid: 'Audio', midi: 'Audio', wma: 'Audio', aiff: 'Audio', caf: 'Audio',
-  // video
   mp4: 'Video', m4v: 'Video', mkv: 'Video', webm: 'Video', mov: 'Video', avi: 'Video', '3gp': 'Video', ts: 'Video',
   m2ts: 'Video', flv: 'Video', wmv: 'Video', mpg: 'Video', mpeg: 'Video', ogv: 'Video',
-  // executables and machine code
   exe: 'Executable', dll: 'Executable', sys: 'Executable', so: 'Executable', dylib: 'Executable', elf: 'Executable',
   msi: 'Installer', msix: 'Installer', appx: 'Installer', dmg: 'Installer',
   pkg: 'Installer', deb: 'Package', rpm: 'Package', apk: 'Package', ipa: 'Package', jar: 'Package', war: 'Package',
   aar: 'Package', crx: 'Package', xpi: 'Package', nupkg: 'Package', whl: 'Package', gem: 'Package',
   class: 'Bytecode', dex: 'Bytecode', wasm: 'Bytecode', pyc: 'Bytecode', luac: 'Bytecode',
-  // fonts
   ttf: 'Font', otf: 'Font', woff: 'Font', woff2: 'Font', ttc: 'Font', eot: 'Font',
-  // data and databases
   sqlite: 'Database', sqlite3: 'Database', db: 'Database', db3: 'Database', mdb: 'Database', accdb: 'Database',
   iso: 'Disk image', img: 'Disk image', vhd: 'Disk image', vdi: 'Disk image', qcow2: 'Disk image',
   torrent: 'Torrent', epub: 'Ebook', mobi: 'Ebook', azw: 'Ebook', azw3: 'Ebook', fb2: 'Ebook', cbz: 'Ebook', cbr: 'Ebook',
-  // mail, contacts, calendars, keys
   eml: 'Mail', msg: 'Mail', mbox: 'Mail', ics: 'Calendar', ifb: 'Calendar', vcf: 'Contacts',
   pem: 'Certificate', crt: 'Certificate', cer: 'Certificate', der: 'Certificate', pfx: 'Certificate', p12: 'Certificate',
   key: 'Certificate', pub: 'Certificate', csr: 'Certificate', jks: 'Certificate',
-  // archives we can only name
   rar: 'Archive', '7z': 'Archive', bz2: 'Archive', xz: 'Archive', zst: 'Archive', lz4: 'Archive', cab: 'Archive', arj: 'Archive',
-  // plain data
   txt: 'Text', md: 'Text', markdown: 'Text', log: 'Text', csv: 'Text', json: 'Text', jsonl: 'Text',
   xml: 'Text', yml: 'Text', yaml: 'Text', toml: 'Text', ini: 'Text', cfg: 'Text', conf: 'Text', env: 'Text',
   html: 'Text', htm: 'Text', css: 'Text', scss: 'Text', js: 'Text', mjs: 'Text', cjs: 'Text', tsx: 'Text',
@@ -70,13 +52,10 @@ const EXT_BY_MIME = {
   'font/otf': 'otf', 'application/wasm': 'wasm', 'application/x-sqlite3': 'sqlite',
 };
 
-/** A phone-sent photo has a mime type and no filename — recover the extension. */
 export const extFromMime = (mime = '') => EXT_BY_MIME[String(mime).toLowerCase().split(';')[0].trim()] || '';
 
 export const familyOf = (ext, kind = '') =>
   FAMILY_BY_EXT[ext] || (kind === 'image' ? 'Image' : kind === 'audio' ? 'Audio' : kind === 'video' ? 'Video' : kind === 'text' ? 'Text' : '');
-
-// ── shared helpers ──────────────────────────────────────────────────────────
 
 export const bytes = (n) => {
   if (!Number.isFinite(n) || n < 0) return '—';
@@ -88,7 +67,6 @@ export const bytes = (n) => {
 
 const hex = (buf, n = 16) => buf.subarray(0, n).toString('hex').replace(/(..)(?=.)/g, '$1 ');
 
-/** Shannon entropy, 0–8. Near 8 means packed or encrypted. */
 export function entropy(buf) {
   const sample = buf.subarray(0, Math.min(buf.length, 262144));
   const counts = new Array(256).fill(0);
@@ -98,7 +76,6 @@ export function entropy(buf) {
   return Math.round(h * 100) / 100;
 }
 
-/** Printable runs of 6+ characters — the cheapest look inside an unknown blob. */
 export function strings(buf, limit = 8, min = 6) {
   const out = [];
   const re = /[\x20-\x7e]{%MIN%,}/g;
@@ -111,8 +88,6 @@ export function strings(buf, limit = 8, min = 6) {
 }
 
 const probe = (buf) => ({ magic: hex(buf, 16), entropy: entropy(buf) });
-
-// ── Images ──────────────────────────────────────────────────────────────────
 
 async function inspectImage(buf, ext) {
   const rows = [];
@@ -149,8 +124,6 @@ async function inspectImage(buf, ext) {
     return { detected: 'image', rows, warnings: ['image could not be decoded — header only'] };
   }
 }
-
-// ── Audio / video (ffprobe when the image has it) ───────────────────────────
 
 function ffprobe(buf, ext) {
   return new Promise((resolve) => {
@@ -210,8 +183,6 @@ async function inspectMedia(buf, ext, kind) {
   return { detected: kind, rows };
 }
 
-// ── Fonts ───────────────────────────────────────────────────────────────────
-
 function inspectFont(buf, ext) {
   const rows = [];
   const sig = buf.toString('latin1', 0, 4);
@@ -245,8 +216,6 @@ function inspectFont(buf, ext) {
   }
   return { detected: 'font', rows };
 }
-
-// ── Executables ─────────────────────────────────────────────────────────────
 
 const PE_MACHINE = { 0x14c: 'x86 (32-bit)', 0x8664: 'x64', 0x1c0: 'ARM', 0xaa64: 'ARM64', 0x200: 'Itanium' };
 const PE_SUBSYSTEM = { 1: 'native', 2: 'GUI', 3: 'console', 9: 'Windows CE', 10: 'EFI' };
@@ -307,8 +276,6 @@ function inspectMachO(buf) {
   return { detected: 'macho', rows: [['Format', `Mach-O ${bits}-bit`], ['Kind', TYPES[type] || String(type)], ['Platform', 'Apple']] };
 }
 
-// ── Bytecode ────────────────────────────────────────────────────────────────
-
 function inspectBytecode(buf, ext) {
   const rows = [];
   let detected = ext;
@@ -346,8 +313,6 @@ function inspectBytecode(buf, ext) {
   return { detected, rows };
 }
 
-// ── SQLite ──────────────────────────────────────────────────────────────────
-
 function inspectSqlite(buf) {
   const rows = [];
   if (buf.toString('latin1', 0, 15) !== 'SQLite format 3') {
@@ -366,8 +331,6 @@ function inspectSqlite(buf) {
   if (tables.length) rows.push(['Tables', [...new Set(tables)].slice(0, 12).join(', ')]);
   return { detected: 'sqlite', rows, text: '', parts: { tables: tables.length } };
 }
-
-// ── OLE2 (legacy Office, MSI, Outlook .msg) ────────────────────────────────
 
 function inspectOle2(buf) {
   const rows = [['Format', 'OLE2 compound file']];
@@ -390,8 +353,6 @@ function inspectOle2(buf) {
   return { detected: 'ole2', rows };
 }
 
-// ── ISO 9660 ────────────────────────────────────────────────────────────────
-
 function inspectIso(buf) {
   const rows = [];
   const pvd = 16 * 2048;
@@ -406,13 +367,8 @@ function inspectIso(buf) {
   return { detected: 'iso', rows };
 }
 
-// ── Torrent ─────────────────────────────────────────────────────────────────
-
 function bencode(buf) {
   let i = 0;
-  // A torrent can lie about a string length, which would walk the cursor past
-  // the end and spin forever. Every branch checks bounds and the whole parse
-  // has a step budget.
   let steps = 0;
   const guard = () => {
     if (i >= buf.length) throw new Error('truncated bencode');
@@ -476,8 +432,6 @@ function inspectTorrent(buf) {
   return { detected: 'torrent', rows };
 }
 
-// ── Mail, calendars, contacts ───────────────────────────────────────────────
-
 function inspectMail(buf, ext) {
   const rows = [];
   const head = buf.toString('utf8', 0, Math.min(buf.length, 65536));
@@ -529,8 +483,6 @@ function inspectContacts(buf) {
   return { detected: 'vcf', rows, parts: { contacts: cards } };
 }
 
-// ── Certificates and keys ───────────────────────────────────────────────────
-
 function inspectCert(buf, ext) {
   const rows = [];
   const text = buf.toString('latin1');
@@ -559,8 +511,6 @@ function inspectCert(buf, ext) {
   }
 }
 
-// ── Compressed with no decoder here ─────────────────────────────────────────
-
 function inspectOpaqueCompression(buf, ext) {
   const NAME = { bz2: 'bzip2', xz: 'xz', zst: 'zstd', lz4: 'lz4', cab: 'cabinet', arj: 'arj' };
   return {
@@ -569,8 +519,6 @@ function inspectOpaqueCompression(buf, ext) {
     warnings: [`${NAME[ext] || ext} cannot be listed here; ask for a .zip to see the contents`],
   };
 }
-
-// ── Anything else ───────────────────────────────────────────────────────────
 
 function inspectUnknown(buf, ext) {
   const p = probe(buf);
@@ -589,8 +537,6 @@ function inspectUnknown(buf, ext) {
   };
 }
 
-// ── Dispatch ────────────────────────────────────────────────────────────────
-
 const starts = (buf, ...bytesArr) => bytesArr.every((b, i) => buf[i] === b);
 const ascii = (buf, off, s) => buf.length >= off + s.length && buf.toString('latin1', off, off + s.length) === s;
 
@@ -599,19 +545,14 @@ export async function inspectByFormat(buf, { ext = '', kind = '' } = {}) {
   const wrap = (r) => ({ family: family || r.family || 'Binary', entries: [], text: '', warnings: [], ...r });
 
   try {
-    // Magic first: a .bin that is really an executable must be reported as one.
     if (ascii(buf, 0, 'MZ') && buf.length > 64) return wrap({ ...inspectPe(buf), family: 'Executable' });
     if (starts(buf, 0x7f, 0x45, 0x4c, 0x46)) return wrap({ ...inspectElf(buf), family: 'Executable' });
-    // 0xCAFEBABE is both a Java class file and a Mach-O universal binary; a
-    // class file's next word is a compiler version (45+), a fat binary's is an
-    // architecture count (usually 2).
     const cafebabe = starts(buf, 0xca, 0xfe, 0xba, 0xbe) && !(buf.length > 8 && buf.readUInt32BE(4) >= 45 && buf.readUInt32BE(4) < 100);
     if (starts(buf, 0xfe, 0xed, 0xfa, 0xce) || starts(buf, 0xcf, 0xfa, 0xed, 0xfe) || cafebabe) return wrap({ ...inspectMachO(buf), family: 'Executable' });
     if (ascii(buf, 0, 'SQLite format 3')) return wrap({ ...inspectSqlite(buf), family: 'Database' });
     if (starts(buf, 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)) return wrap({ ...inspectOle2(buf), family: 'Document' });
     if (ascii(buf, 0, '%PDF')) return wrap({ ...inspectUnknown(buf, 'pdf'), family: 'Document' });
 
-    // Extension-driven, in family order.
     if (family === 'Image' || kind === 'image') return wrap(await inspectImage(buf, ext));
     if (family === 'Audio' || family === 'Video' || kind === 'audio' || kind === 'video') {
       return wrap({ ...(await inspectMedia(buf, ext, family === 'Audio' ? 'audio' : 'video')), family: family || 'Media' });
@@ -637,7 +578,6 @@ export async function inspectByFormat(buf, { ext = '', kind = '' } = {}) {
       return wrap({ ...inspectUnknown(buf, ext), family });
     }
 
-    // Executables that are not MZ/ELF/Mach-O (dmg, deb, rpm, msi, jar-likes).
     if (family === 'Executable') return wrap({ ...inspectUnknown(buf, ext), family });
 
     return wrap(inspectUnknown(buf, ext));
@@ -646,4 +586,430 @@ export async function inspectByFormat(buf, { ext = '', kind = '' } = {}) {
   }
 }
 
-export default { inspectByFormat, familyOf, FAMILY_BY_EXT, entropy, strings };
+// ── inspector (was fileInspector) ──
+// Archives are read from their own directory; document text is inflated
+// one named entry at a time under the LIMITS caps. Output is a report
+// object; rendering lives in the .inspect command.
+
+export const LIMITS = {
+  download: 64 * 1024 * 1024, // refuse to hold more than this in memory
+  entry: 24 * 1024 * 1024, // one inflated entry
+  total: 96 * 1024 * 1024, // all inflation together
+};
+
+const EXEC = /\.(exe|scr|com|bat|cmd|msi|pif|dll|hta|lnk)$/i;
+const SCRIPT = /\.(js|jse|vbs|vbe|wsf|wsh|ps1|jar|apk|sh|py)$/i;
+const MACRO = /\.(docm|xlsm|pptm|xlam|dotm)$/i;
+const DOUBLE = /\.(pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|txt|csv|mp4|mp3)\.(exe|scr|bat|cmd|js|vbs|com|msi|pif|hta)$/i;
+const NESTED = /\.(zip|rar|7z|tar|gz|tgz|bz2|xz|jar|apk|docx|xlsx|pptx)$/i;
+
+const escapesRoot = (name) => {
+  const n = String(name || '').replace(/\\/g, '/');
+  if (!n) return false;
+  if (n.startsWith('/')) return true;
+  if (/^[a-z]:\//i.test(n)) return true;
+  return n.split('/').includes('..');
+};
+
+export function sniff(buf, _name = '') {
+  const b = buf;
+  const at = (off, str) => b.length >= off + str.length && b.toString('latin1', off, off + str.length) === str;
+  if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && (b[2] === 3 || b[2] === 5 || b[2] === 7)) return 'zip';
+  if (b.length >= 2 && b[0] === 0x1f && b[1] === 0x8b) return 'gzip';
+  if (at(257, 'ustar')) return 'tar';
+  if (at(0, 'Rar!')) return 'rar';
+  if (b.length >= 6 && b[0] === 0x37 && b[1] === 0x7a && b[2] === 0xbc && b[3] === 0xaf) return '7z';
+  if (at(0, '%PDF')) return 'pdf';
+  if (b.length >= 12 && at(4, 'ftyp')) return 'video';
+  if (b.length >= 12 && at(0, 'RIFF') && at(8, 'WAVE')) return 'audio';
+  if (b.length >= 3 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'audio';
+  if (b.length >= 8 && b[0] === 0x89 && at(1, 'PNG')) return 'image';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image';
+  if (at(0, 'GIF8')) return 'image';
+  if (b.length >= 2 && ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff))) return 'text'; // UTF-16
+  const probe = b.subarray(0, 4096);
+  if (!probe.includes(0)) return 'text';
+  return 'binary';
+}
+
+const u16 = (b, o) => b.readUInt16LE(o);
+const u32 = (b, o) => b.readUInt32LE(o);
+const u64 = (b, o) => Number(b.readBigUInt64LE(o));
+
+export function listZip(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
+    if (u32(buf, i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('no zip central directory found');
+
+  let count = u16(buf, eocd + 10);
+  let cdOffset = u32(buf, eocd + 16);
+  let cdSize = u32(buf, eocd + 12);
+
+  if (cdOffset === 0xffffffff || count === 0xffff) {
+    const loc = eocd - 20;
+    if (loc >= 0 && u32(buf, loc) === 0x07064b50) {
+      const z64 = u64(buf, loc + 8);
+      if (u32(buf, z64) === 0x06064b50) {
+        count = u64(buf, z64 + 32);
+        cdSize = u64(buf, z64 + 40);
+        cdOffset = u64(buf, z64 + 48);
+      }
+    }
+  }
+
+  const entries = [];
+  let p = cdOffset;
+  const end = Math.min(buf.length, cdOffset + cdSize);
+  for (let i = 0; i < count && p + 46 <= end; i++) {
+    if (u32(buf, p) !== 0x02014b50) break;
+    const madeBy = u16(buf, p + 4);
+    const method = u16(buf, p + 10);
+    let compSize = u32(buf, p + 20);
+    let size = u32(buf, p + 24);
+    const nameLen = u16(buf, p + 28);
+    const extraLen = u16(buf, p + 30);
+    const commentLen = u16(buf, p + 32);
+    const extAttr = u32(buf, p + 38);
+    const localOffset = u32(buf, p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+
+    let x = p + 46 + nameLen;
+    const xEnd = x + extraLen;
+    while (x + 4 <= xEnd) {
+      const id = u16(buf, x);
+      const len = u16(buf, x + 2);
+      if (id === 0x0001) {
+        let q = x + 4;
+        if (size === 0xffffffff && q + 8 <= x + 4 + len) { size = u64(buf, q); q += 8; }
+        if (compSize === 0xffffffff && q + 8 <= x + 4 + len) { compSize = u64(buf, q); }
+      }
+      x += 4 + len;
+    }
+
+    const mode = (extAttr >>> 16) & 0xffff;
+    const dir = name.endsWith('/');
+    entries.push({
+      name,
+      size,
+      compSize,
+      method,
+      dir,
+      localOffset,
+      exec: !dir && madeBy >>> 8 === 3 && (mode & 0o111) !== 0,
+      link: !dir && madeBy >>> 8 === 3 && (mode & 0o170000) === 0o120000,
+      nested: !dir && NESTED.test(name),
+      escape: !dir && escapesRoot(name),
+    });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+export function readZipEntry(buf, entries, name, cap = LIMITS.entry) {
+  const hit = entries.find((e) => e.name === name && !e.dir);
+  if (!hit) return null;
+  if (hit.size > cap) throw new Error(`${name} is ${bytes(hit.size)}, over the ${bytes(cap)} read cap`);
+  const local = hit.localOffset;
+  if (u32(buf, local) !== 0x04034b50) throw new Error('bad local header');
+  const nameLen = u16(buf, local + 26);
+  const extraLen = u16(buf, local + 28);
+  const start = local + 30 + nameLen + extraLen;
+  const raw = buf.subarray(start, start + hit.compSize);
+  if (hit.method === 0) return raw;
+  if (hit.method !== 8) throw new Error(`compression method ${hit.method} not supported`);
+  return Buffer.from(inflateSync(raw, { out: new Uint8Array(hit.size) }));
+}
+
+export function listTar(buf) {
+  const entries = [];
+  let p = 0;
+  let longName = '';
+  while (p + 512 <= buf.length) {
+    const block = buf.subarray(p, p + 512);
+    if (block.every((b) => b === 0)) break;
+    const rawName = block.toString('utf8', 0, 100).replace(/\0.*$/, '');
+    const prefix = block.toString('utf8', 345, 500).replace(/\0.*$/, '');
+    const sizeField = block.toString('ascii', 124, 136).replace(/\0| /g, '');
+    const size = parseInt(sizeField, 8) || 0;
+    const type = String.fromCharCode(block[156] || 48);
+    const name = longName || (prefix ? `${prefix}/${rawName}` : rawName);
+    if (type === 'L') { longName = buf.toString('utf8', p + 512, p + 512 + size).replace(/\0.*$/, ''); p += 512 + Math.ceil(size / 512) * 512; continue; }
+    longName = '';
+    if (name) {
+      entries.push({
+        name,
+        size,
+        compSize: size,
+        dir: type === '5' || name.endsWith('/'),
+        exec: type !== '5' && (block[100] & 0o111) !== 0,
+        link: type === '2',
+        nested: type !== '5' && NESTED.test(name),
+        escape: type !== '5' && escapesRoot(name),
+      });
+    }
+    p += 512 + Math.ceil(size / 512) * 512;
+  }
+  return entries;
+}
+
+const decodeXml = (s) =>
+  String(s)
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCharCode(+d))
+    .replace(/&amp;/g, '&');
+
+function inspectOoxml(buf, _ext) {
+  const entries = listZip(buf);
+  const has = (n) => entries.some((e) => e.name === n);
+  const read = (n) => {
+    try { const b = readZipEntry(buf, entries, n); return b ? b.toString('utf8') : ''; } catch { return ''; }
+  };
+
+  const core = read('docProps/core.xml');
+  const meta = {
+    title: decodeXml((/<dc:title>([\s\S]*?)<\/dc:title>/.exec(core) || [])[1] || ''),
+    author: decodeXml((/<dc:creator>([\s\S]*?)<\/dc:creator>/.exec(core) || [])[1] || ''),
+    modifiedBy: decodeXml((/<cp:lastModifiedBy>([\s\S]*?)<\/cp:lastModifiedBy>/.exec(core) || [])[1] || ''),
+    created: ((/<dcterms:created[^>]*>([\s\S]*?)<\/dcterms:created>/.exec(core) || [])[1] || '').slice(0, 10),
+  };
+
+  let kind = 'ooxml';
+  let text = '';
+  const parts = {};
+
+  if (has('word/document.xml')) {
+    kind = 'docx';
+    const xml = read('word/document.xml');
+    text = decodeXml((xml.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g) || []).map((m) => m.replace(/<[^>]+>/g, '')).join(' '));
+    parts.paragraphs = (xml.match(/<w:p[ >]/g) || []).length;
+    parts.words = text.split(/\s+/).filter(Boolean).length;
+  } else if (has('xl/workbook.xml')) {
+    kind = 'xlsx';
+    const wb = read('xl/workbook.xml');
+    parts.sheets = (wb.match(/<sheet[ >]/g) || []).length;
+    const sheetNames = [...wb.matchAll(/<sheet[^>]*name="([^"]+)"/g)].map((m) => m[1]);
+    parts.sheetNames = sheetNames.slice(0, 12);
+    const shared = read('xl/sharedStrings.xml');
+    text = decodeXml((shared.match(/<t[^>]*>([\s\S]*?)<\/t>/g) || []).map((m) => m.replace(/<[^>]+>/g, '')).join(' '));
+  } else if (has('ppt/presentation.xml')) {
+    kind = 'pptx';
+    const slides = entries.filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e.name));
+    parts.slides = slides.length;
+    const first = slides.slice(0, 3).map((s) => {
+      const xml = read(s.name);
+      return decodeXml((xml.match(/<a:t>([\s\S]*?)<\/a:t>/g) || []).map((m) => m.replace(/<[^>]+>/g, '')).join(' '));
+    }).filter(Boolean);
+    text = first.join(' ');
+  }
+
+  return { kind, entries, meta, parts, text: text.trim() };
+}
+
+function inspectPdf(buf) {
+  const raw = buf.toString('latin1');
+  const version = (/%PDF-(\d+\.\d+)/.exec(raw) || [])[1] || '';
+  const encrypted = /\/Encrypt\s/.test(raw);
+  const pageMatches = raw.match(/\/Type\s*\/Page[^s]/g) || [];
+  const counts = [...raw.matchAll(/\/Count\s+(\d+)/g)].map((m) => +m[1]);
+  const pages = Math.max(pageMatches.length, ...(counts.length ? counts : [0]));
+
+  const info = (key) => {
+    const m = new RegExp(`/${key}\\s*\\(([^)]*)\\)`).exec(raw);
+    return m ? decodeXml(m[1].replace(/\\([()\\])/g, '$1')) : '';
+  };
+
+  let text = '';
+  let inflated = 0;
+  const streamRe = /stream\r?\n/g;
+  let m;
+  while ((m = streamRe.exec(raw)) && inflated < 12) {
+    const start = m.index + m[0].length;
+    const end = raw.indexOf('endstream', start);
+    if (end < 0) break;
+    const chunk = buf.subarray(start, end);
+    let data = null;
+    try {
+      data = Buffer.from(inflateSync(chunk, { out: new Uint8Array(LIMITS.entry) }));
+      inflated++;
+    } catch { continue; }
+    const content = data.toString('latin1');
+    const strings = [...content.matchAll(/\((?:\\.|[^()\\])*\)/g)].map((s) => s[0].slice(1, -1).replace(/\\([()\\])/g, '$1'));
+    if (strings.length) text += strings.join(' ');
+    streamRe.lastIndex = end;
+  }
+
+  return {
+    kind: 'pdf',
+    version,
+    encrypted,
+    pages: pages || 0,
+    meta: {
+      title: info('Title'),
+      author: info('Author'),
+      producer: info('Producer'),
+      created: info('CreationDate'),
+    },
+    parts: {
+      images: (raw.match(/\/Subtype\s*\/Image/g) || []).length,
+      fonts: new Set((raw.match(/\/BaseFont\s*\/([^\s/]+)/g) || []).map((s) => s.split('/').pop())).size,
+      attachments: (raw.match(/\/EmbeddedFile/g) || []).length,
+    },
+    text: text.replace(/\s+/g, ' ').trim(),
+  };
+}
+
+const extOf = (name) => (/\.([a-z0-9]{1,8})$/i.exec(name || '') || [null, ''])[1].toLowerCase();
+
+function archiveReport(kind, entries) {
+  const files = entries.filter((e) => !e.dir);
+  const totalRaw = files.reduce((s, e) => s + (e.size || 0), 0);
+  const totalPacked = files.reduce((s, e) => s + (e.compSize || 0), 0);
+  const ratio = totalPacked > 0 ? totalRaw / totalPacked : 0;
+  const warnings = [];
+
+  const exec = files.filter((e) => EXEC.test(e.name) || (e.exec && !SCRIPT.test(e.name)));
+  if (exec.length) warnings.push(`${exec.length} executable${exec.length === 1 ? '' : 's'} inside (${exec.slice(0, 3).map((e) => e.name.split('/').pop()).join(', ')})`);
+  const scripts = files.filter((e) => SCRIPT.test(e.name));
+  if (scripts.length && !exec.length) warnings.push(`${scripts.length} script${scripts.length === 1 ? '' : 's'} inside — read before running`);
+  const macro = files.filter((e) => MACRO.test(e.name));
+  if (macro.length) warnings.push(`${macro.length} macro-enabled Office file${macro.length === 1 ? '' : 's'}`);
+  const doubled = files.filter((e) => DOUBLE.test(e.name));
+  if (doubled.length) warnings.push(`double extension: ${doubled[0].name}`);
+  const links = files.filter((e) => e.link);
+  if (links.length) warnings.push(`${links.length} symlink${links.length === 1 ? '' : 's'}`);
+  const nested = files.filter((e) => e.nested);
+  if (nested.length) warnings.push(`${nested.length} nested container${nested.length === 1 ? '' : 's'} (${nested[0].name.split('/').pop()})`);
+  const escapes = files.filter((e) => e.escape);
+  if (escapes.length) warnings.push(`${escapes.length} entr${escapes.length === 1 ? 'y' : 'ies'} escape${escapes.length === 1 ? 's' : ''} the archive root (${escapes[0].name})`);
+  if (ratio > 200 && totalRaw > 50 * 1024 * 1024) warnings.push(`expansion ratio ${Math.round(ratio)}:1 — possible zip bomb`);
+
+  const byExt = {};
+  for (const f of files) {
+    const e = extOf(f.name) || 'none';
+    byExt[e] = (byExt[e] || 0) + 1;
+  }
+  const topExt = Object.entries(byExt).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+  return {
+    kind,
+    entries: files.map((e) => ({
+      name: e.name,
+      size: e.size,
+      dir: e.dir,
+      flag: EXEC.test(e.name) || (e.exec && !SCRIPT.test(e.name)) ? 'exec' : SCRIPT.test(e.name) ? 'script' : MACRO.test(e.name) ? 'macro' : e.link ? 'link' : e.escape ? 'escape' : e.nested ? 'nested' : '',
+    })),
+    stats: {
+      files: files.length,
+      folders: entries.length - files.length,
+      totalRaw,
+      totalPacked,
+      ratio,
+      topExt,
+    },
+    warnings,
+  };
+}
+
+export async function inspectBuffer(buf, { name = '', mimetype = '', declaredPages = 0 } = {}) {
+  const ext = extOf(name) || extFromMime(mimetype);
+  const kind = sniff(buf, name);
+  const base = {
+    name: name || '(unnamed)',
+    ext,
+    size: buf.length,
+    mime: mimetype || '',
+    detected: kind,
+    family: familyOf(ext, kind),
+    warnings: [],
+    entries: [],
+    stats: null,
+    text: '',
+    meta: {},
+    parts: {},
+  };
+
+  try {
+    if (kind === 'zip') {
+      const entries = listZip(buf);
+      if (entries.some((e) => e.name === 'META-INF/container.xml') || ext === 'epub') {
+        const listing = entries.map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' }));
+        const rows = [['Format', 'EPUB (zip container)'], ['Files', String(entries.filter((e) => !e.dir).length)]];
+        const meta = {};
+        try {
+          const opf = entries.find((e) => /\.opf$/i.test(e.name));
+          if (opf) {
+            const xml = readZipEntry(buf, entries, opf.name, 512 * 1024)?.toString('utf8') || '';
+            const pick = (tag) => (new RegExp(`<dc:${tag}[^>]*>([^<]+)</dc:${tag}>`, 'i').exec(xml)?.[1] || '').trim();
+            if (pick('title')) { rows.push(['Title', pick('title').slice(0, 70)]); meta.title = pick('title'); }
+            if (pick('creator')) { rows.push(['Author', pick('creator').slice(0, 60)]); meta.author = pick('creator'); }
+            if (pick('language')) rows.push(['Language', pick('language')]);
+            const chapters = entries.filter((e) => /(\.x?html?|\.xml)$/i.test(e.name)).length;
+            if (chapters) rows.push(['Chapters', String(chapters)]);
+          }
+        } catch { /* metadata is a bonus, not the report */ }
+        return { ...base, detected: 'epub', family: 'Ebook', rows, meta, entries: listing };
+      }
+      if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx' || entries.some((e) => e.name === '[Content_Types].xml')) {
+        const doc = inspectOoxml(buf, ext);
+        return { ...base, ...doc, detected: doc.kind, text: doc.text, entries: entries.map((e) => ({ name: e.name, size: e.size, dir: e.dir, flag: '' })) };
+      }
+      return { ...base, ...archiveReport('zip', entries) };
+    }
+    if (kind === 'tar') return { ...base, ...archiveReport('tar', listTar(buf)) };
+    if (kind === 'gzip') {
+      const inner = Buffer.from(gunzipSync(buf, { out: new Uint8Array(Math.min(LIMITS.total, 128 * 1024 * 1024)) }));
+      if (sniff(inner) === 'tar') {
+        const report = archiveReport('tar.gz', listTar(inner));
+        return { ...base, ...report, detected: 'tar.gz', stats: { ...report.stats, unpacked: inner.length } };
+      }
+      return {
+        ...base,
+        detected: 'gzip',
+        stats: { files: 1, unpacked: inner.length },
+        text: sniff(inner) === 'text' ? inner.toString('utf8') : '',
+        entries: [{ name: name.replace(/\.gz$/i, '') || 'payload', size: inner.length, flag: '' }],
+      };
+    }
+    if (kind === 'rar' || kind === '7z') {
+      return {
+        ...base,
+        warnings: [`${kind.toUpperCase()} is a packed format we cannot list without a decoder — size and type only`],
+        stats: { files: 0 },
+      };
+    }
+    if (kind === 'pdf') {
+      const pdf = inspectPdf(buf);
+      return { ...base, ...pdf, detected: 'pdf', warnings: pdf.encrypted ? ['encrypted PDF — text may be unreadable'] : [], pages: pdf.pages || declaredPages };
+    }
+    const declaredFamily = familyOf(ext, kind);
+    const extensionKnowsBetter = declaredFamily && declaredFamily !== 'Text' && kind === 'text';
+    if (kind === 'text' && !extensionKnowsBetter) {
+      const text = buf.toString('utf8');
+      const lines = text.split(/\r?\n/);
+      const parts = { lines: lines.length, chars: text.length };
+      if (ext === 'json') {
+        try { const j = JSON.parse(text); parts.shape = Array.isArray(j) ? `array of ${j.length}` : `object with ${Object.keys(j).length} keys`; } catch { base.warnings.push('declared .json but does not parse'); }
+      }
+      if (ext === 'csv' || ext === 'tsv') {
+        const sep = ext === 'tsv' ? '\t' : ',';
+        parts.rows = lines.filter(Boolean).length;
+        parts.columns = (lines[0] || '').split(sep).length;
+      }
+      return { ...base, detected: 'text', parts, text };
+    }
+    const formatted = await inspectByFormat(buf, { ext, kind });
+    return {
+      ...base,
+      ...formatted,
+      family: formatted.family || base.family,
+      warnings: [...base.warnings, ...(formatted.warnings || [])],
+      entries: formatted.entries || [],
+    };
+  } catch (err) {
+    return { ...base, warnings: [...base.warnings, `could not read it: ${err.message}`] };
+  }
+}
+
+export { extOf };

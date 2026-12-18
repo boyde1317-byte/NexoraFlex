@@ -1,7 +1,7 @@
 // Do not use carouselMessage here: relay resolves even when the client cannot render it.
 import brand from '../../../config/brand.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
-import { sendHtmlCard } from '../../lib/htmlCard.js';
+import { sendHtmlCard } from '../../lib/cards.js';
 import { section, primitives } from '../../lib/genaiRich.js';
 import { DEFAULT_PATHS } from '../../assets/defaultAssets.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';

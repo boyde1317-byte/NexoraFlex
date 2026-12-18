@@ -2,7 +2,7 @@
  * logo.js — Main command of the logomaker category.
  *
  */
-import { STYLES, sendLogo } from '../../lib/logoMaker.js';
+import { STYLES, sendLogo } from '../../lib/media.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

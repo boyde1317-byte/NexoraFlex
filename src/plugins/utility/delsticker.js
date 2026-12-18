@@ -1,4 +1,4 @@
-import { getQuotedStickerHash, getStickerCommand, deleteStickerCommand, findByCommand } from '../../lib/stickerCommand.js';
+import { getQuotedStickerHash, getStickerCommand, deleteStickerCommand, findByCommand } from '../../lib/stickers.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { fill } from '../../../config/strings.js';
 

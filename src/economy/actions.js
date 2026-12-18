@@ -7,7 +7,7 @@
 
 import { db } from '../database/db.js';
 import { grantXp } from './leveling.js';
-import { newlyUnlocked, grantAchievements, unlockLine } from '../lib/achievements.js';
+import { newlyUnlocked, grantAchievements, unlockLine } from '../lib/economy.js';
 import { questState } from './quests.js';
 
 /**

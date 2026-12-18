@@ -1,5 +1,5 @@
 // Owner-only: each account costs API credits.
-import { jaky } from '../../lib/jakyApi.js';
+import { jaky } from '../../lib/webApis.js';
 import { copyResultCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

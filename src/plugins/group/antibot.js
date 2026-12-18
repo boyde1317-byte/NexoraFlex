@@ -1,7 +1,7 @@
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { selectMenu, actionCardWithAd, richTableCard } from '../../lib/interactiveKit.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
-import { isBotName } from '../../lib/botDetector.js';
+import { isBotName } from '../../lib/guard.js';
 import { getLinkedBotPhones } from '../../core/sessionManager.js';
 import { fill } from '../../../config/strings.js';
 

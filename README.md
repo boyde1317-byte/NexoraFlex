@@ -57,7 +57,7 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 - Owner-only `.ai` runtime observer: view live process status, memory, uptime, loaded plugins, command statistics, and the bounded recent runtime-log buffer. It is read-only and does not invoke bot commands or repository/shell tasks.
 - `.remix` — reply to a voice note: whisper-large-v3 transcription → style rewrite (corporate, Shakespeare, Gen Z, pirate, Yoda, Gordon Ramsay) → synthesized back as a voice note
 - The format follows the task, not the other way round: each AI turn is built with a rendering contract plus per-turn shape detection. "Compare iPhone 15 vs Galaxy S24" comes back as a native pipe table with a one-line verdict; "who is Kwame Nkrumah" comes back as a titled bullet profile and is explicitly forbidden from becoming a table; "how do I deploy this" becomes numbered steps; a haiku gets no directive at all. Code renders as a code card, math as LaTeX, and `**bold**` is folded to WhatsApp markup. `.aiformat <prompt>` shows which shape a prompt maps to before you send it
-- AI auto-reply mode (`.chatbot`) for non-command messages, with per-chat memory (`src/lib/chatMemory.js`)
+- AI auto-reply mode (`.chatbot`) for non-command messages, with per-chat memory (`src/lib/ai.js`)
 
 ### 💰 Economy & Progression
 - Coins, XP, levels, streaks, daily rewards (`.daily`), leaderboards, gambling and trivia games
@@ -70,7 +70,7 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 
 ### 🎮 Games
 - **In-chat HTML5 games** served from `src/assets/htmlgames/`: Dino Runner, DOOM Strike, Geometry Dash, 3D chess, pool, piano, and more (`.game [dino/chess/mbim/plane/ttc/calc/monitor]`)
-- **In-chat HTML cards** through one transport, `sendHtmlCard()` in `src/lib/htmlCard.js`: the `GenAIaeacdsnwHtmlPrimitive` envelope (messageSecret, botResponseId, certificate proof chain, forwardOrigin 4) lives in one place instead of eight, and takes a single document, a tab strip or raw sections. `.dashboardhtml` (owner) and `.htmlmenu` are the reference callers; the games and search cards use the same primitive
+- **In-chat HTML cards** through one transport, `sendHtmlCard()` in `src/lib/cards.js`: the `GenAIaeacdsnwHtmlPrimitive` envelope (messageSecret, botResponseId, certificate proof chain, forwardOrigin 4) lives in one place instead of eight, and takes a single document, a tab strip or raw sections. `.dashboardhtml` (owner) and `.htmlmenu` are the reference callers; the games and search cards use the same primitive
 - Turn-based games: chess, pool, tic-tac-toe (solo or duo), Akinator, rock-paper-scissors, word chain, trivia, casino duels
 
 ### 🎨 Logo Maker & Media Tools
@@ -924,7 +924,7 @@ Builders live in two files:
 * `src/lib/interactiveKit.js` — `richTableCard` (native tables), `richArticleCard` (text + LaTeX + links), `richCodeCard`, `richCarouselCard`, `richMediaCard` (inline images), `actionCard` (buttons), `copyResultCard`, `linkCard`, `mixedCard`, `selectMenu` (list picker), `bottomSheetCard`, `offerCard`. All degrade gracefully to plain text internally.
 * `src/lib/richContent.js` — `sendGridCard`, `sendMultiImageGallery`, `sendGifCard`, `sendReelWithStatsCard`, `sendLinkCard`, `sendListCard`. Gate with `richEnabled()` if you want to skip the attempt entirely.
 
-Other rendering helpers: `sendAIRichReply` (`aiRichReply.js`, markdown/tables/code for AI output), `buildAISystemPrompt` (`aiRichFormat.js`, the rich-rendering contract + per-turn shape directive appended to every AI system prompt), `asciiBuilder` (`ui/asciiBuilder.js`, plain-text tables/banners for fallbacks), `DownloadProgress` (`lib/downloader.js`, animated progress for downloads), `withReactionStatus` + `animateReveal` (`lib/cosmetics.js`, status reactions and staged reveals).
+Other rendering helpers: `sendAIRichReply` (`aiRichReply.js`, markdown/tables/code for AI output), `buildAISystemPrompt` (`aiRichReply.js`, the rich-rendering contract + per-turn shape directive appended to every AI system prompt), `asciiBuilder` (`ui/asciiBuilder.js`, plain-text tables/banners for fallbacks), `DownloadProgress` (`lib/downloader.js`, animated progress for downloads), `withReactionStatus` + `animateReveal` (`lib/cosmetics.js`, status reactions and staged reveals).
 
 Reference plugins worth copying: `economy/leaderboard.js` (rich table + ascii fallback), `utility/wiki.js` (table card + action buttons), `fun/hack.js` (edit-based animation), `ai/ai.js` (AI rich reply + context memory).
 

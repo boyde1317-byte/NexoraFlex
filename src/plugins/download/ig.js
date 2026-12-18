@@ -2,7 +2,7 @@ import { withReactionStatus} from '../../lib/cosmetics.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
 import { instagramDownload, isUrl} from '../../lib/downloader.js';
-import { insgetInstagramMedia } from '../../lib/insgetInstagram.js';
+import { insgetInstagramMedia } from '../../lib/media.js';
 import { startDeadline } from '../../lib/text.js';
 
 /**

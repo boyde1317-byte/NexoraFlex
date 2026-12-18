@@ -12,7 +12,7 @@
  *                                  tappable source card)
  *   generateListContent          → .help (command categories list)
  *
- * Same contract as richMap.js: gate on capabilities.richResponse, relay
+ * Same contract as rich.js: gate on capabilities.richResponse, relay
  * via richMap.relayGenerated (never double-set contextInfo), return
  * true on success so callers fall back to plain sends.
  */
@@ -38,7 +38,7 @@ import {
 } from 'baileys';
 import crypto from 'crypto';
 import capabilities from '../core/capabilities.js';
-import { relayGenerated } from './richMap.js';
+import { relayGenerated } from './rich.js';
 
 async function _try(sock, jid, generated) {
   await relayGenerated(sock, jid, generated);

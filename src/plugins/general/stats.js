@@ -5,7 +5,7 @@ import { formatUptime} from '../../lib/text.js';
 import brand from '../../../config/brand.js';
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { sendStatsRich } from '../../lib/vipSurfaces.js';
+import { sendStatsRich } from '../../lib/vip.js';
 
 
 import { buildEnrichedContextInfo} from '../../lib/enrichContext.js';

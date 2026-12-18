@@ -1,4 +1,4 @@
-import { repostDeletedEntry } from '../../lib/antiGuard.js';
+import { repostDeletedEntry } from '../../lib/guard.js';
 import { findRetrievableMessage } from '../../lib/retrieveStore.js';
 import { fill } from '../../../config/strings.js';
 

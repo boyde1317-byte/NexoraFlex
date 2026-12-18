@@ -1,5 +1,5 @@
 import { downloadMediaMessage } from 'baileys';
-import { collectGalleryDataUris, sendGalleryCard, GALLERY_LIMITS } from '../../lib/galleryCard.js';
+import { collectGalleryDataUris, sendGalleryCard, GALLERY_LIMITS } from '../../lib/cards.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

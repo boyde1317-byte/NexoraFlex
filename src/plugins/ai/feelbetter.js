@@ -5,9 +5,9 @@
  *
  *   .feelbetter <text>   → a supportive ear
  */
-import { feelBetter } from '../../lib/aiapis.js';
+import { feelBetter } from '../../lib/ai.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { getHistory, pushTurn, forget } from '../../lib/chatMemory.js';
+import { getHistory, pushTurn, forget } from '../../lib/ai.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

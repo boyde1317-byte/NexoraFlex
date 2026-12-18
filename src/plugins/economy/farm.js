@@ -12,11 +12,11 @@ import { withUserLock } from '../../economy/leveling.js';
 import {
   sendUnifiedRich, productItemCard, markdownText, extWidget,
   followUpPills, singleSection, hScrollSection,
-} from '../../lib/vipRichKit.js';
+} from '../../lib/vip.js';
 import {
   FARM_CROPS, getFarm, plotCapacity, plotStatus, plantSeed,
   harvestPlots, sellCrops, upgradeCost, formatGrowTime,
-} from '../../lib/farm.js';
+} from '../../lib/economy.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

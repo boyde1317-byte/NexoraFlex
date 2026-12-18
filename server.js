@@ -324,7 +324,7 @@ httpServer = app.listen(PORT, HOST, async () => {
 
     // Automatic database backups — 24h snapshots, 7-day retention
     try {
-      const { scheduleBackups } = await import('./src/lib/backupService.js');
+      const { scheduleBackups } = await import('./src/lib/services.js');
       const { db } = await import('./src/database/db.js');
       scheduleBackups(db);
     } catch (err) {
@@ -333,9 +333,9 @@ httpServer = app.listen(PORT, HOST, async () => {
 
     // Reminders — re-arm timers for anything pending, deliver missed ones
     try {
-      const { initReminderService } = await import('./src/lib/reminderService.js');
+      const { initReminderService } = await import('./src/lib/services.js');
       initReminderService();
-      const { initDigestService } = await import('./src/lib/digestService.js');
+      const { initDigestService } = await import('./src/lib/services.js');
       initDigestService();
     } catch (err) {
       console.warn('[STARTUP] Reminder service failed to start:', err.message || err);

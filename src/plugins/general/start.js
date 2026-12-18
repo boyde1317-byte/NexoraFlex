@@ -1,4 +1,4 @@
-import { sendStartCard, sendStartContact } from '../../lib/startCard.js';
+import { sendStartCard, sendStartContact } from '../../lib/cards.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';
 

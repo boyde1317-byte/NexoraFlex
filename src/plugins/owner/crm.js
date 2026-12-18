@@ -1,6 +1,6 @@
 import { generateMessageIDV2, proto } from 'baileys';
 import { loadMessage, loadNode, recentIds, crmStats, decryptSecretEnvelope } from '../../lib/crmStore.js';
-import { RichSections } from '../../lib/richSections.js';
+import { RichSections } from '../../lib/rich.js';
 
 // Edit text here
 const TEXT = {

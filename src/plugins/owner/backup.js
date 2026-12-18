@@ -1,4 +1,4 @@
-import { backupDir, listBackups, runBackup, restoreBackup } from '../../lib/backupService.js';
+import { backupDir, listBackups, runBackup, restoreBackup } from '../../lib/services.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

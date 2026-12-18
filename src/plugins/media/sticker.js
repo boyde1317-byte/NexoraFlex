@@ -11,8 +11,8 @@ import {
   extractEmbeddedOgg,
   sendSoundStickerParts,
 } from '../../lib/soundSticker.js';
-import { archivedContent } from '../../lib/audioStickerLink.js';
-import { isAnimatedSticker } from '../../lib/stickerMedia.js';
+import { archivedContent } from '../../lib/stickers.js';
+import { isAnimatedSticker } from '../../lib/stickers.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

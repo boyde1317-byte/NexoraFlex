@@ -1,5 +1,5 @@
 import { AIRich } from '../../lib/NIXCODE.js';
-import { resolveReelSource } from '../../lib/reelSource.js';
+import { resolveReelSource } from '../../lib/media.js';
 
 // Edit text here
 const TEXT = {

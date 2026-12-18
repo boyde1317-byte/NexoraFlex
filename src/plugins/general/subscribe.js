@@ -1,5 +1,5 @@
 import { db } from '../../database/db.js';
-import { getSubscribers, fetchFact } from '../../lib/digestService.js';
+import { getSubscribers, fetchFact } from '../../lib/services.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

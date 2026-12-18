@@ -4,7 +4,7 @@
  */
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { getHistory, pushTurn, forget, geminiContents } from '../../lib/chatMemory.js';
+import { getHistory, pushTurn, forget, geminiContents } from '../../lib/ai.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

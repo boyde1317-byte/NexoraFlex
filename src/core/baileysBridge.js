@@ -265,7 +265,7 @@ function _formatV2Sections(sections, outSections) {
   }
   return text.trim();
 }
-import { greyCopy } from '../lib/dimCard.js';
+import { greyCopy } from '../lib/galaxyBar.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 /**

@@ -161,6 +161,17 @@ export function barHasCopy(bar) {
 /** The carrier body menu 19 uses: one zero-width space, so only the bar shows. */
 export const BAR_ZWSP = '\u200b';
 
+export const DIM_BODY = BAR_ZWSP;
+
+export const greyCopy = (copy, footer = '') => {
+  const text = String(copy || '').trim();
+  const tail = String(footer || '').trim();
+  return {
+    body: DIM_BODY,
+    footer: tail && !text.includes(tail) ? `${text}\n\n${tail}` : text,
+  };
+};
+
 /**
  * Blank slots: present in the bar, carrying no copy at all.
  *

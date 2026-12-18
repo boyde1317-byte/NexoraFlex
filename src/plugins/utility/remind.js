@@ -1,4 +1,4 @@
-import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/reminderService.js';
+import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/services.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';

@@ -7,7 +7,7 @@
  * rescues the mismatch.
  */
 import assert from 'node:assert';
-import { lookupLyrics, parseTrack, cleanTrackTitle, pickBest } from '../src/lib/lyricsLookup.js';
+import { lookupLyrics, parseTrack, cleanTrackTitle, pickBest } from '../src/lib/webApis.js';
 
 let failed = 0;
 const check = (name, fn) => {

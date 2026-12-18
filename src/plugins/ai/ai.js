@@ -16,15 +16,15 @@ import delallCommand from '../group/delall.js';
 import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
-import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/aiGroupAutomation.js';
+import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/ai.js';
 import { getBotScope } from '../../lib/socket.js';
 import { buildBrandContactQuote } from '../../lib/brand.js';
 import {
   startAiSession,
   clearAiSession,
   getActiveAiSession,
-} from '../../lib/aiConversationSession.js';
-import { disableAiForChat } from '../../lib/aiChatControl.js';
+} from '../../lib/ai.js';
+import { disableAiForChat } from '../../lib/ai.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

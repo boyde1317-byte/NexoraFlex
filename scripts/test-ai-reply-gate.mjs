@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canAutoReplyInGroup, isAddressedToBot } from '../src/lib/aiReplyGate.js';
+import { canAutoReplyInGroup, isAddressedToBot } from '../src/lib/ai.js';
 
 const botJid = '15551234567:4@s.whatsapp.net';
 

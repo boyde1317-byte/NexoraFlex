@@ -1,5 +1,5 @@
 import { button, legacyButton, listMessage, airich } from '../../lib/messageBuilder.js';
-import { annotateWithSticker } from '../../lib/stickerAnnotation.js';
+import { annotateWithSticker } from '../../lib/stickers.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';
 

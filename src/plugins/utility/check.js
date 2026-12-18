@@ -1,6 +1,6 @@
 
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
-import { checkNumber, BAN_STATUS_TEXT, TOKENLESS_UA } from '../../lib/bancheck.js';
+import { checkNumber, BAN_STATUS_TEXT, TOKENLESS_UA } from '../../lib/guard.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here
@@ -13,7 +13,7 @@ const TEXT = {
   message2: 'Last confirmed active: {value}',
   message3: 'Server reason: {result}',
   message4: '⚠️ WhatsApp is rate-limiting checks — result based on local data only.',
-  message5: '⚠️ Probe UA outdated — bump TOKENLESS_UA in src/lib/bancheck.js (currently {value}).',
+  message5: '⚠️ Probe UA outdated — bump TOKENLESS_UA in src/lib/guard.js (currently {value}).',
 };
 
 export default {

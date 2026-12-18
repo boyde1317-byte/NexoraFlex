@@ -5,7 +5,7 @@
  */
 
 import { db } from '../../database/db.js';
-import { achievementGallery, ACHIEVEMENTS } from '../../lib/achievements.js';
+import { achievementGallery, ACHIEVEMENTS } from '../../lib/economy.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';

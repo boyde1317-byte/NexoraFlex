@@ -1,7 +1,7 @@
 import { greetingManager } from '../greetings/greetingManager.js';
 import { db } from '../database/db.js';
 import { getLinkedBotPhones } from '../core/sessionManager.js';
-import { isBotName } from '../lib/botDetector.js';
+import { isBotName } from '../lib/guard.js';
 import { mixedCard } from '../lib/interactiveKit.js';
 import capabilities from '../core/capabilities.js';
 import { mentionLabel, resolveMentionJid } from '../lib/text.js';

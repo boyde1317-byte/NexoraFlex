@@ -4,8 +4,8 @@ import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { isUrl } from '../../lib/downloader.js';
-import { lookupLyrics } from '../../lib/lyricsLookup.js';
-import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
+import { lookupLyrics } from '../../lib/webApis.js';
+import { buildNowPlayingArt } from '../../lib/media.js';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 
 // Edit text here

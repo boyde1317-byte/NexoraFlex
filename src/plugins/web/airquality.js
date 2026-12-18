@@ -1,6 +1,6 @@
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { sendRealLocationCard } from '../../lib/richMap.js';
+import { sendRealLocationCard } from '../../lib/rich.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

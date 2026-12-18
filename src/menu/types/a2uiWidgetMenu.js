@@ -6,7 +6,7 @@ import { generateWAMessageFromContent } from 'baileys';
 import brand from '../../../config/brand.js';
 import { buildA2ui, A2UI_WIDGET_TYPE } from '../../lib/a2uiKit.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
-import { DIM_BODY, greyCopy } from '../../lib/dimCard.js';
+import { DIM_BODY, greyCopy } from '../../lib/galaxyBar.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

@@ -108,7 +108,7 @@ export default {
       const webPair = pairPageUrl();
       if (!webPair) {
         return await m.reply.info(usage, TEXT.pairSession);
-      } // replyFn defaults to the rotating AI-persona quote (src/lib/aiQuote.js)
+      } // replyFn defaults to the rotating AI-persona quote (src/lib/ai.js)
       return await mixedCard(sock, m.from, { text: usage, footer: TEXT.nexoraPairing }, [
         { kind: 'webview', label: TEXT.pairFromBrowser, url: webPair, title: TEXT.pairNumber },
         { kind: 'action',  label: TEXT.linkedSessions,       cmd: `${p}sessions` },

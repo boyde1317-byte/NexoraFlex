@@ -1,4 +1,4 @@
-import { makeActionPlugin } from '../../lib/rpgPluginFactory.js';
+import { makeActionPlugin } from '../../lib/economy.js';
 // Edit text here
 const TEXT = {
   description: "Cast a line and see what bites.",

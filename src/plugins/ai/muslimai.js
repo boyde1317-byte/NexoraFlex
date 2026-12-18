@@ -4,7 +4,7 @@
  *
  *   .muslimai <question>   → answer with Quran/Hadith sources
  */
-import { muslimAi } from '../../lib/aiapis.js';
+import { muslimAi } from '../../lib/ai.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { fill } from '../../../config/strings.js';
 

@@ -6,7 +6,7 @@ const TEXT = {
 import {
   sendUnifiedRich, productItemCard, markdownText, extWidget,
   followUpPills, singleSection, hScrollSection,
-} from '../../lib/vipRichKit.js';
+} from '../../lib/vip.js';
 
 export default {
   name: 'vipcard',

@@ -1,4 +1,4 @@
-import { sendLogo } from '../../lib/logoMaker.js';
+import { sendLogo } from '../../lib/media.js';
 
 // Edit text here
 const TEXT = {

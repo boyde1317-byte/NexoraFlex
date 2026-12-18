@@ -1,6 +1,6 @@
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js'
-import { listStickerCommands } from '../../lib/stickerCommand.js'
+import { listStickerCommands } from '../../lib/stickers.js'
 import { replyTable } from '../../lib/cosmetics.js'
 import { fill } from '../../../config/strings.js';
 

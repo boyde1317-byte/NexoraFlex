@@ -2,7 +2,7 @@ import os from 'node:os';
 import { client } from '../../core/client.js';
 import { db } from '../../database/db.js';
 import brand from '../../../config/brand.js';
-import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
+import { sendHtmlCard, htmlShell } from '../../lib/cards.js';
 import { formatUptime } from '../../lib/text.js';
 
 // Edit text here

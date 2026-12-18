@@ -1,4 +1,4 @@
-import { sendSocketResult, sendUsernameTakenCard } from '../../lib/socketCards.js';
+import { sendSocketResult, sendUsernameTakenCard } from '../../lib/cards.js';
 import { normalizeUsername, hasSocketMethod } from '../../lib/socket.js';
 import { fill } from '../../../config/strings.js';
 

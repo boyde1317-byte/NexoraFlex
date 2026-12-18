@@ -3,7 +3,7 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
   sendUnifiedRich, productItemCard, markdownText, extWidget,
   followUpPills, singleSection, hScrollSection,
-} from '../../lib/vipRichKit.js';
+} from '../../lib/vip.js';
 import { createTempMail, getInbox, formatMailTime } from '../../lib/tempServices.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';

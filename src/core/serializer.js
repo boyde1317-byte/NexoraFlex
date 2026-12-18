@@ -2,7 +2,7 @@ import { downloadMediaMessage, getContentType } from 'baileys';
 import baileysBridge from './baileysBridge.js';
 import { config } from '../../config/index.js';
 import { messageFormatter } from '../ui/messageFormatter.js';
-import { aiQuoted } from '../lib/aiQuote.js';
+import { aiQuoted } from '../lib/ai.js';
 import { db } from '../database/db.js';
 import { buildEnrichedContextInfo } from '../lib/enrichContext.js';
 import { asciiBuilder } from '../ui/asciiBuilder.js';

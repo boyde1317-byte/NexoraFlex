@@ -1,5 +1,5 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { checkWhatsApp } from '../../lib/waBanCheck.js';
+import { checkWhatsApp } from '../../lib/guard.js';
 import { richTableCard, selectMenu } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

@@ -8,7 +8,7 @@ import { db } from '../database/db.js';
 import { getPrefixSettings, parseCommandInput } from '../lib/store.js';
 import { commandCost, chargeCoins, refundCoins, EARN_HINT } from '../economy/spending.js';
 import { serialize, resolvePhoneJid } from '../core/serializer.js';
-import { checkStickerCommand } from '../lib/stickerCommand.js';
+import { checkStickerCommand } from '../lib/stickers.js';
 import { MASS_MENTION_THRESHOLD } from '../plugins/group/antitag.js';
 import { formatDuration } from '../lib/text.js';
 import { trackActivity } from '../lib/runtime.js';
@@ -47,7 +47,7 @@ const TEXT = {
   execErrorHelp: '\n\n_Type `{prefix}help {command}` for usage info, or try again._',
 };
 import { rememberLocale } from '../lib/countryLanguage.js';
-import { strikeAndKick, isExempt, isFlooding, resetFlood, snitchRemember } from '../lib/antiGuard.js';
+import { strikeAndKick, isExempt, isFlooding, resetFlood, snitchRemember } from '../lib/guard.js';
 import { rememberRetrievableMessage } from '../lib/retrieveStore.js';
 
 // Compiled antiword patterns, keyed by the raw banned word. Bounded at
@@ -63,7 +63,7 @@ function antiwordRe(word) {
   }
   return re;
 }
-import { isBotName, scoreBotMessage, trackForeignCommand, resetBotTracker } from '../lib/botDetector.js';
+import { isBotName, scoreBotMessage, trackForeignCommand, resetBotTracker } from '../lib/guard.js';
 import { rememberDevice } from '../lib/socket.js';
 import { downloadMediaMessage } from 'baileys';
 import { getRandomResponse } from '../nexora-messages.js';
@@ -72,14 +72,14 @@ import { toSmallcaps } from '../lib/text.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isUrl } from '../lib/downloader.js';
-import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
+import { evaluateGroupRules } from '../lib/ai.js';
 import { getBotScope } from '../lib/socket.js';
-import { canAutoReplyInGroup, isAddressedToBot } from '../lib/aiReplyGate.js';
+import { canAutoReplyInGroup, isAddressedToBot } from '../lib/ai.js';
 import {
   getActiveAiSession,
   getAiSessionForSender,
   touchAiSession,
-} from '../lib/aiConversationSession.js';
+} from '../lib/ai.js';
 
 // ── Hoisted regexes (compiled once, not on every message) ─────────────────────
 // Anti-link pattern: matches URLs and known social/messaging platform links.

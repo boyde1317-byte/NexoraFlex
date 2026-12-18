@@ -18,7 +18,7 @@ import {
   resolveLinkedAudio,
   downloadLinkedAudio,
   archivedContent,
-} from '../../lib/audioStickerLink.js';
+} from '../../lib/stickers.js';
 import brand from '../../../config/brand.js';
 import { fill } from '../../../config/strings.js';
 

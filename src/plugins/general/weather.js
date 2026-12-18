@@ -1,6 +1,6 @@
 import { geocodeFrom } from './locate.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { sendRealLocationCard } from '../../lib/richMap.js';
+import { sendRealLocationCard } from '../../lib/rich.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { strings, fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';

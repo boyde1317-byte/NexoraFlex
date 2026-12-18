@@ -1,6 +1,6 @@
 import { connectionMonitor } from '../../core/connectionMonitor.js';
 import { formatUptime } from '../../lib/text.js';
-import { sendInfoCard } from '../../lib/infoCard.js';
+import { sendInfoCard } from '../../lib/cards.js';
 import { config } from '../../../config/index.js';
 import { fill } from '../../../config/strings.js';
 

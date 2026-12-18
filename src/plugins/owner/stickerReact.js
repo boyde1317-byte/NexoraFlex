@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 
-import { annotateSticker } from '../../lib/stickerAnnotation.js';
+import { annotateSticker } from '../../lib/stickers.js';
 import {
   readAudioSticker,
   isAudioDownloadable,
@@ -9,7 +9,7 @@ import {
   extractEmbeddedOgg,
   sendSoundStickerParts,
 } from '../../lib/soundSticker.js';
-import { isAnimatedSticker } from '../../lib/stickerMedia.js';
+import { isAnimatedSticker } from '../../lib/stickers.js';
 
 // Edit text here
 const TEXT = {
@@ -25,7 +25,7 @@ import {
   takeSentReactions,
   trackSentReaction,
   upsertReactionSticker,
-} from '../../lib/stickerReactStore.js';
+} from '../../lib/stickers.js';
 
 export const MAX_REACTIONS_PER_COMMAND = 10;
 

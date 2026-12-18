@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { disableAiForChat } from '../src/lib/aiChatControl.js';
+import { disableAiForChat } from '../src/lib/ai.js';
 
 function setup(session) {
   const calls = { groups: [], users: [], sessions: [], contexts: [] };

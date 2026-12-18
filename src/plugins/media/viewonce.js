@@ -1,6 +1,6 @@
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { findViewOnceMedia } from '../../lib/viewOnce.js';
-import { downloadViewOnceMedia } from '../../lib/viewOnceDownload.js';
+import { downloadViewOnceMedia } from '../../lib/viewOnce.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

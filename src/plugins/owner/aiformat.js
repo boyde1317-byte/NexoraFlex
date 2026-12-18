@@ -1,5 +1,5 @@
 import { capabilities } from '../../core/capabilities.js';
-import { RICH_FORMAT_CONTRACT, detectRichIntent } from '../../lib/aiRichFormat.js';
+import { RICH_FORMAT_CONTRACT, detectRichIntent } from '../../lib/aiRichReply.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
 
 // Edit text here

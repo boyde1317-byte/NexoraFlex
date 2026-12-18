@@ -1,5 +1,5 @@
 import { db } from '../../database/db.js';
-import { deleteStickerCommand, findByCommand } from '../../lib/stickerCommand.js';
+import { deleteStickerCommand, findByCommand } from '../../lib/stickers.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

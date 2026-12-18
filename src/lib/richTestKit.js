@@ -18,7 +18,7 @@ import { AIRich } from './NIXCODE.js';
 import { hoistAfterRelay, rehostRichCardMedia } from './richMediaHoist.js';
 import { baileysBridge } from '../core/baileysBridge.js';
 import { tiktokDownload } from './downloader.js';
-import { sendUnifiedRich, productItemCard, markdownText, extWidget, followUpPills, singleSection, hScrollSection } from './vipRichKit.js';
+import { sendUnifiedRich, productItemCard, markdownText, extWidget, followUpPills, singleSection, hScrollSection } from './vip.js';
 import { BAR_PROBES, resolveBarProbe, barSlots, buildBarCarrier } from './galaxyBar.js';
 
 // ── V1 + V2 generators (imported from the fork's rich-message-utils.js) ─────

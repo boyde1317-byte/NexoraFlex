@@ -1,5 +1,5 @@
 import { actionCard } from '../../lib/interactiveKit.js';
-import { sendSocketResult } from '../../lib/socketCards.js';
+import { sendSocketResult } from '../../lib/cards.js';
 import { hasSocketMethod } from '../../lib/socket.js';
 import { fill } from '../../../config/strings.js';
 
