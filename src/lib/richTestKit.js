@@ -742,34 +742,35 @@ export async function testV2Reel(sock, jid, quoted, args = []) {
 /**
  * V2 Reel + Stats — base64-encoded video carousel + stats table.
  */
-export async function testV2ReelWithStats(sock, jid, quoted) {
-  const generated = generateReelWithStatsV2(
-    {
-      reels: [
-        {
-          title:          'V2 TikTok Download',
-          profileIconUrl: 'https://i.pravatar.cc/150?img=22',
-          thumbnailUrl:   'https://picsum.photos/id/242/400/600',
-          videoUrl:       'https://www.w3schools.com/html/mov_bbb.mp4',
-        },
-      ],
-      tableHeaders: ['Metric', 'Value'],
-      tableRows: [
-        ['Views',     '2,345,678'],
-        ['Likes',     '56,789'],
-        ['Comments',  '2,345'],
-        ['Shares',    '4,321'],
-        ['Duration',  '01:12'],
-        ['Quality',   'HD (1080p)'],
-      ],
-    },
-    quoted,
-    {
-      primitiveStyle: 'nixcode',
-      headerText: '🧪 V2 Reel + Stats — TikTok Download',
-      footer: 'NEXORA-MD • base64 unifiedResponse',
-    },
-  );
+export async function testV2ReelWithStats(sock, jid, quoted, args = []) {
+  const url = args[0];
+  if (!url || !/^https?:\/\/(?:www\.)?(?:vm\.|vt\.)?tiktok\.com\//i.test(url)) {
+    throw new Error('Usage: .testrich v2reelstats <TikTok URL>');
+  }
+
+  const data = await tiktokDownload(url);
+  if (!data.video) throw new Error('TikTok returned no playable video for the V2 Reel + Stats carousel.');
+
+  const generated = generateReelWithStatsV2({
+    reels: [{
+      title:          data.title || 'TikTok V2 Reel',
+      profileIconUrl: data.thumbnail || '',
+      thumbnailUrl:   data.thumbnail || '',
+      videoUrl:       data.video,
+    }],
+    tableHeaders: ['Metric', 'Value'],
+    tableRows: [
+      ['Creator', data.author || 'Unknown'],
+      ['Title', data.title || 'TikTok video'],
+      ['Source', 'TikTok downloader'],
+      ['Media', 'No-watermark video'],
+      ['Carousel', 'V2 Reel + Stats'],
+    ],
+  }, quoted, {
+    primitiveStyle: 'nixcode',
+    headerText: '🎬 V2 Reel + Stats — TikTok Download',
+    footer: 'NEXORA-MD • TikTok extractor → V2 reel + stats',
+  });
 
   await _relayGenerated(sock, jid, generated, { quoted });
   return 'V2 reel + stats ✓';

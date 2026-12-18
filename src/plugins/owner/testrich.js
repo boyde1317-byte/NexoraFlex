@@ -10,6 +10,7 @@
  *   .testrich v1table       → run V1 table generator
  *   .testrich v2code        → run V2 code block generator
  *   .testrich v2reel <url>  → download TikTok and send V2 Reel Carousel
+ *   .testrich v2reelstats <url> → download TikTok and send V2 Reel + Stats
  *   .testrich all           → run every test in sequence
  *   .testrich list          → text list of all available tests
  *
