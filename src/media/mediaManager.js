@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { generateWAMessage } from 'baileys';
 import { mediaConfig } from './mediaConfig.js';
 import { mediaBuilder, detectMimetype, getMediaType } from './mediaBuilder.js';
+import { buildFakeNewsletterQuote } from '../lib/waUtils.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -181,8 +182,16 @@ export const mediaManager = {
         duration,
       });
 
-      console.log(`[MEDIA MANAGER] Sending menu audio: ${audioPath} (ptt: false)`);
-      return await sock.sendMessage(jid, payload, { quoted: quotedMessage });
+      // A newsletter invite quote is compact and uses the normal Baileys
+      // quoted-message path. Avoid the exotic quotelab retry envelopes here:
+      // those require manual relayMessage contextInfo and are less portable
+      // when attached to a binary audio send.
+      const quote = quotedMessage || buildFakeNewsletterQuote({
+        newsletterName: 'NEXORA MD Updates',
+        caption: 'NEXORA menu audio',
+      });
+      console.log(`[MEDIA MANAGER] Sending menu audio: ${audioPath} (ptt: false, quoted newsletter)`);
+      return await sock.sendMessage(jid, payload, { quoted: quote });
     }, `Failed to send menu audio from ${audioPath}`);
   },
 

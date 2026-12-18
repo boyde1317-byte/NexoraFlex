@@ -44,7 +44,7 @@ export const showMenu = async (sock, m, customKey = null) => {
   // Render the menu first, then send the configured audio as a follow-up so
   // the visual/text menu remains the primary response.
   await runWithFallback(menu.renderer, { sock, m, menuData });
-  await mediaManager.sendMenuAudio(sock, m.from, m);
+  await mediaManager.sendMenuAudio(sock, m.from);
 };
 
 export { menuManager, collectMenuData, runWithFallback };
