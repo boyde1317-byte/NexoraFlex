@@ -1,8 +1,28 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { generateWAMessage } from 'baileys';
 import { mediaConfig } from './mediaConfig.js';
 import { mediaBuilder, detectMimetype, getMediaType } from './mediaBuilder.js';
+
+const execFileAsync = promisify(execFile);
+
+async function getAudioDuration(filePath) {
+  try {
+    const { stdout } = await execFileAsync('ffprobe', [
+      '-v', 'error',
+      '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1',
+      filePath,
+    ]);
+    const seconds = Number.parseFloat(String(stdout).trim());
+    return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+  } catch (err) {
+    console.warn('[MEDIA MANAGER] Could not probe menu audio duration:', err.message || err);
+    return 0;
+  }
+}
 
 /**
  * In-memory cache for uploaded audio protos, keyed by resolved file path.
@@ -155,9 +175,10 @@ export const mediaManager = {
     return this.runSafe(async () => {
       // Always send as an audio file (ptt: false) so WhatsApp shows the
       // headphone-icon style with duration — not a PTT voice-note waveform.
+      const duration = await getAudioDuration(validation.resolvedPath);
       const payload = mediaBuilder.buildAudioPayload(audioPath, {
         ptt: false,
-        duration: 5 // Placeholder duration metadata
+        duration,
       });
 
       console.log(`[MEDIA MANAGER] Sending menu audio: ${audioPath} (ptt: false)`);

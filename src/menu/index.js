@@ -1,6 +1,7 @@
 import { menuManager } from './manager.js';
 import { runWithFallback } from './fallback.js';
 import { collectMenuData } from './collector.js';
+import { mediaManager } from '../media/mediaManager.js';
 
 // Import the retained menu types, aligned to IDs 1–8.
 import zapoMenu from './types/zapoMenu.js';
@@ -40,8 +41,10 @@ export const showMenu = async (sock, m, customKey = null) => {
     return await m.reply.error(`Menu style *"${customKey}"* not found. Type \`${menuData.prefix}menulist\` to see valid options.`);
   }
 
-  // Delegate rendering to the fallback engine — single message, no follow-ups
+  // Render the menu first, then send the configured audio as a follow-up so
+  // the visual/text menu remains the primary response.
   await runWithFallback(menu.renderer, { sock, m, menuData });
+  await mediaManager.sendMenuAudio(sock, m.from, m);
 };
 
 export { menuManager, collectMenuData, runWithFallback };
