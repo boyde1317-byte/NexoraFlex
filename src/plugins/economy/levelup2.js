@@ -5,7 +5,7 @@
  * Note: the house already shows level progress in economy/rank.js and
  */
 import { getLevelProgress, progressBar, rankBadge } from '../../economy/leveling.js';
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

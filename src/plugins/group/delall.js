@@ -1,4 +1,4 @@
-import { getOutgoingKeys, dropOutgoing } from '../../lib/outgoingCache.js';
+import { getOutgoingKeys, dropOutgoing } from '../../lib/socket.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

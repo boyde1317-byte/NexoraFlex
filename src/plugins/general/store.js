@@ -4,7 +4,7 @@ import capabilities from '../../core/capabilities.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

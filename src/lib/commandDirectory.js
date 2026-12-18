@@ -8,7 +8,7 @@
  */
 
 import { client } from '../core/client.js';
-import { getPrefixSettings } from './prefixSettings.js';
+import { getPrefixSettings } from './store.js';
 
 export const CATEGORY_EMOJI = {
   general: '⚙️', download: '⬇️', ai: '🧠', web: '🌐', economy: '💰',

@@ -1,7 +1,7 @@
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { getNumbers, getOtps, filterOtps, getCountries } from '../../lib/tempnumber.js';
+import { getNumbers, getOtps, filterOtps, getCountries } from '../../lib/tempServices.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
 

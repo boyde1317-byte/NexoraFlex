@@ -1,6 +1,6 @@
 import brand from '../../config/brand.js';
-import { toSmallcaps } from '../lib/smallcaps.js';
-import { toFancy } from '../lib/fancyFonts.js';
+import { toSmallcaps } from '../lib/text.js';
+import { toFancy } from '../lib/text.js';
 import { strings } from '../../config/strings.js';
 
 export const credits = {

@@ -1,4 +1,4 @@
-import { getHeat } from '../../lib/heatmap.js';
+import { getHeat } from '../../lib/runtime.js';
 import { copyResultCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

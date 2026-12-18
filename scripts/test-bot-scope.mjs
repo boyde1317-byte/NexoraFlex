@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { getBotScope } from '../src/lib/botScope.js';
+import { getBotScope } from '../src/lib/socket.js';
 
 const messageSource = fs.readFileSync(new URL('../src/handlers/message.js', import.meta.url), 'utf8');
 const middlewareSource = fs.readFileSync(new URL('../src/handlers/middleware.js', import.meta.url), 'utf8');

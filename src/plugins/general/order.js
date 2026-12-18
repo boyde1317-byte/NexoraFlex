@@ -1,7 +1,7 @@
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { Button } from '../../lib/moonsonKit.js';
 import { actionCard } from '../../lib/interactiveKit.js';
-import { fileOrder, listOrders, peekOrder, takeOrder, ORDER_TTL_LABEL } from '../../lib/orderStore.js';
+import { fileOrder, listOrders, peekOrder, takeOrder, ORDER_TTL_LABEL } from '../../lib/store.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { config } from '../../../config/index.js';

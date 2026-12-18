@@ -1,6 +1,6 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { facebookDownload, isUrl } from '../../lib/downloader.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { richEnabled, sendDescriptionCard } from '../../lib/richContent.js';
 import { strings, fill } from '../../../config/strings.js';
 

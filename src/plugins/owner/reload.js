@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { client } from '../../core/client.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

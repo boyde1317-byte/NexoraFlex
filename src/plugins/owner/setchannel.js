@@ -1,5 +1,5 @@
 import { db } from '../../database/db.js';
-import { isChannelJid } from '../../lib/menuContext.js';
+import { isChannelJid } from '../../lib/brand.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

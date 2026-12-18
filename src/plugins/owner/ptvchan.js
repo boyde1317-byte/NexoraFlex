@@ -1,4 +1,4 @@
-import { getChannelContext } from '../../lib/channelPromo.js';
+import { getChannelContext } from '../../lib/brand.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
 // Edit text here

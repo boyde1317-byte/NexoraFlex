@@ -4,7 +4,7 @@ import {
   sendUnifiedRich, productItemCard, markdownText, extWidget,
   followUpPills, singleSection, hScrollSection,
 } from '../../lib/vipRichKit.js';
-import { createTempMail, getInbox, formatMailTime } from '../../lib/tempmail.js';
+import { createTempMail, getInbox, formatMailTime } from '../../lib/tempServices.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
 

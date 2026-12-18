@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';

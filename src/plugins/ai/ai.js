@@ -5,10 +5,10 @@
 import { aiTextGenerator, clearConversation } from '../../assets/aiTextGenerator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
-import { DownloadProgress } from '../../lib/progress.js';
-import { getDisplayName } from '../../lib/displayName.js';
-import { getWhatsAppInventory } from '../../lib/whatsappInventory.js';
-import { isRuntimeRequest, inspectRuntime } from '../../lib/runtimeAgent.js';
+import { DownloadProgress } from '../../lib/downloader.js';
+import { getDisplayName } from '../../lib/text.js';
+import { getWhatsAppInventory } from '../../lib/socket.js';
+import { isRuntimeRequest, inspectRuntime } from '../../lib/runtime.js';
 import { proto } from 'baileys';
 import sharp from 'sharp';
 import saudioCommand from '../media/saudio.js';
@@ -17,8 +17,8 @@ import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
 import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/aiGroupAutomation.js';
-import { getBotScope } from '../../lib/botScope.js';
-import { buildBrandContactQuote } from '../../lib/brandContact.js';
+import { getBotScope } from '../../lib/socket.js';
+import { buildBrandContactQuote } from '../../lib/brand.js';
 import {
   startAiSession,
   clearAiSession,

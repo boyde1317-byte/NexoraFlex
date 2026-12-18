@@ -1,7 +1,7 @@
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
-import { channelPrivilegeLine } from '../../lib/channelPromo.js';
+import { toSmallcaps } from '../../lib/text.js';
+import { channelPrivilegeLine } from '../../lib/brand.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

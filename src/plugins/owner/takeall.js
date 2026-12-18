@@ -1,5 +1,5 @@
 import { downloadMediaMessage } from 'baileys';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

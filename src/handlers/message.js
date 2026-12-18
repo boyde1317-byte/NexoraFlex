@@ -5,13 +5,13 @@ import { client } from '../core/client.js';
 import { findCustomCommand } from '../plugins/group/customcmd.js';
 import { handleHorrorReply } from '../plugins/fun/horror.js';
 import { db } from '../database/db.js';
-import { getPrefixSettings, parseCommandInput } from '../lib/prefixSettings.js';
+import { getPrefixSettings, parseCommandInput } from '../lib/store.js';
 import { commandCost, chargeCoins, refundCoins, EARN_HINT } from '../economy/spending.js';
 import { serialize, resolvePhoneJid } from '../core/serializer.js';
 import { checkStickerCommand } from '../lib/stickerCommand.js';
 import { MASS_MENTION_THRESHOLD } from '../plugins/group/antitag.js';
-import { formatDuration } from '../lib/utils.js';
-import { trackActivity } from '../lib/heatmap.js';
+import { formatDuration } from '../lib/text.js';
+import { trackActivity } from '../lib/runtime.js';
 import {
   grantXp,
   canGainMessageXp,
@@ -20,7 +20,7 @@ import {
   progressBar,
   getLevelProgress,
 } from '../economy/leveling.js';
-import { getDisplayName } from '../lib/displayName.js';
+import { getDisplayName } from '../lib/text.js';
 import { getChatLanguage, getLocalizedResponse } from '../lib/i18n.js';
 import { strings, fill } from '../../config/strings.js';
 
@@ -64,16 +64,16 @@ function antiwordRe(word) {
   return re;
 }
 import { isBotName, scoreBotMessage, trackForeignCommand, resetBotTracker } from '../lib/botDetector.js';
-import { rememberDevice } from '../lib/deviceCache.js';
+import { rememberDevice } from '../lib/socket.js';
 import { downloadMediaMessage } from 'baileys';
 import { getRandomResponse } from '../nexora-messages.js';
-import { suggestCommand } from '../lib/fuzzyMatch.js';
-import { toSmallcaps } from '../lib/smallcaps.js';
+import { suggestCommand } from '../lib/text.js';
+import { toSmallcaps } from '../lib/text.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/aiGroupAutomation.js';
-import { getBotScope } from '../lib/botScope.js';
+import { getBotScope } from '../lib/socket.js';
 import { canAutoReplyInGroup, isAddressedToBot } from '../lib/aiReplyGate.js';
 import {
   getActiveAiSession,

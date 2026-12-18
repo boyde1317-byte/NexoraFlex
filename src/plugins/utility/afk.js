@@ -2,7 +2,7 @@ import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { actionCardWithAd } from '../../lib/interactiveKit.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { formatDuration } from '../../lib/utils.js';
+import { formatDuration } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

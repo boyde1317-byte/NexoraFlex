@@ -8,7 +8,7 @@
  *     the user record, defaulting to 0; db.save() persists them.
  *   - NOTE: NEXORA MD's shop does not sell bibit* seeds yet, so this
  */
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

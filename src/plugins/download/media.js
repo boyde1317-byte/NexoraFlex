@@ -1,7 +1,7 @@
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
 import { youtubeVideoBuffer, youtubeAudioBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
-import { DownloadProgress} from '../../lib/progress.js';
+import { DownloadProgress} from '../../lib/downloader.js';
 import { ytdlpDownload, cleanupDownload } from '../../lib/ytdlp.js';
 import { fill } from '../../../config/strings.js';
 

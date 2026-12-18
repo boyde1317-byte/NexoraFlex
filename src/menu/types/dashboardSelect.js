@@ -7,7 +7,7 @@ import { prepareWAMessageMedia } from 'baileys';
 import { db } from '../../database/db.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { DIM_BODY } from '../../lib/dimCard.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';

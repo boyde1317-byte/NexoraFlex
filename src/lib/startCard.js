@@ -21,7 +21,7 @@ import { Button } from './moonsonKit.js';
 import { ASSET_URLS } from '../assets/assetUrls.js';
 import brand from '../../config/brand.js';
 import owner from '../../config/owner.js';
-import { brandVcard } from './brandContact.js';
+import { brandVcard } from './brand.js';
 
 function resolveNumber(sock, phone) {
   const explicit = (phone || '').replace(/[^0-9]/g, '');

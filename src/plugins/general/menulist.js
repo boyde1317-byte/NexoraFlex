@@ -1,7 +1,7 @@
 import { menuManager } from '../../menu/manager.js';
 import { scanCapabilities } from '../../core/baileysScanner.js';
 import { selectMenu } from '../../lib/interactiveKit.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { strings, fill } from '../../../config/strings.js';

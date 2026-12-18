@@ -1,7 +1,7 @@
 import { aiTextGenerator } from '../../assets/aiTextGenerator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richCodeCard, mixedCard } from '../../lib/interactiveKit.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

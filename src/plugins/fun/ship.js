@@ -10,7 +10,7 @@ import { db } from '../../database/db.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { renderShipCard } from '../../lib/cardEngine.js';
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

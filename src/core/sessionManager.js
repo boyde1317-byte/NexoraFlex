@@ -50,7 +50,7 @@ const TEXT = {
 };
 const prefix = () => config.prefix?.[0] || '.';
 import { client } from './client.js';
-import { attachOutgoingTracker } from '../lib/outgoingCache.js';
+import { attachOutgoingTracker } from '../lib/socket.js';
 import { copyResultCard } from '../lib/interactiveKit.js';
 import { handleMessage } from '../handlers/message.js';
 import { handleGroupParticipantsUpdate } from '../handlers/group.js';

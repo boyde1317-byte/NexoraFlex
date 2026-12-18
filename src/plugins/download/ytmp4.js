@@ -1,7 +1,7 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard, selectMenu } from '../../lib/interactiveKit.js';
 import { youtubeSearch, youtubeVideoBuffer, isUrl } from '../../lib/downloader.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

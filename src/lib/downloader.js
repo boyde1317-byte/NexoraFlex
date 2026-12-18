@@ -1174,3 +1174,49 @@ export function isPlausibleMedia(buffer) {
   // text-shaped bodies are rejected above.
   return true;
 }
+
+// Silent progress tracker (formerly progress.js): no-op by design,
+// the reaction lifecycle shows status. Kept for plugin API compatibility.
+export class DownloadProgress {
+  constructor(sock, jid, quoted, opts = {}) {
+    this.sock = sock;
+    this.jid = jid;
+    this.quoted = quoted;
+    this.intervalMs = opts.intervalMs ?? 4000;
+    this._sent = null;
+    this._timer = null;
+    this._startTime = 0;
+    this._label = 'Processing';
+  }
+
+  _formatElapsed() {
+    const sec = Math.floor((Date.now() - this._startTime) / 1000);
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return s > 0 ? `${m}m ${s}s` : `${m}m`;
+  }
+
+  async _edit(text) {
+  }
+
+  async start(label = 'Processing') {
+    this._label = label;
+    this._startTime = Date.now();
+  }
+
+  async done(message) {
+    this._stop();
+  }
+
+  async fail(message) {
+    this._stop();
+  }
+
+  _stop() {
+    if (this._timer) {
+      clearInterval(this._timer);
+      this._timer = null;
+    }
+  }
+}

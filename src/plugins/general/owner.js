@@ -5,7 +5,7 @@ import { sendHtmlCard } from '../../lib/htmlCard.js';
 import { section, primitives } from '../../lib/genaiRich.js';
 import { DEFAULT_PATHS } from '../../assets/defaultAssets.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

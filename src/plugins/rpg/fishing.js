@@ -6,7 +6,7 @@
  *   - global.db.data.users[m.sender] -> ctx db.getUser(m.sender). Fish
  *     fields on the user record, defaulting to 0; db.save() persists.
  */
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

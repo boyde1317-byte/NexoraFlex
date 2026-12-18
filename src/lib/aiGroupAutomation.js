@@ -12,7 +12,7 @@ const MAX_SWEEP = 200;
 const ACTIONS = new Set(['leave', 'autoread', 'clear-chat']);
 const CONDITIONS = new Set(['message-count', 'spam']);
 const spamTracker = new Map();
-import { getOutgoingKeys, dropOutgoing } from './outgoingCache.js';
+import { getOutgoingKeys, dropOutgoing } from './socket.js';
 
 function cleanJid(jid) {
   return typeof jid === 'string' && jid.endsWith('@g.us') ? jid : null;

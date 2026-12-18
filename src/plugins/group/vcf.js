@@ -1,7 +1,7 @@
 // No per-member USync (rate-limit trap in big groups); members who hide
 // their number are skipped, never written with LID digits.
 import { resolvePhoneJid } from '../../core/serializer.js';
-import { buildVCards, normalizePhone, sanitizeFileName } from '../../lib/vcf.js';
+import { buildVCards, normalizePhone, sanitizeFileName } from '../../lib/identity.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

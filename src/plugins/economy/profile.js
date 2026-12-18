@@ -9,7 +9,7 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { getLevelProgress, progressBar, rankBadge, streakEmoji } from '../../economy/leveling.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { fill } from '../../../config/strings.js';
 

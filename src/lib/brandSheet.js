@@ -22,7 +22,7 @@
  * accepted the card, so callers can fall back to a button card or text.
  */
 import { Button } from './moonsonKit.js';
-import { buildBrandContactQuote } from './brandContact.js';
+import { buildBrandContactQuote } from './brand.js';
 import brand from '../../config/brand.js';
 import owner from '../../config/owner.js';
 

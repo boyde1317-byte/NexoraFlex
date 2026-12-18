@@ -6,7 +6,7 @@
 import { resolveDisplayIdentity, resolveManyIdentities, mentionChip } from '../../lib/identity.js';
 import { db } from '../../database/db.js';
 import { createChallenge, getPendingChallenge, declineChallenge, resolveDuel } from '../../economy/duel.js';
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { fill } from '../../../config/strings.js';
 

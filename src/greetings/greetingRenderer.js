@@ -8,7 +8,7 @@ import { welcome3 } from './greetingStyles/welcome3.js';
 import { welcome4 } from './greetingStyles/welcome4.js';
 import { welcome5 } from './greetingStyles/welcome5.js';
 import { db } from '../database/db.js';
-import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
+import { mentionLabel, resolveMentionJid } from '../lib/text.js';
 import { strings, fill } from '../../config/strings.js';
 
 // Edit text here

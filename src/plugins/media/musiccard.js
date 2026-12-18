@@ -1,7 +1,7 @@
 import { downloadMediaMessage } from 'baileys';
 import { renderMusicCard } from '../../lib/cardEngine.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

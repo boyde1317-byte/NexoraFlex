@@ -1,6 +1,6 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { tiktokDownload, isUrl } from '../../lib/downloader.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { fill } from '../../../config/strings.js';
 

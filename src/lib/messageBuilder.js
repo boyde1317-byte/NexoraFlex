@@ -305,7 +305,7 @@ class ButtonBuilder extends BaseBuilder {
       contextInfo = { isForwarded: true, forwardingScore: this._forward.score };
       if (this._pill) {
         try {
-          const { getChannelPill } = await import('./menuContext.js');
+          const { getChannelPill } = await import('./brand.js');
           const pill = getChannelPill();
           // our explicit score wins over the pill's default 1
           if (pill) contextInfo = { ...pill, ...contextInfo };

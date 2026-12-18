@@ -4,7 +4,7 @@ import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import os from 'os';
 import { db } from '../../database/db.js';
 import { client } from '../../core/client.js';
-import { formatUptime } from '../../lib/utils.js';
+import { formatUptime } from '../../lib/text.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { sendInfoCard } from '../../lib/infoCard.js';
 import { sendAboutRich } from '../../lib/vipSurfaces.js';

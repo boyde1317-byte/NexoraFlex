@@ -1,4 +1,4 @@
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { asciiBuilder } from '../asciiBuilder.js';
 import { strings } from '../../../config/strings.js';
 

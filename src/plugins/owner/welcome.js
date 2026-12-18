@@ -1,6 +1,6 @@
 import { greetingConfig } from '../../greetings/greetingConfig.js';
 import { db } from '../../database/db.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

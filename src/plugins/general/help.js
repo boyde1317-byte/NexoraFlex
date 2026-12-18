@@ -1,6 +1,6 @@
 import { selectMenu, mixedCard } from '../../lib/interactiveKit.js';
 import { sendListCard } from '../../lib/richContent.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import {
   buildCategoryIndex, matchCategory, resolveCommand,
   categoryEmoji, titleize,

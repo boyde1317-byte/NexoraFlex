@@ -1,10 +1,10 @@
 import { db } from '../../database/db.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { getLevelProgress, rankBadge, streakEmoji, progressBar } from '../../economy/leveling.js';
-import { getDisplayName } from '../../lib/displayName.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { getDisplayName } from '../../lib/text.js';
+import { toSmallcaps } from '../../lib/text.js';
 
-import { formatDuration } from '../../lib/utils.js';
+import { formatDuration } from '../../lib/text.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { resolvePhoneJid } from '../../core/serializer.js';
 import { fill } from '../../../config/strings.js';

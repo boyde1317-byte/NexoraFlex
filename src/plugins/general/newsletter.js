@@ -1,6 +1,6 @@
 import newsletterManager from '../../newsletter/newsletterManager.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
-import { channelInviteCaption, getChannelContext } from '../../lib/channelPromo.js';
+import { channelInviteCaption, getChannelContext } from '../../lib/brand.js';
 import {
   readAudioSticker,
   downloadStickerAudio,

@@ -2,8 +2,8 @@ import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { db } from '../../database/db.js';
 import { config } from '../../../config/index.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
-import { formatDuration } from '../../lib/utils.js';
+import { toSmallcaps } from '../../lib/text.js';
+import { formatDuration } from '../../lib/text.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

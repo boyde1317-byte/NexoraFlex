@@ -9,7 +9,7 @@
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
  */
 
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

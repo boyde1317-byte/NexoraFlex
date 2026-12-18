@@ -1,6 +1,6 @@
 import { db } from '../../database/db.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
-import { getPrefixSettings } from '../../lib/prefixSettings.js';
+import { getPrefixSettings } from '../../lib/store.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

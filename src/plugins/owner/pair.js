@@ -1,7 +1,7 @@
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { actionCard, mixedCard } from '../../lib/interactiveKit.js';
-import { pairPageUrl } from '../../lib/publicLinks.js';
+import { pairPageUrl } from '../../lib/brand.js';
 import { pairSession, addPairRequest, MAX_EXTRA_SESSIONS } from '../../core/sessionManager.js';
 import { listAndSend } from './sessions.js';
 import { config } from '../../../config/index.js';
@@ -104,7 +104,7 @@ export default {
       // The self-service /pair page is the same session engine over the web,
       // so the usage card opens it in an in-app webview instead of making the
       // user copy a URL out of WhatsApp. Skipped when the deployment has no
-      // known public base URL (see lib/publicLinks.js).
+      // known public base URL (see lib/brand.js).
       const webPair = pairPageUrl();
       if (!webPair) {
         return await m.reply.info(usage, TEXT.pairSession);

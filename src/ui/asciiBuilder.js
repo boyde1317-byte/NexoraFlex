@@ -1,4 +1,4 @@
-import { toSmallcaps } from '../lib/smallcaps.js';
+import { toSmallcaps } from '../lib/text.js';
 
 /**
  * ASCII box builder for structured text output.

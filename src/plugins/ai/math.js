@@ -8,7 +8,7 @@ import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

@@ -4,7 +4,7 @@ import { getLinkedBotPhones } from '../core/sessionManager.js';
 import { isBotName } from '../lib/botDetector.js';
 import { mixedCard } from '../lib/interactiveKit.js';
 import capabilities from '../core/capabilities.js';
-import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
+import { mentionLabel, resolveMentionJid } from '../lib/text.js';
 import brand from '../../config/brand.js';
 import { config } from '../../config/index.js';
 import { fill } from '../../config/strings.js';

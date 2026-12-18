@@ -23,7 +23,7 @@ const TEXT = {
   antiCall: '📵 This account does not accept calls. Your call was automatically declined.',
 };
 import brand from '../../config/brand.js';
-import { attachOutgoingTracker } from '../lib/outgoingCache.js';
+import { attachOutgoingTracker } from '../lib/socket.js';
 import { db } from '../database/db.js';
 import { handleMessage } from '../handlers/message.js';
 import { handleGroupParticipantsUpdate } from '../handlers/group.js';

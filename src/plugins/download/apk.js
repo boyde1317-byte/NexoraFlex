@@ -1,8 +1,8 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { apkSearch } from '../../lib/downloader.js';
-import { formatSize } from '../../lib/utils.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { formatSize } from '../../lib/text.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

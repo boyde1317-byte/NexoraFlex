@@ -3,7 +3,7 @@ import { baileysBridge } from '../../core/baileysBridge.js';
 
 import { instagramDownload, isUrl} from '../../lib/downloader.js';
 import { insgetInstagramMedia } from '../../lib/insgetInstagram.js';
-import { startDeadline } from '../../lib/deadline.js';
+import { startDeadline } from '../../lib/text.js';
 
 /**
  * Sniff the real media type of a direct URL by fetching its first bytes.
@@ -32,7 +32,7 @@ async function sniffIsVideo(url) {
     return /\.mp4(\?|$)/i.test(url);
   }
 }
-import { DownloadProgress} from '../../lib/progress.js';
+import { DownloadProgress} from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

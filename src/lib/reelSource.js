@@ -21,7 +21,7 @@ import {
 	sniffIsVideo,
 } from './downloader.js';
 import { insgetInstagramMedia } from './insgetInstagram.js';
-import { startDeadline } from './deadline.js';
+import { startDeadline } from './text.js';
 
 /** Direct file links we can hand straight to the card. */
 const DIRECT_VIDEO = /\.(mp4|m4v|mov|webm)(?:$|[?#])/i;

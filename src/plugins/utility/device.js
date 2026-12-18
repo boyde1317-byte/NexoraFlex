@@ -1,6 +1,6 @@
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
-import { getDeviceInfo, lastSeenAgo } from '../../lib/deviceCache.js';
+import { getDeviceInfo, lastSeenAgo } from '../../lib/socket.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
 

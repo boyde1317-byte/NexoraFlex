@@ -1,7 +1,7 @@
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 
 import brand from '../../../config/brand.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import {
   readAudioSticker,

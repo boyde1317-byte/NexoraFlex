@@ -1,7 +1,7 @@
 import { greetingConfig } from './greetingConfig.js';
 import { greetingRenderer } from './greetingRenderer.js';
 import { messageFormatter } from '../ui/messageFormatter.js';
-import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
+import { mentionLabel, resolveMentionJid } from '../lib/text.js';
 import { sendAdminAlert } from './adminAlert.js';
 import { strings, fill } from '../../config/strings.js';
 

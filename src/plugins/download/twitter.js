@@ -5,7 +5,7 @@ import { ASSET_URLS } from '../../assets/assetUrls.js';
 import brand from '../../../config/brand.js';
 
 import { twitterDownload, isUrl} from '../../lib/downloader.js';
-import { DownloadProgress} from '../../lib/progress.js';
+import { DownloadProgress} from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here

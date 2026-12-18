@@ -734,7 +734,7 @@ await check('galaxy bar probes are shared by .galaxybar and .testrich', async ()
 });
 
 await check('popular commands come from recorded usage', async () => {
-  const { rankTopCommands } = await import(join(root, 'src/lib/topCommands.js'));
+  const { rankTopCommands } = await import(join(root, 'src/lib/runtime.js'));
 
   const commands = new Map([
     ['play', { name: 'play', category: 'download' }],
@@ -760,7 +760,7 @@ await check('popular commands come from recorded usage', async () => {
 await check('atlas menu indexes the live registry', async () => {
   const atlas = await import(join(root, `src/menu/types/atlasMenu.js?t=${Date.now()}`));
   const bar = await import(join(root, 'src/lib/galaxyBar.js'));
-  const { toSmallcaps } = await import(join(root, 'src/lib/smallcaps.js'));
+  const { toSmallcaps } = await import(join(root, 'src/lib/text.js'));
   const { default: brand } = await import(join(root, `config/brand.js?t=${Date.now()}`));
 
   assert(atlas.atlasMenu.id === 17, `atlas id is ${atlas.atlasMenu.id}`);
@@ -1140,7 +1140,7 @@ await check('ping defaults to the in-chat html monitor', async () => {
 });
 
 await check('.credits card carries the brand contact bubble', async () => {
-  const { buildBrandContactQuote } = await import(join(root, 'src/lib/brandContact.js'));
+  const { buildBrandContactQuote } = await import(join(root, 'src/lib/brand.js'));
   const { sendCreditsRich } = await import(join(root, 'src/lib/vipSurfaces.js'));
   const relayed = [];
   const sock = { user: { id: '1@s.whatsapp.net' }, relayMessage: async (_j, c) => { relayed.push(c); return 'MID'; } };
@@ -2695,7 +2695,7 @@ await check('.s keeps a sound sticker a sound sticker', async () => {
 // ─────────────────────────────────────────────────────────────────────────────
 section('CRM toolkit');
 
-const crmModes = await import(join(root, 'src/lib/crm3Modes.js'));
+const crmModes = await import(join(root, 'src/lib/crmStore.js'));
 const crmStoreModule = await import(join(root, 'src/lib/crmStore.js'));
 
 await check('a clone drops the forward tag, a forward keeps it', () => {

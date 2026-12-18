@@ -1,7 +1,7 @@
 // Button builders shared by the menu styles and info cards.
 
 import brand from '../../config/brand.js';
-import { toSmallcaps } from '../lib/smallcaps.js';
+import { toSmallcaps } from '../lib/text.js';
 import { strings } from '../../config/strings.js';
 
 // Edit text here

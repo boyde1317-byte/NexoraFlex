@@ -1,7 +1,7 @@
 import { client} from '../../core/client.js';
 import { db} from '../../database/db.js';
 import { asciiBuilder} from '../../ui/asciiBuilder.js';
-import { formatUptime} from '../../lib/utils.js';
+import { formatUptime} from '../../lib/text.js';
 import brand from '../../../config/brand.js';
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';

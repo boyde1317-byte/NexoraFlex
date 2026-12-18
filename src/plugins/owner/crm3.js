@@ -21,7 +21,7 @@ import {
 	listCrmFiles,
 	deleteCrmFile,
 } from '../../lib/crmStore.js';
-import { CRM3_HELP, clonePayload, stripForwarding, markForwarded, keyTree, deepestKeys } from '../../lib/crm3Modes.js';
+import { CRM3_HELP, clonePayload, stripForwarding, markForwarded, keyTree, deepestKeys } from '../../lib/crmStore.js';
 import { validatePluginSource, resolveTarget } from './sfp.js';
 
 // Edit text here

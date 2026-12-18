@@ -1,5 +1,5 @@
 import brand from '../../../config/brand.js';
-import { getDisplayName } from '../../lib/displayName.js';
+import { getDisplayName } from '../../lib/text.js';
 import { buildCategoryIndex, matchCategory, titleize } from '../../lib/commandDirectory.js';
 import { strings, fill } from '../../../config/strings.js';
 

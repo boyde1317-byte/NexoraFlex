@@ -1,7 +1,7 @@
 // Pacing is deliberate: broadcast bursts trigger WhatsApp spam/rate limits.
 import { config } from '../../../config/index.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
-import { withChannelPill } from '../../lib/menuContext.js';
+import { withChannelPill } from '../../lib/brand.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here

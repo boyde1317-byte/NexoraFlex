@@ -204,3 +204,68 @@ export async function mentionChip(sock, jid, groupJid = null) {
   if (id.pushName) return { label: `@${id.pushName}`, mentionJid: jid };
   return { label: '@member', mentionJid: jid };
 }
+
+// ── vCard export (from vcf.js) ──────────────────────────────────────────────
+// waid on the TEL line links the contact to the existing WhatsApp account;
+// CRLF line endings per RFC 2426. Contacts without a usable number (e.g. LID
+// digits) are dropped; duplicates collapse by number.
+
+const CRLF = '\r\n';
+
+export function escapeVCardValue(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+export function normalizePhone(number) {
+  return String(number ?? '').replace(/[^0-9]/g, '');
+}
+
+export function sanitizeFileName(name, fallback = 'contacts') {
+  const cleaned = String(name ?? '')
+    .replace(/[\\/:*?"<>|\r\n\t]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+
+  return cleaned || fallback;
+}
+
+export function buildVCards(contacts = []) {
+  const seen = new Set();
+  const cards = [];
+  let skipped = 0;
+
+  for (const contact of contacts) {
+    const number = normalizePhone(contact?.number);
+
+    if (number.length < 7 || seen.has(number)) {
+      skipped++;
+      continue;
+    }
+
+    seen.add(number);
+
+    const name = String(contact?.name || '').trim() || `+${number}`;
+
+    cards.push(
+      [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        `N:;${escapeVCardValue(name)};;;`,
+        `FN:${escapeVCardValue(name)}`,
+        `TEL;type=CELL;type=VOICE;waid=${number}:+${number}`,
+        'END:VCARD',
+      ].join(CRLF)
+    );
+  }
+
+  return {
+    vcf: cards.length ? `${cards.join(CRLF)}${CRLF}` : '',
+    count: cards.length,
+    skipped,
+  };
+}

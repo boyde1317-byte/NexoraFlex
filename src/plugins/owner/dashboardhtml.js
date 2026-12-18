@@ -3,7 +3,7 @@ import { client } from '../../core/client.js';
 import { db } from '../../database/db.js';
 import brand from '../../../config/brand.js';
 import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
-import { formatUptime } from '../../lib/utils.js';
+import { formatUptime } from '../../lib/text.js';
 
 // Edit text here
 const TEXT = {

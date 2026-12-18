@@ -2,11 +2,11 @@ import { greyCopy, DIM_BODY } from '../../lib/dimCard.js';
 // Menu 3 (commandDirectory): stat card + category picker drilling into
 // `help <category>`, with the full text menu as fallback.
 
-import { withChannelPill } from '../../lib/menuContext.js';
+import { withChannelPill } from '../../lib/brand.js';
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { selectMenu } from '../../lib/interactiveKit.js';
-import { toSmallcaps } from '../../lib/smallcaps.js';
+import { toSmallcaps } from '../../lib/text.js';
 import { buildTextMenu } from '../formatter.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';

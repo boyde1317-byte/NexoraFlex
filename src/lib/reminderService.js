@@ -12,7 +12,7 @@
  * Delivery: plain text, with `mentions` for group pings. The native reminder
  * button lives on the .remind confirmation card, not here.
  */
-import { withChannelPill } from './menuContext.js';
+import { withChannelPill } from './brand.js';
 import { db } from '../database/db.js';
 
 const MAX_PER_USER = 10;

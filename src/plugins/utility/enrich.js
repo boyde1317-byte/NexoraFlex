@@ -5,8 +5,8 @@ import {
   copyResultCard,
   mixedCard,
 } from '../../lib/interactiveKit.js';
-import { getDisplayName } from '../../lib/displayName.js';
-import { FANCY_FONTS, toFancy } from '../../lib/fancyFonts.js';
+import { getDisplayName } from '../../lib/text.js';
+import { FANCY_FONTS, toFancy } from '../../lib/text.js';
 import {
   buildFakeOrderQuote,
   buildFakeAudioQuote,
@@ -23,7 +23,7 @@ import {
   buildFakePollQuote,
   buildFakeStickerPackQuote,
 } from '../../lib/waUtils.js';
-import { getChannelPill } from '../../lib/menuContext.js';
+import { getChannelPill } from '../../lib/brand.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
 

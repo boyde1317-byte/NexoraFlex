@@ -1,7 +1,7 @@
 import os from 'os';
 import { client } from '../../core/client.js';
 import { db } from '../../database/db.js';
-import { formatUptime } from '../../lib/utils.js';
+import { formatUptime } from '../../lib/text.js';
 import { galaxyBarCard } from '../../lib/interactiveKit.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';

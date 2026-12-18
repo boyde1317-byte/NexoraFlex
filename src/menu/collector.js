@@ -1,11 +1,11 @@
 import { client } from '../core/client.js';
 import { db } from '../database/db.js';
-import { getChannelPill } from '../lib/menuContext.js';
+import { getChannelPill } from '../lib/brand.js';
 import { config } from '../../config/index.js';
 import brand from '../../config/brand.js';
 import owner from '../../config/owner.js';
-import { formatUptime } from '../lib/utils.js';
-import { rankTopCommands } from '../lib/topCommands.js';
+import { formatUptime } from '../lib/text.js';
+import { rankTopCommands } from '../lib/runtime.js';
 import { strings } from '../../config/strings.js';
 
 export const collectMenuData = (sock, m = {}) => {

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { walkDirSync } from '../lib/utils.js';
+import { walkDirSync } from '../lib/text.js';
 import { fill } from '../../config/strings.js';
 
 // Edit text here

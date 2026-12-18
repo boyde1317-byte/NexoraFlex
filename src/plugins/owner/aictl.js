@@ -1,4 +1,4 @@
-import { getWhatsAppInventory, clearWhatsAppInventoryCache } from '../../lib/whatsappInventory.js';
+import { getWhatsAppInventory, clearWhatsAppInventoryCache } from '../../lib/socket.js';
 import { findParticipant } from '../../core/serializer.js';
 import { fill } from '../../../config/strings.js';
 

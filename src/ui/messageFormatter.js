@@ -1,8 +1,8 @@
 import { profileTemplate } from './templates/profile.js';
 import { systemTemplate } from './templates/system.js';
 import { getRandomResponse } from '../nexora-messages.js';
-import { toSmallcaps } from '../lib/smallcaps.js';
-import { toFancy } from '../lib/fancyFonts.js';
+import { toSmallcaps } from '../lib/text.js';
+import { toFancy } from '../lib/text.js';
 
 // Bold-sans the first sentence. Markup-safe for env-var names, unlike
 // native _italic_ whose delimiters collide with their underscores.

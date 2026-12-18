@@ -1,4 +1,4 @@
-import { channelPrivilegeBlock } from '../lib/channelPromo.js';
+import { channelPrivilegeBlock } from '../lib/brand.js';
 import { config } from '../../config/index.js';
 import brand from '../../config/brand.js';
 import { fill } from '../../config/strings.js';

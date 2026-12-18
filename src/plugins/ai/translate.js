@@ -6,7 +6,7 @@
 import { translateText } from '../../lib/downloader.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
-import { DownloadProgress } from '../../lib/progress.js';
+import { DownloadProgress } from '../../lib/downloader.js';
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { db } from '../../database/db.js';
 import { fill } from '../../../config/strings.js';
