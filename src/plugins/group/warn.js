@@ -1,29 +1,42 @@
-/**
- * warn.js — Enhanced warning system with expiry and auto-actions.
- *
- * Owner/admin can warn users. After reaching the threshold (default 3),
- * the user is automatically removed from the group (if bot is admin).
- * Warnings expire after the configured time (default 24 hours).
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { db } from '../../database/db.js';
 import { config } from '../../../config/index.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { formatDuration } from '../../lib/utils.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Warn a user. 3 warnings = auto-removal. Usage: .warn @user [reason]',
+  usage: 'Usage: `{prefix}warn @user [reason]`\nOr reply to a message with `{prefix}warn [reason]`',
+  failed: 'You can\'t warn yourself.',
+  failed2: 'You can\'t warn the bot.',
+  empty: 'No reason provided',
+  title: 'Warning — Removal',
+  title2: '🚫 {value} has been removed',
+  title3: '▸ Warnings: {threshold}/{threshold}',
+  title4: '▸ Reason: {reason}',
+  title5: 'Warning',
+  title6: '⚠️ {value} reached {userWarns}/{threshold} warnings',
+  title7: '▸ Cannot remove — bot is not a group admin',
+  title8: '⚠️ @{targetNum} has been warned',
+  title9: '▸ Warning {userWarns}/{threshold}',
+  title10: '▸ Expires in: {value}',
+};
 
 export default {
   name: 'warn',
   aliases: ['warning'],
   category: 'group',
-  description: 'Warn a user. 3 warnings = auto-removal. Usage: .warn @user [reason]',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { admin: true, owner: true },
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
 
     if (!m.isGroup) {
-      return await m.reply.error('This command only works in groups.');
+      return await m.reply.error(strings.permissions.groupOnly);
     }
 
     // Get target: mentioned user or replied-to user
@@ -36,19 +49,19 @@ export default {
 
     if (!targetJid) {
       return await m.reply.error(
-        `Usage: \`${p}warn @user [reason]\`\nOr reply to a message with \`${p}warn [reason]\``
+        fill(TEXT.usage, { prefix: p })
       );
     }
 
     // Can't warn yourself or the bot
     if (targetJid === m.sender) {
-      return await m.reply.error("You can't warn yourself.");
+      return await m.reply.error(TEXT.failed);
     }
     if (targetJid === sock.user?.id) {
-      return await m.reply.error("You can't warn the bot.");
+      return await m.reply.error(TEXT.failed2);
     }
 
-    const reason = args.slice(m.mentioned?.length || 0).join(' ').trim() || 'No reason provided';
+    const reason = args.slice(m.mentioned?.length || 0).join(' ').trim() || TEXT.empty;
     const groupData = db.getGroup(m.from);
     const warnings = groupData.warnings || {};
     const userWarns = (warnings[targetJid] || 0) + 1;
@@ -79,19 +92,19 @@ export default {
         warnings[targetJid] = 0;
         db.setGroup(m.from, { warnings });
         return await m.reply(
-          asciiBuilder.box('Warning — Removal', [
-            `🚫 ${targetNum ? '@' + targetNum : targetId.label} has been removed`,
-            `▸ Warnings: ${threshold}/${threshold}`,
-            `▸ Reason: ${reason}`,
+          asciiBuilder.box(TEXT.title, [
+            fill(TEXT.title2, { value: targetNum ? '@' + targetNum : targetId.label }),
+            fill(TEXT.title3, { threshold }),
+            fill(TEXT.title4, { reason }),
           ]),
           { mentions: [targetJid] }
         );
       } catch (_) {
         return await m.reply(
-          asciiBuilder.box('Warning', [
-            `⚠️ ${targetNum ? '@' + targetNum : targetId.label} reached ${userWarns}/${threshold} warnings`,
-            `▸ Reason: ${reason}`,
-            `▸ Cannot remove — bot is not a group admin`,
+          asciiBuilder.box(TEXT.title5, [
+            fill(TEXT.title6, { value: targetNum ? '@' + targetNum : targetId.label, userWarns, threshold }),
+            fill(TEXT.title4, { reason }),
+            TEXT.title7,
           ]),
           { mentions: [targetJid] }
         );
@@ -99,11 +112,11 @@ export default {
     }
 
     return await m.reply(
-      asciiBuilder.box('Warning', [
-        `⚠️ @${targetNum} has been warned`,
-        `▸ Warning ${userWarns}/${threshold}`,
-        `▸ Reason: ${reason}`,
-        `▸ Expires in: ${formatDuration(warnExpiry)}`,
+      asciiBuilder.box(TEXT.title5, [
+        fill(TEXT.title8, { targetNum }),
+        fill(TEXT.title9, { userWarns, threshold }),
+        fill(TEXT.title4, { reason }),
+        fill(TEXT.title10, { value: formatDuration(warnExpiry) }),
       ]),
       { mentions: [targetJid] }
     );

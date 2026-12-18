@@ -1,3 +1,14 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Delete your message for everyone, or another message for you. Reply to it and send .del',
+  replyHint: 'Reply to the message you want deleted and send `{prefix}del` again.',
+  error: 'Delete for me is not supported by this WhatsApp connection.',
+  failed: 'Delete failed: {value}',
+  note: 'message may be too old to delete for everyone',
+};
 /**
  * @file src/plugins/group/del.js
  *
@@ -14,12 +25,13 @@ export default {
   name: 'del',
   aliases: ['delete'],
   category: 'group',
-  description: 'Delete your message for everyone, or another message for you. Reply to it and send .del',
+  description: TEXT.description,
   cooldown: 3000,
-  execute: async ({ sock, m }) => {
+  execute: async ({ sock, m , prefix }) => {
+    const p = prefix || '.';
     if (!m.quoted) {
       return await m.reply.error(
-        'Reply to the message you want deleted and send `.del` again.'
+        fill(TEXT.replyHint, { prefix: p })
       );
     }
 
@@ -50,7 +62,7 @@ export default {
       );
 
       if (typeof sock.chatModify !== 'function') {
-        return await m.reply.error('Delete for me is not supported by this WhatsApp connection.');
+        return await m.reply.error(TEXT.error);
       }
 
       await sock.chatModify({
@@ -67,7 +79,7 @@ export default {
       }, m.from);
       // silent success — the local deletion is the confirmation
     } catch (err) {
-      await m.reply.error(`Delete failed: ${err.message || 'message may be too old to delete for everyone'}`);
+      await m.reply.error(fill(TEXT.failed, { value: err.message || TEXT.note }));
     }
   },
 };

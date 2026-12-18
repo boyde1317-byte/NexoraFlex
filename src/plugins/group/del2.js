@@ -1,3 +1,13 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Delete a message for everyone. Reply to it and send .del2',
+  replyHint: 'Reply to the message you want to delete with the caption {prefix}del2',
+  failed: 'Delete failed: {value}',
+  note: 'message may be too old to delete for everyone',
+};
 /**
  * del2.js — .del2 — delete a replied-to message for everyone.
  *
@@ -19,13 +29,13 @@ export default {
   name: 'del2',
   aliases: [],
   category: 'group',
-  description: 'Delete a message for everyone. Reply to it and send .del2',
+  description: TEXT.description,
   cooldown: 3000,
   permissions: { groupOnly: true, admin: true, botAdmin: true },
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
     if (!m.quoted) {
-      return await m.reply(`Reply to the message you want to delete with the caption ${p}del2`);
+      return await m.reply(fill(TEXT.replyHint, { prefix: p }));
     }
 
     const qKey = m.quoted.key || {};
@@ -46,7 +56,7 @@ export default {
         },
       }, { quoted: m });
     } catch (err) {
-      await m.reply.error(`Delete failed: ${err.message || 'message may be too old to delete for everyone'}`);
+      await m.reply.error(fill(TEXT.failed, { value: err.message || TEXT.note }));
     }
   },
 };

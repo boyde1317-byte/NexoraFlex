@@ -1,26 +1,9 @@
-/**
- * test2.js — .test2 / .allbutton — owner-only test of every native-flow button.
- *
- * Ported from LUNA MD plugins/test2.js. Sends one interactive message
- * carrying every native-flow button type WhatsApp knows (quick reply, CTA
- * URL, webview, copy, call, reminder, location, address, catalog, payment,
- * galaxy, and four single-select lists).
- *
- * Differences from the LUNA original:
- *   - Owner-only via permissions: { owner: true } (LUNA only tagged it
- *     owner; the NEXORA dispatcher enforces it).
- *   - Rebrand LUNA MD -> NEXORA MD; developer 212674375708 -> moonson's
- *     233554213856 everywhere (call, copy, payment identifier), with wa.me/moonson3 for the chat links.
- *   - The WhatsApp channel links are gone (no hardcoded channel links):
- *     the channel CTA / webview / copy rows now point at the public
- *     NexoraFlex GitHub repo.
- *   - Payment block: currency IDR -> USD, reference REMBOT-ALLBTN ->
- *     NEXORA-ALLBTN, beneficiary name -> NEXORA MD.
- *   - messageSecret was a hardcoded base64 string in the original; it is
- *     now crypto.randomBytes(32) fresh per send.
- *   - m.chat -> m.from, conn -> sock.
- */
 import crypto from 'crypto';
+
+// Edit text here
+const TEXT = {
+  description: "Owner-only test card carrying every native-flow button type.",
+};
 
 const DEV_NUMBER = '233554213856';
 const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
@@ -29,7 +12,7 @@ export default {
   name: 'test2',
   aliases: ['allbutton'],
   category: 'owner',
-  description: 'Owner-only test card carrying every native-flow button type.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { owner: true },
   execute: async ({ m, sock }) => {

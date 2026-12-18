@@ -2,22 +2,30 @@
  * corrupt.js — .corrupt / .corruption / .embezzle — embezzle public funds.
  *
  * Ported from LUNA MD plugins/rpg-bansos.js. Weekly gamble: win a payout,
- * get caught and pay a fine, or walk away clean after bribing your way out.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users[m.sender] -> ctx db.getUser(m.sender); money
- *     (Rp) -> coins, rescaled to the NEXORA economy (win +2,000, fine
- *     -5,000 instead of Rp 2,000,000 / Rp 5,000,000).
- *   - "KPK" (Indonesian anti-corruption commission) -> "Anti-Corruption
- *     Unit"; all strings English, branded NEXORA MD.
- *   - m.chat -> m.from (not needed here — plain m.reply), user record is
  *     the live getUser object; db.save() persists the mutation.
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Embezzle public funds. Weekly — win big, or get caught and pay a fine.",
+  youHaveAlreadyCommitted: "You have already committed financial corruption!\nWait for:\n{time}\nSo you do not get caught by the Anti-Corruption Unit.",
+  youGotCaughtAfter: "You got caught after you embezzled public funds,\nand you must pay a fine of *{fine} coins* to be freed from prison.",
+  youSuccessfullyEmbezzledPublic: "You successfully embezzled public funds!\nYou got *{reward} coins*.",
+  youDidNotManage: "You did not manage to commit corruption,\nbut you did not go to prison because you *bribed certain parties*.",
+  error: "Error",
+};
+
+const FINE_COINS = 5000;
+const REWARD_COINS = 2000;
+
 export default {
   name: 'corrupt',
   aliases: ['corruption', 'embezzle'],
   category: 'economy',
-  description: 'Embezzle public funds. Weekly — win big, or get caught and pay a fine.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true },
   execute: async ({ m, db }) => {
@@ -32,28 +40,28 @@ export default {
 
       if (diff < cooldown) {
         return await m.reply(
-          `You have already committed financial corruption!\nWait for:\n${clockString(cooldown - diff)}\nSo you do not get caught by the Anti-Corruption Unit.`
+          fill(TEXT.youHaveAlreadyCommitted, { time: (clockString(cooldown - diff)) })
         );
       }
 
       if (rollYou > rollThem) {
-        user.coins = Math.max(0, (user.coins ?? 0) - 5000);
+        user.coins = Math.max(0, (user.coins ?? 0) - FINE_COINS);
         user.lastbansos = now;
         db.save();
-        await m.reply('You got caught after you embezzled public funds,\nand you must pay a fine of *5,000 coins* to be freed from prison.');
+        await m.reply(fill(TEXT.youGotCaughtAfter, { fine: (FINE_COINS.toLocaleString()) }));
       } else if (rollYou < rollThem) {
-        user.coins = (user.coins ?? 0) + 2000;
+        user.coins = (user.coins ?? 0) + REWARD_COINS;
         user.lastbansos = now;
         db.save();
-        await m.reply('You successfully embezzled public funds!\nYou got *2,000 coins*.');
+        await m.reply(fill(TEXT.youSuccessfullyEmbezzledPublic, { reward: (REWARD_COINS.toLocaleString()) }));
       } else {
         user.lastbansos = now;
         db.save();
-        await m.reply('You did not manage to commit corruption,\nbut you did not go to prison because you *bribed certain parties*.');
+        await m.reply(TEXT.youDidNotManage);
       }
     } catch (e) {
       console.error('[corrupt]', e);
-      await m.reply('Error');
+      await m.reply(TEXT.error);
     }
   },
 };

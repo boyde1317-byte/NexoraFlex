@@ -1,3 +1,13 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Reply to a message with .totag to forward it while mentioning everyone.',
+  replyHint: 'Reply to the message you want to tag everyone on.',
+  failed: 'Could not read the participant list.',
+  failed2: 'Forward failed: {error}',
+};
 /**
  * totag.js — forward a quoted message and mention every member on it.
  *
@@ -10,13 +20,13 @@ export default {
   name: 'totag',
   aliases: ['mentionall'],
   category: 'group',
-  description: 'Reply to a message with .totag to forward it while mentioning everyone.',
+  description: TEXT.description,
   cooldown: 3000,
   permissions: { groupOnly: true, admin: true },
   execute: async ({ sock, m }) => {
-    if (!m.quoted) return await m.reply.error('Reply to the message you want to tag everyone on.');
+    if (!m.quoted) return await m.reply.error(TEXT.replyHint);
     const metadata = await m.getGroupMetadata().catch(() => null);
-    if (!metadata) return await m.reply.error('Could not read the participant list.');
+    if (!metadata) return await m.reply.error(TEXT.failed);
 
     const mentions = metadata.participants.map(p => p.id).filter(Boolean).slice(0, 500);
     const chat = m.chat || m.from;
@@ -29,7 +39,7 @@ export default {
         mentions,
       });
     } catch (err) {
-      return await m.reply.error(`Forward failed: ${err.message}`);
+      return await m.reply.error(fill(TEXT.failed2, { error: err.message }));
     }
     return true;
   },

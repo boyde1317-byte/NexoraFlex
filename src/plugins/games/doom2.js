@@ -2,23 +2,23 @@
  * doom2.js — .doom2 / .doomstrike2 — playable DOOM Strike HTML game — raycaster maze shooter with sound.
  *
  * Ported from LUNA MD plugins/doom.js.
- *
  * Name: `doom2` because NexoraFlex already owns `.doom` / `.megumin` / `.doomstrike` (src/plugins/fun/rem-airich.js routes them to the house doom.html game). The original's other commands are NOT claimed here; the alias is `doomstrike2`. This is the LUNA variant of the game, kept verbatim, under a new name. 'BY MOONSON' stays — Moonson is the developer, not a LUNA brand string (same precedent as the staged piano.js).
- *
  * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - The game HTML is kept verbatim (only the brand strings changed);
- *     the relay envelope is the house scene pattern from the staged
  *     games/piano.js (same verification signature constant +
  *     src/assets/htmlgames/certificate.json, fresh messageSecret and
- *     botResponseId per send, trusted_sources nexora.dev).
- *   - On relay failure the plugin falls back to plain text instead of
  *     throwing (the dispatcher would auto-reply an error otherwise).
  */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Playable DOOM Strike game — raycaster maze shooter with sound.",
+  doomStrikeInteractiveGame: "👹 *DOOM STRIKE*\n\nThe interactive game could not be delivered — try again in a moment.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -87,7 +87,6 @@ const monsterTypes=[{name:'IMP',body:'#c85a3a',glow:'#ff765b',eyes:'#ffd65a',hp:
 const MAP_SIZE=15,FOV=Math.PI/3,RAY_STEP=4;
 let maze=[],floorCells=[],wallDepth=[],player={x:1.5,y:1.5,angle:0},exitCell={x:13.5,y:13.5},enemies=[],pickups=[],particles=[],playing=false,autoWalk=true,kills=0,missionKills=0,missionGoal=6,mission=1,missionWon=false,best=0,lives=3,health=100,armor=0,pistolAmmo=40,minigunAmmo=0,weapon='PISTOL',aim=0,spawnTimer=0,pickupTimer=0,respawnTimer=0,last=0,lastShot=0,muzzle=0,recoil=0,damageFlash=0,fireHeld=false,notice='SOUND READY',screenShake=0,soundOn=true;
 
-// ===== SOUND ENGINE ULTRA =====
 let audioCtx=null;
 function getAudio(){ if(!audioCtx){ audioCtx=new (window.AudioContext||window.webkitAudioContext)(); } if(audioCtx.state==='suspended') audioCtx.resume(); return audioCtx; }
 
@@ -288,14 +287,14 @@ export default {
   name: 'doom2',
   aliases: ['doomstrike2'],
   category: 'games',
-  description: 'Playable DOOM Strike game — raycaster maze shooter with sound.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     try {
       await sendHtmlScene(sock, m, DOOM_HTML, 'doom-strike-nexora-2026', 'NEXORA MD • DOOM STRIKE SOUND ULTRA - BY MOONSON');
     } catch (err) {
       console.warn('[doom2] relay failed, plain fallback:', err.message);
-      await m.reply('👹 *DOOM STRIKE*\n\nThe interactive game could not be delivered — try again in a moment.');
+      await m.reply(TEXT.doomStrikeInteractiveGame);
     }
   },
 };

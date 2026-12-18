@@ -2,25 +2,32 @@
  * aki.js — .aki — Akinator guessing game.
  *
  * Ported from luna-md/plugins/game-akinator.js, rebuilt on the SAME
- * keyless backend as the luna-md/plugins/akinator.js port
- * (mr-obito-api.vercel.app: /akinator_start, /akinator_answer,
- * /akinator_back) instead of the original's @aqul/akinator-api package,
- * which is not a NexoraFlex dependency.
- *
- * ADAPTATIONS (all deliberate):
- *   - No conn.sendButton (does not exist in NX) and no `before` hook
  *     (not supported by the NX dispatcher). The game is played through
- *     the command itself: `.aki start`, then answer with
- *     `.aki yes` / `.aki no` / `.aki don't know` / `.aki maybe` /
- *     `.aki probably not`, plus `.aki back` and `.aki delete`.
- *   - No HTML scene: questions and results are plain text, so nothing
- *     depends on the GenAI HTML relay.
  *   - Sessions live in a module-level Map keyed by `${chat}-${sender}`,
- *     so two people can play in the same group at once (the LUNA
  *     original keyed one session per chat).
  *   - One session per player: `.aki start` while a game is running
- *     refuses and points at the current question instead of overwriting.
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Play Akinator — think of a character and I will guess it. Start with .aki start, then answer .aki yes / no / don't know / maybe / probably not.",
+  akinator: "🎩 *AKINATOR*",
+  thinkCharacterIWill: "Think of a character and I will guess who it is!",
+  startAkiStartThen: "Start with `.aki start`, then answer each question with",
+  akiYesAkiNo: "`.aki yes` / `.aki no` / `.aki don't know` / `.aki maybe` / `.aki probably not`.",
+  aGameAlreadyRunning: "🎩 A game is already running for you.\n\n{value}",
+  noAkinatorGameRunning: "⚠️ No Akinator game running for you. Start one with `.aki start`.",
+  akinatorGameStoppedType: "🚪 Akinator game stopped. Type `.aki start` to play again.",
+  thatNotAnswerReply: "❓ That is not an answer. Reply with one of:\n{value}\n\nOr `.aki back` / `.aki delete`.",
+  akinatorHitErrorError: "❌ Akinator hit an error ({error}). Game stopped — type `.aki start` to try again.",
+  akinatorApiErrorStatus: "Akinator API error: {status}",
+  labelAkinatorGuessed: "🎉 *AKINATOR GUESSED IT!*",
+  labelNameProposition: "👤 *{name_proposition}*",
+  labelDescriptionProposition: "{description_proposition}",
+  labelPlayAgainAkiStart: "Play again with `.aki start`.",
+};
 
 const API = 'https://mr-obito-api.vercel.app/api';
 
@@ -59,7 +66,7 @@ async function apiPost(path, body) {
     body: JSON.stringify(body || {}),
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error(`Akinator API error: ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.akinatorApiErrorStatus, { status: (res.status) }));
   return res.json();
 }
 
@@ -67,7 +74,7 @@ export default {
   name: 'aki',
   aliases: [],
   category: 'games',
-  description: 'Play Akinator — think of a character and I will guess it. Start with .aki start, then answer .aki yes / no / don\'t know / maybe / probably not.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, args }) => {
     const key = `${m.from}-${m.sender}`;
@@ -78,11 +85,11 @@ export default {
       const s = sessions.get(key);
       if (s?.question) return await m.reply(questionText(s, s.question));
       return await m.reply([
-        '🎩 *AKINATOR*',
-        'Think of a character and I will guess who it is!',
+        TEXT.akinator,
+        TEXT.thinkCharacterIWill,
         '',
-        'Start with `.aki start`, then answer each question with',
-        '`.aki yes` / `.aki no` / `.aki don\'t know` / `.aki maybe` / `.aki probably not`.',
+        TEXT.startAkiStartThen,
+        TEXT.akiYesAkiNo,
       ].join('\n'));
     }
 
@@ -90,7 +97,7 @@ export default {
       if (input === 'start') {
         if (sessions.has(key)) {
           const s = sessions.get(key);
-          return await m.reply(`🎩 A game is already running for you.\n\n${questionText(s, s.question || '...')}`);
+          return await m.reply(fill(TEXT.aGameAlreadyRunning, { value: (questionText(s, s.question || '...')) }));
         }
         const data = await apiPost('/akinator_start');
         const s = {
@@ -106,12 +113,12 @@ export default {
 
       const s = sessions.get(key);
       if (!s) {
-        return await m.reply('⚠️ No Akinator game running for you. Start one with `.aki start`.');
+        return await m.reply(TEXT.noAkinatorGameRunning);
       }
 
       if (input === 'delete') {
         sessions.delete(key);
-        return await m.reply('🚪 Akinator game stopped. Type `.aki start` to play again.');
+        return await m.reply(TEXT.akinatorGameStoppedType);
       }
 
       if (input === 'back') {
@@ -129,7 +136,7 @@ export default {
       }
 
       if (!(input in ANSWER_MAP)) {
-        return await m.reply(`❓ That is not an answer. Reply with one of:\n${ANSWER_WORDS.map((w) => `• .aki ${w}`).join('\n')}\n\nOr \`.aki back\` / \`.aki delete\`.`);
+        return await m.reply(fill(TEXT.thatNotAnswerReply, { value: (ANSWER_WORDS.map((w) => `• .aki ${w}`).join('\n')) }));
       }
 
       const data = await apiPost('/akinator_answer', {
@@ -146,12 +153,12 @@ export default {
       if (data.name_proposition) {
         sessions.delete(key);
         const caption = [
-          '🎉 *AKINATOR GUESSED IT!*',
+          TEXT.labelAkinatorGuessed,
           '',
-          `👤 *${data.name_proposition}*`,
-          data.description_proposition ? `${data.description_proposition}` : '',
+          fill(TEXT.labelNameProposition, { name_proposition: (data.name_proposition) }),
+          data.description_proposition ? fill(TEXT.labelDescriptionProposition, { description_proposition: (data.description_proposition) }) : '',
           '',
-          'Play again with `.aki start`.',
+          TEXT.labelPlayAgainAkiStart,
         ].filter(Boolean).join('\n');
         if (data.photo) {
           try {
@@ -168,7 +175,7 @@ export default {
     } catch (err) {
       console.error('[aki] error:', err.message);
       sessions.delete(key);
-      return await m.reply(`❌ Akinator hit an error (${err.message}). Game stopped — type \`.aki start\` to try again.`);
+      return await m.reply(fill(TEXT.akinatorHitErrorError, { error: (err.message) }));
     }
   },
 };

@@ -1,30 +1,3 @@
-/**
- * runcrm.js — .runcrm (reply to a relay.js file) — run a saved CRM payload.
- *
- * Ported from the LUNA MD runcrm plugin (luna-md/plugins/runcrm.js),
- * which was CommonJS (require/module.exports). This is the ESM port:
- * the temp file is still loaded with require(), via createRequire —
- * the faithful equivalent, since a dynamic ESM import cannot load a
- * CJS `module.exports = {...}` relay file.
- *
- * Differences from the LUNA original:
- *   - `satanic` -> `sock`, `m.chat` -> `m.from`, `isCreator` is gone
- *     (owner-only is enforced by permissions: { owner: true }).
- *   - The temp file no longer lands in process.cwd()/temp: it goes to
- *     os.tmpdir() under a random nexora-crm-<ts>-<rand>.js name, and is
- *     always unlinked (success or failure).
- *   - The quoted file is downloaded with Baileys' downloadMediaMessage
- *     from the quoted message's fakeObj (the house shape for a raw
- *     WebMessageInfo), instead of the LUNA-only downloadMediaMessage
- *     helper on the connection object.
- *   - The relay file itself is owner-supplied code executed via
- *     require(), exactly as the original did — owner-only by design,
- *     and it only runs a file the owner deliberately replies to.
- *
- * Expected file: a relay.js module exporting { payload, createdAt,
- * creator }, as produced by the CRM export flow. The payload may
- * carry buttons, a raw message, or plain text.
- */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -32,13 +5,18 @@ import crypto from 'crypto';
 import { createRequire } from 'module';
 import { downloadMediaMessage } from 'baileys';
 
+// Edit text here
+const TEXT = {
+  description: "Run a saved CRM relay file (owner only). Reply to the relay.js file, then send .runcrm",
+};
+
 const require = createRequire(import.meta.url);
 
 export default {
   name: 'runcrm',
   aliases: [],
   category: 'owner',
-  description: 'Run a saved CRM relay file (owner only). Reply to the relay.js file, then send .runcrm',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, prefix }) => {

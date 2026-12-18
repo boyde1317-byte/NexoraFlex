@@ -99,6 +99,32 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 
 ---
 
+## ✏️ How to edit bot text
+
+All bot wording is plain text you can change without touching logic:
+
+- **Common messages** (errors, permissions, menu, welcome, economy, …) live in
+  [`config/strings.js`](config/strings.js). Edit the words inside the quotes.
+- **One command's messages** live at the top of its plugin file, under
+  `// Edit text here` in the `TEXT` block. The code below it does not need
+  changing.
+- **Bot name / creator**: edit the plain values at the top of
+  `config/brand.js`. The styled display version is generated from them.
+
+Keep anything in `{braces}` exactly as it is — the bot replaces it when
+sending. For example `{prefix}` becomes your command prefix and `{name}`
+becomes the user's name:
+
+```js
+welcome: "Welcome {user} to {group}!",
+cooldown: "Please wait {time} before using {command} again.",
+```
+
+Use `\n` for a new line, `*text*` for bold and `_text_` for italic.
+Do not rename the keys (the word before `:`) or remove the quotes/commas.
+
+---
+
 ## 📋 Command Reference
 
 Commands work with any configured prefix (`.` is the default). **469 commands** across **16 categories** (728 aliases):

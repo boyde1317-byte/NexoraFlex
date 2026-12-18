@@ -1,19 +1,34 @@
-/**
- * gp.js — Rem-compatible plugin browser and source viewer.
- *
- * Usage:
- *   .gp              list available plugins in an Airich table
- *   .gp <name>       show metadata and a syntax-highlighted source preview
- *
- * The full source is returned as a document when it exceeds the rich-card
- * preview limit. Only files below src/plugins are exposed.
- */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { AIRich } from '../../lib/NIXCODE.js';
 import brand from '../../../config/brand.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  countPluginsAvailable: "{count} Plugins Available",
+  nexoraMd: "NEXORA MD",
+  nexoraVerified: "{nexora} • Verified",
+  pluginDirectoryTotalCount: `# Plugin Directory
+> Total: {count} files
+> Use {prefix}{command} <plugin> to inspect one file.`,
+  usePrefixCommandPlugin: "Use {prefix}{command} <plugin> to view source.",
+  description: "Browse plugins or inspect a plugin source file with an Airich card.",
+  pluginDirectoryCountFiles: "PLUGIN DIRECTORY • {count} FILES",
+  nameCountPlugins: "© {name} • {count} plugins",
+  pluginNotFound: "PLUGIN NOT FOUND",
+  name: "© {name}",
+  pluginRequestedWasNot: "❌ Plugin **{requested}** was not found below src/plugins.",
+  multipleMatches: "MULTIPLE MATCHES",
+  requestedMatchesCountPlugins: "⚠️ **{requested}** matches {count} plugins. Use the full path:",
+  pluginRelative: "PLUGIN • {relative}",
+  nameBytes: "© {name} • {bytes} bytes",
+  bytesLines: "{bytes} bytes • {lines} lines",
+  nexoraflexOwnerTools: "NexoraFlex owner tools",
+  fullSourceRelativeBytes: "Full source: {relative} ({bytes} bytes)",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_ROOT = path.resolve(__dirname, '..');
@@ -75,13 +90,13 @@ function addBrandSections(card, files, prefix, command) {
   if (image) card.addImage(image);
   card
     .addEntity({
-      title: `${files.length} Plugins Available`,
-      subtitle: brand.name || 'NEXORA MD',
-      secondary: `${brand.display?.creator || brand.creator || 'NEXORA'} • Verified`,
+      title: fill(TEXT.countPluginsAvailable, { count: files.length }),
+      subtitle: brand.name || TEXT.nexoraMd,
+      secondary: fill(TEXT.nexoraVerified, { nexora: brand.display?.creator || brand.creator || 'NEXORA' }),
       id: 'nexora',
       imageUrl: image,
     })
-    .addText(`# Plugin Directory\n> Total: ${files.length} files\n> Use ${prefix}${command} <plugin> to inspect one file.`)
+    .addText(fill(TEXT.pluginDirectoryTotalCount, { count: files.length, prefix: prefix, command: command }))
     .addTable([
       ['#', 'Plugin', 'Category', 'Status'],
       ...tableRows(files),
@@ -92,7 +107,7 @@ function addBrandSections(card, files, prefix, command) {
       'NexoraFlex source',
     ]])
     .addSuggest(files.slice(0, 5).map((file) => `${prefix}${command} ${file.replace(/\.js$/, '')}`))
-    .addTip(`Use ${prefix}${command} <plugin> to view source.`);
+    .addTip(fill(TEXT.usePrefixCommandPlugin, { prefix: prefix, command: command }));
   return card;
 }
 
@@ -100,7 +115,7 @@ export default {
   name: 'gp',
   aliases: ['getplugin', 'plugininfo'],
   category: 'owner',
-  description: 'Browse plugins or inspect a plugin source file with an Airich card.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ sock, m, args, prefix }) => {
@@ -111,7 +126,7 @@ export default {
 
     if (!requested) {
       const card = addBrandSections(
-        createBaseCard(sock, `PLUGIN DIRECTORY • ${files.length} FILES`, `© ${brand.name || 'NEXORA MD'} • ${files.length} plugins`),
+        createBaseCard(sock, fill(TEXT.pluginDirectoryCountFiles, { count: files.length }), fill(TEXT.nameCountPlugins, { name: brand.name || 'NEXORA MD', count: files.length })),
         files,
         p,
         command,
@@ -121,8 +136,8 @@ export default {
 
     const found = pluginPath(requested);
     if (!found) {
-      const card = createBaseCard(sock, 'PLUGIN NOT FOUND', `© ${brand.name || 'NEXORA MD'}`)
-        .addText(`❌ Plugin **${requested}** was not found below src/plugins.`)
+      const card = createBaseCard(sock, TEXT.pluginNotFound, fill(TEXT.name, { name: brand.name || 'NEXORA MD' }))
+        .addText(fill(TEXT.pluginRequestedWasNot, { requested: requested }))
         .addTable([
           ['#', 'Plugin', 'Status'],
           ...tableRows(files.slice(0, 30)).map(([n, file]) => [n, file, 'Available']),
@@ -132,8 +147,8 @@ export default {
     }
 
     if (found.ambiguous) {
-      const card = createBaseCard(sock, 'MULTIPLE MATCHES', `© ${brand.name || 'NEXORA MD'}`)
-        .addText(`⚠️ **${requested}** matches ${found.matches.length} plugins. Use the full path:`)
+      const card = createBaseCard(sock, TEXT.multipleMatches, fill(TEXT.name, { name: brand.name || 'NEXORA MD' }))
+        .addText(fill(TEXT.requestedMatchesCountPlugins, { requested: requested, count: found.matches.length }))
         .addTable([
           ['#', 'Plugin', 'Status'],
           ...found.matches.map((file, i) => [String(i + 1), file.replace(/\.js$/, ''), 'Available']),
@@ -146,11 +161,11 @@ export default {
     const lines = source.split('\n').length;
     const bytes = Buffer.byteLength(source, 'utf8');
     const preview = source.slice(0, MAX_PREVIEW);
-    const card = createBaseCard(sock, `PLUGIN • ${found.relative}`, `© ${brand.name || 'NEXORA MD'} • ${bytes} bytes`)
+    const card = createBaseCard(sock, fill(TEXT.pluginRelative, { relative: found.relative }), fill(TEXT.nameBytes, { name: brand.name || 'NEXORA MD', bytes: bytes }))
       .addEntity({
         title: found.relative,
-        subtitle: `${bytes} bytes • ${lines} lines`,
-        secondary: 'NexoraFlex owner tools',
+        subtitle: fill(TEXT.bytesLines, { bytes: bytes, lines: lines }),
+        secondary: TEXT.nexoraflexOwnerTools,
         id: 'nexora',
         imageUrl: ASSET_URLS.thumbnail,
       })
@@ -175,7 +190,7 @@ export default {
         document: Buffer.from(source),
         mimetype: 'text/javascript',
         fileName: path.basename(found.target),
-        caption: `Full source: ${found.relative} (${bytes} bytes)`,
+        caption: fill(TEXT.fullSourceRelativeBytes, { relative: found.relative, bytes: bytes }),
       }, { quoted: m });
     }
   },

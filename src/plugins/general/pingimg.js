@@ -1,29 +1,16 @@
-/**
- * pingimg.js — .pingimg — ping as a relayed fixed image.
- *
- * Ported from LUNA MD plugins/ping2.js as-is.
- *
- * NOTE: the image is a hardcoded mmg.whatsapp.net signed URL (with oh/oe
- * expiry params) copied from the original — it WILL stop loading once
- * that signature expires, and the message carries a spoofed quoted
- * contact. There is no live function here beyond relaying that image;
- * the house .ping / .ping3 commands are the real latency checks.
- *
- * Differences from the original:
- *   - `conn` -> `sock`, `m.chat` -> `m.from`.
- *   - The hardcoded messageSecret is now a fresh crypto.randomBytes(32)
- *     per send (house HTML-scene pattern).
- *   - DROPPED: `handler.customPrefix = /./` — the original fired on
- *     EVERY message. NexoraFlex has no customPrefix support; this is a
- *     normal prefixed command now.
- */
+// Fixed relayed image proto: the signed URL will expire and the quoted contact is part of the blob.
 import crypto from 'node:crypto';
+
+// Edit text here
+const TEXT = {
+  description: 'Ping as a relayed image (fixed image from the original).',
+};
 
 export default {
   name: 'pingimg',
   aliases: [],
   category: 'general',
-  description: 'Ping as a relayed image (fixed image from the original).',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     await sock.relayMessage(

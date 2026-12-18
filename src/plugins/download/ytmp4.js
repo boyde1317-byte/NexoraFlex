@@ -2,6 +2,25 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard, selectMenu } from '../../lib/interactiveKit.js';
 import { youtubeSearch, youtubeVideoBuffer, isUrl } from '../../lib/downloader.js';
 import { DownloadProgress } from '../../lib/progress.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search & download YouTube video.',
+  usage: 'Usage: `{prefix}ytmp4 <search or YouTube URL>`\n\nExample: `{prefix}ytmp4 https://youtu.be/dQw4w9WgXcQ`',
+  youtubeVideoTitle: 'YOUTUBE VIDEO',
+  downloading: 'Downloading video',
+  needItAsAudio: 'Need it as audio instead?',
+  mdYouTubeVideoFooter: 'NEXORA MD • YouTube Video',
+  getAudio: '🎵 Get Audio',
+  downloadAnother: '🎬 Download Another',
+  searching: 'Searching YouTube for "{query}"',
+  foundResults: 'Found {count} results.',
+  resultsFor: '🔎 Results for "{query}":',
+  youTubeSearchTitle: 'YouTube Search',
+  downloadVideoTitle: '🎬 Download Video',
+  downloadAudioTitle: '🎵 Download Audio',
+};
 
 const MAX_RESULTS = 5;
 
@@ -9,21 +28,21 @@ export default {
   name: 'ytmp4',
   aliases: ['ytv', 'youtube'],
   category: 'download',
-  description: 'Search & download YouTube video. Usage: .ytmp4 <search or YouTube URL>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const query = args.join(' ').trim();
     if (!query) {
       return await m.reply.info(
-        `Usage: \`${prefix}ytmp4 <search or YouTube URL>\`\n\nExample: \`${prefix}ytmp4 https://youtu.be/dQw4w9WgXcQ\``,
-        'YOUTUBE VIDEO'
+        fill(TEXT.usage, { prefix: prefix }),
+        TEXT.youtubeVideoTitle
       );
     }
 
     await withReactionStatus(m, async () => {
       if (isUrl(query)) {
         const progress = new DownloadProgress(sock, m.from, m);
-        await progress.start('Downloading video');
+        await progress.start(TEXT.downloading);
         try {
           // Download the file first and send the buffer — handing
           // WhatsApp a raw googlevideo URL let its servers fetch a
@@ -45,24 +64,24 @@ export default {
             caption: meta,
           }, { quoted: m });
           return await mixedCard(sock, m.from, {
-            text: 'Need it as audio instead?',
-            footer: 'NEXORA MD • YouTube Video',
+            text: TEXT.needItAsAudio,
+            footer: TEXT.mdYouTubeVideoFooter,
           }, [
-            { kind: 'action', label: '🎵 Get Audio',     cmd: `${prefix}play ${query}` },
-            { kind: 'action', label: '🎬 Download Another',cmd: `${prefix}ytmp4` },
+            { kind: 'action', label: TEXT.getAudio,     cmd: `${prefix}play ${query}` },
+            { kind: 'action', label: TEXT.downloadAnother,cmd: `${prefix}ytmp4` },
           ], { quoted: m });
         } catch (err) {
-          await progress.fail(`Download failed: ${err.message}`);
+          await progress.fail(fill(strings.common.failedAction, { action: 'Download', error: err.message }));
           throw err;
         }
       }
 
       // Search mode
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start(`Searching YouTube for "${query}"`);
+      await progress.start(fill(TEXT.searching, { query: query }));
       try {
         const results = (await youtubeSearch(query)).slice(0, MAX_RESULTS);
-        await progress.done(`✅ Found ${results.length} results.`);
+        await progress.done(fill(TEXT.foundResults, { count: results.length }));
 
         // NOTE: carouselMessage (baileysBridge.sendCarousel) is NOT used here —
         // relayMessage resolves successfully even when the recipient's WA
@@ -75,13 +94,13 @@ export default {
         // If it's missing, selectMenu falls back to the menu brand image.
         const top = results[0] || {};
         await selectMenu(sock, m.from, {
-          text: `🔎 Results for "${query}":`,
-          title: (top.title || '').slice(0, 60) || 'YouTube Search',
+          text: fill(TEXT.resultsFor, { query: query }),
+          title: (top.title || '').slice(0, 60) || TEXT.youTubeSearchTitle,
           subtitle: [top.author, top.duration].filter(Boolean).join(' • '),
           thumbnail: top.thumbnail,
         }, '🎬 Pick a video', [
           {
-            title: '🎬 Download Video',
+            title: TEXT.downloadVideoTitle,
             rows: results.map((v, idx) => ({
               id: `${prefix}ytmp4 ${v.url}`,
               title: `${idx + 1}. ${v.title}`.slice(0, 60),
@@ -89,7 +108,7 @@ export default {
             })),
           },
           {
-            title: '🎵 Download Audio',
+            title: TEXT.downloadAudioTitle,
             rows: results.map((v, idx) => ({
               id: `${prefix}play ${v.url}`,
               title: `${idx + 1}. ${v.title}`.slice(0, 60),
@@ -98,7 +117,7 @@ export default {
           },
         ], [], { quoted: m });
       } catch (err) {
-        await progress.fail(`Search failed: ${err.message}`);
+        await progress.fail(fill(strings.common.failedAction, { action: 'Search', error: err.message }));
         throw err;
       }
     });

@@ -8,6 +8,14 @@
  * Named dare2 because NexoraFlex already ships .dare (fun/dare.js).
  */
 
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a random dare challenge (BochilTeam dare list).",
+  dareDare: "🔥 *DARE*\n\n{dare}",
+};
+
 const DARE_URL = 'https://raw.githubusercontent.com/BochilTeam/database/master/kata-kata/dare.json';
 
 const FALLBACK_DARES = [
@@ -26,7 +34,7 @@ export default {
   name: 'dare2',
   aliases: [],
   category: 'fun',
-  description: 'Get a random dare challenge (BochilTeam dare list).',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m }) => {
     let dare = null;
@@ -39,6 +47,6 @@ export default {
       console.warn('[dare2] dare list fetch failed, using fallback:', err.message);
     }
     if (!dare) dare = pickRandom(FALLBACK_DARES);
-    await m.reply(`🔥 *DARE*\n\n${dare}`);
+    await m.reply(fill(TEXT.dareDare, { dare }));
   },
 };

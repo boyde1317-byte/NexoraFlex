@@ -1,24 +1,22 @@
-/**
- * @file src/plugins/owner/broadcast.js
- *
- * .broadcast (bc) — owner-only announcement to every group the bot
- * is in. `sock.groupFetchAllParticipating()` gives the full roster.
- *
- *   .broadcast Hello groups! ✦     → announce to all groups
- *   .bc count                      → how many groups would receive it
- *
- * Sends ride plain sock.sendMessage (tracked by outgoingCache for
- * .delall sweeps) with the brand contextInfo: externalAdReply banner +
- * channel pill — same presentation as normal replies.
- *
- * Pacing: 1.5s per group. WhatsApp's spam heuristics flag broadcast
- * bursts hard, and a kill here can cascade into rate limits for ALL
- * messages, so this is deliberately slow. No retry loop — failures
- * are counted, not retried.
- */
+// Pacing is deliberate: broadcast bursts trigger WhatsApp spam/rate limits.
 import { config } from '../../../config/index.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { withChannelPill } from '../../lib/menuContext.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Announce to all groups. Usage: .broadcast <text> | .broadcast count",
+  couldNotFetchGroup: "Could not fetch group list: {error}",
+  amCountGroupPlural: "I am in *{count}* group{plural}.",
+  giveAnnouncementTextBroadcast: "Give me the announcement text: *.broadcast <text>* (or *.broadcast count* for a dry run).",
+  announcementTooLongMax: "Announcement too long — max {max} chars (currently {count}).",
+  broadcastingCountGroupPlural: "📣 Broadcasting to *{count}* group{plural}…",
+  botNameAnnouncementText: `📣 *{botName} Announcement*
+
+{text}`,
+  deliveredSentCountGroups: "📣 Delivered to *{sent}/{count}* groups.",
+};
 
 const PACE_MS    = 1500;
 const MAX_CHARS  = 700;
@@ -27,7 +25,7 @@ export default {
   name: 'broadcast',
   aliases: ['bc'],
   category: 'owner',
-  description: 'Announce to all groups. Usage: .broadcast <text> | .broadcast count',
+  description: TEXT.description,
   cooldown: 10000,
   permissions: { owner: true },
   execute: async ({ sock, m, args }) => {
@@ -37,24 +35,23 @@ export default {
     try {
       groups = await sock.groupFetchAllParticipating();
     } catch (err) {
-      return await m.reply.error(`Could not fetch group list: ${err.message}`);
+      return await m.reply.error(fill(TEXT.couldNotFetchGroup, { error: err.message }));
     }
     const jids = Object.keys(groups || {});
 
-    // ── .bc count — dry run ────────────────────────────────────────────
     if (sub === 'count') {
-      return await m.reply.info(`I am in *${jids.length}* group${jids.length !== 1 ? 's' : ''}.`);
+      return await m.reply.info(fill(TEXT.amCountGroupPlural, { count: jids.length, plural: jids.length !== 1 ? 's' : '' }));
     }
 
     const text = args.join(' ').trim();
     if (!text) {
-      return await m.reply.error('Give me the announcement text: *.broadcast <text>* (or *.broadcast count* for a dry run).');
+      return await m.reply.error(TEXT.giveAnnouncementTextBroadcast);
     }
     if (text.length > MAX_CHARS) {
-      return await m.reply.error(`Announcement too long — max ${MAX_CHARS} chars (currently ${text.length}).`);
+      return await m.reply.error(fill(TEXT.announcementTooLongMax, { max: MAX_CHARS, count: text.length }));
     }
 
-    await m.reply(`📣 Broadcasting to *${jids.length}* group${jids.length !== 1 ? 's' : ''}…`);
+    await m.reply(fill(TEXT.broadcastingCountGroupPlural, { count: jids.length, plural: jids.length !== 1 ? 's' : '' }));
 
     // Brand presentation: adReply banner + channel pill, same as replies
     let contextInfo;
@@ -66,7 +63,7 @@ export default {
     for (const jid of jids) {
       try {
         await sock.sendMessage(jid, {
-          text: `📣 *${config.botName || 'NEXORA'} Announcement*\n\n${text}`,
+          text: fill(TEXT.botNameAnnouncementText, { botName: config.botName || 'NEXORA', text: text }),
           ...(contextInfo ? { contextInfo } : {}),
         });
         sent++;
@@ -74,6 +71,6 @@ export default {
       await new Promise(r => setTimeout(r, PACE_MS));
     }
 
-    return await m.reply.success(`📣 Delivered to *${sent}/${jids.length}* groups.`);
+    return await m.reply.success(fill(TEXT.deliveredSentCountGroups, { sent: sent, count: jids.length }));
   },
 };

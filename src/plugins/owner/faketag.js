@@ -1,16 +1,8 @@
-/**
- * faketag.js — .faketag / .ftag <text with @names> — send a message
- * that looks like it tags people who are not in the group (owner only).
- *
- * Ported from LUNA MD plugins/faketag.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - Owner gating is `permissions: { owner: true }` (enforced by the
- *     dispatcher) instead of the in-handler `isOwner` check.
- *   - The multi/legacy parsers and the fake group-JID builder are kept
- *     verbatim — that is the whole trick of the plugin.
- */
+// Edit text here
+const TEXT = {
+  description: "Send a message that looks like it tags people who are not in the group (owner only). Usage: .faketag <name> | <text>",
+};
+
 function randomGroupJid() {
   const a = 120363000000000000n + BigInt(Math.floor(Math.random() * 1e12));
   const b = BigInt(Date.now() % 1e9) * 1000n + BigInt(Math.floor(Math.random() * 999));
@@ -81,7 +73,7 @@ export default {
   name: 'faketag',
   aliases: ['ftag'],
   category: 'owner',
-  description: 'Send a message that looks like it tags people who are not in the group (owner only). Usage: .faketag <name> | <text>',
+  description: TEXT.description,
   cooldown: 3000,
   permissions: { owner: true },
   execute: async ({ m, sock, args, prefix, commandName }) => {

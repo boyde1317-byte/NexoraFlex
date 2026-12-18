@@ -1,14 +1,29 @@
 /**
  * vibe.js — aura / vibe check.
  *
- * The reading is STABLE per person (not per day): your aura is your aura,
- * and it only changes if you genuinely change (or your JID does).
- * Big meters, colors, and a one-line verdict. Pure entertainment —
- * the "aura" comes from a hash, not from a person.
  */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { actionCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Checks someone's aura and vibe. Stable reading — your aura doesn't change because you asked twice.",
+  usagePrefixVibePerson: "Usage: `{prefix}vibe @person` — or send `{prefix}vibe` alone to check yourself.",
+  titleNexoraVibeCheck: "NEXORA • Vibe Check",
+  you: "You",
+  vibeCheck: "✦ *VIBE CHECK* ✦\n\n👤 {who}\n\n{emoji} Aura color: *{name}*\n_({note})_\n\n{bar}\n💠 Aura level: *{pct}%*\n\n📈 Strongest trait: *{trait}*\n\n{verdict}",
+  footerNexoraVibeCheck: "NEXORA • Vibe Check 💠",
+  labelCheckSomeoneElse: "💠 Check Someone Else",
+  untouchableAuraDoNot: "Untouchable aura. Do not text them first — they KNOW.",
+  eliteVibesGroupLucky: "Elite vibes. The group is lucky to have you.",
+  solidAuraKeepWatering: "Solid aura. Keep watering it.",
+  decentVibesOneBad: "Decent vibes, one bad habit away from greatness.",
+  auraUnderMaintenanceTouch: "Aura is under maintenance. Touch grass, then retry.",
+  theAuraHolidayLeft: "The aura is on holiday. It left no return date.",
+  auraSoLowNegatives: "Aura so low it's in the negatives. Legendary in its own way.",
+};
 
 const COLORS = [
   { name: 'Neon Gold', emoji: '🟨', note: 'main character energy, zero irony' },
@@ -38,20 +53,20 @@ function meter(pct, len = 10) {
 }
 
 function verdict(pct) {
-  if (pct >= 90) return 'Untouchable aura. Do not text them first — they KNOW.';
-  if (pct >= 75) return 'Elite vibes. The group is lucky to have you.';
-  if (pct >= 60) return 'Solid aura. Keep watering it.';
-  if (pct >= 45) return 'Decent vibes, one bad habit away from greatness.';
-  if (pct >= 30) return 'Aura is under maintenance. Touch grass, then retry.';
-  if (pct >= 15) return 'The aura is on holiday. It left no return date.';
-  return 'Aura so low it\'s in the negatives. Legendary in its own way.';
+  if (pct >= 90) return TEXT.untouchableAuraDoNot;
+  if (pct >= 75) return TEXT.eliteVibesGroupLucky;
+  if (pct >= 60) return TEXT.solidAuraKeepWatering;
+  if (pct >= 45) return TEXT.decentVibesOneBad;
+  if (pct >= 30) return TEXT.auraUnderMaintenanceTouch;
+  if (pct >= 15) return TEXT.theAuraHolidayLeft;
+  return TEXT.auraSoLowNegatives;
 }
 
 export default {
   name: 'vibe',
   aliases: ['aura', 'vibecheck'],
   category: 'fun',
-  description: 'Checks someone\'s aura and vibe. Stable reading — your aura doesn\'t change because you asked twice.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -61,8 +76,8 @@ export default {
 
     if (checkingOther && mentions.length === 0 && !m.quoted) {
       return await m.reply.info(
-        `Usage: \`${p}vibe @person\` — or send \`${p}vibe\` alone to check yourself.`,
-        'NEXORA • Vibe Check'
+        fill(TEXT.usagePrefixVibePerson, { prefix: (p) }),
+        TEXT.titleNexoraVibeCheck
       );
     }
 
@@ -75,20 +90,15 @@ export default {
 
       const who = checkingOther
         ? (await mentionChip(sock, target, m.from)).label
-          : 'You';
+        : TEXT.you;
 
-      const text =
-        `✦ *VIBE CHECK* ✦\n\n` +
-        `👤 ${who}\n\n` +
-        `${color.emoji} Aura color: *${color.name}*\n` +
-        `_(${color.note})_\n\n` +
-        `${bar}\n` +
-        `💠 Aura level: *${pct}%*\n\n` +
-        `📈 Strongest trait: *${trait}*\n\n` +
-        `${verdict(pct)}`;
+      const text = fill(TEXT.vibeCheck, {
+        who, emoji: (color.emoji), name: (color.name), note: (color.note),
+        bar, pct, trait, verdict: (verdict(pct)),
+      });
 
-      await actionCard(sock, m.from, { text, footer: 'NEXORA • Vibe Check 💠' },
-        [{ kind: 'action', label: '💠 Check Someone Else', cmd: `${p}vibe` }],
+      await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraVibeCheck },
+        [{ kind: 'action', label: TEXT.labelCheckSomeoneElse, cmd: `${p}vibe` }],
         { quoted: m, mentions: checkingOther ? [target] : [] });
 
       await m.react(pct >= 60 ? '💠' : '📉');

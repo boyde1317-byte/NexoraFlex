@@ -2,6 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { walkDirSync } from '../lib/utils.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = { legacyPlugin: '{name} legacy plugin' };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -14,7 +18,7 @@ function adaptLegacyHandler(handler, filePath) {
     name,
     aliases: [],
     category: handler.tags?.[0] || 'legacy',
-    description: Array.isArray(handler.help) ? handler.help[0] : `${name} legacy plugin`,
+    description: Array.isArray(handler.help) ? handler.help[0] : fill(TEXT.legacyPlugin, { name }),
     permissions: handler.owner ? { owner: true } : undefined,
     execute: async ({ m, sock, args, prefix, command }) => handler(m, {
       conn: sock,

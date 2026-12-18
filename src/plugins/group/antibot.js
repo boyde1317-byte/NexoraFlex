@@ -1,31 +1,76 @@
-/**
- * antibot.js — STRONG anti-bot protection for a group.
- *
- * Three enforcement layers (see lib/botDetector.js):
- *   1. Join gate   — verified bot names (onWhatsApp lookup) are removed
- *                    the moment they join
- *   2. Identity    — a member whose pushName matches bot patterns is
- *                    removed immediately on their next message
- *   3. Behavior    — bot menu walls, command lists and foreign-command
- *                    streaks are scored; 3+ → strike (shared 3-strike
- *                    counter), borderline scores corroborated with a
- *                    no-profile-picture check
- *
- * Subcommands:
- *   .antibot                          → selectMenu picker
- *   .antibot on/off/status
- *   .antibot scan                     → audit current members for bot names
- *   .antibot whitelist @user          → exempt a human or an approved bot
- *   .antibot unwhitelist @user
- *   .antibot list                     → show whitelist
- *
- * Admins, the bot owner and paired sessions are always exempt.
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { selectMenu, actionCardWithAd, richTableCard } from '../../lib/interactiveKit.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
 import { isBotName } from '../../lib/botDetector.js';
 import { getLinkedBotPhones } from '../../core/sessionManager.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'STRONG anti-bot: join gate + name detection + behavior scoring. Usage: .antibot on | scan | whitelist @user',
+  usage: 'Usage: `{prefix}antibot {sub} @user` (mention or reply to them).',
+  already: '{user} is already whitelisted.',
+  message: '{user} is not on the antibot whitelist.',
+  result: '✅ *{user} is now EXEMPT from anti-bot enforcement.*\n\nThey will never be flagged as a bot in this group.',
+  result2: '⚠️ *{user} is no longer whitelisted.*\n\nAnti-bot scoring applies to them again.',
+  label: 'View Whitelist',
+  label2: 'Disable Protection',
+  label3: 'Enable Protection',
+  title: 'ANTI-BOT',
+  body: 'Whitelisted',
+  body2: 'Unwhitelisted',
+  empty: 'No antibot whitelist yet. Add someone with `{prefix}antibot whitelist @user`.',
+  title2: '✅ ANTI-BOT WHITELIST',
+  message2: 'Member',
+  footer: 'Protection is ON',
+  footer2: 'Protection is OFF',
+  text: '🔍 *ANTI-BOT SCAN COMPLETE*\n\nScanned *{length}* members — no bot accounts found. ✨',
+  footer3: 'Protection is ON — the gate stays shut.',
+  footer4: 'Protection is OFF — enable it to keep bots out.',
+  body3: 'Clean group',
+  title3: '🤖 BOT ACCOUNTS FOUND ({length})',
+  message3: 'Number',
+  message4: 'Bot name',
+  footer5: 'Remove them with the kick command, or whitelist any that are wanted',
+  onLabel2: '✅ ON',
+  offLabel2: '❌ OFF',
+  text2: '🤖 *ANTI-BOT PROTECTION*\n\nStatus: *{on}*\nWhitelisted: *{length}*\n\nThree layers: join gate (verified bot names), identity scan (pushName patterns), behavior scoring (bot menus, command streaks). Verified bots are removed instantly.',
+  footer6: 'Keeps bot accounts out of the group',
+  title4: '⚙️ Anti-Bot Settings ({on})',
+  title5: 'Protection Control',
+  title6: '✅ Enable Protection',
+  rowDescription: 'Join gate + instant name removal + behavior scoring',
+  title7: '❌ Disable Protection',
+  rowDescription2: 'Bots may join and stay',
+  title8: '📊 Check Status',
+  rowDescription3: 'Show current protection state',
+  title9: '🔍 Scan Members',
+  rowDescription4: 'Audit current members for bot accounts',
+  title10: 'Whitelist',
+  title11: '➕ Whitelist a Member',
+  rowDescription5: 'Use: {prefix}antibot whitelist @user',
+  title12: '📜 View Whitelist',
+  rowDescription6: 'Show exempted members',
+  text3: '🤖 *ANTI-BOT STATUS*\n\nProtection: *{value}*\nWhitelisted members: *{length}*\n\n_Layers: join gate → identity removal → behavior scoring (shared 3-strike counter)._',
+  footer7: 'Bot accounts are detected and removed.',
+  footer8: 'No bot filtering in place.',
+  label4: 'Disable Now',
+  label5: 'Enable Now',
+  label6: 'Scan Members',
+  body4: 'Enabled',
+  body5: 'Disabled',
+  result3: '🤖 *Anti-bot protection ENABLED — STRONG mode*\n\nLayer 1: verified bot names are turned away on join.\nLayer 2: bot-named members are removed instantly.\nLayer 3: bot behavior (menu walls, command streaks) is scored and struck — 3 strikes = removal.\n\nAdmins, the owner and whitelisted members are always exempt.',
+  result4: '🤖 *Anti-bot protection DISABLED*\n\nBot accounts may join and stay.',
+  footer9: 'Setting saved for this group',
+  label7: 'Disable Again',
+  label8: 'Re-enable',
+  label9: 'Group Info',
+  body6: 'Setting saved',
+  protectionIsOn: 'Protection is ON',
+  protectionIsOff: '⚠️ Protection is OFF — {prefix}antibot on',
+  onLabel: '✅ Enabled',
+  offLabel: '❌ Disabled',
+};
 
 const getWhitelist = (groupData) =>
   (Array.isArray(groupData.antibot?.whitelist) ? groupData.antibot.whitelist : []);
@@ -34,7 +79,7 @@ export default {
   name: 'antibot',
   aliases: ['nobots'],
   category: 'group',
-  description: 'STRONG anti-bot: join gate + name detection + behavior scoring. Usage: .antibot on | scan | whitelist @user',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true },
   cooldown: 3000,
   execute: async ({ m, sock, args, db, prefix }) => {
@@ -42,12 +87,11 @@ export default {
     const groupData  = db.getGroup(m.from);
     const sub        = args[0]?.toLowerCase();
 
-    // ── whitelist / unwhitelist @user ──────────────────────────────────────
     if (sub === 'whitelist' || sub === 'unwhitelist') {
       const target = m.msg?.contextInfo?.mentionedJid?.[0] || m.quoted?.sender
         || (args[1]?.replace(/[^0-9]/g, '') ? `${args[1].replace(/[^0-9]/g, '')}@s.whatsapp.net` : null);
       if (!target) {
-        return await m.reply.warn(`Usage: \`${p}antibot ${sub} @user\` (mention or reply to them).`);
+        return await m.reply.warn(fill(TEXT.usage, { prefix: p, sub }));
       }
       const wl    = getWhitelist(groupData);
       const has    = wl.includes(target);
@@ -56,44 +100,42 @@ export default {
         : wl.filter((x) => x !== target);
 
       if (sub === 'whitelist' && has) {
-        return await m.reply.warn(`${(await mentionChip(sock, target, m.from)).label} is already whitelisted.`, { mentions: [target] });
+        return await m.reply.warn(fill(TEXT.already, { user: (await mentionChip(sock, target, m.from)).label }), { mentions: [target] });
       }
       if (sub === 'unwhitelist' && !has) {
-        return await m.reply.warn(`${(await mentionChip(sock, target, m.from)).label} is not on the antibot whitelist.`, { mentions: [target] });
+        return await m.reply.warn(fill(TEXT.message, { user: (await mentionChip(sock, target, m.from)).label }), { mentions: [target] });
       }
 
       const on = groupData.antibot?.on ?? false;
       db.setGroup(m.from, { antibot: { on, whitelist: nextWl } });
 
       const resultText = sub === 'whitelist'
-        ? `✅ *${(await mentionChip(sock, target, m.from)).label} is now EXEMPT from anti-bot enforcement.*\n\nThey will never be flagged as a bot in this group.`
-        : `⚠️ *${(await mentionChip(sock, target, m.from)).label} is no longer whitelisted.*\n\nAnti-bot scoring applies to them again.`;
+        ? fill(TEXT.result, { user: (await mentionChip(sock, target, m.from)).label })
+        : fill(TEXT.result2, { user: (await mentionChip(sock, target, m.from)).label });
 
       const thumbnailUrl = await getBrandThumbnail();
       return await actionCardWithAd(sock, m.from, {
         text:   resultText,
-        footer: `${on ? 'Protection is ON' : '⚠️ Protection is OFF — ' + p + 'antibot on'}`,
+        footer: on ? TEXT.protectionIsOn : fill(TEXT.protectionIsOff, { prefix: p }),
       }, [
-        { label: 'View Whitelist', cmd: `${p}antibot list` },
-        { label: on ? 'Disable Protection' : 'Enable Protection', cmd: `${p}antibot ${on ? 'off' : 'on'}` },
-      ], { title: 'ANTI-BOT', body: sub === 'whitelist' ? 'Whitelisted' : 'Unwhitelisted', thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m, mentions: [target] });
+        { label: TEXT.label, cmd: `${p}antibot list` },
+        { label: on ? TEXT.label2 : TEXT.label3, cmd: `${p}antibot ${on ? 'off' : 'on'}` },
+      ], { title: TEXT.title, body: sub === 'whitelist' ? TEXT.body : TEXT.body2, thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m, mentions: [target] });
     }
 
-    // ── list ────────────────────────────────────────────────────────────────
     if (sub === 'list') {
       const wl = getWhitelist(groupData);
       if (!wl.length) {
-        return await m.reply.info(`No antibot whitelist yet. Add someone with \`${p}antibot whitelist @user\`.`);
+        return await m.reply.info(fill(TEXT.empty, { prefix: p }));
       }
       return await richTableCard(sock, m.from, {
-        title: '✅ ANTI-BOT WHITELIST',
-        headers: ['#', 'Member'],
+        title: TEXT.title2,
+        headers: ['#', TEXT.message2],
         rows: await Promise.all(wl.map(async (j, i) => { const id = await resolveDisplayIdentity(sock, j, m.from); return [String(i + 1), id.number ? '+' + id.number : id.label]; })),
-        footer: groupData.antibot?.on ? 'Protection is ON' : 'Protection is OFF',
+        footer: groupData.antibot?.on ? TEXT.footer : TEXT.footer2,
       }, { quoted: m });
     }
 
-    // ── scan: audit current members for bot identities ─────────────────────
     if (sub === 'scan') {
       await m.react('🔍');
       const meta = await m.getGroupMetadata();
@@ -120,38 +162,37 @@ export default {
 
       if (!suspects.length) {
         return await actionCardWithAd(sock, m.from, {
-          text:   `🔍 *ANTI-BOT SCAN COMPLETE*\n\nScanned *${members.length}* members — no bot accounts found. ✨`,
-          footer: groupData.antibot?.on ? 'Protection is ON — the gate stays shut.' : 'Protection is OFF — enable it to keep bots out.',
+          text:   fill(TEXT.text, { length: members.length }),
+          footer: groupData.antibot?.on ? TEXT.footer3 : TEXT.footer4,
         }, [
-          { label: groupData.antibot?.on ? 'Disable Protection' : 'Enable Protection', cmd: `${p}antibot ${groupData.antibot?.on ? 'off' : 'on'}` },
-        ], { title: 'ANTI-BOT', body: 'Clean group' }, { quoted: m });
+          { label: groupData.antibot?.on ? TEXT.label2 : TEXT.label3, cmd: `${p}antibot ${groupData.antibot?.on ? 'off' : 'on'}` },
+        ], { title: TEXT.title, body: TEXT.body3 }, { quoted: m });
       }
 
       return await richTableCard(sock, m.from, {
-        title: `🤖 BOT ACCOUNTS FOUND (${suspects.length})`,
-        headers: ['Number', 'Bot name'],
+        title: fill(TEXT.title3, { length: suspects.length }),
+        headers: [TEXT.message3, TEXT.message4],
         rows: suspects,
-        footer: 'Remove them with the kick command, or whitelist any that are wanted',
+        footer: TEXT.footer5,
       }, { quoted: m });
     }
 
-    // ── picker / status / on / off ─────────────────────────────────────────
     if (!sub || !['on', 'off', 'status'].includes(sub)) {
-      const on = groupData.antibot?.on ? '✅ ON' : '❌ OFF';
+      const on = groupData.antibot?.on ? TEXT.onLabel2 : TEXT.offLabel2;
       const wl = getWhitelist(groupData);
       return await selectMenu(sock, m.from, {
-        text: `🤖 *ANTI-BOT PROTECTION*\n\nStatus: *${on}*\nWhitelisted: *${wl.length}*\n\nThree layers: join gate (verified bot names), identity scan (pushName patterns), behavior scoring (bot menus, command streaks). Verified bots are removed instantly.`,
-        footer: 'Keeps bot accounts out of the group',
-      }, `⚙️ Anti-Bot Settings (${on})`, [
-        { title: 'Protection Control', rows: [
-          { id: `${p}antibot on`,     title: '✅ Enable Protection',  description: 'Join gate + instant name removal + behavior scoring' },
-          { id: `${p}antibot off`,    title: '❌ Disable Protection', description: 'Bots may join and stay' },
-          { id: `${p}antibot status`, title: '📊 Check Status',       description: 'Show current protection state' },
-          { id: `${p}antibot scan`,   title: '🔍 Scan Members',     description: 'Audit current members for bot accounts' },
+        text: fill(TEXT.text2, { on, length: wl.length }),
+        footer: TEXT.footer6,
+      }, fill(TEXT.title4, { on }), [
+        { title: TEXT.title5, rows: [
+          { id: `${p}antibot on`,     title: TEXT.title6,  description: TEXT.rowDescription },
+          { id: `${p}antibot off`,    title: TEXT.title7, description: TEXT.rowDescription2 },
+          { id: `${p}antibot status`, title: TEXT.title8,       description: TEXT.rowDescription3 },
+          { id: `${p}antibot scan`,   title: TEXT.title9,     description: TEXT.rowDescription4 },
         ]},
-        { title: 'Whitelist', rows: [
-          { id: `${p}antibot whitelist `, title: '➕ Whitelist a Member', description: `Use: ${p}antibot whitelist @user` },
-          { id: `${p}antibot list`,        title: '📜 View Whitelist',    description: 'Show exempted members' },
+        { title: TEXT.title10, rows: [
+          { id: `${p}antibot whitelist `, title: TEXT.title11, description: fill(TEXT.rowDescription5, { prefix: p }) },
+          { id: `${p}antibot list`,        title: TEXT.title12,    description: TEXT.rowDescription6 },
         ]},
       ], [], { quoted: m });
     }
@@ -161,12 +202,12 @@ export default {
       const wl = getWhitelist(groupData);
       const thumbnailUrl = await getBrandThumbnail();
       return await actionCardWithAd(sock, m.from, {
-        text: `🤖 *ANTI-BOT STATUS*\n\nProtection: *${on ? '✅ Enabled' : '❌ Disabled'}*\nWhitelisted members: *${wl.length}*\n\n_Layers: join gate → identity removal → behavior scoring (shared 3-strike counter)._`,
-        footer: on ? 'Bot accounts are detected and removed.' : 'No bot filtering in place.',
+        text: fill(TEXT.text3, { value: on ? TEXT.onLabel : TEXT.offLabel, length: wl.length }),
+        footer: on ? TEXT.footer7 : TEXT.footer8,
       }, [
-        { label: on ? 'Disable Now' : 'Enable Now', cmd: `${p}antibot ${on ? 'off' : 'on'}` },
-        { label: 'Scan Members',                     cmd: `${p}antibot scan` },
-      ], { title: 'ANTI-BOT', body: on ? 'Enabled' : 'Disabled', thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
+        { label: on ? TEXT.label4 : TEXT.label5, cmd: `${p}antibot ${on ? 'off' : 'on'}` },
+        { label: TEXT.label6,                     cmd: `${p}antibot scan` },
+      ], { title: TEXT.title, body: on ? TEXT.body4 : TEXT.body5, thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
     }
 
     const enable = sub === 'on';
@@ -174,17 +215,17 @@ export default {
     db.setGroup(m.from, { antibot: { on: enable, whitelist: wl } });
 
     const resultText = enable
-      ? '🤖 *Anti-bot protection ENABLED — STRONG mode*\n\nLayer 1: verified bot names are turned away on join.\nLayer 2: bot-named members are removed instantly.\nLayer 3: bot behavior (menu walls, command streaks) is scored and struck — 3 strikes = removal.\n\nAdmins, the owner and whitelisted members are always exempt.'
-      : '🤖 *Anti-bot protection DISABLED*\n\nBot accounts may join and stay.';
+      ? TEXT.result3
+      : TEXT.result4;
 
     const thumbnailUrl = await getBrandThumbnail();
     return await actionCardWithAd(sock, m.from, {
       text:   resultText,
-      footer: 'Setting saved for this group',
+      footer: TEXT.footer9,
     }, [
-      { label: enable ? 'Disable Again' : 'Re-enable', cmd: `${p}antibot ${enable ? 'off' : 'on'}` },
-      { label: 'Scan Members',                            cmd: `${p}antibot scan` },
-      { label: 'Group Info',                            cmd: `${p}groupinfo` },
-    ], { title: 'ANTI-BOT', body: 'Setting saved', thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
+      { label: enable ? TEXT.label7 : TEXT.label8, cmd: `${p}antibot ${enable ? 'off' : 'on'}` },
+      { label: TEXT.label6,                            cmd: `${p}antibot scan` },
+      { label: TEXT.label9,                            cmd: `${p}groupinfo` },
+    ], { title: TEXT.title, body: TEXT.body6, thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
   },
 };

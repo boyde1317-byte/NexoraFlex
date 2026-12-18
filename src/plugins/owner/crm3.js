@@ -24,6 +24,11 @@ import {
 import { CRM3_HELP, clonePayload, stripForwarding, markForwarded, keyTree, deepestKeys } from '../../lib/crm3Modes.js';
 import { validatePluginSource, resolveTarget } from './sfp.js';
 
+// Edit text here
+const TEXT = {
+  description: "Raw message toolkit: reply to a message with .crm3 (relay file) or a sub-mode (relay, forward, clone, show, js, json, payload, info, snip, rich, code, addfile, delfile, listfile, plugin, raw, help). Aliases .crm3btn/.insp3/.adn3/.relay3/.lastchat3 still work.",
+};
+
 const motherHandler = async (m, { conn, text, command }) => {
 	const args = String(text || '')
 		.trim()
@@ -1745,7 +1750,7 @@ export default {
   name: 'crm3',
   aliases: ['crm3btn', 'insp3', 'adn3', 'relay3', 'lastchat3'],
   category: 'owner',
-  description: 'Raw message toolkit: reply to a message with .crm3 (relay file) or a sub-mode (relay, forward, clone, show, js, json, payload, info, snip, rich, code, addfile, delfile, listfile, plugin, raw, help). Aliases .crm3btn/.insp3/.adn3/.relay3/.lastchat3 still work.',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, sock, args, commandName }) => {

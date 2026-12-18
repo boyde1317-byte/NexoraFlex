@@ -4,34 +4,69 @@ import { selectMenu } from '../../lib/interactiveKit.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
 
-/**
- * Lists all registered menu presentation styles with accurate compatibility status.
- *
- * UX upgrades:
- *   - Smallcaps styling on headers, names, and descriptions for a refined look
- *   - Interactive selectMenu picker — tap a style to switch instantly (no typing .setmenu)
- *   - Active style highlighted with 👑 and smallcaps label
- *   - Compatibility icons + concise smallcaps descriptions
- *   - Plain-text fallback with smallcaps if nativeFlow is unavailable
- */
+// Edit text here
+const TEXT = {
+  description: 'Lists all available menu presentation styles — tap to switch instantly.',
+  title: 'Available Menu Styles',
+  active: 'Active',
+  defaultStyle: 'zapoMenu',
+  total: 'Total',
+  compatible: 'Compatible',
+  tapHint: 'Tap a style below to switch instantly',
+  header: '✦ {title} ✦\n\n{activeLabel}: *{active}* 👑\n{totalLabel}: *{total}* styles\n{compatibleLabel}: 🟢 {native}  🟠 {gated}  🟡 {fallback}\n\n{tapHint}:',
+  picker: 'Menu Style Picker',
+  footer: '{botName} • {picker}',
+  fullySupported: 'Fully Supported',
+  accountGated: 'Account-Gated',
+  fallbackMode: 'Fallback Mode',
+  sectionNative: '{label} (🟢 {count})',
+  sectionGated: '{label} (🟠 {count})',
+  sectionFallback: '{label} (🟡 {count})',
+  rowTitle: '{crown}{id}. {name}',
+  rowMissing: '{description} — missing: {missing}',
+  chooseStyle: 'Choose Style',
+  chooseButton: '🎨 {label}',
+  viewActive: 'View Active Menu',
+  viewActiveButton: '👑 {label}',
+  systemStats: 'System Stats',
+  statsButton: '🤖 {label}',
+  activeLine: '{label}: *{active}* 👑',
+  stylesWord: 'styles',
+  totalLine: '{label}: *{total}* {styles}',
+  setStyle: 'Set your style with',
+  setStyleLine: '{label} `{prefix}setmenu <id_or_name>`',
+  styleLine: '{icon} *{id}. {name}*{activeTag}',
+  descLine: '  ↳ {description}',
+  missing: 'missing',
+  fallbackLine: '  ↳ ⚠️ *{label}* — {missingLabel}: {missing}',
+  gatedNote: 'may need verified business account',
+  gatedLine: '  ↳ 🟠 *{label}* — {note}',
+  supportedLine: '  ↳ ✅ {label}',
+  native: 'Native',
+  fallback: 'Fallback',
+  legend: '🟢 {native}  🟠 {gated}  🟡 {fallback}',
+  tapPicker: 'Tap the style picker above to switch instantly,',
+  orUse: 'or use',
+  tapLine: '{tap} {orUse} `{prefix}setmenu <id>`',
+};
+
 export default {
   name: 'menulist',
   aliases: ['styles', 'menus'],
   category: 'general',
-  description: 'Lists all available menu presentation styles — tap to switch instantly.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
 
-    // 1. Scan live socket capabilities
     const caps = scanCapabilities(sock);
 
-    // 2. Get registered styles + active style
     const styles      = menuManager.getRegisteredMenus();
     const activeStyle = menuManager.getActiveMenu();
 
-    // 3. Build compatibility info per style
     const styleInfo = styles.map(style => {
       const isActive = activeStyle && activeStyle.id === style.id;
       const missing = (style.supportedMessages || []).filter(
@@ -47,53 +82,50 @@ export default {
       return { style, isActive, isIncompat, hasWarning, icon, status, missing };
     });
 
-    // ── Tier 1: Interactive selectMenu — tap to switch ───────────────────
     const totalNative  = styleInfo.filter(s => s.status === 'native').length;
     const totalGated   = styleInfo.filter(s => s.status === 'gated').length;
     const totalFallback = styleInfo.filter(s => s.status === 'fallback').length;
 
-    const headerText = [
-      `✦ ${toSmallcaps('Available Menu Styles')} ✦`,
-      ``,
-      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'zapoMenu')}* 👑`,
-      `${toSmallcaps('Total')}: *${styles.length}* styles`,
-      `${toSmallcaps('Compatible')}: 🟢 ${totalNative}  🟠 ${totalGated}  🟡 ${totalFallback}`,
-      ``,
-      `${toSmallcaps('Tap a style below to switch instantly')}:`,
-    ].join('\n');
+    const headerText = fill(TEXT.header, {
+      title: toSmallcaps(TEXT.title), activeLabel: toSmallcaps(TEXT.active),
+      active: toSmallcaps(activeStyle?.name || TEXT.defaultStyle),
+      totalLabel: toSmallcaps(TEXT.total), total: styles.length,
+      compatibleLabel: toSmallcaps(TEXT.compatible),
+      native: totalNative, gated: totalGated, fallback: totalFallback,
+      tapHint: toSmallcaps(TEXT.tapHint),
+    });
 
-    const footerText = `${toSmallcaps('NEXORA MD')} • ${toSmallcaps('Menu Style Picker')}`;
+    const footerText = fill(TEXT.footer, { botName: toSmallcaps(brand.name), picker: toSmallcaps(TEXT.picker) });
 
-    // Build selectMenu sections — group by compatibility
     const sections = [
       {
-        title: toSmallcaps('Fully Supported') + ` (🟢 ${totalNative})`,
+        title: fill(TEXT.sectionNative, { label: toSmallcaps(TEXT.fullySupported), count: totalNative }),
         rows: styleInfo
           .filter(s => s.status === 'native')
           .map(s => ({
             id:          `${p}setmenu ${s.style.id}`,
-            title:       `${s.isActive ? '👑 ' : ''}${s.style.id}. ${toSmallcaps(s.style.name)}`,
+            title: fill(TEXT.rowTitle, { crown: s.isActive ? '👑 ' : '', id: s.style.id, name: toSmallcaps(s.style.name) }),
             description: toSmallcaps(s.style.description),
           })),
       },
       {
-        title: toSmallcaps('Account-Gated') + ` (🟠 ${totalGated})`,
+        title: fill(TEXT.sectionGated, { label: toSmallcaps(TEXT.accountGated), count: totalGated }),
         rows: styleInfo
           .filter(s => s.status === 'gated')
           .map(s => ({
             id:          `${p}setmenu ${s.style.id}`,
-            title:       `${s.isActive ? '👑 ' : ''}${s.style.id}. ${toSmallcaps(s.style.name)}`,
+            title: fill(TEXT.rowTitle, { crown: s.isActive ? '👑 ' : '', id: s.style.id, name: toSmallcaps(s.style.name) }),
             description: toSmallcaps(s.style.description),
           })),
       },
       {
-        title: toSmallcaps('Fallback Mode') + ` (🟡 ${totalFallback})`,
+        title: fill(TEXT.sectionFallback, { label: toSmallcaps(TEXT.fallbackMode), count: totalFallback }),
         rows: styleInfo
           .filter(s => s.status === 'fallback')
           .map(s => ({
             id:          `${p}setmenu ${s.style.id}`,
-            title:       `${s.isActive ? '👑 ' : ''}${s.style.id}. ${toSmallcaps(s.style.name)}`,
-            description: toSmallcaps(s.style.description) + ` — missing: ${s.missing.join(', ')}`,
+            title: fill(TEXT.rowTitle, { crown: s.isActive ? '👑 ' : '', id: s.style.id, name: toSmallcaps(s.style.name) }),
+            description: fill(TEXT.rowMissing, { description: toSmallcaps(s.style.description), missing: s.missing.join(', ') }),
           })),
       },
     ].filter(section => section.rows.length > 0);
@@ -102,21 +134,19 @@ export default {
       return await selectMenu(sock, m.from, {
         text:   headerText,
         footer: footerText,
-      }, `🎨 ${toSmallcaps('Choose Style')}`, sections, [
-        { kind: 'action', label: `👑 ${toSmallcaps('View Active Menu')}`, cmd: `${p}menu` },
-        { kind: 'action', label: `🤖 ${toSmallcaps('System Stats')}`,    cmd: `${p}menu aiDynamic` },
+      }, fill(TEXT.chooseButton, { label: toSmallcaps(TEXT.chooseStyle) }), sections, [
+        { kind: 'action', label: fill(TEXT.viewActiveButton, { label: toSmallcaps(TEXT.viewActive) }), cmd: `${p}menu` },
+        { kind: 'action', label: fill(TEXT.statsButton, { label: toSmallcaps(TEXT.systemStats) }), cmd: `${p}menu aiDynamic` },
       ], { quoted: m });
     } catch (err) {
       console.warn('[menulist] Interactive selectMenu failed, falling back to text:', err.message);
     }
 
-    // ── Tier 2: slim-box text fallback ─────────────────────────────────
-    // One-box rule: the same slim box every reply frame uses.
     const lines = [
-      `${toSmallcaps('Active')}: *${toSmallcaps(activeStyle?.name || 'zapoMenu')}* 👑`,
-      `${toSmallcaps('Total')}: *${styles.length}* ${toSmallcaps('styles')}`,
+      fill(TEXT.activeLine, { label: toSmallcaps(TEXT.active), active: toSmallcaps(activeStyle?.name || TEXT.defaultStyle) }),
+      fill(TEXT.totalLine, { label: toSmallcaps(TEXT.total), total: styles.length, styles: toSmallcaps(TEXT.stylesWord) }),
       '',
-      `${toSmallcaps('Set your style with')} \`${p}setmenu <id_or_name>\``,
+      fill(TEXT.setStyleLine, { label: toSmallcaps(TEXT.setStyle), prefix: p }),
       '',
     ];
 
@@ -124,25 +154,25 @@ export default {
       const { style, isActive, isIncompat, hasWarning, icon, missing } = info;
       const activeTag = isActive ? ' 👑' : '';
 
-      lines.push(`${icon} *${style.id}. ${toSmallcaps(style.name)}*${activeTag}`);
-      lines.push(`  ↳ ${toSmallcaps(style.description)}`);
+      lines.push(fill(TEXT.styleLine, { icon, id: style.id, name: toSmallcaps(style.name), activeTag }));
+      lines.push(fill(TEXT.descLine, { description: toSmallcaps(style.description) }));
 
       if (isIncompat) {
-        lines.push(`  ↳ ⚠️ *${toSmallcaps('Fallback mode')}* — ${toSmallcaps('missing')}: ${missing.join(', ')}`);
+        lines.push(fill(TEXT.fallbackLine, { label: toSmallcaps(TEXT.fallbackMode), missingLabel: toSmallcaps(TEXT.missing), missing: missing.join(', ') }));
       } else if (hasWarning) {
-        lines.push(`  ↳ 🟠 *${toSmallcaps('Account-gated')}* — ${toSmallcaps('may need verified business account')}`);
+        lines.push(fill(TEXT.gatedLine, { label: toSmallcaps(TEXT.accountGated), note: toSmallcaps(TEXT.gatedNote) }));
       } else {
-        lines.push(`  ↳ ✅ ${toSmallcaps('Fully supported')}`);
+        lines.push(fill(TEXT.supportedLine, { label: toSmallcaps(TEXT.fullySupported) }));
       }
 
       lines.push('');
     }
 
-    lines.push(`🟢 ${toSmallcaps('Native')}  🟠 ${toSmallcaps('Account-gated')}  🟡 ${toSmallcaps('Fallback')}`);
+    lines.push(fill(TEXT.legend, { native: toSmallcaps(TEXT.native), gated: toSmallcaps(TEXT.accountGated), fallback: toSmallcaps(TEXT.fallback) }));
     lines.push('');
-    lines.push(`${toSmallcaps('Tap the style picker above to switch instantly,')} ${toSmallcaps('or use')} \`${p}setmenu <id>\``);
+    lines.push(fill(TEXT.tapLine, { tap: toSmallcaps(TEXT.tapPicker), orUse: toSmallcaps(TEXT.orUse), prefix: p }));
 
-    const text = asciiBuilder.box('Available Menu Styles', lines);
+    const text = asciiBuilder.box(TEXT.title, lines);
 
     await m.reply(text, { contextInfo: buildEnrichedContextInfo() });
   },

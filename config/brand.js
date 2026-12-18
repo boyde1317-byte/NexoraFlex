@@ -1,4 +1,4 @@
-export default {
+const brand = {
   name: "NEXORA MD",
   creator: "Moonson",
   signature: "By Moonson",
@@ -13,36 +13,42 @@ export default {
   ai: "Nexora Intelligence v2",
   tagline: "Engineered for reliability, extensibility, and a polished user experience.",
 
-  // Public contact handle. Anything a person reads or taps uses the username
-  // link; the digits (OWNER_NUMBERS / the session JID) stay for WhatsApp
-  // internals only: JIDs, vCards, payment identifiers, catalog ids.
   contact: {
     username: "moonson3",
     link: "https://wa.me/moonson3",
   },
-
-  // Display variants — styled Unicode for chat-facing surfaces only
-  // (.brand, .about, .credits, .version, and menu surfaces through the
-  // displayName guard, which keeps a custom bot name plain). The plain
-  // values above stay canonical: the pairing page, sticker metadata,
-  // vCard/contact/booking/newsletter/order/catalog metadata and logs
-  // read them directly and must never see styled text. No `version`
-  // here on purpose — it always renders plain. Mix: bold-sans name,
-  // cursive signature, small-caps labels, italic sentences. Styles
-  // come from the same maps as .styletext
-  // (src/plugins/utility/styletext.js).
-  display: {
-    name: "𝗡𝗘𝗫𝗢𝗥𝗔 𝗠𝗗",
-    creator: "𝓜𝓸𝓸𝓷𝓼𝓸𝓷",
-    signature: "𝓑𝔂 𝓜𝓸𝓸𝓷𝓼𝓸𝓷",
-    description: "𝘕𝘦𝘹𝘵 𝘎𝘦𝘯𝘦𝘳𝘢𝘵𝘪𝘰𝘯 𝘞𝘩𝘢𝘵𝘴𝘈𝘱𝘱 𝘔𝘶𝘭𝘵𝘪-𝘋𝘦𝘷𝘪𝘤𝘦 𝘍𝘳𝘢𝘮𝘦𝘸𝘰𝘳𝘬",
-    copyright: "© ɴᴇxᴏʀᴀ ᴍᴅ 2.2 - ʙʏ ᴍᴏᴏɴꜱᴏɴ",
-    core: "ɴᴇxᴏʀᴀ ᴄᴏʀᴇ ᴠ2",
-    engine: "ɴᴇxᴏʀᴀ ᴇɴɢɪɴᴇ ᴠ2",
-    ui: "ɴᴇxᴏʀᴀ ꜰʟᴏᴡ ᴠ2",
-    plugins: "ɴᴇxᴏʀᴀ ᴍᴏᴅᴜʟᴇꜱ ᴠ2",
-    security: "ɴᴇxᴏʀᴀ ɢᴜᴀʀᴅ ᴠ2",
-    ai: "ɴᴇxᴏʀᴀ ɪɴᴛᴇʟʟɪɢᴇɴᴄᴇ ᴠ2",
-    tagline: "𝘌𝘯𝘨𝘪𝘯𝘦𝘦𝘳𝘦𝘥 𝘧𝘰𝘳 𝘳𝘦𝘭𝘪𝘢𝘣𝘪𝘭𝘪𝘵𝘺 𝘢𝘯𝘥 𝘢 𝘱𝘰𝘭𝘪𝘴𝘩𝘦𝘥 𝘶𝘴𝘦𝘳 𝘦𝘹𝘱𝘦𝘳𝘪𝘦𝘯𝘤𝘦.",
-  },
 };
+
+// Display text is generated from the plain values above, so renaming the
+// bot or creator only needs one edit. Plain values stay canonical for
+// metadata, pairing page and logs.
+function styled(text, upper, lower, digits = null) {
+  return [...text].map((ch) => {
+    if (ch >= 'A' && ch <= 'Z') return String.fromCodePoint(upper + ch.charCodeAt(0) - 65);
+    if (ch >= 'a' && ch <= 'z') return String.fromCodePoint(lower + ch.charCodeAt(0) - 97);
+    if (digits && ch >= '0' && ch <= '9') return String.fromCodePoint(digits + ch.charCodeAt(0) - 48);
+    return ch;
+  }).join('');
+}
+const boldSans = (t) => styled(t, 0x1d5d4, 0x1d5ee, 0x1d7ec);
+const italicSans = (t) => styled(t, 0x1d608, 0x1d622);
+const script = (t) => styled(t, 0x1d4d0, 0x1d4ea);
+const SMALLCAPS = { a:'ᴀ',b:'ʙ',c:'ᴄ',d:'ᴅ',e:'ᴇ',f:'ғ',g:'ɢ',h:'ʜ',i:'ɪ',j:'ᴊ',k:'ᴋ',l:'ʟ',m:'ᴍ',n:'ɴ',o:'ᴏ',p:'ᴘ',q:'q',r:'ʀ',s:'ꜱ',t:'ᴛ',u:'ᴜ',v:'ᴠ',w:'ᴡ',x:'x',y:'ʏ',z:'ᴢ' };
+const smallcaps = (t) => [...t.toLowerCase()].map((ch) => SMALLCAPS[ch] || ch).join('');
+
+brand.display = {
+  name: boldSans(brand.name),
+  creator: script(brand.creator),
+  signature: script(brand.signature),
+  description: italicSans(brand.description),
+  copyright: smallcaps(brand.copyright),
+  core: smallcaps(brand.core),
+  engine: smallcaps(brand.engine),
+  ui: smallcaps(brand.ui),
+  plugins: smallcaps(brand.plugins),
+  security: smallcaps(brand.security),
+  ai: smallcaps(brand.ai),
+  tagline: italicSans(brand.tagline),
+};
+
+export default brand;

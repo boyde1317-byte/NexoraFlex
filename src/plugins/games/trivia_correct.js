@@ -4,6 +4,13 @@
  * Invoked by button tap from trivia.js.
  */
 import { grantXp } from '../../economy/leveling.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Internal — trivia correct answer callback",
+  correctAnswerAnswerReward: "✅ *CORRECT!*\n\nAnswer: *{answer}*\n\nReward:\n🪙 +{rewardCoins} coins ({coins} total)\n✨ +{rewardXp} XP\n\nType `.trivia` for another question!",
+};
 
 const REWARD_COINS = 50;
 const REWARD_XP    = 25;
@@ -11,7 +18,7 @@ const REWARD_XP    = 25;
 export default {
   name: 'trivia_correct',
   category: null,
-  description: 'Internal — trivia correct answer callback',
+  description: TEXT.description,
   cooldown: 0,
   execute: async ({ m, args, db }) => {
     const expectedSender = args[1];
@@ -26,7 +33,7 @@ export default {
     grantXp(db, m.sender, { xp: REWARD_XP, coins: REWARD_COINS });
 
     await m.reply.success(
-      `✅ *CORRECT!*\n\nAnswer: *${answer}*\n\nReward:\n🪙 +${REWARD_COINS} coins (${coins.toLocaleString()} total)\n✨ +${REWARD_XP} XP\n\nType \`.trivia\` for another question!`
+      fill(TEXT.correctAnswerAnswerReward, { answer, rewardCoins: (REWARD_COINS), coins: (coins.toLocaleString()), rewardXp: (REWARD_XP) })
     );
   }
 };

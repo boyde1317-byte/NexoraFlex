@@ -1,49 +1,79 @@
-/**
- * device.js — device info check for a WhatsApp account.
- *
- * Shows everything OBSERVED about an account's device footprint:
- *   - which device index the account sends from (0 = primary phone,
- *     N>0 = a linked device: web, desktop, or a linked-bot bridge —
- *     Baileys bots connect as linked devices, so a "member" who only
- *     ever posts from device 3 is worth a second look)
- *   - last message id prefix + sender-key encryption presence
- *   - last message type and how long ago they were last seen
- *   - live lookups: exists on WhatsApp, verified business name, About
- *     text, profile picture, group role
- *
- * Usage:
- *   .device                — check yourself
- *   .device @user          — check a mentioned member
- *   .device (reply)        — check the replied-to sender
- *   .device 233554213856   — check a bare number
- *
- * Great companion to .antibot — spot the accounts hiding behind a
- * linked device bridge before trusting them.
- */
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
 import { getDeviceInfo, lastSeenAgo } from '../../lib/deviceCache.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Device info check: linked-device index, sender-key, business name, about & more. Usage: .device [@user | reply | number]',
+  message: '{s}s ago',
+  message2: '{value}m ago',
+  message3: '{value}h ago',
+  message4: '{value}d ago',
+  message5: 'hidden account',
+  message6: 'Owner (superadmin)',
+  message7: 'Admin',
+  message8: 'Member',
+  message9: 'Not in this group',
+  message10: 'sends from linked device #{deviceIndex}, not the primary phone',
+  empty: 'no sender-key encryption observed yet',
+  empty2: 'no message from this account observed since the bot booted',
+  empty3: 'no profile picture',
+  message11: 'not registered on WhatsApp',
+  message12: '👤 Name',
+  message13: '📱 Number',
+  message14: 'hidden (LID)',
+  message15: '✅ On WhatsApp',
+  failed: 'unknown (lookup failed)',
+  empty4: 'NO — not registered',
+  message16: '🏪 Business',
+  message17: 'not a verified business',
+  message18: '💬 About',
+  message19: 'not set',
+  message20: '🖼️ Picture',
+  message21: 'NOT SET',
+  message22: '🏅 Group role',
+  message23: '📟 Device index',
+  message24: 'not observed',
+  message25: '🔐 Sender-key',
+  message26: 'yes (modern app session)',
+  message27: 'not observed yet',
+  message28: '🆔 Last msg id',
+  message29: '📡 Last type',
+  message30: '🕒 Last seen',
+  title: '📟 DEVICE INFO — {displayTitle}',
+  message31: 'Field',
+  message32: 'Value',
+  footer: '✅ nothing unusual observed',
+  text: '📟 *Profile picture of {displayTitle}*\n\nTap to open in full size.',
+  footer2: '{botName} • Device Info',
+  label: '🖼️ Open Picture',
+  label2: '💬 Open Chat',
+  label3: '📋 Copy Number',
+  primaryPhone: '(primary phone)',
+  linkedDevice: '(linked device)',
+};
 
 const withTimeout = (p, ms = 8000) => Promise.race([p, new Promise((r) => setTimeout(r, ms, null))]);
 const fmtAgo = (ms) => {
   if (ms === null) return '—';
   const s = Math.floor(ms / 1000);
-  if (s < 60) return `${s}s ago`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
+  if (s < 60) return fill(TEXT.message, { s });
+  if (s < 3600) return fill(TEXT.message2, { value: Math.floor(s / 60) });
+  if (s < 86400) return fill(TEXT.message3, { value: Math.floor(s / 3600) });
+  return fill(TEXT.message4, { value: Math.floor(s / 86400) });
 };
 
 export default {
   name: 'device',
   aliases: ['devinfo', 'deviceinfo'],
   category: 'utility',
-  description: 'Device info check: linked-device index, sender-key, business name, about & more. Usage: .device [@user | reply | number]',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
 
-    // ── resolve target ──────────────────────────────────────────────────────
     let target = m.msg?.contextInfo?.mentionedJid?.[0]
       || m.quoted?.sender
       || null;
@@ -55,7 +85,7 @@ export default {
     let num = null;
     const devId = await resolveDisplayIdentity(sock, target, m.isGroup ? m.from : null);
     const displayLabel = devId.number ? '+' + devId.number : devId.label;
-    const displayTitle = devId.number ? '+' + devId.number : 'hidden account';
+    const displayTitle = devId.number ? '+' + devId.number : TEXT.message5;
     if (String(target).endsWith('@lid')) {
       num = devId.number || null;
     } else {
@@ -63,10 +93,8 @@ export default {
     }
     const norm = num ? `${num}@s.whatsapp.net` : null;
 
-    // ── observed data (device cache) ────────────────────────────────────────
     const dev = getDeviceInfo(norm) || getDeviceInfo(target);
 
-    // ── live lookups — each independent, none fatal ────────────────────────
     const [waInfo, status, pfp, meta] = await Promise.all([
       withTimeout(norm ? sock.onWhatsApp?.(norm).catch(() => null) : Promise.resolve(null)).then((r) => r?.[0] || null),
       withTimeout(norm ? sock.fetchStatus?.(norm).catch(() => null) : Promise.resolve(null)),
@@ -78,54 +106,52 @@ export default {
     const bizName  = waInfo?.verifiedName || waInfo?.verifiedBizName || '';
     const about    = status?.status?.status?.toString().trim() || status?.status?.toString().trim() || '';
     const part     = meta?.participants?.find((x) => (x.id || '').split(':')[0] === (num || (String(target).split(':')[0])));
-    const role     = part ? (part.admin ? (part.admin === 'superadmin' ? 'Owner (superadmin)' : 'Admin') : 'Member') : (m.isGroup ? 'Not in this group' : '—');
+    const role     = part ? (part.admin ? (part.admin === 'superadmin' ? TEXT.message6 : TEXT.message7) : TEXT.message8) : (m.isGroup ? TEXT.message9 : '—');
 
-    // ── verdict hints (observed only) ────────────────────────────────────────
     const hints = [];
     if (dev) {
       if (dev.deviceIndex !== null && dev.deviceIndex > 0) {
-        hints.push(`sends from linked device #${dev.deviceIndex}, not the primary phone`);
+        hints.push(fill(TEXT.message10, { deviceIndex: dev.deviceIndex }));
       }
       if (!dev.hasSenderKey && dev.hasDeviceListMeta === false) {
-        hints.push('no sender-key encryption observed yet');
+        hints.push(TEXT.empty);
       }
     } else {
-      hints.push('no message from this account observed since the bot booted');
+      hints.push(TEXT.empty2);
     }
-    if (!pfp) hints.push('no profile picture');
-    if (exists === false) hints.push('not registered on WhatsApp');
+    if (!pfp) hints.push(TEXT.empty3);
+    if (exists === false) hints.push(TEXT.message11);
 
-    // ── card ────────────────────────────────────────────────────────────────
     const rows = [
-      ['👤 Name',        dev?.pushName || m.pushName || '—'],
-      ['📱 Number',      devId.number ? `+${devId.number}` : 'hidden (LID)'],
-      ['✅ On WhatsApp',  exists === null ? 'unknown (lookup failed)' : (exists ? 'yes' : 'NO — not registered')],
-      ['🏪 Business',    bizName || 'not a verified business'],
-      ['💬 About',       about ? about.slice(0, 60) : 'not set'],
-      ['🖼️ Picture',    pfp ? 'set' : 'NOT SET'],
-      ['🏅 Group role',  role],
-      ['📟 Device index', dev ? (dev.deviceIndex === null ? 'not observed' : `#${dev.deviceIndex} ${dev.deviceIndex === 0 ? '(primary phone)' : '(linked device)'}`) : 'not observed'],
-      ['🔐 Sender-key',  dev ? (dev.hasSenderKey ? 'yes (modern app session)' : 'not observed yet') : '—'],
-      ['🆔 Last msg id', dev ? `${dev.msgIdPrefix}…` : '—'],
-      ['📡 Last type',   dev?.lastType || '—'],
-      ['🕒 Last seen',   fmtAgo((norm && lastSeenAgo(norm)) ?? lastSeenAgo(target))],
+      [TEXT.message12,        dev?.pushName || m.pushName || '—'],
+      [TEXT.message13,      devId.number ? `+${devId.number}` : TEXT.message14],
+      [TEXT.message15,  exists === null ? TEXT.failed : (exists ? 'yes' : TEXT.empty4)],
+      [TEXT.message16,    bizName || TEXT.message17],
+      [TEXT.message18,       about ? about.slice(0, 60) : TEXT.message19],
+      [TEXT.message20,    pfp ? 'set' : TEXT.message21],
+      [TEXT.message22,  role],
+      [TEXT.message23, dev ? (dev.deviceIndex === null ? TEXT.message24 : `#${dev.deviceIndex} ${dev.deviceIndex === 0 ? TEXT.primaryPhone : TEXT.linkedDevice}`) : TEXT.message24],
+      [TEXT.message25,  dev ? (dev.hasSenderKey ? TEXT.message26 : TEXT.message27) : '—'],
+      [TEXT.message28, dev ? `${dev.msgIdPrefix}…` : '—'],
+      [TEXT.message29,   dev?.lastType || '—'],
+      [TEXT.message30,   fmtAgo((norm && lastSeenAgo(norm)) ?? lastSeenAgo(target))],
     ];
 
     await richTableCard(sock, m.from, {
-      title: `📟 DEVICE INFO — ${displayTitle}`,
-      headers: ['Field', 'Value'],
+      title: fill(TEXT.title, { displayTitle }),
+      headers: [TEXT.message31, TEXT.message32],
       rows,
-      footer: hints.length ? `⚠️ ${hints.join('; ')}` : '✅ nothing unusual observed',
+      footer: hints.length ? `⚠️ ${hints.join('; ')}` : TEXT.footer,
     }, { quoted: m });
 
     if (pfp) {
       await mixedCard(sock, m.from, {
-        text: `📟 *Profile picture of ${displayTitle}*\n\nTap to open in full size.`,
-        footer: 'NEXORA • Device Info',
+        text: fill(TEXT.text, { displayTitle }),
+        footer: fill(TEXT.footer2, { botName: brand.name }),
       }, [
-        { kind: 'url',  label: '🖼️ Open Picture', value: pfp },
-        { kind: 'url',  label: '💬 Open Chat',      value: `https://wa.me/${num}` },
-        { kind: 'copy', label: '📋 Copy Number',   value: num ? `+${num}` : 'hidden (LID)' },
+        { kind: 'url',  label: TEXT.label, value: pfp },
+        { kind: 'url',  label: TEXT.label2,      value: `https://wa.me/${num}` },
+        { kind: 'copy', label: TEXT.label3,   value: num ? `+${num}` : 'hidden (LID)' },
       ], { quoted: m });
     }
   },

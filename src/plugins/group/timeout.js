@@ -1,19 +1,27 @@
-/**
- * timeout.js — Temporarily lock a group to admin-only mode.
- *
- * .timeout @user 5m    — Lock the group for 5 minutes
- * .timeout @user 1h    — Lock the group for 1 hour
- * .timeout @user 30s    — Lock the group for 30 seconds
- *
- * Requires admin or owner. WhatsApp does not provide a reliable per-user
- * send restriction here, so this command temporarily switches the entire
- * group to admin-only mode and restores the original setting on expiry.
- *
- * UX: Fixed broken implementation that demoted users instead of muting.
- * Now properly saves/restores group state and tracks active timeouts.
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Temporarily lock the group to admins. Usage: .timeout @user <duration> (e.g. 5m, 1h, 30s)',
+  usage: 'Usage: `{prefix}timeout @user <duration>`\n\nExamples:\n• `{prefix}timeout @user 5m`\n• `{prefix}timeout @user 1h`\n• Reply to a message: `{prefix}timeout 10m`',
+  message: 'TIMEOUT',
+  error: 'Please specify a duration. Examples: `5m`, `1h`, `30s`\n\nUsage: `{prefix}timeout @user 5m`',
+  failed: 'You cannot timeout yourself!',
+  failed2: 'I cannot timeout myself!',
+  failed3: 'Cannot timeout an admin!',
+  already: 'This group is already locked by an active timeout. Use `{prefix}unmute` or wait for it to expire.',
+  failed4: 'Could not lock the group — I need admin privileges. {value}',
+  text: '🔇 *GROUP LOCK ACTIVE*\n\n👤 Requested for: {value}\n⏰ Duration: *{durationStr}*\n\nAll non-admin members are temporarily restricted because WhatsApp applies this setting to the whole group. The original setting will be restored when the lock expires.',
+  footer: '{botName} • Timeout',
+  label: '🔊 Unmute Now',
+  label2: 'ℹ️ Group Info',
+  text2: '🔊 {value}\'s timeout has expired. The group is back to normal.',
+  text3: '🔊 Timeout expired. Group reopened.',
+  theUser: 'The user',
+};
 
 // Track active timeouts per group so we can restore settings properly
 const activeTimeouts = new Map(); // groupJid → { targetJid, targetNum, timer, previousSetting }
@@ -45,7 +53,7 @@ export default {
   name: 'timeout',
   aliases: ['muteuser', 'tempmute', 'shh'],
   category: 'group',
-  description: 'Temporarily lock the group to admins. Usage: .timeout @user <duration> (e.g. 5m, 1h, 30s)',
+  description: TEXT.description,
   cooldown: 3000,
   groupOnly: true,
   adminOnly: true,
@@ -62,8 +70,8 @@ export default {
 
     if (!targetJid) {
       return await m.reply.info(
-        `Usage: \`${p}timeout @user <duration>\`\n\nExamples:\n• \`${p}timeout @user 5m\`\n• \`${p}timeout @user 1h\`\n• Reply to a message: \`${p}timeout 10m\``,
-        'TIMEOUT'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.message
       );
     }
 
@@ -78,7 +86,7 @@ export default {
 
     if (!durationArg) {
       return await m.reply.error(
-        `Please specify a duration. Examples: \`5m\`, \`1h\`, \`30s\`\n\nUsage: \`${p}timeout @user 5m\``
+        fill(TEXT.error, { prefix: p })
       );
     }
 
@@ -86,12 +94,12 @@ export default {
 
     // Prevent timing out yourself or the bot
     if (targetJid === m.sender) {
-      return await m.reply.error('You cannot timeout yourself!');
+      return await m.reply.error(TEXT.failed);
     }
 
     const botJid = sock.user?.id?.split(':')[0] + '@s.whatsapp.net';
     if (targetJid === botJid) {
-      return await m.reply.error('I cannot timeout myself!');
+      return await m.reply.error(TEXT.failed2);
     }
 
     // Check if target is an admin
@@ -99,13 +107,13 @@ export default {
       const metadata = await sock.groupMetadata(m.from);
       const target = metadata.participants.find(p => p.id === targetJid);
       if (target?.admin === 'admin' || target?.admin === 'superadmin') {
-        return await m.reply.error('Cannot timeout an admin!');
+        return await m.reply.error(TEXT.failed3);
       }
     } catch (_) {}
 
     // ── Do not silently replace an active group-wide lock.
     if (activeTimeouts.has(m.from)) {
-      return await m.reply.error('This group is already locked by an active timeout. Use `.unmute` or wait for it to expire.');
+      return await m.reply.error(fill(TEXT.already, { prefix: p }));
     }
 
     // ── Apply a group-wide restriction: switch to admin-only mode.
@@ -119,7 +127,7 @@ export default {
       await sock.groupSettingUpdate(m.from, 'announcement');
     } catch (err) {
       return await m.reply.error(
-        `Could not lock the group — I need admin privileges. ${err.message || ''}`
+        fill(TEXT.failed4, { value: err.message || '' })
       );
     }
 
@@ -128,11 +136,11 @@ export default {
     const durationStr = formatDuration(durationMs);
 
     await mixedCard(sock, m.from, {
-      text: `🔇 *GROUP LOCK ACTIVE*\n\n👤 Requested for: ${targetNum ? '+' + targetNum : targetId.label}\n⏰ Duration: *${durationStr}*\n\nAll non-admin members are temporarily restricted because WhatsApp applies this setting to the whole group. The original setting will be restored when the lock expires.`,
-      footer: 'NEXORA • Timeout',
+      text: fill(TEXT.text, { value: targetNum ? '+' + targetNum : targetId.label, durationStr }),
+      footer: fill(TEXT.footer, { botName: brand.name }),
     }, [
-      { kind: 'action', label: '🔊 Unmute Now', cmd: `${p}unmute` },
-      { kind: 'action', label: 'ℹ️ Group Info', cmd: `${p}groupinfo` },
+      { kind: 'action', label: TEXT.label, cmd: `${p}unmute` },
+      { kind: 'action', label: TEXT.label2, cmd: `${p}groupinfo` },
     ], { quoted: m });
 
     // ── Schedule automatic unmute: restore the group's previous setting
@@ -141,14 +149,14 @@ export default {
         // Restore the original group setting
         await sock.groupSettingUpdate(m.from, previousSetting);
         await sock.sendMessage(m.from, {
-          text: `🔊 ${targetNum ? '+' + targetNum : activeTimeouts.get(m.from)?.targetLabel || 'The user'}'s timeout has expired. The group is back to normal.`,
+          text: fill(TEXT.text2, { value: targetNum ? '+' + targetNum : activeTimeouts.get(m.from)?.targetLabel || TEXT.theUser }),
         });
       } catch (_) {
         // If restore fails, try opening the group at minimum
         try {
           await sock.groupSettingUpdate(m.from, 'not_announcement');
           await sock.sendMessage(m.from, {
-            text: `🔊 Timeout expired. Group reopened.`,
+            text: TEXT.text3,
           });
         } catch (_) {}
       }

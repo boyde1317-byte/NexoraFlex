@@ -6,17 +6,14 @@ import brand from '../../config/brand.js';
 import owner from '../../config/owner.js';
 import { formatUptime } from '../lib/utils.js';
 import { rankTopCommands } from '../lib/topCommands.js';
+import { strings } from '../../config/strings.js';
 
-/**
- * Scans the plugin system and database stats to compile a global menu data object
- */
 export const collectMenuData = (sock, m = {}) => {
   const totalCommands = client.commands.size;
   
-  // Group commands by category
   const categories = {};
   client.commands.forEach((cmd) => {
-    // Skip hidden commands (category: null) from menu listings
+    // Hidden commands (category: null) stay out of menu listings.
     if (!cmd.category) return;
     const cat = cmd.category.toLowerCase();
     if (!categories[cat]) {
@@ -25,12 +22,11 @@ export const collectMenuData = (sock, m = {}) => {
     categories[cat].push({
       name: cmd.name,
       aliases: cmd.aliases || [],
-      description: cmd.description || 'No description provided',
+      description: cmd.description || strings.menu.noDescription,
       permissions: cmd.permissions || {}
     });
   });
 
-  // Sort commands inside each category alphabetically
   Object.keys(categories).forEach(cat => {
     categories[cat].sort((a, b) => a.name.localeCompare(b.name));
   });
@@ -44,15 +40,14 @@ export const collectMenuData = (sock, m = {}) => {
 
   const uptimeSeconds = process.uptime();
 
-  // Sender identity for the banner greeting. The menu greets the person who
-  // asked, so the caller's pushName and role ride along with the stats.
+  // The menu greets whoever asked, so pushName and role ride along.
   const senderJid = m?.key?.participant || m?.key?.remoteJid || '';
   const senderNumber = String(senderJid).split('@')[0].split(':')[0];
   const ownerNumber = String(config.owner[0] || '').replace(/[^0-9]/g, '');
   const userRecord = senderNumber ? (dbData.users?.[senderNumber] || {}) : {};
   const role = senderNumber && senderNumber === ownerNumber
-    ? 'Owner'
-    : (userRecord.premium ? 'Premium' : 'Member');
+    ? strings.menu.roleOwner
+    : (userRecord.premium ? strings.menu.rolePremium : strings.menu.roleMember);
 
   return {
     botName: brand.name,
@@ -68,13 +63,10 @@ export const collectMenuData = (sock, m = {}) => {
     totalCommands,
     categories,
     statistics: commandsUsed,
-    // Most-used commands, ranked from the counter the dispatcher persists. The
-    // atlas picker leads with these; empty until something has been run.
+    // Most-used commands; empty until something has been run.
     topCommands: rankTopCommands(commandsUsed, client.commands),
-    // channelJid: required by the newsletter menu for admin invite cards.
-    // Set CHANNEL_JID in .env (e.g. 123456789@newsletter) to enable that tier.
+    // channelJid enables the newsletter menu tier (CHANNEL_JID in .env).
     channelJid: process.env.CHANNEL_JID || config.channelJid || null,
-    // Channel pill (top of menu card): set via .channel create or .setchannel
     channelPill: getChannelPill(),
   };
 };

@@ -1,16 +1,15 @@
 /**
  * @file src/economy/leveling.js
  * Single source of truth for the XP / leveling system.
- *
  * Every plugin or handler that reads or mutates xp/level/coins must go
- * through here instead of re-deriving the level formula locally — profile.js,
- * daily.js, leaderboard.js and the message handler all previously carried
- * their own copies of xpToLevel/levelToXp/progressBar/rankBadge, which is
- * exactly the kind of drift that causes a leaderboard to disagree with a
- * profile card. Add new leveling behaviour here, not in a plugin.
  */
 
 import { config } from '../../config/index.js';
+
+// Edit text here
+const TEXT = {
+  anotherTransactionProgressWait: "Another transaction is in progress. Please wait a moment.",
+};
 
 /**
  * Level curve: xp required for level N is N^2 * 100 (level 0 = 0xp,
@@ -149,16 +148,13 @@ export function randomMessageXp() {
   return Math.floor(Math.random() * (perMessageMax - perMessageMin + 1)) + perMessageMin;
 }
 
-
-
-// ── Per-user lock for economy transactions ──────────────────────────────
 // Prevents race conditions in daily claims and shop purchases where two
 // rapid commands could read the same balance before either writes.
 const _userLocks = new Set();
 
 export async function withUserLock(jid, fn) {
   if (_userLocks.has(jid)) {
-    throw new Error('Another transaction is in progress. Please wait a moment.');
+    throw new Error(TEXT.anotherTransactionProgressWait);
   }
   _userLocks.add(jid);
   try {

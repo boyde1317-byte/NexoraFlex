@@ -19,6 +19,17 @@ import { db } from './src/database/db.js';
 import brand from './config/brand.js';
 import { pairRouter } from './src/web/pairWeb.js';
 import { config, configValidation } from './config/index.js';
+import { strings, fill } from './config/strings.js';
+
+// Edit text here
+const TEXT = {
+  createdBy: 'Created by {creator} • Framework: {core}',
+  pairingNote: 'Check your server console logs to retrieve the pairing code or QR code.',
+  note: 'Note:',
+  statusReady: '● {core} Ready',
+  pairButton: '📱 Pair your number — free',
+  versionLine: 'v{version} • Node.js {node}',
+};
 
 const app = express();
 const PORT = config.server.port;
@@ -50,7 +61,7 @@ const apiLimiter = rateLimit({
   max: 100, // Limit each IP to 100 requests per window
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many requests, please try again later.' },
+  message: { error: strings.common.rateLimited },
 });
 
 // Stricter limit on the health endpoint to prevent monitoring abuse
@@ -176,15 +187,15 @@ app.get('/', (req, res) => {
       <div class="container">
         <h1>${brand.name}</h1>
         <p>${brand.description}</p>
-        <p>Created by ${brand.creator} • Framework: ${brand.core}</p>
-        <p><strong>Note:</strong> Check your server console logs to retrieve the pairing code or QR code.</p>
-        <div class="status-badge">● Nexora Core v2 Ready</div>
+        <p>${fill(TEXT.createdBy, { creator: brand.creator, core: brand.core })}</p>
+        <p><strong>${TEXT.note}</strong> ${TEXT.pairingNote}</p>
+        <div class="status-badge">${fill(TEXT.statusReady, { core: brand.core })}</div>
         <a href="/pair" style="
           display:inline-block;margin-top:1.25rem;padding:0.7rem 1.6rem;
           background-color:#25d366;color:#06130a;font-weight:700;
           border-radius:10px;text-decoration:none;font-size:0.95rem;
-        ">📱 Pair your number — free</a>
-        <p class="version">v${brand.version} • Node.js ${process.version}</p>
+        ">${TEXT.pairButton}</a>
+        <p class="version">${fill(TEXT.versionLine, { version: brand.version, node: process.version })}</p>
       </div>
     </body>
     </html>

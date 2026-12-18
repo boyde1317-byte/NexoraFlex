@@ -1,17 +1,23 @@
-/**
- * crypto.js — Cryptocurrency price lookup using CoinGecko's free API (no key needed).
- *
- * Supports common coins by ID (bitcoin, ethereum, solana, etc.) and shows
- * price in USD/EUR/GBP with 24h change indicator.
- *
- * Usage:
- *   .crypto bitcoin
- *   .crypto ethereum
- *   .crypto solana
- */
 import { Providers } from '../../lib/webClient.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Get cryptocurrency prices.',
+  usage: 'Usage: `{prefix}crypto <coin>`\n\nExamples:\n• `{prefix}crypto bitcoin`\n• `{prefix}crypto eth`\n• `{prefix}crypto sol`\n\nCommon: btc, eth, sol, ada, doge, xrp, dot, link, ltc, bnb',
+  cryptoPriceTitle: 'CRYPTO PRICE',
+  usd: 'USD',
+  eur: 'EUR',
+  gbp: 'GBP',
+  hChange: '24h Change',
+  priceTitle: '₿ {coinId} PRICE',
+  currency: 'Currency',
+  price: 'Price',
+  coinGeckoFooter: 'NEXORA • CoinGecko',
+  priceUsdEurGbp: '₿ *{coinId} PRICE*\n\n*USD:* ${usd}\n*EUR:* €{eur}\n*GBP:* £{gbp}\n*24h:* {arrow} {changeStr}',
+};
 
 // Common coin aliases → CoinGecko IDs
 const COIN_ALIASES = {
@@ -38,14 +44,14 @@ export default {
   name: 'crypto',
   aliases: ['price', 'coinprice'],
   category: 'web',
-  description: 'Get cryptocurrency prices. Usage: .crypto <coin> (e.g. bitcoin, eth, sol)',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const input = args[0]?.toLowerCase().trim();
     if (!input) {
       return await m.reply.info(
-        `Usage: \`${prefix}crypto <coin>\`\n\nExamples:\n• \`${prefix}crypto bitcoin\`\n• \`${prefix}crypto eth\`\n• \`${prefix}crypto sol\`\n\nCommon: btc, eth, sol, ada, doge, xrp, dot, link, ltc, bnb`,
-        'CRYPTO PRICE'
+        fill(TEXT.usage, { prefix: prefix }),
+        TEXT.cryptoPriceTitle
       );
     }
 
@@ -58,25 +64,21 @@ export default {
       const changeStr = change24h >= 0 ? `+${change24h.toFixed(2)}%` : `${change24h.toFixed(2)}%`;
 
       const rows = [
-        ['USD', `$${price.usd.toLocaleString()}`],
-        ['EUR', `€${price.eur.toLocaleString()}`],
-        ['GBP', `£${price.gbp.toLocaleString()}`],
-        ['24h Change', `${arrow} ${changeStr}`],
+        [TEXT.usd, `$${price.usd.toLocaleString()}`],
+        [TEXT.eur, `€${price.eur.toLocaleString()}`],
+        [TEXT.gbp, `£${price.gbp.toLocaleString()}`],
+        [TEXT.hChange, `${arrow} ${changeStr}`],
       ];
 
       try {
         await richTableCard(sock, m.from, {
-          title:   `₿ ${coinId.toUpperCase()} PRICE`,
-          headers: ['Currency', 'Price'],
+          title:   fill(TEXT.priceTitle, { coinId: coinId.toUpperCase() }),
+          headers: [TEXT.currency, TEXT.price],
           rows,
-          footer:  'NEXORA • CoinGecko',
+          footer:  TEXT.coinGeckoFooter,
         }, { quoted: m });
       } catch (err) {
-        const text = `₿ *${coinId.toUpperCase()} PRICE*\n\n` +
-          `*USD:* $${price.usd.toLocaleString()}\n` +
-          `*EUR:* €${price.eur.toLocaleString()}\n` +
-          `*GBP:* £${price.gbp.toLocaleString()}\n` +
-          `*24h:* ${arrow} ${changeStr}`;
+        const text = fill(TEXT.priceUsdEurGbp, { coinId: coinId.toUpperCase(), usd: price.usd.toLocaleString(), eur: price.eur.toLocaleString(), gbp: price.gbp.toLocaleString(), arrow: arrow, changeStr: changeStr });
         await m.reply(text);
       }
     });

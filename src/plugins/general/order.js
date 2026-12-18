@@ -1,22 +1,3 @@
-/**
- * @file src/plugins/general/order.js
- *
- * .order — turn the store into an actual business.
- *
- * Anyone can file a server order (.order 4gb or a plan picker tap);
- * the super owner gets an interactive Approve/Deny card in their DM
- * (same machinery as the .pair approval flow). Approved orders get a
- * confirmation DM to the buyer with the owner's wa.me link to settle
- * payment; denied orders get a polite decline.
- *
- *   .order <ram> [note]   — file an order (e.g. .order 4gb monthly)
- *   .order list           — super owner: pending queue
- *   .orderapprove [id]    — super owner (also reachable via DM card)
- *   .orderdeny [id]       — super owner
- *
- * Plans come from the same STORE_PLANS env the store card reads, so the
- * picker rows and the order validation can never drift apart.
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { Button } from '../../lib/moonsonKit.js';
 import { actionCard } from '../../lib/interactiveKit.js';
@@ -25,6 +6,46 @@ import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { config } from '../../../config/index.js';
 import { client } from '../../core/client.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Order a server plan; the owner approves or denies it.',
+  unknown: 'unknown',
+  noteLine: 'Note: _{note}_\n',
+  newOrder: '🛒 *NEW SERVER ORDER* — {id}\n\nPlan: *{plan}* ({price} GHS)\nBuyer: {buyer}\n{note}\nApprove sends the buyer a confirmation with your payment link. Orders expire after {ttl}.',
+  approvalFooter: '{botName} • Order approval',
+  approveButton: '✅ Approve',
+  denyButton: '❌ Deny',
+  approvalFallback: '{body}\n\nApprove: {prefix}orderapprove {id}\nDeny: {prefix}orderdeny {id}',
+  approved: '✅ *Your order was APPROVED!*\n\nPlan: *{plan}* — {price} GHS\n{note}{next}Quote order *{id}* so it\'s easy to match.',
+  yourNote: 'Your note: _{note}_\n',
+  settleWithLink: 'Next step — settle payment with the owner:\n{link}\n',
+  settleReachOut: 'The owner will reach out to settle payment.\n',
+  declined: '❌ Your order (*{plan}*, {id}) was declined. No hard feelings — you can check current plans with `{prefix}store`.',
+  superOwnerOnly: '*Super owner only.*',
+  noPending: 'No pending orders.',
+  queueTitle: 'ORDER QUEUE',
+  pending: '🛒 *PENDING ORDERS*\n\n{rows}',
+  pendingRow: '`{prefix}orderapprove {id}` ← *{plan}* ({price} GHS) by {buyer}{note}',
+  noteSuffix: ' — _{note}_',
+  noMatching: 'No pending order matching *{id}*.',
+  pickOne: 'Several orders pending — pick one: {ids}',
+  approvedOwner: '✅ *Order {id} approved* ({plan} — {price} GHS).\nThe buyer got a confirmation with your payment link.',
+  declinedOwner: '❌ *Order {id} declined* ({plan}).\nThe buyer has been informed.',
+  planRow: '`{prefix}order {token}` — {ram} @ {price} GHS',
+  intro: '🖥️ *ORDER A SERVER*\n\n`{prefix}order <plan> [note]`\n\n{plans}\n\nYour order goes to the owner for approval — you\'ll get a DM once it\'s reviewed. Orders expire after {ttl}.',
+  orderTitle: 'ORDER',
+  unknownPlan: 'Unknown plan *{plan}*. Check `{prefix}store` for current plans — e.g. `{prefix}order 4gb`.',
+  queuedUnreached: 'Order *{id}* (*{plan}* — {price} GHS) is queued, but I couldn\'t reach the owner right now. They\'ll see it via `{prefix}order list`.',
+  cardTitle: '🧾 Order {id}',
+  cardSubtitle: '{ram} Server · {price} GHS',
+  filed: '✅ *ORDER FILED*\n\nPlan: *{ram} RAM Server*\nPrice: *{price} GHS*\n{note}\nThe owner reviews it in their DM — you\'ll hear back here shortly. Quote *{id}* if you follow up. Orders expire after {ttl}.',
+  copyright: '© {botName}',
+  viewPlansButton: '🖥️ View Plans',
+  mainMenuButton: '📋 {label}',
+  filedPlain: '✅ *Order {id} filed* — *{ram}* at {price} GHS. The owner reviews it in their DM; you\'ll hear back soon.',
+};
 
 function loadPlans() {
   try {
@@ -32,7 +53,7 @@ function loadPlans() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-  } catch { /* fall through */ }
+  } catch {}
   return null;
 }
 
@@ -47,7 +68,6 @@ function allPlans() {
   return loadPlans() || DEFAULT_PLANS;
 }
 
-/** Resolve a plan token like "4", "4gb", "4 GB", "10gb" against plans. */
 function matchPlan(token) {
   const t = String(token || '').toLowerCase().replace(/[^0-9a-z]/g, '');
   if (!t) return null;
@@ -68,30 +88,29 @@ function ownerWaLink() {
   return brand.contact?.link || (phone ? `https://wa.me/${phone}` : null);
 }
 
-async function sendOrderCard(order) {
+async function sendOrderCard(order, prefix = '.') {
   const target = superOwnerJid();
   if (!target || !client.socket?.user) return false;
-  const note = order.note ? `Note: _${order.note}_\n` : '';
-  const body =
-    `🛒 *NEW SERVER ORDER* — ${order.id}\n\n` +
-    `Plan: *${order.plan}* (${order.price} GHS)\n` +
-    `Buyer: ${order.buyerName || order.buyerPhone || 'unknown'}\n` +
-    `${note}\n` +
-    `Approve sends the buyer a confirmation with your payment link. Orders expire after ${ORDER_TTL_LABEL}.`;
+  const body = fill(TEXT.newOrder, {
+    id: order.id, plan: order.plan, price: order.price,
+    buyer: order.buyerName || order.buyerPhone || TEXT.unknown,
+    note: order.note ? fill(TEXT.noteLine, { note: order.note }) : '',
+    ttl: ORDER_TTL_LABEL,
+  });
   try {
     await actionCard(client.socket, target, {
       text: body,
-      footer: `${brand.name} • Order approval`,
+      footer: fill(TEXT.approvalFooter, { botName: brand.name }),
     }, [
-      { label: '✅ Approve', cmd: `.orderapprove ${order.id}` },
-      { label: '❌ Deny',    cmd: `.orderdeny ${order.id}` },
+      { label: TEXT.approveButton, cmd: `${prefix}orderapprove ${order.id}` },
+      { label: TEXT.denyButton, cmd: `${prefix}orderdeny ${order.id}` },
     ]);
     return true;
   } catch (err) {
     console.warn('[order] approval card failed, plain fallback:', err.message || err);
     try {
       await client.socket.sendMessage(target, {
-        text: `${body}\n\nApprove: .orderapprove ${order.id}\nDeny: .orderdeny ${order.id}`,
+        text: fill(TEXT.approvalFallback, { body, prefix, id: order.id }),
       });
       return true;
     } catch (_) { return false; }
@@ -105,16 +124,16 @@ async function notifyBuyer(order, approved) {
     if (approved) {
       const link = ownerWaLink();
       await sock.sendMessage(order.buyerJid, {
-        text:
-          `✅ *Your order was APPROVED!*\n\n` +
-          `Plan: *${order.plan}* — ${order.price} GHS\n` +
-          `${order.note ? `Your note: _${order.note}_\n` : ''}` +
-          `${link ? `Next step — settle payment with the owner:\n${link}\n` : `The owner will reach out to settle payment.\n`}` +
-          `Quote order *${order.id}* so it's easy to match.`,
+        text: fill(TEXT.approved, {
+          plan: order.plan, price: order.price,
+          note: order.note ? fill(TEXT.yourNote, { note: order.note }) : '',
+          next: link ? fill(TEXT.settleWithLink, { link }) : TEXT.settleReachOut,
+          id: order.id,
+        }),
       });
     } else {
       await sock.sendMessage(order.buyerJid, {
-        text: `❌ Your order (*${order.plan}*, ${order.id}) was declined. No hard feelings — you can check current plans with \`.store\`.`,
+        text: fill(TEXT.declined, { plan: order.plan, id: order.id, prefix: config.prefix?.[0] || '.' }),
       });
     }
   } catch (_) {}
@@ -124,55 +143,58 @@ export default {
   name: 'order',
   aliases: ['orders', 'buyserver'],
   category: 'general',
-  description: 'Order a server plan. Usage: .order <plan> [note] — e.g. .order 4gb monthly. Super owner: .order list / .orderapprove / .orderdeny',
+  description: TEXT.description,
   cooldown: 15000,
   permissions: { owner: false },
-  requestable: true, // works in private mode — it only FILES a request
+  requestable: true,
 
   async execute({ sock, m, args, prefix }) {
     const p = prefix || '.';
     const sub = (args[0] || '').toLowerCase();
 
-    // ── Super-owner queue management ────────────────────────────────────
     if (sub === 'list') {
-      if (!(await m.isSuperOwner)) return await m.reply.error(`*Super owner only.*`);
+      if (!(await m.isSuperOwner)) return await m.reply.error(TEXT.superOwnerOnly);
       const all = listOrders();
-      if (!all.length) return await m.reply.info('No pending orders.', 'ORDER QUEUE');
-      return await m.reply(
-        `🛒 *PENDING ORDERS*\n\n` +
-        all.map(o => `\`${p}orderapprove ${o.id}\` ← *${o.plan}* (${o.price} GHS) by ${o.buyerName || o.buyerPhone || 'unknown'}${o.note ? ` — _${o.note}_` : ''}`).join('\n')
-      );
+      if (!all.length) return await m.reply.info(TEXT.noPending, TEXT.queueTitle);
+      return await m.reply(fill(TEXT.pending, {
+        rows: all.map(o => fill(TEXT.pendingRow, {
+          prefix: p, id: o.id, plan: o.plan, price: o.price,
+          buyer: o.buyerName || o.buyerPhone || TEXT.unknown,
+          note: o.note ? fill(TEXT.noteSuffix, { note: o.note }) : '',
+        })).join('\n'),
+      }));
     }
 
     if (sub === 'approve' || sub === 'deny') {
-      if (!(await m.isSuperOwner)) return await m.reply.error(`*Super owner only.*`);
+      if (!(await m.isSuperOwner)) return await m.reply.error(TEXT.superOwnerOnly);
       const target = args[1] ? peekOrder(args[1]) : (listOrders().length === 1 ? listOrders()[0] : null);
       if (!target) {
         return await m.reply.error(args[1]
-          ? `No pending order matching *${args[1]}*.`
-          : `Several orders pending — pick one: ${listOrders().map(o => o.id).join(', ')}`);
+          ? fill(TEXT.noMatching, { id: args[1] })
+          : fill(TEXT.pickOne, { ids: listOrders().map(o => o.id).join(', ') }));
       }
       const order = takeOrder(target.id);
       await notifyBuyer(order, sub === 'approve');
       return await m.reply.success(
         sub === 'approve'
-          ? `✅ *Order ${order.id} approved* (${order.plan} — ${order.price} GHS).\nThe buyer got a confirmation with your payment link.`
-          : `❌ *Order ${order.id} declined* (${order.plan}).\nThe buyer has been informed.`
+          ? fill(TEXT.approvedOwner, { id: order.id, plan: order.plan, price: order.price })
+          : fill(TEXT.declinedOwner, { id: order.id, plan: order.plan })
       );
     }
 
-    // ── File an order ──────────────────────────────────────────────────
     if (!args.length) {
-      const plans = allPlans().map(pl => `\`${p}order ${String(pl.ram).toLowerCase()}\` — ${pl.ram} @ ${pl.price} GHS`).join('\n');
+      const plans = allPlans().map(pl => fill(TEXT.planRow, {
+        prefix: p, token: String(pl.ram).toLowerCase(), ram: pl.ram, price: pl.price,
+      })).join('\n');
       return await m.reply.info(
-        `🖥️ *ORDER A SERVER*\n\n\`${p}order <plan> [note]\`\n\n${plans}\n\nYour order goes to the owner for approval — you'll get a DM once it's reviewed. Orders expire after ${ORDER_TTL_LABEL}.`,
-        'ORDER'
+        fill(TEXT.intro, { prefix: p, plans, ttl: ORDER_TTL_LABEL }),
+        TEXT.orderTitle
       );
     }
 
     const plan = matchPlan(args[0]);
     if (!plan) {
-      return await m.reply.error(`Unknown plan *${args[0]}*. Check \`${p}store\` for current plans — e.g. \`${p}order 4gb\`.`);
+      return await m.reply.error(fill(TEXT.unknownPlan, { plan: args[0], prefix: p }));
     }
     const note = args.slice(1).join(' ').slice(0, 200) || null;
     const buyerJid = m.isGroup ? m.sender : m.from;
@@ -186,32 +208,28 @@ export default {
       return await m.reply.warn(err.message);
     }
 
-    const delivered = await sendOrderCard(order);
+    const delivered = await sendOrderCard(order, p);
     if (!delivered) {
-      // Queue it anyway — the owner can still see it via .order list.
       return await m.reply.warn(
-        `Order *${order.id}* (*${order.plan}* — ${plan.price} GHS) is queued, but I couldn't reach the owner right now. They'll see it via \`${p}order list\`.`
+        fill(TEXT.queuedUnreached, { id: order.id, plan: order.plan, price: plan.price, prefix: p })
       );
     }
 
     const card = new Button(sock)
-      .setTitle(`🧾 Order ${order.id}`)
-      .setSubtitle(`${plan.ram} Server · ${plan.price} GHS`)
-      .setBody(
-        `✅ *ORDER FILED*\n\n` +
-        `Plan: *${plan.ram} RAM Server*\n` +
-        `Price: *${plan.price} GHS*\n` +
-        `${note ? `Note: _${note}_\n` : ''}\n` +
-        `The owner reviews it in their DM — you'll hear back here shortly. ` +
-        `Quote *${order.id}* if you follow up. Orders expire after ${ORDER_TTL_LABEL}.`
-      )
-      .setFooter(brand.copyright || `© ${brand.name}`);
-    card.addReply('🖥️ View Plans', `${p}store`);
-    card.addReply('📋 Main Menu', `${p}menu`);
+      .setTitle(fill(TEXT.cardTitle, { id: order.id }))
+      .setSubtitle(fill(TEXT.cardSubtitle, { ram: plan.ram, price: plan.price }))
+      .setBody(fill(TEXT.filed, {
+        ram: plan.ram, price: plan.price,
+        note: note ? fill(TEXT.noteLine, { note }) : '',
+        id: order.id, ttl: ORDER_TTL_LABEL,
+      }))
+      .setFooter(brand.copyright || fill(TEXT.copyright, { botName: brand.name }));
+    card.addReply(TEXT.viewPlansButton, `${p}store`);
+    card.addReply(fill(TEXT.mainMenuButton, { label: strings.menu.mainMenu }), `${p}menu`);
     try {
       const sent = await card.send(m.from, { quoted: m });
       if (sent) return;
     } catch (_) {}
-    await m.reply.success(`✅ *Order ${order.id} filed* — *${plan.ram}* at ${plan.price} GHS. The owner reviews it in their DM; you'll hear back soon.`);
+    await m.reply.success(fill(TEXT.filedPlain, { id: order.id, ram: plan.ram, price: plan.price }));
   },
 };

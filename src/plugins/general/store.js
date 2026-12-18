@@ -1,22 +1,3 @@
-/**
- * @file src/plugins/general/store.js
- *
- * .store — Pterodactyl server plans, renderable Moonson-style.
- *
- * Moonson's .store rides the AIRich GenAI envelope (product cards) which
- * bubbles as the "your version of WhatsApp" placeholder on non-GenAI
- * clients — so this is a reimagining, not a verbatim port: the same plan
- * list and Moonson visual language, built entirely on renderable
- * interactiveMessage/nativeFlowMessage primitives via moonsonKit.Button:
- *
- *   - single_select plan picker sheet (tap a plan → .owner to order)
- *   - quick_reply pills (.ping / .menu)
- *   - cta_url contact button (wa.me deep link)
- *
- * Plan data is env-overridable via STORE_PLANS (JSON), defaults mirror
- * Moonson's panel pricing.
- */
-
 import { Button } from '../../lib/moonsonKit.js';
 import { nativeCarouselCard } from '../../lib/interactiveKit.js';
 import capabilities from '../../core/capabilities.js';
@@ -24,6 +5,33 @@ import { ASSET_URLS } from '../../assets/assetUrls.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Server hosting plans with an interactive plan picker card.',
+  planLine: '{medal} *{ram} RAM Server* — {price} GHS',
+  body: '`{botName} Pterodactyl Server Store` 🖥️\n{plans}\n\nHigh-performance Pterodactyl servers.\nPrices from *{cheapest} GHS* to *{priciest} GHS*.\n\nAll plans include:\n» Full Root Access\n» 24/7 Uptime\n» Free SSL\n» Dedicated IP\n» One-Click Apps\n» Instant Setup\n\n💡 *Tap a plan below to order it* — the owner approves, you get a DM. Custom plans? Message the owner.\n\n_Your server, your rules._ ♥︎',
+  cardTitle: '🖥️ {botName} Store',
+  hosting: 'Pterodactyl Hosting',
+  plansWord: 'plans',
+  cardSubtitle: '{hosting} · {count} {plans}',
+  copyright: '© {botName}',
+  orderPlan: 'Order a Plan',
+  serverPlans: 'Server Plans',
+  planName: '{ram} RAM Server',
+  planRowDesc: '{price} GHS · Tap to order',
+  systemInfo: 'System Info',
+  systemInfoButton: '⚡ {label}',
+  mainMenuButton: '📋 {label}',
+  orderNow: 'Order Now',
+  orderNowButton: '💬 {label}',
+  planCaption: '*{ram} RAM Server*\n\n💰 {price} GHS / month\n\n» Full Root Access\n» 24/7 Uptime\n» Free SSL\n» Dedicated IP\n» Instant Setup',
+  planFooter: 'Plan {index} of {total}',
+  orderThisPlan: '🛒 Order This Plan',
+  carouselText: '🖥️ {botName} Server Store — swipe through the plans',
+  renderAction: 'Rendering the store card',
+};
 
 const DEFAULT_PLANS = [
   { ram: '1GB',  price: 10 },
@@ -42,9 +50,7 @@ function loadPlans() {
     if (!raw) return DEFAULT_PLANS;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-  } catch {
-    // fall through to defaults
-  }
+  } catch {}
   return DEFAULT_PLANS;
 }
 
@@ -52,7 +58,7 @@ export default {
   name: 'store',
   aliases: ['servers', 'hosting'],
   category: 'general',
-  description: 'Server hosting plans with an interactive plan picker card.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
@@ -63,66 +69,47 @@ export default {
       const priciest = plans.reduce((a, b) => (a.price >= b.price ? a : b));
 
       const listText = plans
-        .map((plan, i) => `${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`} *${plan.ram} RAM Server* — ${plan.price} GHS`)
+        .map((plan, i) => fill(TEXT.planLine, { medal: i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`, ram: plan.ram, price: plan.price }))
         .join('\n');
 
-      const bodyText =
-        `\`\${brand.name} Pterodactyl Server Store\` 🖥️\n` +
-        `${listText}\n\n` +
-        `High-performance Pterodactyl servers.\n` +
-        `Prices from *${cheapest.price} GHS* to *${priciest.price} GHS*.\n\n` +
-        `All plans include:\n` +
-        `» Full Root Access\n` +
-        `» 24/7 Uptime\n` +
-        `» Free SSL\n` +
-        `» Dedicated IP\n` +
-        `» One-Click Apps\n` +
-        `» Instant Setup\n\n` +
-        `💡 *Tap a plan below to order it* — the owner approves, you get a DM. Custom plans? Message the owner.\n\n` +
-        `_Your server, your rules._ ♥︎`;
+      const bodyText = fill(TEXT.body, {
+        botName: brand.name, plans: listText,
+        cheapest: cheapest.price, priciest: priciest.price,
+      });
 
       const card = new Button(sock)
-        .setTitle(`🖥️ ${toSmallcaps(brand.name)} Store`)
-        .setSubtitle(`${toSmallcaps('Pterodactyl Hosting')} · ${plans.length} ${toSmallcaps('plans')}`)
+        .setTitle(fill(TEXT.cardTitle, { botName: toSmallcaps(brand.name) }))
+        .setSubtitle(fill(TEXT.cardSubtitle, { hosting: toSmallcaps(TEXT.hosting), count: plans.length, plans: toSmallcaps(TEXT.plansWord) }))
         .setBody(bodyText)
-        .setFooter(brand.copyright || `© ${brand.name}`);
+        .setFooter(brand.copyright || fill(TEXT.copyright, { botName: brand.name }));
 
-      // ── Plan picker — tapping a plan files an order (.order approval
-      //    flow) instead of dumping the buyer into a bare .owner DM ──
-      card.addSelection(toSmallcaps('Order a Plan'));
-      card.makeSection(toSmallcaps('Server Plans'));
+      card.addSelection(toSmallcaps(TEXT.orderPlan));
+      card.makeSection(toSmallcaps(TEXT.serverPlans));
       for (const plan of plans) {
         card.makeRow(
           '',
-          `${plan.ram} RAM Server`,
-          `${plan.price} GHS · Tap to order`,
+          fill(TEXT.planName, { ram: plan.ram }),
+          fill(TEXT.planRowDesc, { price: plan.price }),
           `${p}order ${String(plan.ram).toLowerCase()}`,
         );
       }
 
-      // ── Action pills ──
-      card.addReply(`⚡ ${toSmallcaps('System Info')}`, `${p}ping`);
-      card.addReply(`📋 ${toSmallcaps('Main Menu')}`, `${p}menu`);
-      card.addUrl(`💬 ${toSmallcaps('Order Now')}`, brand.contact?.link || `https://wa.me/${phone}`);
+      card.addReply(fill(TEXT.systemInfoButton, { label: toSmallcaps(TEXT.systemInfo) }), `${p}ping`);
+      card.addReply(fill(TEXT.mainMenuButton, { label: toSmallcaps(strings.menu.mainMenu) }), `${p}menu`);
+      card.addUrl(fill(TEXT.orderNowButton, { label: toSmallcaps(TEXT.orderNow) }), brand.contact?.link || `https://wa.me/${phone}`);
 
-      // ── Rich tier: native plan carousel (.testrich "carousel" pattern,
-      //    device-verified in v0.3.18-r14) — one card per plan, tap to order.
-      //    The moonsonKit Button card below stays as the fallback. ──
       if (capabilities.nativeFlow) {
         try {
           const cards = plans.map((plan, i) => ({
             image: { url: ASSET_URLS.menuBanner },
-            caption:
-              `*${plan.ram} RAM Server*\n\n` +
-              `💰 ${plan.price} GHS / month\n\n` +
-              `» Full Root Access\n» 24/7 Uptime\n» Free SSL\n» Dedicated IP\n» Instant Setup`,
-            footer: `Plan ${i + 1} of ${plans.length}`,
-            nativeFlow: [{ text: '🛒 Order This Plan', id: `${p}order ${String(plan.ram).toLowerCase()}` }],
+            caption: fill(TEXT.planCaption, { ram: plan.ram, price: plan.price }),
+            footer: fill(TEXT.planFooter, { index: i + 1, total: plans.length }),
+            nativeFlow: [{ text: TEXT.orderThisPlan, id: `${p}order ${String(plan.ram).toLowerCase()}` }],
           }));
           await nativeCarouselCard(sock, m.from, {
             cards,
-            text: `🖥️ ${brand.name} Server Store — swipe through the plans`,
-            footer: brand.copyright || `© ${brand.name}`,
+            text: fill(TEXT.carouselText, { botName: brand.name }),
+            footer: brand.copyright || fill(TEXT.copyright, { botName: brand.name }),
           }, { quoted: m });
           return;
         } catch (err) {
@@ -133,7 +120,7 @@ export default {
       await card.send(m.from, { quoted: m });
     } catch (err) {
       console.error('[store] Error:', err);
-      return await m.reply.error(`Failed to render store card: ${err.message}`);
+      return await m.reply.error(fill(strings.common.failedAction, { action: TEXT.renderAction, error: err.message }));
     }
   },
 };

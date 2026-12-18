@@ -1,5 +1,12 @@
 import { greetingBuilder } from '../greetingBuilder.js';
 import { greetingConfig } from '../greetingConfig.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  welcomeBody: 'Welcome {number} to {group}!',
+  goodbyeBody: 'Goodbye from {group}',
+};
 
 export const welcome1 = {
   id: 1,
@@ -11,13 +18,11 @@ export const welcome1 = {
 
     const imageUrl = isWelcome ? greetingConfig.getWelcomeImage() : greetingConfig.getGoodbyeImage();
 
-    // Context Info containing externalAdReply (banner style and profile pic overlay)
-    // Uses the fork's originalImageUrl field for high-quality link preview rendering
     const contextInfo = {
       mentionedJid: [userJid],
       externalAdReply: {
-        title: isWelcome ? 'New member joined' : 'Member left',
-        body: isWelcome ? `Welcome ${variables.userNumber} to ${variables.groupName}!` : `Goodbye from ${variables.groupName}`,
+        title: isWelcome ? strings.greetings.newMemberJoined : strings.greetings.memberLeft,
+        body: fill(isWelcome ? TEXT.welcomeBody : TEXT.goodbyeBody, { number: variables.userNumber, group: variables.groupName }),
         mediaType: 1,
         renderLargerThumbnail: false,
         originalImageUrl: imageUrl,
@@ -25,7 +30,6 @@ export const welcome1 = {
       }
     };
 
-    // Use profile pic URL as thumbnail overlay if fetched successfully
     if (variables.profilePicUrl) {
       contextInfo.externalAdReply.thumbnailUrl = variables.profilePicUrl;
     } else {

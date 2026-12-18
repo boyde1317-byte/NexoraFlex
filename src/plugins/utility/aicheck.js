@@ -1,3 +1,20 @@
+
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Check whether text looks AI-written (Originality / Writer / ZeroGPT + local fallback). Usage: .aicheck <text, min 20 chars>',
+  message: '*AI CHECK*\n\n❌ Text too short!\nMinimum {min} characters / {minWords} words.\n\nExample:\n{prefix}aicheck Hello I am a professional writer who writes about AI technology',
+  message2: '❌ Minimum {minWords} words, you only sent {text} words.',
+  message3: 'Local Heuristic (CF Bypass)',
+  message4: 'AI DETECTED - 100% AI-made',
+  message5: 'MIXED - AI & Human mix',
+  message6: 'LIKELY MIXED - Possibly AI',
+  message7: 'LIKELY HUMAN',
+  message8: 'HUMAN - Written by a human',
+  message9: '{emoji} *AI DETECTOR - {src}*\n\n{bar} *{value}% AI*\n\n> 🤖 *AI:* {value}%\n> 👤 *Human:* {value2}%\n> 📊 *Verdict:* {verdict}\n> 📝 *Words:* {text}\n> 🔤 *Characters:* {length}\n> 📄 *Text:* {text3}{text2}\n\n*Powered by {botName}*\n',
+};
 /**
  * aicheck.js — .aicheck (alias .aidetect) — AI-text detector.
  *
@@ -105,19 +122,18 @@ export default {
   name: 'aicheck',
   aliases: ['aidetect'],
   category: 'utility',
-  description: 'Check whether text looks AI-written (Originality / Writer / ZeroGPT + local fallback). Usage: .aicheck <text, min 20 chars>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const text = args.join(' ').trim() || m.quoted?.text || '';
     if (!text || text.trim().length < 20) {
       return await m.reply(
-        '*AI CHECK*\n\n❌ Text too short!\nMinimum 20 characters / 5 words.\n\nExample:\n' +
-        `${p}aicheck Hello I am a professional writer who writes about AI technology`,
+        fill(TEXT.message, { prefix: p, min: 20, minWords: 5 }),
       );
     }
     if (text.trim().split(/\s+/).length < 5) {
-      return await m.reply(`❌ Minimum 5 words, you only sent ${text.trim().split(/\s+/).length} words.`);
+      return await m.reply(fill(TEXT.message2, { minWords: 5, text: text.trim().split(/\s+/).length }));
     }
 
     try { await sock.sendMessage(m.from, { react: { text: '🔍', key: m.key } }); } catch (_) {}
@@ -130,7 +146,7 @@ export default {
     // Smart local fallback - so it never stays at 0%
     if (!result || result.ai === 0) {
       const localScore = localDetect(text);
-      result = { ai: localScore, human: 100 - localScore, src: 'Local Heuristic (CF Bypass)' };
+      result = { ai: localScore, human: 100 - localScore, src: TEXT.message3 };
     }
 
     const ai = result.ai;
@@ -140,21 +156,13 @@ export default {
 
     let verdict;
     let emoji;
-    if (ai >= 80) { verdict = 'AI DETECTED - 100% AI-made'; emoji = '🔴'; }
-    else if (ai >= 60) { verdict = 'MIXED - AI & Human mix'; emoji = '🟠'; }
-    else if (ai >= 35) { verdict = 'LIKELY MIXED - Possibly AI'; emoji = '🟡'; }
-    else if (ai >= 15) { verdict = 'LIKELY HUMAN'; emoji = '🟢'; }
-    else { verdict = 'HUMAN - Written by a human'; emoji = '✅'; }
+    if (ai >= 80) { verdict = TEXT.message4; emoji = '🔴'; }
+    else if (ai >= 60) { verdict = TEXT.message5; emoji = '🟠'; }
+    else if (ai >= 35) { verdict = TEXT.message6; emoji = '🟡'; }
+    else if (ai >= 15) { verdict = TEXT.message7; emoji = '🟢'; }
+    else { verdict = TEXT.message8; emoji = '✅'; }
 
-    const msg = `${emoji} *AI DETECTOR - ${result.src}*\n\n` +
-      `${bar} *${ai.toFixed(2)}% AI*\n\n` +
-      `> 🤖 *AI:* ${ai.toFixed(2)}%\n` +
-      `> 👤 *Human:* ${human.toFixed(2)}%\n` +
-      `> 📊 *Verdict:* ${verdict}\n` +
-      `> 📝 *Words:* ${text.split(/\s+/).length}\n` +
-      `> 🔤 *Characters:* ${text.length}\n` +
-      `> 📄 *Text:* ${text.slice(0, 150)}${text.length > 150 ? '...' : ''}\n\n` +
-      '*Powered by NEXORA MD*\n';
+    const msg = fill(TEXT.message9, { emoji, src: result.src, bar, value: ai.toFixed(2), value2: human.toFixed(2), verdict, text: text.split(/\s+/).length, length: text.length, text2: text.slice(0, 150), text3: text.length > 150 ? '...' : '', botName: brand.name });
 
     await m.reply(msg);
     try { await sock.sendMessage(m.from, { react: { text: emoji, key: m.key } }); } catch (_) {}

@@ -1,15 +1,23 @@
-/**
- * server.js — Rem-compatible server status ping.
- *
- * This is intentionally separate from .ping and .stats: it focuses on the
- * short latency/uptime/host report that Rem exposes through .server and .m.
- * The unsupported eventMessage/location proto is represented by a reliable
- * AIRich card instead of hard-coded stale metadata.
- */
 import os from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { AIRich } from '../../lib/NIXCODE.js';
 import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Shows the short server and bot status report.',
+  unknown: 'Unknown',
+  title: '{botName} • SERVER STATUS',
+  intro: '## Server status\n\n**Online** — response measured locally at **{speed} ms**.',
+  tip: '© {botName} • Live host diagnostics',
+  footer: 'Server status • English diagnostics',
+  labels: {
+    metric: 'Metric', value: 'Value', response: 'Response', botUptime: 'Bot uptime',
+    serverUptime: 'Server uptime', platform: 'Platform', kernel: 'Kernel', cpu: 'CPU',
+    load: 'Load', botMemory: 'Bot memory', serverRam: 'Server RAM', node: 'Node.js',
+  },
+};
 
 function clock(ms) {
   const hours = Math.floor(ms / 3600000);
@@ -22,7 +30,7 @@ export default {
   name: 'server',
   aliases: ['m', 'stat', 'infobot', 'serverstatus'],
   category: 'general',
-  description: 'Shows the short server and bot status report.',
+  description: TEXT.description,
   cooldown: 2500,
   execute: async ({ sock, m }) => {
     const started = performance.now();
@@ -31,26 +39,27 @@ export default {
     const totalMem = os.totalmem();
     const usedMem = totalMem - os.freemem();
     const processMem = process.memoryUsage();
-    const cpu = os.cpus()[0]?.model?.trim() || 'Unknown';
+    const cpu = os.cpus()[0]?.model?.trim() || TEXT.unknown;
     const load = os.loadavg().map((value) => value.toFixed(2)).join(' / ');
+    const L = TEXT.labels;
     const rows = [
-      ['Response', `${speed} ms`],
-      ['Bot uptime', clock(process.uptime() * 1000)],
-      ['Server uptime', clock(os.uptime() * 1000)],
-      ['Platform', `${os.platform()} ${os.arch()}`],
-      ['Kernel', `${os.release()}`],
-      ['CPU', cpu.slice(0, 70)],
-      ['Load', load],
-      ['Bot memory', `${Math.round(processMem.rss / 1024 / 1024)} MB RSS • ${Math.round(processMem.heapUsed / 1024 / 1024)} MB heap`],
-      ['Server RAM', `${(usedMem / 1024 / 1024 / 1024).toFixed(1)} GB / ${(totalMem / 1024 / 1024 / 1024).toFixed(1)} GB`],
-      ['Node.js', process.version],
+      [L.response, `${speed} ms`],
+      [L.botUptime, clock(process.uptime() * 1000)],
+      [L.serverUptime, clock(os.uptime() * 1000)],
+      [L.platform, `${os.platform()} ${os.arch()}`],
+      [L.kernel, `${os.release()}`],
+      [L.cpu, cpu.slice(0, 70)],
+      [L.load, load],
+      [L.botMemory, `${Math.round(processMem.rss / 1024 / 1024)} MB RSS • ${Math.round(processMem.heapUsed / 1024 / 1024)} MB heap`],
+      [L.serverRam, `${(usedMem / 1024 / 1024 / 1024).toFixed(1)} GB / ${(totalMem / 1024 / 1024 / 1024).toFixed(1)} GB`],
+      [L.node, process.version],
     ];
     return new AIRich(sock)
-      .setTitle(`${brand.name || 'NEXORA MD'} • SERVER STATUS`)
-      .addText(`## Server status\n\n**Online** — response measured locally at **${speed} ms**.`)
-      .addTable([['Metric', 'Value'], ...rows])
-      .addTip(`© ${brand.name || 'NEXORA MD'} • Live host diagnostics`)
-      .setFooter('Server status • English diagnostics')
+      .setTitle(fill(TEXT.title, { botName: brand.name }))
+      .addText(fill(TEXT.intro, { speed }))
+      .addTable([[TEXT.labels.metric, TEXT.labels.value], ...rows])
+      .addTip(fill(TEXT.tip, { botName: brand.name }))
+      .setFooter(TEXT.footer)
       .send(m.from, { quoted: m });
   },
 };

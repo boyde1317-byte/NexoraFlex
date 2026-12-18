@@ -1,3 +1,13 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'List all sticker auto-reply texts. Usage: .listcmd',
+  replyHint: '*COMMAND LIST*\n\n_No sticker auto-replies saved yet. Reply to a sticker with {prefix}setcmd2 <text> to add one._',
+  message: '*COMMAND LIST*\n```\n{lines}\n```',
+  note: '(Locked) {key}',
+};
 /**
  * listcmd.js — .listcmd — list every sticker auto-reply text binding.
  *
@@ -18,14 +28,15 @@ export default {
   name: 'listcmd',
   aliases: [],
   category: 'utility',
-  description: 'List all sticker auto-reply texts. Usage: .listcmd',
+  description: TEXT.description,
   cooldown: 1500,
-  execute: async ({ m, db }) => {
+  execute: async ({ m, db , prefix }) => {
+    const p = prefix || '.';
     const sticker = db.data.sticker || {};
     const entries = Object.entries(sticker);
-    if (!entries.length) return m.reply('*COMMAND LIST*\n\n_No sticker auto-replies saved yet. Reply to a sticker with .setcmd2 <text> to add one._');
+    if (!entries.length) return m.reply(fill(TEXT.replyHint, { prefix: p }));
     const lines = entries.map(([key, value], index) =>
-      `${index + 1}. ${value.locked ? `(Locked) ${key}` : key} : ${value.text}`);
-    return m.reply(`*COMMAND LIST*\n\`\`\`\n${lines.join('\n')}\n\`\`\``.trim());
+      `${index + 1}. ${value.locked ? fill(TEXT.note, { key }) : key} : ${value.text}`);
+    return m.reply(fill(TEXT.message, { lines: lines.join('\n') }).trim());
   },
 };

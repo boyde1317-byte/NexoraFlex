@@ -1,15 +1,25 @@
-/**
- * pastebin.js — create and read pastes on pastebin.com (ported from OURIN
- * DELUXE V3.4.1 tools/pastebin.js + tools/getpaste.js).
- *
- *   .pastebin <text or reply>            → create a paste (10 min expiry)
- *   .pastebin private <text>             → unlisted paste (1 week expiry)
- *   .getpaste <url or paste id>          → read a paste's raw content
- *
- * Uses pastebin.com's public API with the shared community dev key (same
- * one OURIN ships with). Fetch-based, AbortSignal timeouts.
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: '📋 Share long text/code via pastebin. Usage: .pastebin <text> / .getpaste <url>',
+  error: 'pastebin returned HTTP {status}.',
+  invalid: 'Invalid paste id.',
+  notFound: 'paste not found (HTTP {status}).',
+  message: 'Give me a paste link or id: `{prefix}getpaste https://pastebin.com/xxxxxx`',
+  message2: '📋 *PASTE {id}*\n\n````\n{value}\n````',
+  failed: 'Could not read that paste: {error}',
+  replyHint: 'Share long text or code as a link instead of flooding the chat.\n\n`{prefix}pastebin <text>` — public paste, expires in 10 minutes\n`{prefix}pastebin private <text>` — unlisted paste, lives 1 week\n`{prefix}getpaste <url>` — read a paste back\n\nYou can also reply to a message with `{prefix}pastebin`.',
+  message3: 'PASTEBIN',
+  tooBig: 'Paste too large — pastebin allows up to ~{max}KB.',
+  message4: '📋 *PASTE CREATED*\n\n{url}\n\n{value} · expires {value2}\n_Read it back:_ `{prefix}getpaste {url2}`',
+  failed2: 'Could not create the paste: {error}',
+  unlisted: '🔒 Unlisted',
+  public: '🌍 Public',
+  inWeek: 'in 1 week',
+  inMinutes: 'in 10 minutes',
+};
 
 const API_KEY = 'h9WMT2Mn9QW-qDhvUSc-KObqAYcjI0he';
 
@@ -28,7 +38,7 @@ async function createPaste(text, { unlisted = false } = {}) {
     body,
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`pastebin returned HTTP ${res.status}.`);
+  if (!res.ok) throw new Error(fill(TEXT.error, { status: res.status }));
   const url = await res.text();
   if (!url.startsWith('https://pastebin.com/')) throw new Error(url.slice(0, 200));
   return url;
@@ -36,12 +46,12 @@ async function createPaste(text, { unlisted = false } = {}) {
 
 async function readPaste(link) {
   const id = link.replace(/.*pastebin\.com\//, '').replace(/^raw\//, '').trim();
-  if (!/^[A-Za-z0-9]+$/.test(id)) throw new Error('Invalid paste id.');
+  if (!/^[A-Za-z0-9]+$/.test(id)) throw new Error(TEXT.invalid);
   const res = await fetch(`https://pastebin.com/raw/${id}`, {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`paste not found (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(fill(TEXT.notFound, { status: res.status }));
   return { id, content: await res.text() };
 }
 
@@ -49,7 +59,7 @@ export default {
   name: 'pastebin',
   aliases: ['getpaste'], // 'paste' reserved for the paste.rs uploader
   category: 'utility',
-  description: '📋 Share long text/code via pastebin. Usage: .pastebin <text> / .getpaste <url>',
+  description: TEXT.description,
   cooldown: 8000,
 
   execute: async ({ m, sock, args, prefix, commandName }) => {
@@ -57,22 +67,20 @@ export default {
     await withReactionStatus(m, async () => {
       const mode = args[0]?.toLowerCase();
 
-      // ── Read mode (.getpaste <url|id>) ───────────────────────────────
       if (mode && (commandName === 'getpaste' || mode.startsWith('http') || /^[A-Za-z0-9]{6,12}$/.test(mode) && args.length === 1)) {
         const link = args[0];
-        if (!link) return await m.reply.warn(`Give me a paste link or id: \`${p}getpaste https://pastebin.com/xxxxxx\``);
+        if (!link) return await m.reply.warn(fill(TEXT.message, { prefix: p }));
         try {
           const { id, content } = await readPaste(link);
           const preview = content.length > 3800 ? content.slice(0, 3800) + '\n...' : content;
           return await m.reply(
-            `📋 *PASTE ${id}*\n\n\`\`\`\`\n${preview.replace(/`{3,}/g, "'''")}\n\`\`\`\``
+            fill(TEXT.message2, { id, value: preview.replace(/`{3,}/g, "'''") })
           );
         } catch (err) {
-          return await m.reply.error(`Could not read that paste: ${err.message}`);
+          return await m.reply.error(fill(TEXT.failed, { error: err.message }));
         }
       }
 
-      // ── Create mode (.pastebin [private] <text or quoted message>) ────
       let text = args.join(' ');
       let unlisted = false;
       if (args[0]?.toLowerCase() === 'private') {
@@ -82,27 +90,21 @@ export default {
       if (!text && m.quoted?.text) text = m.quoted.text;
       if (!text) {
         return await m.reply.info(
-          `Share long text or code as a link instead of flooding the chat.\n\n` +
-          `\`${p}pastebin <text>\` — public paste, expires in 10 minutes\n` +
-          `\`${p}pastebin private <text>\` — unlisted paste, lives 1 week\n` +
-          `\`${p}getpaste <url>\` — read a paste back\n\n` +
-          `You can also reply to a message with \`${p}pastebin\`.`,
-          'PASTEBIN'
+          fill(TEXT.replyHint, { prefix: p }),
+          TEXT.message3
         );
       }
       if (text.length > 300_000) {
-        return await m.reply.warn('Paste too large — pastebin allows up to ~300KB.');
+        return await m.reply.warn(fill(TEXT.tooBig, { max: 300 }));
       }
 
       try {
         const url = await createPaste(text, { unlisted });
         return await m.reply(
-          `📋 *PASTE CREATED*\n\n${url}\n\n` +
-          `${unlisted ? '🔒 Unlisted' : '🌍 Public'} · expires ${unlisted ? 'in 1 week' : 'in 10 minutes'}\n` +
-          `_Read it back:_ \`${p}getpaste ${url.replace(/.*pastebin\.com\//, '')}\``
+          fill(TEXT.message4, { url, value: unlisted ? TEXT.unlisted : TEXT.public, value2: unlisted ? TEXT.inWeek : TEXT.inMinutes, prefix: p, url2: url.replace(/.*pastebin\.com\//, '') })
         );
       } catch (err) {
-        return await m.reply.error(`Could not create the paste: ${err.message}`);
+        return await m.reply.error(fill(TEXT.failed2, { error: err.message }));
       }
     });
   },

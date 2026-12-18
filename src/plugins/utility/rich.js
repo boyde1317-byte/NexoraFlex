@@ -4,14 +4,22 @@ import {
   codeTableCard, mapTableCard, textImageCard,
   multiImageCard, gridTableCard, dynamicTableCard,
 } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Test the new rich response components and combo generators.',
+  message: 'Available rich types:\n\n*Existing:*\n• carousel — swipeable card carousel\n• media — inline image with link\n• article — rich article with citations\n\n*New Combos (v0.3.18-r3):*\n• codetable — code block + results table\n• maptable — map card + stats table\n• textimage — text + inline image\n• multiimages — stacked image gallery\n• gridtable — image grid + data table\n• dynamictable — animated content + table\n\nUsage: {prefix}rich <type>',
+};
 
 export default {
   name: 'rich',
   aliases: ['richresponse'],
   category: 'utility',
-  description: 'Test the new rich response components and combo generators.',
+  description: TEXT.description,
   cooldown: 5000,
-  execute: async ({ sock, m, args }) => {
+  execute: async ({ sock, m, args , prefix }) => {
+    const p = prefix || '.';
     const type = args[0]?.toLowerCase() || 'carousel';
 
     if (type === 'carousel') {
@@ -98,19 +106,7 @@ export default {
       }, { quoted: m });
     } else {
       await m.reply(
-        'Available rich types:\n\n' +
-        '*Existing:*\n' +
-        '• carousel — swipeable card carousel\n' +
-        '• media — inline image with link\n' +
-        '• article — rich article with citations\n\n' +
-        '*New Combos (v0.3.18-r3):*\n' +
-        '• codetable — code block + results table\n' +
-        '• maptable — map card + stats table\n' +
-        '• textimage — text + inline image\n' +
-        '• multiimages — stacked image gallery\n' +
-        '• gridtable — image grid + data table\n' +
-        '• dynamictable — animated content + table\n\n' +
-        'Usage: .rich <type>',
+        fill(TEXT.message, { prefix: p }),
         { contextInfo: buildEnrichedContextInfo() }
       );
     }

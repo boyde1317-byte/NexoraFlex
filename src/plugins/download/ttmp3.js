@@ -1,18 +1,19 @@
-/**
- * ttmp3.js — TikTok audio (MP3) downloader.
- *
- * Sends the sound of a TikTok as a playable WhatsApp audio message:
- *   1. backend returns a direct audio URL (dl.tiktokio.com) — used as-is
- *   2. if the backend returns no audio, ffmpeg (when present) extracts
- *      the audio track from the video URL as a graceful fallback
- *   3. oversized audio (> 16 MB) ships as a document instead
- *
- * Follow-up card carries the title/author plus cross-platform buttons.
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { tiktokDownload, isUrl } from '../../lib/downloader.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download a TikTok as MP3 audio.',
+  failed: 'audio extraction failed',
+  audioExtractionTimedOut: 'audio extraction timed out',
+  usage: 'Usage: `{prefix}ttmp3 <tiktok url>`\n\nExample: `{prefix}ttmp3 https://vt.tiktok.com/xxxxxx`\nOr reply to a message containing a TikTok link.',
+  tiktokMp3Title: 'TIKTOK MP3',
+  fetching: 'Fetching TikTok audio',
+  gotItSendingAudio: 'Got it! Sending audio...',
+};
 
 const MAX_AUDIO = 16 * 1024 * 1024; // WhatsApp media cap
 
@@ -35,8 +36,8 @@ async function ffmpegExtract(videoUrl) {
     p.on('error', reject);              // ffmpeg not installed
     p.on('close', (code) => code === 0
       ? resolve(Buffer.concat(chunks))
-      : reject(new Error('audio extraction failed')));
-    setTimeout(() => { p.kill(); reject(new Error('audio extraction timed out')); }, 120000).unref?.();
+      : reject(new Error(TEXT.failed)));
+    setTimeout(() => { p.kill(); reject(new Error(TEXT.audioExtractionTimedOut)); }, 120000).unref?.();
   });
 }
 
@@ -44,7 +45,7 @@ export default {
   name: 'ttmp3',
   aliases: ['tmp3', 'ttaudio', 'tiktokmp3'],
   category: 'download',
-  description: 'Download a TikTok as MP3 audio. Usage: .ttmp3 <tiktok url> (or reply to a TikTok link)',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -52,19 +53,19 @@ export default {
 
     if (!url || !isUrl(url)) {
       return await m.reply.info(
-        `Usage: \`${p}ttmp3 <tiktok url>\`\n\nExample: \`${p}ttmp3 https://vt.tiktok.com/xxxxxx\`\nOr reply to a message containing a TikTok link.`,
-        'TIKTOK MP3'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.tiktokMp3Title
       );
     }
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start('Fetching TikTok audio');
+      await progress.start(TEXT.fetching);
       try {
         const data = await tiktokDownload(url);
-        await progress.done('✅ Got it! Sending audio...');
+        await progress.done(TEXT.gotItSendingAudio);
 
-        // ── 1. backend audio URL (preferred path) ───────────────────────
+        
         if (data.audio) {
           const size = await contentLength(data.audio);
           if (size > MAX_AUDIO) {

@@ -1,23 +1,41 @@
-/**
- * taginfo.js — Show info about a quoted or mentioned user.
- *
- * .taginfo (reply to a message)  — info about the replied user
- * .taginfo @user                 — info about the mentioned user
- *
- * Shows: number, name (if available), admin status in group, warn count,
- * economy stats (level, coins, XP), AFK status.
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { getLevelProgress, progressBar, rankBadge } from '../../economy/leveling.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Show info about a user. Reply to their message or @mention them.',
+  usage: 'Usage:\n• Reply to someone\'s message and type `{prefix}taginfo`\n• Or `{prefix}taginfo @user`',
+  message: 'USER INFO',
+  message2: 'Number',
+  message3: 'Name',
+  message4: 'On WhatsApp',
+  message5: '✅ Yes',
+  message6: 'Group Admin',
+  message7: '❌ No',
+  message8: 'Level',
+  message9: 'XP',
+  message10: 'Coins',
+  message11: 'Progress',
+  message12: 'Streak',
+  message13: '{streak} days',
+  title: '👤 USER INFO — +{number}',
+  message14: 'Field',
+  message15: 'Value',
+  footer: '{botName} • Tag Info',
+  title2: 'USER INFO — +{number}',
+  noReason: 'No reason',
+};
 
 export default {
   name: 'taginfo',
   aliases: ['userinfo2', 'checkuser'],
   category: 'group',
-  description: 'Show info about a user. Reply to their message or @mention them.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db, prefix }) => {
     const p = prefix || '.';
@@ -32,8 +50,8 @@ export default {
 
     if (!targetJid) {
       return await m.reply.info(
-        `Usage:\n• Reply to someone's message and type \`${p}taginfo\`\n• Or \`${p}taginfo @user\``,
-        'USER INFO'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.message
       );
     }
 
@@ -73,29 +91,29 @@ export default {
       const afkReason = userData.afk?.reason;
 
       const rows = [
-        ['Number',   `+${number}`],
-        ...(userName ? [['Name', userName]] : []),
-        ['On WhatsApp', '✅ Yes'],
-        ...(isGroup ? [['Group Admin', isAdmin ? '✅ Yes' : '❌ No']] : []),
-        ['Level',    `${progress.level} (${badge})`],
-        ['XP',       (userData.xp ?? 0).toLocaleString()],
-        ['Coins',    `🪙 ${(userData.coins ?? 0).toLocaleString()}`],
-        ['Progress', bar],
-        ...(userData.streak ? [['Streak', `${userData.streak} days`]] : []),
-        ...(afkActive ? [['AFK', `💤 ${afkReason || 'No reason'}`]] : []),
+        [TEXT.message2,   `+${number}`],
+        ...(userName ? [[TEXT.message3, userName]] : []),
+        [TEXT.message4, TEXT.message5],
+        ...(isGroup ? [[TEXT.message6, isAdmin ? TEXT.message5 : TEXT.message7]] : []),
+        [TEXT.message8,    `${progress.level} (${badge})`],
+        [TEXT.message9,       (userData.xp ?? 0).toLocaleString()],
+        [TEXT.message10,    `🪙 ${(userData.coins ?? 0).toLocaleString()}`],
+        [TEXT.message11, bar],
+        ...(userData.streak ? [[TEXT.message12, fill(TEXT.message13, { streak: userData.streak })]] : []),
+        ...(afkActive ? [['AFK', `💤 ${afkReason || TEXT.noReason}`]] : []),
       ];
 
       try {
         await richTableCard(sock, m.from, {
-          title:   `👤 USER INFO — +${number}`,
-          headers: ['Field', 'Value'],
+          title:   fill(TEXT.title, { number }),
+          headers: [TEXT.message14, TEXT.message15],
           rows,
-          footer: 'NEXORA • Tag Info',
+          footer: fill(TEXT.footer, { botName: brand.name }),
         }, { quoted: m });
       } catch (err) {
         console.warn('[taginfo] richTableCard failed:', err.message);
         const lines = rows.map(([k, v]) => `${k.padEnd(12)} : ${v}`);
-        await m.reply(asciiBuilder.box(`USER INFO — +${number}`, lines));
+        await m.reply(asciiBuilder.box(fill(TEXT.title2, { number }), lines));
       }
     });
   }

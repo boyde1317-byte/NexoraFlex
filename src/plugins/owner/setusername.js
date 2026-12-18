@@ -1,27 +1,31 @@
-/**
- * setusername.js — Set the bot account's WhatsApp @username.
- * Owner-only. Checks availability first and refuses taken names, so a
- * typo never overwrites the current username with a failed set. A taken
- * name renders the shared AIRich result table; success is a short AIRich
- * reply with a plain fallback.
- */
 import { sendSocketResult, sendUsernameTakenCard } from '../../lib/socketCards.js';
 import { normalizeUsername, hasSocketMethod } from '../../lib/socketTargets.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Set the bot's WhatsApp username. Usage: .setusername <name>",
+  socketDoesNotExpose: "This socket does not expose the username methods — the bot needs baileys 0.3.18-r22 or newer.",
+  usageSetusernameNameOne: "Usage: `.setusername <name>` — one username, no spaces. Example: `.setusername nexora`",
+  usernameSet: "✅ USERNAME SET",
+  botUsernameSetUsername: "Bot username set to *@{username}*.",
+  settingUsernameFailedErr: "Setting the username failed: {err}",
+};
 
 export default {
   name: 'setusername',
   aliases: ['setuser'],
   category: 'owner',
-  description: 'Set the bot\'s WhatsApp username. Usage: .setusername <name>',
+  description: TEXT.description,
   cooldown: 10000,
   permissions: { owner: true },
   execute: async ({ sock, m, args, jid, prefix }) => {
     if (!hasSocketMethod(sock, 'checkUsername') || !hasSocketMethod(sock, 'setUsername')) {
-      return await m.reply.error('This socket does not expose the username methods — the bot needs baileys 0.3.18-r22 or newer.');
+      return await m.reply.error(TEXT.socketDoesNotExpose);
     }
     const username = normalizeUsername(args[0]);
     if (!username || /\s/.test(username)) {
-      return await m.reply.error('Usage: `.setusername <name>` — one username, no spaces. Example: `.setusername nexora`');
+      return await m.reply.error(TEXT.usageSetusernameNameOne);
     }
     try {
       const check = await sock.checkUsername(username);
@@ -30,12 +34,12 @@ export default {
       }
       await sock.setUsername(username);
       return await sendSocketResult(sock, jid, m, {
-        title: '✅ USERNAME SET',
-        text: `Bot username set to *@${username}*.`,
+        title: TEXT.usernameSet,
+        text: fill(TEXT.botUsernameSetUsername, { username: username }),
       });
     } catch (err) {
       console.error('[setusername]', err?.message || err);
-      return await m.reply.error(`Setting the username failed: ${err?.message || err}`);
+      return await m.reply.error(fill(TEXT.settingUsernameFailedErr, { err: err?.message || err }));
     }
   },
 };

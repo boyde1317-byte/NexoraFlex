@@ -10,6 +10,19 @@ import { db } from '../../database/db.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { actionCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Send an anonymous confession to the group. Use: .confess <your confession>",
+  sayChestPrefixConfess: "Say it in your chest: *{prefix}confess <text>*",
+  titleConfession: "CONFESSION",
+  keepUnderCharactersEven: "Keep it under 500 characters — even secrets should be concise.",
+  confessErrorError: "Confess error: {error}",
+  labelSendOwn: "Send your own",
+  labelShipMeter: "Ship meter",
+  confessionNumTextValue: "💌 *CONFESSION #{num}*\n\n_\"{text}\"_\n\n{value}\n{footer}",
+};
 
 const FOOTER = 'Anonymous via .confess — NEXORA never reveals senders.';
 
@@ -17,7 +30,7 @@ export default {
   name: 'confess',
   aliases: ['confession', 'anonconfess'],
   category: 'fun',
-  description: 'Send an anonymous confession to the group. Use: .confess <your confession>',
+  description: TEXT.description,
   cooldown: 10000,
   groupOnly: true,
   execute: async ({ m, sock, prefix }) => {
@@ -25,8 +38,8 @@ export default {
     await withReactionStatus(m, async () => {
       try {
         const text = (m.args ?? []).join(' ').trim();
-        if (!text) return await m.reply.warn(`Say it in your chest: *${p}confess <text>*`, 'CONFESSION');
-        if (text.length > 500) return await m.reply.warn('Keep it under 500 characters — even secrets should be concise.', 'CONFESSION');
+        if (!text) return await m.reply.warn(fill(TEXT.sayChestPrefixConfess, { prefix: (p) }), TEXT.titleConfession);
+        if (text.length > 500) return await m.reply.warn(TEXT.keepUnderCharactersEven, TEXT.titleConfession);
 
         // numbered per group
         const g = db.getGroup(m.from);
@@ -42,20 +55,17 @@ export default {
 
         // post the confession as the bot
         const caption =
-          `💌 *CONFESSION #${num}*\n\n` +
-          `_"${text}"_\n\n` +
-          (anonymous
+          fill(TEXT.confessionNumTextValue, { num, text, value: ((anonymous
             ? '— *anonymous*\n'
-            : '— _anonymity failed (make me admin to delete your message)_\n') +
-          `\n${FOOTER}`;
+            : '— _anonymity failed (make me admin to delete your message)_\n')), footer: FOOTER });
 
         try {
           await actionCard(sock, m.from, {
             text: caption,
             footer: FOOTER,
           }, [
-            { label: 'Send your own', cmd: `${p}confess` },
-            { label: 'Ship meter', cmd: `${p}ship` },
+            { label: TEXT.labelSendOwn, cmd: `${p}confess` },
+            { label: TEXT.labelShipMeter, cmd: `${p}ship` },
           ], { quoted: undefined });
         } catch (_) {
           await sock.sendMessage(m.from, { text: caption }).catch(() => {});
@@ -74,7 +84,7 @@ export default {
           }
         }
       } catch (e) {
-        await m.reply.error(`Confess error: ${e.message}`);
+        await m.reply.error(fill(TEXT.confessErrorError, { error: (e.message) }));
       }
     });
   },

@@ -1,3 +1,12 @@
+
+import { strings } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Forward the message that your replied-to message was replying to. Reply to a reply, then .quoted',
+  message: 'The message you replied to does not contain a reply!',
+  failed: 'Could not forward that inner message (its content could not be read).',
+};
 /**
  * quoted.js — .quoted / .q — forward the message that the message you
  * replied to was itself replying to (the "quoted of the quoted").
@@ -59,12 +68,12 @@ export default {
   name: 'quoted',
   aliases: ['q'],
   category: 'utility',
-  description: 'Forward the message that your replied-to message was replying to. Reply to a reply, then .quoted',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock }) => {
-    if (!m.quoted) return m.reply('Reply to a message!');
+    if (!m.quoted) return m.reply(strings.common.replyToMessage);
     const inner = findInnerQuote(m.quoted);
-    if (!inner) return m.reply('The message you replied to does not contain a reply!');
+    if (!inner) return m.reply(TEXT.message);
 
     // Preferred path: forward the real stanza so media/quotes survive.
     const stanzaId = inner.ctx?.stanzaId || inner.ctx?.quotedMessage?.stanzaId;
@@ -91,6 +100,6 @@ export default {
       await sock.sendMessage(m.from, { text }, { quoted: m });
       return;
     }
-    return m.reply('Could not forward that inner message (its content could not be read).');
+    return m.reply(TEXT.failed);
   },
 };

@@ -6,6 +6,54 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search YouTube and send an interactive rich music player.',
+  audioLinkIsEmpty: 'audio link is empty',
+  downloading: 'Downloading audio file (0%)...',
+  downloading2: 'Downloading audio ({mb}/{error} MB)...',
+  downloading3: 'Downloading audio ({mb} MB)...',
+  fileIsNotAudio: 'file is not audio (server returned an error page)',
+  invalidYouTubeUrl: 'Invalid YouTube URL',
+  contactingConversionServerEngine: 'Contacting conversion server (Engine 1)...',
+  initError: 'init error {error}',
+  requestingAudioStream: 'Requesting audio stream...',
+  tooManyRedirects: 'too many redirects',
+  convertError: 'convert error {error}',
+  downloadLinkIsEmpty: 'download link is empty',
+  converting: 'Converting audio on the server...',
+  conversionTimedOut: 'conversion timed out',
+  switchingToEngineSaveTube: 'Switching to Engine 2 (SaveTube)...',
+  cdnIsEmpty: 'The download server returned no file.',
+  metadataIsEmpty: 'metadata is empty',
+  keyIsEmpty: 'key is empty',
+  linkIsEmpty: 'link is empty',
+  switchingToEngineNexray: 'Trying another server...',
+  audioIsUnavailable: 'audio is unavailable',
+  switchingToEngineCobalt: 'Trying another server...',
+  allCobaltInstancesAre: 'All download servers are unavailable.',
+  tryingTheApiCloud: 'Trying another server...',
+  apiMenolak: 'API menolak',
+  conversionDidNotFinish: 'conversion did not finish',
+  tryingTheAzbryServer: 'Trying another server...',
+  failed: 'API failed',
+  failed2: 'All audio servers failed.\n{reasons}',
+  compressingClearAudio: 'Compressing clear audio ({fmtTime} / {fmtTime2})...',
+  ffmpegError: 'Audio conversion failed.',
+  nowPlaying: '🎧 Now Playing',
+  preparingSong: '🎵 Preparing song…',
+  youTubeVideoTitle: 'YouTube Video',
+  music: 'Music',
+  songIsTooLong: 'Song is too long to send as a player.',
+  failed3: 'Failed to process song.\n\n{error}',
+  spotifyPlayerRichHtml: '🎵 *SPOTIFY PLAYER (RICH HTML)*\n\n📌 *How to use:*\n• `{pfx}{command} <song title>`\n\n💡 *Example:*\n`{pfx}{command} asmalibrasi`',
+  notFound: 'Song not found on YouTube.',
+  youTube: 'YouTube',
+  sending: '{authorName} • {duration} • Sending player...',
+  errorSystem: 'Error System: {errorMessage}',
+};
 
 const FFMPEG_BIN = process.env.FFMPEG_PATH || 'ffmpeg';
 
@@ -36,8 +84,8 @@ function sniffAudio(buf) {
 }
 
 async function fetchAudioFile(url, onProgress, headers = {}) {
-    if (!url || !/^https?:\/\//i.test(url)) throw new Error('audio link is empty');
-    if (onProgress) await onProgress(36, 'Downloading audio file (0%)...');
+    if (!url || !/^https?:\/\//i.test(url)) throw new Error(TEXT.audioLinkIsEmpty);
+    if (onProgress) await onProgress(36, TEXT.downloading);
     const ctrl = new AbortController();
     const HARD_MS = 60000, STALL_MS = 15000;
     let lastMove = Date.now(), reason = '';
@@ -54,12 +102,12 @@ async function fetchAudioFile(url, onProgress, headers = {}) {
                 lastMove = Date.now();
                 if (!onProgress) return;
                 const mb = (e.loaded / 1048576).toFixed(1);
-                if (e.total) onProgress(36 + Math.round((e.loaded / e.total) * 24), `Downloading audio (${mb}/${(e.total / 1048576).toFixed(1)} MB)...`);
-                else onProgress(48, `Downloading audio (${mb} MB)...`);
+                if (e.total) onProgress(36 + Math.round((e.loaded / e.total) * 24), fill(TEXT.downloading2, { mb: mb, error: (e.total / 1048576).toFixed(1) }));
+                else onProgress(48, fill(TEXT.downloading3, { mb: mb }));
             }
         });
         const buf = Buffer.from(res.data);
-        if (!sniffAudio(buf)) throw new Error('file is not audio (server returned an error page)');
+        if (!sniffAudio(buf)) throw new Error(TEXT.fileIsNotAudio);
         return buf;
     } catch (err) {
         if (reason) throw new Error(reason);
@@ -71,27 +119,27 @@ async function fetchAudioFile(url, onProgress, headers = {}) {
 
 async function scrapeYtmp3(youtubeUrl, onProgress) {
     const videoId = extractVideoId(youtubeUrl);
-    if (!videoId) throw new Error('Invalid YouTube URL');
+    if (!videoId) throw new Error(TEXT.invalidYouTubeUrl);
     const headers = { 'User-Agent': UA, 'Origin': 'https://id.ytmp3.mobi', 'Referer': 'https://id.ytmp3.mobi/' };
 
-    if (onProgress) await onProgress(8, 'Contacting conversion server (Engine 1)...');
+    if (onProgress) await onProgress(8, TEXT.contactingConversionServerEngine);
     const initJson = (await axios.get(`https://a.ymcdn.org/api/v1/init?p=y&23=1llum1n471&_=${Math.random()}`, { headers, timeout: 12000, maxHeaderSize: 524288 })).data;
-    if (Number(initJson?.error) > 0 || !initJson?.convertURL) throw new Error(`init error ${initJson?.error ?? ''}`);
+    if (Number(initJson?.error) > 0 || !initJson?.convertURL) throw new Error(fill(TEXT.initError, { error: initJson?.error ?? '' }));
 
-    if (onProgress) await onProgress(15, 'Requesting audio stream...');
+    if (onProgress) await onProgress(15, TEXT.requestingAudioStream);
     let url = `${initJson.convertURL}&v=${videoId}&f=mp3&_=${Math.random()}`;
     let cj, hops = 0;
     for (;;) {
         cj = (await axios.get(url, { headers, timeout: 15000, maxHeaderSize: 524288 })).data;
         if (Number(cj?.redirect) > 0 && cj?.redirectURL) {
-            if (++hops > 5) throw new Error('too many redirects');
+            if (++hops > 5) throw new Error(TEXT.tooManyRedirects);
             url = `${cj.redirectURL}&v=${videoId}&f=mp3&_=${Math.random()}`;
             continue;
         }
         break;
     }
-    if (Number(cj?.error) > 0) throw new Error(`convert error ${cj.error}`);
-    if (!cj?.downloadURL) throw new Error('download link is empty');
+    if (Number(cj?.error) > 0) throw new Error(fill(TEXT.convertError, { error: cj.error }));
+    if (!cj?.downloadURL) throw new Error(TEXT.downloadLinkIsEmpty);
     if (!cj.progressURL) return cj.downloadURL;
 
     let progress = 0, n = 0;
@@ -99,47 +147,47 @@ async function scrapeYtmp3(youtubeUrl, onProgress) {
         await sleep(1000); n++;
         const pj = (await axios.get(cj.progressURL, { headers, timeout: 10000, maxHeaderSize: 524288 })).data;
         progress = Number(pj?.progress) || 0;
-        if (onProgress) await onProgress(15 + Math.min(20, Math.round((progress / 3) * 15) + Math.min(5, n)), 'Converting audio on the server...');
+        if (onProgress) await onProgress(15 + Math.min(20, Math.round((progress / 3) * 15) + Math.min(5, n)), TEXT.converting);
     }
-    if (progress < 3) throw new Error('conversion timed out');
+    if (progress < 3) throw new Error(TEXT.conversionTimedOut);
     return cj.downloadURL;
 }
 
 const SAVETUBE_KEY = Buffer.from('C5D58EF67A7584E4A29F6C35BBC4EB12', 'hex');
 async function savetubeUrl(youtubeUrl, onProgress) {
     const videoId = extractVideoId(youtubeUrl);
-    if (!videoId) throw new Error('Invalid YouTube URL');
-    if (onProgress) await onProgress(15, 'Switching to Engine 2 (SaveTube)...');
+    if (!videoId) throw new Error(TEXT.invalidYouTubeUrl);
+    if (onProgress) await onProgress(15, TEXT.switchingToEngineSaveTube);
     const H = { 'Content-Type': 'application/json', 'Origin': 'https://yt.savetube.me', 'Referer': 'https://yt.savetube.me/', 'User-Agent': UA };
 
     const cdn = (await axios.get('https://media.savetube.vip/api/random-cdn', { headers: H, timeout: 12000, maxHeaderSize: 524288 })).data?.cdn;
-    if (!cdn) throw new Error('CDN is empty');
+    if (!cdn) throw new Error(TEXT.cdnIsEmpty);
     const info = (await axios.post(`https://${cdn}/v2/info`, { url: `https://www.youtube.com/watch?v=${videoId}` }, { headers: H, timeout: 20000, maxHeaderSize: 524288 })).data;
-    if (!info?.data) throw new Error('metadata is empty');
+    if (!info?.data) throw new Error(TEXT.metadataIsEmpty);
 
     const enc = Buffer.from(info.data, 'base64');
     const dec = crypto.createDecipheriv('aes-128-cbc', SAVETUBE_KEY, enc.subarray(0, 16));
     const meta = JSON.parse(Buffer.concat([dec.update(enc.subarray(16)), dec.final()]).toString('utf8'));
-    if (!meta?.key) throw new Error('key is empty');
+    if (!meta?.key) throw new Error(TEXT.keyIsEmpty);
 
     const dl = (await axios.post(`https://${cdn}/download`, { id: meta.id || videoId, downloadType: 'audio', quality: '128', key: meta.key }, { headers: H, timeout: 30000, maxHeaderSize: 524288 })).data;
     const link = dl?.data?.downloadUrl || dl?.data?.url;
-    if (!link) throw new Error(dl?.message || 'link is empty');
+    if (!link) throw new Error(dl?.message || TEXT.linkIsEmpty);
     return link;
 }
 
 async function nexrayUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Switching to Engine 3 (Nexray)...');
+    if (onProgress) await onProgress(15, TEXT.switchingToEngineNexray);
     const r = (await axios.get('https://api.nexray.eu.cc/downloader/ytplay', {
         params: { q: youtubeUrl }, timeout: 35000, maxHeaderSize: 524288, headers: { Accept: 'application/json', 'User-Agent': UA }
     })).data;
     const link = r?.result?.download_url;
-    if (!r?.status || !link) throw new Error('audio is unavailable');
+    if (!r?.status || !link) throw new Error(TEXT.audioIsUnavailable);
     return link;
 }
 
 async function cobaltUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Switching to Engine 4 (Cobalt)...');
+    if (onProgress) await onProgress(15, TEXT.switchingToEngineCobalt);
     for (const api of ['https://api.cobalt.tools/', 'https://co.wuk.sh/api/json']) {
         try {
             const res = await axios.post(api, { url: youtubeUrl, downloadMode: 'audio', audioFormat: 'mp3', isAudioOnly: true, aFormat: 'mp3' }, {
@@ -148,22 +196,22 @@ async function cobaltUrl(youtubeUrl, onProgress) {
             if (res.data?.url) return res.data.url;
         } catch (_) {}
     }
-    throw new Error('all Cobalt instances are unavailable');
+    throw new Error(TEXT.allCobaltInstancesAre);
 }
 
 async function apiCloudUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Trying the API Cloud server...');
+    if (onProgress) await onProgress(15, TEXT.tryingTheApiCloud);
     const BASE = 'https://api-cloud.my.id';
     for (let i = 0; i < 4; i++) {
         const r = (await axios.get(`${BASE}/downloader/ytmp3`, { params: { url: youtubeUrl }, timeout: 40000, maxHeaderSize: 524288, headers: { 'User-Agent': UA } })).data;
-        if (!r?.status) throw new Error(r?.error || r?.message || 'API menolak');
+        if (!r?.status) throw new Error(r?.error || r?.message || TEXT.apiMenolak);
         const res = r.result || {};
         if (res.pending) { await sleep(4000); continue; }
         const p = res.proxyUrl || res.mp3Url;
-        if (!p) throw new Error('link is empty');
+        if (!p) throw new Error(TEXT.linkIsEmpty);
         return /^https?:\/\//i.test(p) ? p : BASE + p;
     }
-    throw new Error('conversion did not finish');
+    throw new Error(TEXT.conversionDidNotFinish);
 }
 
 function findAudioLink(d, depth = 0) {
@@ -181,11 +229,11 @@ function findAudioLink(d, depth = 0) {
 }
 
 async function azbryUrl(youtubeUrl, onProgress) {
-    if (onProgress) await onProgress(15, 'Trying the Azbry server...');
+    if (onProgress) await onProgress(15, TEXT.tryingTheAzbryServer);
     const r = (await axios.get('https://api.azbry.com/api/download/ytplay2', { params: { q: youtubeUrl }, timeout: 60000, maxHeaderSize: 524288, headers: { 'User-Agent': UA } })).data;
-    if (r?.status === false) throw new Error(r.message || 'API failed');
+    if (r?.status === false) throw new Error(r.message || TEXT.failed);
     const link = findAudioLink(r);
-    if (!link) throw new Error('audio link not found');
+    if (!link) throw new Error(fill(strings.common.notFoundThing, { thing: 'audio link' }));
     return link;
 }
 
@@ -220,7 +268,7 @@ async function downloadAudio(track, onProgress) {
                     reasons.push(`${name}: ${String(why).slice(0, 60)}`);
                     failed++;
                     if (done) return;
-                    if (failed >= engines.length) { clearTimeout(nextTimer); done = true; reject(new Error('All audio servers failed.\n' + reasons.join('\n'))); }
+                    if (failed >= engines.length) { clearTimeout(nextTimer); done = true; reject(new Error(fill(TEXT.failed2, { reasons: reasons.join('\n') }))); }
                     else launch();
                 }
             })();
@@ -280,7 +328,7 @@ function compressOpusJernih(inputBuffer, bitrate = OPUS_BITRATE, totalDurationSe
                 const curSec = parseInt(timeMatch[1], 10) * 3600 + parseInt(timeMatch[2], 10) * 60 + parseFloat(timeMatch[3]);
                 const ratio = Math.min(1, Math.max(0, curSec / maxDuration));
                 const mappedPct = 62 + Math.round(ratio * 26);
-                onProgress(mappedPct, `Compressing clear audio (${fmtTime(curSec)} / ${fmtTime(maxDuration)})...`);
+                onProgress(mappedPct, fill(TEXT.compressingClearAudio, { fmtTime: fmtTime(curSec), fmtTime2: fmtTime(maxDuration) }));
             }
         });
 
@@ -289,7 +337,7 @@ function compressOpusJernih(inputBuffer, bitrate = OPUS_BITRATE, totalDurationSe
             try { await fs.unlink(inPath); } catch {}
             if (code !== 0) {
                 try { await fs.unlink(outPath); } catch {}
-                return reject(new Error('ffmpeg error'));
+                return reject(new Error(TEXT.ffmpegError));
             }
             try {
                 const outBuf = await fs.readFile(outPath);
@@ -303,12 +351,11 @@ function compressOpusJernih(inputBuffer, bitrate = OPUS_BITRATE, totalDurationSe
     });
 }
 
-// ============================================================
 // SEND RICH HTML - same path as plugins/downloader/play2.js (Ichigo/Alya)
 // 1) placeholder AIRich -> 2) EDIT into a player card -> 3) fallback sendAIRich -> 4) raw relay fallback
-// ============================================================
+
 const BOT_JID = '867051314767696@bot';
-const CARD_TITLE = '🎧 Now Playing';
+const CARD_TITLE = TEXT.nowPlaying;
 
 const richSection = (html) => ({
     view_model: {
@@ -343,7 +390,7 @@ async function sendRichHtml(conn, m, html) {
     const chat = m.chat || m.key?.remoteJid;
     let sent = null;
     try {
-        sent = await conn.sendAIRich(chat, (r) => r.addText('🎵 Preparing song…'), { quoted: m, bypassDownload: true });
+        sent = await conn.sendAIRich(chat, (r) => r.addText(TEXT.preparingSong), { quoted: m, bypassDownload: true });
         if (!sent || !sent.key || !sent.key.id) sent = null;
     } catch { sent = null; }
 
@@ -401,7 +448,7 @@ function collectVideosFromData(node, results, seenIds) {
             const durText = v?.lengthText?.simpleText || v?.lengthText?.runs?.[0]?.text || '03:00';
             results.push({
                 url: `https://www.youtube.com/watch?v=${v.videoId}`,
-                title: v?.title?.runs?.[0]?.text || v?.title?.simpleText || 'YouTube Video',
+                title: v?.title?.runs?.[0]?.text || v?.title?.simpleText || TEXT.youTubeVideoTitle,
                 duration: durText,
                 duration_seconds: parseDurationToSeconds(durText),
                 thumbnail: v?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
@@ -789,7 +836,7 @@ async function processPlayHtml(conn, m, videoData) {
 
         const durationSec = videoData.duration_seconds || 180;
         const artist = videoData.author?.name || 'YouTube';
-        const title = videoData.title || 'Music';
+        const title = videoData.title || TEXT.music;
 
         const cleanTitle = title.replace(/\(Official.*?\)|\[Official.*?\]|\(Lyric.*?\)|\[Lyric.*?\]/gi, '').trim();
         const cleanArtist = artist.replace(/VEVO|Topic/gi, '').trim();
@@ -814,7 +861,7 @@ async function processPlayHtml(conn, m, videoData) {
                 if (kbps <= 8) break;
                 kbps = Math.max(8, Math.min(kbps - 1, Math.floor(kbps * Math.pow(MAX_AUDIO_B64 / audioDataUri.length, 0.35))));
             }
-            if (audioDataUri.length > MAX_AUDIO_B64) throw new Error('Song is too long to send as a player.');
+            if (audioDataUri.length > MAX_AUDIO_B64) throw new Error(TEXT.songIsTooLong);
         }
 
         const accent = await accentFrom(thumb);
@@ -829,7 +876,7 @@ async function processPlayHtml(conn, m, videoData) {
     } catch (e) {
         console.error('[splay]', e.message);
         await react('❌');
-        try { await conn.sendMessage(chat, { text: `❌ Failed to process song.\n\n${e.message}` }, { quoted: m }); } catch (_) {}
+        try { await conn.sendMessage(chat, { text: fill(TEXT.failed3, { error: e.message }) }, { quoted: m }); } catch (_) {}
     }
 }
 
@@ -865,18 +912,14 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
         if (!query) {
             await react('❌');
             return reply(
-                `🎵 *SPOTIFY PLAYER (RICH HTML)*\n\n` +
-                `📌 *How to use:*\n` +
-                `• \`${pfx}${cmd} <song title>\`\n\n` +
-                `💡 *Example:*\n` +
-                `\`${pfx}${cmd} asmalibrasi\``
+                fill(TEXT.spotifyPlayerRichHtml, { pfx: pfx, command: cmd })
             );
         }
 
         await react('⏳');
 
         const videos = await searchYouTube(query);
-        if (!videos.length) throw new Error('Song not found on YouTube.');
+        if (!videos.length) throw new Error(TEXT.notFound);
 
         const video = videos[0];
 
@@ -903,7 +946,7 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
                         degreesLatitude: 0,
                         degreesLongitude: 0,
                         name: shortTitle,
-                        address: `${video.author?.name || 'YouTube'} • ${video.duration || '-'} • Sending player...`,
+                        address: fill(TEXT.sending, { authorName: video.author?.name || TEXT.youTube, duration: video.duration || '-' }),
                         ...(thumbnail ? { jpegThumbnail: thumbnail } : {})
                     }
                 }, { quoted: m });
@@ -914,7 +957,7 @@ const handler = async (m, { conn, args, text, usedPrefix, command }) => {
     } catch (err) {
         console.error('[splay]', err);
         await react('❌');
-        return reply(`❌ Error System: ${err?.message || err}`);
+        return reply(fill(TEXT.errorSystem, { errorMessage: err?.message || err }));
     }
 };
 
@@ -922,7 +965,7 @@ export default {
     name: 'splay',
     aliases: ['splayer', 'spotifyplayer', 'spotifyplay'],
     category: 'download',
-    description: 'Search YouTube and send an interactive rich music player. Usage: .splay <song title or URL>',
+    description: TEXT.description,
     cooldown: 15000,
     limit: 1,
     energi: 1,

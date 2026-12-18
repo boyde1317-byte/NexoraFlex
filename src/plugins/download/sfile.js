@@ -1,21 +1,19 @@
-/**
- * sfile.js — .sfile <query> | <sfile.co link> — search sfile.co and
- * download files from it.
- *
- * Ported from LUNA MD plugins/down-sfile.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - No cheerio (NexoraFlex has no cheerio): the search results, the
- *     file metadata and the download button are all parsed with
- *     targeted regexes instead. The final download link was already
- *     found by regex in the original and is kept as-is.
- *   - The document is sent from a fetched Buffer (house download
- *     pattern) instead of passing the raw URL object through.
- *   - `String.prototype.capitalize` (a LUNA global that does not exist
- *     here) is replaced with a local capitaliser.
- *   - Errors are plain replies instead of throws.
- */
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search sfile.co and download files.',
+  failed: 'Init request failed ({initStatus})',
+  failed2: 'Process request failed ({procStatus})',
+  notFound: 'Final download link not found in script',
+  failed3: 'File download failed ({fileResStatus})',
+  inputQuerySfileUrl: 'Input Query / Sfile Url!\nExample: {prefix}{command} whatsapp mod',
+  cannotDownloadTheFile: 'Cannot download the file',
+  sending: '{metadata}\n\n_Sending file..._',
+  notFound2: 'Query "{query}" not found',
+  searchResultLine: '*Title:* {title}\n*Size:* {size}\n*Link:* {link}\n*Upload at:* {uploadedAt}',
+};
+
 const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
 
 function createHeaders(referer) {
@@ -89,7 +87,7 @@ async function sfileSearch(query, page = 1) {
 async function sfileDownload(url) {
   const h = createHeaders(url);
   const init = await fetch(url, { headers: h, signal: AbortSignal.timeout(20000) });
-  if (!init.ok) throw new Error(`Init request failed (${init.status})`);
+  if (!init.ok) throw new Error(fill(TEXT.failed, { initStatus: init.status }));
   const htmlInit = await init.text();
   const ck = extractCookies(init.headers);
   if (ck) h.Cookie = ck;
@@ -97,18 +95,18 @@ async function sfileDownload(url) {
   const dlMatch = htmlInit.match(/id=["']download["'][^>]*data-dw-url=["']([^"']+)["']/i)
     || htmlInit.match(/data-dw-url=["']([^"']+)["']/i);
   const dl = dlMatch && dlMatch[1];
-  if (!dl) throw new Error('Download URL not found');
+  if (!dl) throw new Error(fill(strings.common.notFoundThing, { thing: 'Download URL' }));
   h.Referer = dl;
   const proc = await fetch(dl, { headers: h, signal: AbortSignal.timeout(20000) });
-  if (!proc.ok) throw new Error(`Process request failed (${proc.status})`);
+  if (!proc.ok) throw new Error(fill(TEXT.failed2, { procStatus: proc.status }));
   const htmlProc = await proc.text();
   const scripts = [...htmlProc.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((x) => x[1]).join('\n');
   const re = /https:\\\/\\\/download\d+\.sfile\.co\\\/downloadfile\\\/\d+\\\/\d+\\\/[a-z0-9]+\\\/[^\s'"]+\.[a-z0-9]+(\?[^"']+)?/gi;
   const mt = scripts.match(re);
-  if (!mt?.length) throw new Error('Final download link not found in script');
+  if (!mt?.length) throw new Error(TEXT.notFound);
   const fin = mt[0].replace(/\\\//g, '/');
   const fileRes = await fetch(fin, { headers: h, signal: AbortSignal.timeout(120000) });
-  if (!fileRes.ok) throw new Error(`File download failed (${fileRes.status})`);
+  if (!fileRes.ok) throw new Error(fill(TEXT.failed3, { fileResStatus: fileRes.status }));
   const download = Buffer.from(await fileRes.arrayBuffer());
   return { metadata: meta, download };
 }
@@ -121,21 +119,21 @@ export default {
   name: 'sfile',
   aliases: [],
   category: 'download',
-  description: 'Search sfile.co and download files. Usage: .sfile <query> | <sfile.co link>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'sfile';
     const text = (args || []).join(' ').trim();
-    if (!text) return m.reply(`Input Query / Sfile Url!\nExample: ${prefix}${cmd} whatsapp mod`);
+    if (!text) return m.reply(fill(TEXT.inputQuerySfileUrl, { prefix: prefix, command: cmd }));
     try {
       if (/https:\/\/sfile\.co\//i.test(text)) {
         const res = await sfileDownload(text);
-        if (!res) throw new Error('Cannot download the file');
+        if (!res) throw new Error(TEXT.cannotDownloadTheFile);
         await m.reply(
-          Object.entries(res.metadata)
+          fill(TEXT.sending, { metadata: Object.entries(res.metadata)
             .map(([k, v]) => `*• ${capitalize(k)}:* ${v}`)
             .join('\n')
-            .replaceAll('_', ' ') + '\n\n_Sending file..._'
+            .replaceAll('_', ' ') })
         );
         await sock.sendMessage(m.from, {
           document: res.download,
@@ -145,9 +143,9 @@ export default {
       } else {
         const [query, page] = text.split('|');
         const res = await sfileSearch(query, page);
-        if (!res.length) throw new Error(`Query "${query}" not found`);
+        if (!res.length) throw new Error(fill(TEXT.notFound2, { query: query }));
         return m.reply(
-          res.map((v) => `*Title:* ${v.title}\n*Size:* ${v.size}\n*Link:* ${v.link}\n*Upload at:* ${v.upload_at}`).join('\n\n').trim()
+          res.map((v) => fill(TEXT.searchResultLine, { title: v.title, size: v.size, link: v.link, uploadedAt: v.upload_at })).join('\n\n').trim()
         );
       }
     } catch (e) {

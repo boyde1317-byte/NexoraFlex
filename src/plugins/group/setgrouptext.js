@@ -1,3 +1,15 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Set the group\'s custom goodbye, promote or demote message. Usage: .setbye <text> (supports @user, @subject, @desc)',
+  message: 'Goodbye',
+  message2: 'Promote',
+  message3: 'Demote',
+  error: 'Where is the text?\n\nExample:\n{prefix}{cmd} Hi @user\n\n@user = Tagged user\n@subject = Group name\n@desc = Group description',
+  message4: '✅ {label} message set successfully:\n{text}',
+};
 /**
  * setgrouptext.js — .setbye / .setpromote / .setdemote <text> — set the
  * group's custom goodbye / promote / demote messages.
@@ -26,32 +38,32 @@ const FIELD_FOR_COMMAND = {
 };
 
 const LABEL_FOR_COMMAND = {
-  setbye: 'Goodbye',
-  setpromote: 'Promote',
-  setdemote: 'Demote',
+  setbye: TEXT.message,
+  setpromote: TEXT.message2,
+  setdemote: TEXT.message3,
 };
 
 export default {
   name: 'setbye',
   aliases: ['setpromote', 'setdemote'],
   category: 'group',
-  description: 'Set the group\'s custom goodbye, promote or demote message. Usage: .setbye <text> (supports @user, @subject, @desc)',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true },
   cooldown: 3000,
   execute: async ({ m, args, prefix, commandName, db }) => {
     const p = prefix || '.';
     const cmd = String(commandName || 'setbye').toLowerCase();
     const field = FIELD_FOR_COMMAND[cmd] || 'byeText';
-    const label = LABEL_FOR_COMMAND[cmd] || 'Goodbye';
+    const label = LABEL_FOR_COMMAND[cmd] || TEXT.message;
     const text = args.join(' ').trim();
     if (!text) {
       return await m.reply.error(
-        `Where is the text?\n\nExample:\n${p}${cmd} Hi @user\n\n@user = Tagged user\n@subject = Group name\n@desc = Group description`,
+        fill(TEXT.error, { prefix: p, cmd }),
       );
     }
     // db.setGroup merges into the stored group record, so other flags
     // (antilink, mute, ...) are untouched.
     db.setGroup(m.from, { [field]: text });
-    await m.reply(`✅ ${label} message set successfully:\n${text}`);
+    await m.reply(fill(TEXT.message4, { label, text }));
   },
 };

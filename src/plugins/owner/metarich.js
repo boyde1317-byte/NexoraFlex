@@ -1,11 +1,9 @@
-/**
- * .metarich — standalone Meta AI rich-response render test.
- *
- * This command is deliberately separate from the normal AI reply path. It
- * sends one captured-shape envelope to the current chat so rendering can be
- * tested without changing existing AI behavior.
- */
 import { randomBytes, randomUUID } from 'node:crypto';
+
+// Edit text here
+const TEXT = {
+  description: "Send the isolated Meta AI rich-response render test.",
+};
 
 const BOT_JID = '867051314767696@bot';
 const BOT_FBID = '867051314767696';
@@ -84,7 +82,7 @@ export default {
   name: 'metarich',
   aliases: ['metatest', 'richwire'],
   category: 'owner',
-  description: 'Send the isolated Meta AI rich-response render test.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 

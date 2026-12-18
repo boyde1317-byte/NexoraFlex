@@ -1,15 +1,22 @@
 /**
  * eightball.js — classic Magic 8-Ball fun command.
  *
- * Answer set is an original English list grouped by sentiment, picked
- * uniformly at random. Nothing here is copied from another bot's plugin.
- *
- * Delivered via actionCard with an "Ask Again" quick_reply, matching the
- * interactive follow-up styling used by the rest of the fun category
- * (see quoter.js).
  */
 import { actionCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Ask the magic 8-ball a yes/no question.",
+  usagePrefixBallQuestion: "Usage: `{prefix}8ball <your question>`",
+  titleMagicBall: "🎱 MAGIC 8-BALL",
+  magicBallQQuestion: "🎱 *MAGIC 8-BALL*\n\nQ: {question}\nA: {answer}",
+  footerAskAnotherQuestionAnytime: "Ask another question anytime",
+  labelAskAgain: "Ask Again",
+  labelTruth: "Truth",
+  labelDare: "Dare",
+};
 
 const ANSWERS = [
   // Definitive yes
@@ -46,30 +53,30 @@ export default {
   name: 'eightball',
   aliases: ['8ball', '8b'],
   category: 'fun',
-  description: 'Ask the magic 8-ball a yes/no question.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const question = args.join(' ').trim();
 
     if (!question) {
-      return await m.reply.info(`Usage: \`${p}8ball <your question>\``, '🎱 MAGIC 8-BALL');
+      return await m.reply.info(fill(TEXT.usagePrefixBallQuestion, { prefix: (p) }), TEXT.titleMagicBall);
     }
 
     const answer = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
 
     try {
       return await actionCard(sock, m.from, {
-        text:   `🎱 *MAGIC 8-BALL*\n\nQ: ${question}\nA: ${answer}`,
-        footer: 'Ask another question anytime',
+        text:   fill(TEXT.magicBallQQuestion, { question, answer }),
+        footer: TEXT.footerAskAnotherQuestionAnytime,
       }, [
-        { label: 'Ask Again',     cmd: `${p}8ball ${question}` },
-        { label: 'Truth',        cmd: `${p}truth` },
-        { label: 'Dare',          cmd: `${p}dare` },
+        { label: TEXT.labelAskAgain,     cmd: `${p}8ball ${question}` },
+        { label: TEXT.labelTruth,        cmd: `${p}truth` },
+        { label: TEXT.labelDare,          cmd: `${p}dare` },
       ], { quoted: m });
     } catch (err) {
       console.warn('[eightball] actionCardWithAd failed, using styled fallback:', err.message);
-      return await m.reply(asciiBuilder.box('🎱 MAGIC 8-BALL', [
+      return await m.reply(asciiBuilder.box(TEXT.titleMagicBall, [
         `Q: ${question}`,
         `A: ${answer}`,
       ]));

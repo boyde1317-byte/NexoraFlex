@@ -3,36 +3,27 @@ import { greetingConfig } from '../greetingConfig.js';
 import { imageManager } from '../../images/imageManager.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
 
-/**
- * Style 5 — Product card.
- *
- * The greeting is sent as a WhatsApp product card (`Message.productMessage`):
- * the menu banner as the product image, the greeting copy as the description,
- * and the group / member count in the body and footer. It is the same payload
- * shape `.product` sends, so it renders wherever that command renders.
- *
- * Both directions use it: a join reads as a membership pass, a leave as the
- * closing card. The @mention still travels in `mentions`, so the joiner (or
- * leaver) is pinged even though a product card has no inline mention markup.
- */
+// Edit text here
+const TEXT = {
+  thisGroup: 'this group',
+  goodbyeFrom: 'Goodbye from {group}',
+  memberFooter: 'Member #{memberCount} • {botName}',
+  thanksFooter: '{thanks} • {botName}',
+};
+
+// Style 5 (product card): greeting copy as the product description.
+// The @mention travels in `mentions` — product cards have no inline
+// mention markup. Product id/price/currency fields stay verbatim.
 
 const PRODUCT_CURRENCY = (process.env.GREETING_CARD_CURRENCY || 'USD').toUpperCase();
 
-/** The session's own user JID (strips the device suffix). */
 const ownJid = (sock) => {
   const id = sock?.user?.id || '';
   return `${id.split(':')[0].replace(/@s\.whatsapp\.net$/, '')}@s.whatsapp.net`;
 };
 
-/**
- * The menu banner, as the product image.
- *
- * Same resolution order as the menu card: the brand image the menu itself
- * shows (imageManager style 5), then the static asset URL. Returns null when
- * neither loads — the card then renders without a picture rather than failing
- * the greeting.
- */
 export async function resolveMenuBanner() {
   try {
     const img = await imageManager.getMenuImage(5);
@@ -54,33 +45,19 @@ export async function resolveMenuBanner() {
   return null;
 }
 
-/**
- * Build the product-card payload for a greeting.
- *
- * Exported so the release gate can assert the shape without a socket.
- *
- * @param {object} input
- * @param {string} input.text        expanded greeting copy
- * @param {object} input.variables   { groupName, memberCount, userMention, … }
- * @param {boolean} input.isWelcome
- * @param {Buffer|null} [input.banner]
- * @param {object} [input.sock]      used for businessOwnerJid
- * @returns {object} sendMessage payload
- */
 export function buildGreetingProductCard({ text, variables = {}, isWelcome = true, banner = null, sock = null } = {}) {
-  const groupName = variables.groupName || 'this group';
-  const title = isWelcome ? `Welcome to ${groupName}` : `Goodbye from ${groupName}`;
-  const displayName = brand.display?.name || brand.name || 'NEXORA MD';
+  const groupName = variables.groupName || TEXT.thisGroup;
+  const title = fill(isWelcome ? strings.greetings.welcomeTitle : TEXT.goodbyeFrom, { group: groupName });
+  const displayName = brand.display?.name || brand.name;
   const footer = isWelcome
-    ? `Member #${variables.memberCount ?? '—'} • ${displayName}`
-    : `Thanks for being here • ${displayName}`;
+    ? fill(TEXT.memberFooter, { memberCount: variables.memberCount ?? '—', botName: displayName })
+    : fill(TEXT.thanksFooter, { thanks: strings.greetings.thanksForBeingHere, botName: displayName });
 
   return {
     product: {
       productId: `NX-${isWelcome ? 'WELCOME' : 'GOODBYE'}-${Date.now().toString(36).toUpperCase()}`,
       title: title.slice(0, 120),
       description: String(text || title).slice(0, 400),
-      // Membership pass price: US$1.00.
       priceAmount1000: 1000,
       currencyCode: PRODUCT_CURRENCY,
       productImageCount: 1,

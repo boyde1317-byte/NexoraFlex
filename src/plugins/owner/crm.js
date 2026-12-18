@@ -1,19 +1,11 @@
-/**
- * crm.js — reply to any message and get its payload back.
- *
- *   .crm        relay script for the replied message (a ready-to-run .js file)
- *   .crm2       the same script inline as a code card
- *   .insp       the raw payload as JSON (stanza tree attached when archived)
- *   .adn        just the additionalNodes that make a card render
- *   .lastchat   the last ids archived for this chat
- *   .crmstats   how much the archive holds
- *
- * Owner-only: this exposes raw protos, other people's messages, and recovered
- * edits. The archive itself lives in src/lib/crmStore.js.
- */
 import { generateMessageIDV2, proto } from 'baileys';
 import { loadMessage, loadNode, recentIds, crmStats, decryptSecretEnvelope } from '../../lib/crmStore.js';
 import { RichSections } from '../../lib/richSections.js';
+
+// Edit text here
+const TEXT = {
+  description: "Inspect the replied message: .crm (relay script), .insp (raw), .adn (nodes), .crm2 (inline), .lastchat, .crmstats",
+};
 
 /** Peel the wrappers WhatsApp puts around real content. */
 function unwrap(content) {
@@ -107,7 +99,7 @@ export default {
     'ocrm', 'ocrm2', 'oinsp', 'oadn', 'orelay', 'olastchat',
   ],
   category: 'owner',
-  description: 'Inspect the replied message: .crm (relay script), .insp (raw), .adn (nodes), .crm2 (inline), .lastchat, .crmstats',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 1500,
 

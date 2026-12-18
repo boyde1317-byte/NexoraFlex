@@ -1,31 +1,42 @@
-/**
- * sudo.js — Sudo/Owner management system for NEXORA-MD.
- *
- * Allows runtime owners (configured via OWNER_NUMBERS env) to add/remove
- * additional owners via WhatsApp commands. Sudo owners have the same access
- * as env owners — they can run owner-only commands, bypass private mode,
- * etc. Sudo owners are persisted in the database and survive restarts.
- *
- * Root owners (from OWNER_NUMBERS env) cannot be removed.
- *
- * Commands:
- *   .addowner <number>   — Add a sudo owner by phone number
- *   .addowner @user      — Add a sudo owner by mention
- *   .delowner <number>   — Remove a sudo owner by phone number
- *   .delowner @user      — Remove a sudo owner by mention
- *   .owners              — List all owners (env + sudo)
- *   .sudo                — Alias for .owners
- *
- * Owner-only: Yes (only existing owners can manage sudo owners)
- */
-
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { config } from '../../../config/index.js';
 import { db } from '../../database/db.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
+import { fill } from '../../../config/strings.js';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// Edit text here
+const TEXT = {
+  usageAddownerNumberAddowner: "Usage: `.addowner <number>` or `.addowner @user`\nExample: `.addowner 2335XXXXXXXXX`",
+  reAlreadyOwner: "You're already an owner.",
+  numberAlreadyRootOwner: "{number} is already a root owner (configured in .env).",
+  numberAlreadySudoOwner: "{number} is already a sudo owner.",
+  newSudoOwnerAdded: "✅ New sudo owner added",
+  number: "👤 Number  : {number}",
+  addedByAddedBy: "🎟️ Added by : {addedBy}",
+  dateLocaleString: "📅 Date    : {localeString}",
+  ownerNowHasFull: "_This owner now has full access to all owner commands._",
+  sudoOwnerAdded: "Sudo Owner Added",
+  usageDelownerNumberDelowner: "Usage: `.delowner <number>` or `.delowner @user`\nExample: `.delowner 2335XXXXXXXXX`",
+  numberRootOwnerConfigured: `{number} is a root owner (configured in .env) and cannot be removed.
+Remove them from OWNER_NUMBERS in your .env file instead.`,
+  numberNotSudoOwner: "{number} is not a sudo owner.",
+  sudoOwnerRemoved2: "🗑️ Sudo owner removed",
+  number2: "👤 Number   : {number}",
+  removedByRemovedBy: "🎟️ Removed by : {removedBy}",
+  dateLocaleString2: "📅 Date     : {localeString}",
+  sudoOwnerRemoved: "Sudo Owner Removed",
+  rootOwnersEnv: "═══ Root Owners (.env) ═══",
+  noneConfigured: "  (none configured)",
+  numRoot: "  {i}. {num} ← root",
+  sudoOwnersRuntime: "═══ Sudo Owners (runtime) ═══",
+  noneAdded: "  (none added)",
+  number3: "  {i}. {number}",
+  addedByDate: "     added by {by} on {date}",
+  totalCountRootCount: "Total: {count} root + {count2} sudo = {count3} owners",
+  ownerList: "Owner List",
+  description: "Manage sudo owners. Sub-commands: .addowner <number|@user>, .delowner <number|@user>, .owners",
+};
 
 /** Sanitize a phone number: digits only, no + or @s.whatsapp.net */
 function sanitizeNumber(input) {
@@ -84,13 +95,11 @@ async function resolveTarget(sock, args, m) {
   return { jid: numberToJid(num), number: num };
 }
 
-// ── Sub-command handlers ─────────────────────────────────────────────────────
-
 async function handleAddOwner({ m, sock, args }) {
   const target = await resolveTarget(sock, args, m);
   if (!target) {
     return await m.reply.error(
-      'Usage: `.addowner <number>` or `.addowner @user`\nExample: `.addowner 2335XXXXXXXXX`'
+      TEXT.usageAddownerNumberAddowner
     );
   }
 
@@ -98,17 +107,17 @@ async function handleAddOwner({ m, sock, args }) {
 
   // Can't add yourself (you're already an owner if you can run this)
   if (number === sanitizeNumber(m.sender.split('@')[0])) {
-    return await m.reply.error("You're already an owner.");
+    return await m.reply.error(TEXT.reAlreadyOwner);
   }
 
   // Already a root owner
   if (isRootOwner(number)) {
-    return await m.reply.warn(`${number} is already a root owner (configured in .env).`);
+    return await m.reply.warn(fill(TEXT.numberAlreadyRootOwner, { number: number }));
   }
 
   // Already a sudo owner
   if (isSudoOwner(number)) {
-    return await m.reply.warn(`${number} is already a sudo owner.`);
+    return await m.reply.warn(fill(TEXT.numberAlreadySudoOwner, { number: number }));
   }
 
   // Add to database
@@ -123,16 +132,16 @@ async function handleAddOwner({ m, sock, args }) {
   setSudoOwners(owners);
 
   const lines = [
-    `✅ New sudo owner added`,
+    TEXT.newSudoOwnerAdded,
     ``,
-    `👤 Number  : ${number}`,
-    `🎟️ Added by : ${addedBy}`,
-    `📅 Date    : ${new Date().toLocaleString()}`,
+    fill(TEXT.number, { number: number }),
+    fill(TEXT.addedByAddedBy, { addedBy: addedBy }),
+    fill(TEXT.dateLocaleString, { localeString: new Date().toLocaleString() }),
     ``,
-    `_This owner now has full access to all owner commands._`,
+    TEXT.ownerNowHasFull,
   ];
 
-  return await m.reply(asciiBuilder.box('Sudo Owner Added', lines), {
+  return await m.reply(asciiBuilder.box(TEXT.sudoOwnerAdded, lines), {
     mentions: jid ? [jid] : [],
     contextInfo: buildEnrichedContextInfo(),
   });
@@ -142,7 +151,7 @@ async function handleDelOwner({ m, sock, args }) {
   const target = await resolveTarget(sock, args, m);
   if (!target) {
     return await m.reply.error(
-      'Usage: `.delowner <number>` or `.delowner @user`\nExample: `.delowner 2335XXXXXXXXX`'
+      TEXT.usageDelownerNumberDelowner
     );
   }
 
@@ -151,13 +160,13 @@ async function handleDelOwner({ m, sock, args }) {
   // Can't remove root owners
   if (isRootOwner(number)) {
     return await m.reply.error(
-      `${number} is a root owner (configured in .env) and cannot be removed.\nRemove them from OWNER_NUMBERS in your .env file instead.`
+      fill(TEXT.numberRootOwnerConfigured, { number: number })
     );
   }
 
   // Not a sudo owner
   if (!isSudoOwner(number)) {
-    return await m.reply.warn(`${number} is not a sudo owner.`);
+    return await m.reply.warn(fill(TEXT.numberNotSudoOwner, { number: number }));
   }
 
   // Remove from database
@@ -166,14 +175,14 @@ async function handleDelOwner({ m, sock, args }) {
 
   const removedBy = ((await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null)).number || sanitizeNumber(m.sender.split('@')[0]));
   const lines = [
-    `🗑️ Sudo owner removed`,
+    TEXT.sudoOwnerRemoved2,
     ``,
-    `👤 Number   : ${number}`,
-    `🎟️ Removed by : ${removedBy}`,
-    `📅 Date     : ${new Date().toLocaleString()}`,
+    fill(TEXT.number2, { number: number }),
+    fill(TEXT.removedByRemovedBy, { removedBy: removedBy }),
+    fill(TEXT.dateLocaleString2, { localeString: new Date().toLocaleString() }),
   ];
 
-  return await m.reply(asciiBuilder.box('Sudo Owner Removed', lines), {
+  return await m.reply(asciiBuilder.box(TEXT.sudoOwnerRemoved, lines), {
     mentions: jid ? [jid] : [],
     contextInfo: buildEnrichedContextInfo(),
   });
@@ -186,44 +195,42 @@ async function handleListOwners({ m }) {
   const lines = [];
 
   // Root owners
-  lines.push('═══ Root Owners (.env) ═══');
+  lines.push(TEXT.rootOwnersEnv);
   if (rootOwners.length === 0) {
-    lines.push('  (none configured)');
+    lines.push(TEXT.noneConfigured);
   } else {
     rootOwners.forEach((num, i) => {
-      lines.push(`  ${i + 1}. ${num} ← root`);
+      lines.push(fill(TEXT.numRoot, { i: i + 1, num: num }));
     });
   }
 
   // Sudo owners
   lines.push('');
-  lines.push('═══ Sudo Owners (runtime) ═══');
+  lines.push(TEXT.sudoOwnersRuntime);
   if (sudoOwners.length === 0) {
-    lines.push('  (none added)');
+    lines.push(TEXT.noneAdded);
   } else {
     sudoOwners.forEach((o, i) => {
       const date = o.addedDate ? new Date(o.addedDate).toLocaleDateString() : 'unknown';
       const by = o.addedBy || 'unknown';
-      lines.push(`  ${i + 1}. ${o.number}`);
-      lines.push(`     added by ${by} on ${date}`);
+      lines.push(fill(TEXT.number3, { i: i + 1, number: o.number }));
+      lines.push(fill(TEXT.addedByDate, { by: by, date: date }));
     });
   }
 
   lines.push('');
-  lines.push(`Total: ${rootOwners.length} root + ${sudoOwners.length} sudo = ${rootOwners.length + sudoOwners.length} owners`);
+  lines.push(fill(TEXT.totalCountRootCount, { count: rootOwners.length, count2: sudoOwners.length, count3: rootOwners.length + sudoOwners.length }));
 
-  return await m.reply(asciiBuilder.box('Owner List', lines), {
+  return await m.reply(asciiBuilder.box(TEXT.ownerList, lines), {
     contextInfo: buildEnrichedContextInfo(),
   });
 }
-
-// ── Plugin export ────────────────────────────────────────────────────────────
 
 export default {
   name: 'sudo',
   aliases: ['addowner', 'delowner', 'rmowner', 'owners', 'sudolist'],
   category: 'owner',
-  description: 'Manage sudo owners. Sub-commands: .addowner <number|@user>, .delowner <number|@user>, .owners',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
 

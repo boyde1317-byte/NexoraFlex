@@ -1,19 +1,31 @@
-/**
- * logoutall.js — SUPER OWNER ONLY: log out and remove EVERY paired session
- * at once (.logoutall, aliases .unpairall / .killsessions).
- *
- * Paired-session owners can't use this; neither can regular owners — only
- * numbers in SUPER_OWNER_NUMBERS (defaults to the first OWNER_NUMBERS entry).
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { removeAllSessions } from '../../core/sessionManager.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "SUPER OWNER ONLY — log out and remove every paired session at once.",
+  superOwnerOnlyCommand: "*Super owner only.* This command requires your number to be in SUPER_OWNER_NUMBERS (currently the main owner's number).",
+  noPairedSessionsRemove: "*No paired sessions to remove.*",
+  logoutAll: "LOGOUT ALL",
+  allSessionsLoggedOut: "🚪 ALL SESSIONS LOGGED OUT",
+  countRemovedCountFailed: "{count} removed • {count2} failed",
+  allPairedSessionsRemoved: `*ALL PAIRED SESSIONS REMOVED ({count}/{count2})*
+
+{n}`,
+  headerNumber: "Number",
+  headerResult: "Result",
+  loggedOutRemoved: "✅ Logged out & removed",
+  errorRow: "❌ {error}",
+  loggedOutShort: "✅ logged out",
+};
 
 export default {
   name: 'logoutall',
   aliases: ['unpairall', 'killsessions', 'sessionpurge'],
   category: 'owner',
-  description: 'SUPER OWNER ONLY — log out and remove every paired session at once.',
+  description: TEXT.description,
   cooldown: 30000,
   permissions: { owner: true },
   execute: async ({ sock, m, prefix }) => {
@@ -21,30 +33,29 @@ export default {
     if (!(await m.isSuperOwner)) {
       console.warn(`[CMD-DENY] logoutall: sender is not in SUPER_OWNER_NUMBERS`);
       return await m.reply.error(
-        `*Super owner only.* This command requires your number to be in SUPER_OWNER_NUMBERS (currently the main owner's number).`
+        TEXT.superOwnerOnlyCommand
       );
     }
 
     return await withReactionStatus(m, async () => {
       const results = await removeAllSessions();
       if (!results.length) {
-        return await m.reply.info(`*No paired sessions to remove.*`, 'LOGOUT ALL');
+        return await m.reply.info(TEXT.noPairedSessionsRemove, TEXT.logoutAll);
       }
       const ok    = results.filter(r => r.ok);
       const failed = results.filter(r => !r.ok);
 
       try {
         return await richTableCard(sock, m.from, {
-          title: '🚪 ALL SESSIONS LOGGED OUT',
-          headers: ['Number', 'Result'],
-          rows: results.map(r => [`+${r.phone}`, r.ok ? '✅ Logged out & removed' : `❌ ${r.error}`]),
-          footer: `${ok.length} removed • ${failed.length} failed`,
+          title: TEXT.allSessionsLoggedOut,
+          headers: [TEXT.headerNumber, TEXT.headerResult],
+          rows: results.map(r => [`+${r.phone}`, r.ok ? TEXT.loggedOutRemoved : fill(TEXT.errorRow, { error: r.error })]),
+          footer: fill(TEXT.countRemovedCountFailed, { count: ok.length, count2: failed.length }),
         }, { quoted: m });
       } catch (err) {
         console.warn('[logoutall] table card failed:', err.message);
         return await m.reply(
-          `*ALL PAIRED SESSIONS REMOVED (${ok.length}/${results.length})*\n\n` +
-          results.map(r => `+${r.phone} — ${r.ok ? '✅ logged out' : `❌ ${r.error}`}`).join('\n')
+          fill(TEXT.allPairedSessionsRemoved, { count: ok.length, count2: results.length, n: results.map(r => `+${r.phone} — ${r.ok ? TEXT.loggedOutShort : fill(TEXT.errorRow, { error: r.error })}`).join('\n') })
         );
       }
     });

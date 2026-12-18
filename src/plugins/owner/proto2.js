@@ -1,29 +1,10 @@
-/**
- * proto2.js — owner-only raw quoted-message resender (second variant).
- *
- *   .proto2   reply to any message to relay its raw payload back
- *
- * Ported from the LUNA MD proto.js plugin. NexoraFlex already ships
- * .proto (src/plugins/owner/proto.js, aliases resend/dump), so this
- * variant is .proto2 and never shadows it.
- *
- * Differences from the LUNA MD original (luna-md/plugins/proto.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, owner gating via
- *     `permissions: { owner: true }`.
- *   - The LUNA file defined its own mini AIRich class inline; this uses
- *     the shared house builder from src/lib/NIXCODE.js instead.
- *   - `generateWAMessageFromContent` / `generateMessageIDV2` are imported
- *     from 'baileys' directly (the house proto.js proves both exist on
- *     the fork); the LUNA fallback chain that hunted for the function in
- *     several places is gone.
- *   - `conn.loadMessage` fallback is dropped — the NexoraFlex socket has
- *     no such method; the quoted payload comes from
- *     `m.quoted?.message || m.quoted?.msg` with the contextInfo fallback.
- *   - Branding 'LUNA PROTO SYSTEM' / 'Luna-Multidevice v2.0.0' ->
- *     'NEXORA MD'.
- */
 import { generateMessageIDV2, generateWAMessageFromContent } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
+
+// Edit text here
+const TEXT = {
+  description: "Resend the raw payload of a quoted message. Owner only.",
+};
 
 function quotedContent(m) {
   return m.quoted?.message
@@ -36,7 +17,7 @@ export default {
   name: 'proto2',
   aliases: [],
   category: 'owner',
-  description: 'Resend the raw payload of a quoted message. Owner only.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2500,
   execute: async ({ sock, m }) => {

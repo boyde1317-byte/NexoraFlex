@@ -1,24 +1,14 @@
-/**
- * dashboardhtml.js — .dashboardhtml — live runtime as one ALPHA-style HTML sheet.
- *
- * The same chrome as .alpha and .htmlmenu (src/lib/htmlCard.js → htmlShell),
- * so the owner has one visual language across cards: full-height screen, grid
- * mask, oversized verdict, one panel of facts, a pressure bar, footer.
- *
- * Numbers come from the same sources /api/health reads — process uptime and
- * memory, the plugin registry, the plugin stats and the database — so the card
- * and the endpoint cannot tell different stories.
- *
- * Owner only: it names the bot's own JID and database size.
- *
- * Usage: .dashboardhtml
- */
 import os from 'node:os';
 import { client } from '../../core/client.js';
 import { db } from '../../database/db.js';
 import brand from '../../../config/brand.js';
 import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
 import { formatUptime } from '../../lib/utils.js';
+
+// Edit text here
+const TEXT = {
+  description: "📊 Live bot dashboard as a full-height HTML sheet.",
+};
 
 const esc = (s) =>
   String(s ?? '')
@@ -127,7 +117,7 @@ export default {
   name: 'dashboardhtml',
   aliases: ['htmldash', 'dashhtml'],
   category: 'owner',
-  description: '📊 Live bot dashboard as a full-height HTML sheet.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
   execute: async ({ sock, m }) => {

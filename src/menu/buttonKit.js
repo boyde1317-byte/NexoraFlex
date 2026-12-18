@@ -1,45 +1,57 @@
-/**
- * buttonKit — the button builders that used to live in the buttonsCard menu.
- *
- * Style 4 (buttonsCard / single_select) is gone, but its helpers were doing
- * all the work on other surfaces: the category picker on the info cards, the
- * pill rows in location/order/newsletter/nativeFlow, and the CTA rows on the
- * interactive cards. They live here now, with no renderer attached.
- */
+// Button builders shared by the menu styles and info cards.
 
 import brand from '../../config/brand.js';
 import { toSmallcaps } from '../lib/smallcaps.js';
+import { strings } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  menu: 'Menu',
+  allCommandsDesc: 'Browse every category',
+  ai: 'AI',
+  aiDesc: 'AI chat and generation',
+  download: 'Download',
+  downloadDesc: 'Media downloaders',
+  utility: 'Utility',
+  utilityDesc: 'Utility commands',
+  games: 'Games',
+  gamesDesc: 'Mini games',
+  group: 'Group',
+  groupDesc: 'Group management',
+  media: 'Media',
+  mediaDesc: 'Media and sticker tools',
+  ownerDesc: 'Owner commands',
+  about: 'About',
+  aboutDesc: 'Bot info',
+};
 
 const displayName = brand.display?.name || brand.name;
 
 export function buildNavigationButton(prefix) {
   const p = prefix || '.';
-  // NOTE: these route through `.help <category>` (real command-category
-  // browser), NOT `.menu <category>` — `.menu` only accepts a menu STYLE
-  // name/id (aiDynamic, galaxyMenu, etc.), it has no concept of command
-  // categories. Category names below match the real `category:` values
-  // used across src/plugins/ (verified against the plugin source).
+  // Rows route through `help <category>`, never `menu <category>`:
+  // `menu` only accepts a menu style id/name, not a category.
   const categories = [
-    { title: toSmallcaps('All Commands'), description: 'Browse every category', id: `${p}help` },
-    { title: toSmallcaps('AI'),           description: 'AI chat & generation',  id: `${p}help ai` },
-    { title: toSmallcaps('Download'),     description: 'Media downloaders',     id: `${p}help download` },
-    { title: toSmallcaps('Utility'),      description: 'Utility commands',      id: `${p}help utility` },
-    { title: toSmallcaps('Games'),        description: 'Mini games',            id: `${p}help games` },
-    { title: toSmallcaps('Group'),        description: 'Group management',      id: `${p}help group` },
-    { title: toSmallcaps('Media'),        description: 'Media & sticker tools', id: `${p}help media` },
-    { title: toSmallcaps('Owner'),        description: 'Owner commands',        id: `${p}help owner` },
-    { title: toSmallcaps('About'),        description: 'Bot info',              id: `${p}about` },
+    { title: toSmallcaps(strings.menu.allCommands), description: TEXT.allCommandsDesc, id: `${p}help` },
+    { title: toSmallcaps(TEXT.ai),       description: TEXT.aiDesc,       id: `${p}help ai` },
+    { title: toSmallcaps(TEXT.download), description: TEXT.downloadDesc, id: `${p}help download` },
+    { title: toSmallcaps(TEXT.utility),  description: TEXT.utilityDesc,  id: `${p}help utility` },
+    { title: toSmallcaps(TEXT.games),    description: TEXT.gamesDesc,    id: `${p}help games` },
+    { title: toSmallcaps(TEXT.group),    description: TEXT.groupDesc,    id: `${p}help group` },
+    { title: toSmallcaps(TEXT.media),    description: TEXT.mediaDesc,    id: `${p}help media` },
+    { title: toSmallcaps(strings.menu.owner), description: TEXT.ownerDesc, id: `${p}help owner` },
+    { title: toSmallcaps(TEXT.about),    description: TEXT.aboutDesc,    id: `${p}about` },
   ];
   return {
-    buttonText: { displayText: `☰ ${toSmallcaps('Navigation')}` },
+    buttonText: { displayText: `☰ ${toSmallcaps(strings.menu.navigation)}` },
     buttonId: 'menu_nav',
     type: 1,
     nativeFlowInfo: {
       name: 'single_select',
       paramsJson: JSON.stringify({
-        title: toSmallcaps('Select Category'),
+        title: toSmallcaps(strings.menu.selectCategory),
         sections: [{
-          title: `${displayName} ${toSmallcaps('Menu')}`,
+          title: `${displayName} ${toSmallcaps(TEXT.menu)}`,
           rows: categories,
         }],
       }),
@@ -47,17 +59,10 @@ export function buildNavigationButton(prefix) {
   };
 }
 
-/**
- * Build a pill-style quick_reply button for buttonsMessage.
- */
 export function buildPillButton(text, id) {
   return { displayText: text, id, type: 1 };
 }
 
-/**
- * Build a pill-style CTA URL button for buttonsMessage.
- * Renders as a pill but opens the URL when tapped.
- */
 export function buildPillUrlButton(text, url) {
   return {
     displayText: text,
@@ -70,10 +75,6 @@ export function buildPillUrlButton(text, url) {
   };
 }
 
-/**
- * Build a pill-style CTA Copy button for buttonsMessage.
- * Renders as a pill but copies text to clipboard when tapped.
- */
 export function buildPillCopyButton(text, copyCode) {
   return {
     displayText: text,
@@ -86,10 +87,7 @@ export function buildPillCopyButton(text, copyCode) {
   };
 }
 
-/* ── CTA buttons for interactiveMessage ───────────────────────────────────
- * cards. These render as full-width CTA rows inside the card, not the pill
- * row that buttonsMessage/nativeFlow draws. sendCtaCard() accepts them
- * pre-built, or maps the older { text, url | copy | id } shape itself. */
+// CTA rows for interactiveMessage cards (full-width, not pill rows).
 
 export function buildCtaUrlButton(text, url) {
   return { name: 'cta_url', params: { display_text: text, url } };

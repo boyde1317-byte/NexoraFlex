@@ -1,20 +1,20 @@
-/**
- * statusprivacy.js — Control who can see your WhatsApp Status.
- *
- * Usage:
- *   .statusprivacy all          — Everyone can see your status
- *   .statusprivacy contacts     — Only contacts
- *   .statusprivacy contacts_blacklist — All except blocked contacts
- *
- * Usage: .statusprivacy
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Controls who can see your WhatsApp Status.",
+  onlyBotOwnerCan: "Only the bot owner can change status privacy.",
+  usagePrefixStatusprivacyAll: "Usage:\n• `{prefix}statusprivacy all` — Everyone\n• `{prefix}statusprivacy contacts` — Only contacts\n• `{prefix}statusprivacy contacts_blacklist` — All except blocked",
+  statusPrivacySetInput: "✅ Status privacy set to: *{input}*",
+  failedUpdateStatusPrivacy: "Failed to update status privacy: {error}",
+};
 
 export default {
   name: 'statusprivacy',
   aliases: [],
   category: 'owner',
-  description: 'Controls who can see your WhatsApp Status.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
 
@@ -22,7 +22,7 @@ export default {
     const p = prefix || '.';
 
     if (!isOwner) {
-      return await m.reply.error('Only the bot owner can change status privacy.');
+      return await m.reply.error(TEXT.onlyBotOwnerCan);
     }
 
     const input = (args[0] || '').toLowerCase();
@@ -30,16 +30,16 @@ export default {
 
     if (!input || !valid.includes(input)) {
       return await m.reply.error(
-        `Usage:\n• \`${p}statusprivacy all\` — Everyone\n• \`${p}statusprivacy contacts\` — Only contacts\n• \`${p}statusprivacy contacts_blacklist\` — All except blocked`
+        fill(TEXT.usagePrefixStatusprivacyAll, { prefix: p })
       );
     }
 
     await withReactionStatus(m, async () => {
       try {
         await sock.updateStatusPrivacy(input);
-        await m.reply.success(`✅ Status privacy set to: *${input}*`);
+        await m.reply.success(fill(TEXT.statusPrivacySetInput, { input: input }));
       } catch (err) {
-        await m.reply.error(`Failed to update status privacy: ${err.message}`);
+        await m.reply.error(fill(TEXT.failedUpdateStatusPrivacy, { error: err.message }));
       }
     });
   }

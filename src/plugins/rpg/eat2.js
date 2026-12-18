@@ -2,40 +2,23 @@
  * eat2.js — .eat2 <dish> [amount] — eat a cooked meal to restore stamina.
  *
  * Ported from LUNA MD plugins/rpg-eat.js.
- *
- * Why eat2: NexoraFlex already has `.eat` as an alias of
- * src/plugins/fun/food.js, so the RPG eater takes `eat2`.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
- *   - Dish names are English now, matching `cook2` (grilledchicken,
- *     friedchicken, chickenopor, chickencurry, steak, rendang,
- *     roastpork, grilledfish, grilledcatfish, grilledtilapia,
- *     grilledpomfret, grilledshrimp, grilledwhale, grilledcrab).
- *   - The original's 14 near-identical switch cases are collapsed into
- *     one table-driven path — same behaviour, same +20 stamina per dish.
- *   - Fixed the original's broken count expression (it referenced
- *     `count` before it was defined and mixed `args[1]`/`args[2]`);
- *     count is now `args[1]`, clamped to 1–99.
- *   - Fixed the original's undeclared `conn` (it called
- *     `conn.reply(...)` without ever receiving `conn` — that would
- *     throw on every eat). All replies go through `m.reply` now.
- *   - Stamina is capped at 100 after eating (the original let it run
- *     past 100 with no cap).
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
- *     `handler.register = true` is dropped (NexoraFlex has no
- *     register-gate flag) and `handler.group = true` is dropped (the
- *     NexoraFlex plugin contract has no group-only flag).
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   - stamina (number, 100) — current stamina, max 100
- *   - Cooked dishes (number, 0 each): grilledchicken, friedchicken,
- *     chickenopor, chickencurry, steak, rendang, roastpork, grilledfish,
- *     grilledcatfish, grilledtilapia, grilledpomfret, grilledshrimp,
- *     grilledwhale, grilledcrab
  */
 
 // dish -> pretty label (same keys as cook2.js)
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Eat a cooked meal to restore stamina (+20 each). Usage: .eat2 <dish> [amount]",
+  yourStaminaAlreadyFull: "Your stamina is already full.",
+  youDoNotHave: "You do not have enough {label} (you have {value}).",
+  nomNomAteCount: "Nom nom 🍽️ You ate {count} {label} (+{value} stamina → {stamina}/{maxStamina}).",
+  foodRowsUsagePrefix: "╭──『 Food 』\n{rows}\n╰───────────────\n\nUsage: `{prefix}eat2 <dish> [amount]`",
+};
+
 const DISHES = {
   grilledchicken: 'Grilled Chicken',
   friedchicken: 'Fried Chicken',
@@ -60,13 +43,13 @@ const num = (u, k, d = 0) => (typeof u[k] === 'number' && Number.isFinite(u[k]) 
 
 function listText(p) {
   const rows = Object.values(DISHES).map((label) => `│• *${label}*`).join('\n');
-  return `╭──『 Food 』\n${rows}\n╰───────────────\n\nUsage: \`${p}eat2 <dish> [amount]\``;
+  return fill(TEXT.foodRowsUsagePrefix, { rows, prefix: (p) });
 }
 
 export default {
   name: 'eat2',
   category: 'rpg',
-  description: 'Eat a cooked meal to restore stamina (+20 each). Usage: .eat2 <dish> [amount]',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, args, prefix, db }) => {
     const p = prefix || '.';
@@ -79,13 +62,13 @@ export default {
     const label = DISHES[type];
     const stamina = num(user, 'stamina', 100);
 
-    if (stamina >= MAX_STAMINA) return m.reply.warn('Your stamina is already full.');
-    if (num(user, type) < count) return m.reply.warn(`You do not have enough ${label} (you have ${num(user, type)}).`);
+    if (stamina >= MAX_STAMINA) return m.reply.warn(TEXT.yourStaminaAlreadyFull);
+    if (num(user, type) < count) return m.reply.warn(fill(TEXT.youDoNotHave, { label, value: (num(user, type)) }));
 
     user[type] = num(user, type) - count;
     user.stamina = Math.min(MAX_STAMINA, stamina + STAMINA_PER_DISH * count);
     db.save();
 
-    await m.reply.success(`Nom nom 🍽️ You ate ${count} ${label} (+${STAMINA_PER_DISH * count} stamina → ${user.stamina}/${MAX_STAMINA}).`);
+    await m.reply.success(fill(TEXT.nomNomAteCount, { count, label, value: (STAMINA_PER_DISH * count), stamina: (user.stamina), maxStamina: (MAX_STAMINA) }));
   },
 };

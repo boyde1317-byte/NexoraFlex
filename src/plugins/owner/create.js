@@ -1,27 +1,46 @@
-/**
- * create.js — Create a new WhatsApp group with optional picture.
- *
- * Usage:
- *   .create Group Name                    — Create with just a name
- *   .create Group Name | Description      — Create with name + description
- *   .create Group Name —img <URL>          — Create with picture from URL
- *   .create Group Name | Desc —img reply   — Create with replied image
- *   .create Group Name @234... @233...     — Create with participants
- *
- * After creation, sets description if provided, and optionally sets picture.
- * Returns the group JID, invite link, and metadata.
- *
- * Aliases: .newgroup, .creategroup
- */
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Creates a new WhatsApp group with optional picture and description.",
+  onlyBotOwnerCan: "Only the bot owner can create groups.",
+  usagePrefixCreateGroup: "Usage: `{prefix}create Group Name`\nWith description: `{prefix}create Group Name | Description`\nWith picture: `{prefix}create Group Name | Desc —img <URL>`\nWith picture (reply): `{prefix}create Group Name | Desc —img reply`\nWith participants: `{prefix}create Group Name @234... @233...`",
+  provideValidNonEmpty: "Please provide a valid non-empty group name.",
+  replyImageMessageUse: "Reply to an image message to use it as group picture.",
+  failedDownloadRepliedImage: "Failed to download replied image: {error}",
+  httpStatus: "HTTP {status}",
+  failedDownloadImageFrom: "Failed to download image from URL: {error}",
+  invalidImageSourceUse: "Invalid image source. Use `—img <URL>` or `—img reply`.",
+  creatingGroup: "⏳ _Creating group..._",
+  failedCreateGroupErr: "Failed to create group: {err}",
+  notSet: "❌ Not set",
+  set: "✅ Set",
+  failedGroupCreatedWithout: "⚠️ Failed (group created without picture)",
+  name: `• *Name:* {name}
+`,
+  jidGroupJid: "• *JID:* `{groupJid}`\n",
+  participantsParticipantJids: `• *Participants:* {participantJids}
+`,
+  description2: `• *Description:* {description}
+`,
+  pictureStatus: `• *Picture:* {pictureStatus}
+`,
+  inviteLinkInviteLink: `• *Invite Link:* {inviteLink}
+`,
+  usePrefixSetnamePrefix: "\n_Use `{prefix}setname`, `{prefix}setdesc`, or `{prefix}setgcpp` to update the group._",
+  inviteLink: "🔗 Invite Link",
+  copyJid: "📋 Copy JID",
+  groupInfo: "📋 Group Info",
+};
 
 export default {
   name: 'create',
   aliases: ['newgroup', 'creategroup', 'gc'],
   category: 'owner',
-  description: 'Creates a new WhatsApp group with optional picture and description.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 8000,
 
@@ -29,17 +48,13 @@ export default {
     const p = prefix || '.';
 
     if (!isOwner) {
-      return await m.reply.error('Only the bot owner can create groups.');
+      return await m.reply.error(TEXT.onlyBotOwnerCan);
     }
 
     const remainingArgs = args.join(' ');
     if (!remainingArgs) {
       return await m.reply.error(
-        `Usage: \`${p}create Group Name\`\n` +
-        `With description: \`${p}create Group Name | Description\`\n` +
-        `With picture: \`${p}create Group Name | Desc —img <URL>\`\n` +
-        `With picture (reply): \`${p}create Group Name | Desc —img reply\`\n` +
-        `With participants: \`${p}create Group Name @234... @233...\``
+        fill(TEXT.usagePrefixCreateGroup, { prefix: p })
       );
     }
 
@@ -83,7 +98,7 @@ export default {
     const description = parts[1] || null;
 
     if (!name) {
-      return await m.reply.error('Please provide a valid non-empty group name.');
+      return await m.reply.error(TEXT.provideValidNonEmpty);
     }
 
     // Resolve picture source
@@ -92,34 +107,34 @@ export default {
       if (pictureSource.toLowerCase() === 'reply') {
         const quoted = m.quoted;
         if (!quoted) {
-          return await m.reply.error('Reply to an image message to use it as group picture.');
+          return await m.reply.error(TEXT.replyImageMessageUse);
         }
         try {
           pictureBuffer = await quoted.download();
         } catch (err) {
-          return await m.reply.error(`Failed to download replied image: ${err.message}`);
+          return await m.reply.error(fill(TEXT.failedDownloadRepliedImage, { error: err.message }));
         }
       } else if (pictureSource.startsWith('http://') || pictureSource.startsWith('https://')) {
         try {
           const res = await fetch(pictureSource);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) throw new Error(fill(TEXT.httpStatus, { status: res.status }));
           pictureBuffer = Buffer.from(await res.arrayBuffer());
         } catch (err) {
-          return await m.reply.error(`Failed to download image from URL: ${err.message}`);
+          return await m.reply.error(fill(TEXT.failedDownloadImageFrom, { error: err.message }));
         }
       } else {
-        return await m.reply.error('Invalid image source. Use `—img <URL>` or `—img reply`.');
+        return await m.reply.error(TEXT.invalidImageSourceUse);
       }
     }
 
-    await m.reply('⏳ _Creating group..._');
+    await m.reply(TEXT.creatingGroup);
 
     // Create the group
     let metadata;
     try {
       metadata = await sock.groupCreate(name, participantJids);
     } catch (err) {
-      return await m.reply.error(`Failed to create group: ${err.message || err}`);
+      return await m.reply.error(fill(TEXT.failedCreateGroupErr, { err: err.message || err }));
     }
 
     const groupJid = metadata.id;
@@ -134,14 +149,14 @@ export default {
     }
 
     // Set picture if provided
-    let pictureStatus = '❌ Not set';
+    let pictureStatus = TEXT.notSet;
     if (pictureBuffer) {
       try {
         await sock.groupUpdatePicture(groupJid, pictureBuffer);
-        pictureStatus = '✅ Set';
+        pictureStatus = TEXT.set;
       } catch (err) {
         console.warn('[create] Failed to set picture:', err.message);
-        pictureStatus = '⚠️ Failed (group created without picture)';
+        pictureStatus = TEXT.failedGroupCreatedWithout;
       }
     }
 
@@ -155,19 +170,19 @@ export default {
     }
 
     let successMsg = `✅ *Group Created Successfully!*\n\n`;
-    successMsg += `• *Name:* ${name}\n`;
-    successMsg += `• *JID:* \`${groupJid}\`\n`;
-    successMsg += `• *Participants:* ${metadata.size || participantJids.length + 1}\n`;
-    if (description) successMsg += `• *Description:* ${description}\n`;
-    successMsg += `• *Picture:* ${pictureStatus}\n`;
-    if (inviteLink) successMsg += `• *Invite Link:* ${inviteLink}\n`;
-    successMsg += `\n_Use \`${p}setname\`, \`${p}setdesc\`, or \`${p}setgcpp\` to update the group._`;
+    successMsg += fill(TEXT.name, { name: name });
+    successMsg += fill(TEXT.jidGroupJid, { groupJid: groupJid });
+    successMsg += fill(TEXT.participantsParticipantJids, { participantJids: metadata.size || participantJids.length + 1 });
+    if (description) successMsg += fill(TEXT.description2, { description: description });
+    successMsg += fill(TEXT.pictureStatus, { pictureStatus: pictureStatus });
+    if (inviteLink) successMsg += fill(TEXT.inviteLinkInviteLink, { inviteLink: inviteLink });
+    successMsg += fill(TEXT.usePrefixSetnamePrefix, { prefix: p });
 
     try {
       await mixedCard(sock, m.from, { text: successMsg }, [
-        { kind: 'url',    label: '🔗 Invite Link', url: inviteLink || '' },
-        { kind: 'copy',   label: '📋 Copy JID',    value: groupJid },
-        { kind: 'action', label: '📋 Group Info',  cmd: `${p}groupinfo` },
+        { kind: 'url',    label: TEXT.inviteLink, url: inviteLink || '' },
+        { kind: 'copy',   label: TEXT.copyJid,    value: groupJid },
+        { kind: 'action', label: TEXT.groupInfo,  cmd: `${p}groupinfo` },
       ], { quoted: m });
     } catch (_) {
       await m.reply(successMsg, { contextInfo: buildEnrichedContextInfo() });

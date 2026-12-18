@@ -1,32 +1,7 @@
-/**
- * Menu 6 — dashboardSelect (pick it with `.setmenu 6` / `.menu dashboardSelect`).
- *
- * Ported from the AZIM / astrobot "select card" menu: an interactiveMessage
- * whose entire copy rides in the grey `footer` (the body keeps a single
- * zero-width space, the dimCard house style), an image header, and a
- * nativeFlowMessage bottom sheet containing a promotion-styled single_select,
- * cta_url, and quick_reply buttons.
- * The picker carries three sections: a first-step register row, every live
- * command category, and an owner-info section.
- *
- * Differences from the source snippet:
- *   - The header image was a hardcoded mmg.whatsapp.net signed URL with
- *     hand-set mediaKey / fileSha256 / directPath. Those URLs expire, and a
- *     CDN URL with hand-set media fields is rejected by real clients (the
- *     whole message renders as "Update WhatsApp" — see the menu2.js note).
- *     The banner is uploaded at runtime with prepareWAMessageMedia instead,
- *     and the card is sent header-less if that upload fails.
- *   - Rows in the original pointed at `.menu all` / `.menu <category>`. In
- *     NexoraFlex `.menu <arg>` selects a menu STYLE, not a category, so the
- *     rows point at `.help` / `.help <category>` — the house drill-down,
- *     same as zapoMenu and menu2.
- *   - Nothing is hardcoded: bot name, owner link, prefix, uptime, command
- *     counts and the registered / banned / premium user counts come from
- *     menuData and db.getStats().
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, Indonesian copy -> English,
- *     and the greeting name goes through resolveDisplayIdentity so a LID is
- *     never printed as if it were a phone number.
- */
+// Menu 6 (dashboardSelect): copy rides in the grey footer (DIM_BODY),
+// category rows drill into `help <category>` (`menu <arg>` picks a style).
+// Header image is uploaded at runtime; signed CDN URLs expire and render
+// as "Update WhatsApp". Offer copy_code/expiry are proto data.
 import crypto from 'node:crypto';
 import { prepareWAMessageMedia } from 'baileys';
 import { db } from '../../database/db.js';
@@ -35,10 +10,34 @@ import { DIM_BODY } from '../../lib/dimCard.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Select card — image header, dashboard footer, promotion-styled category picker in a bottom sheet',
+  intro: 'I am an automated system (WhatsApp Bot) that can help you run commands, search and pull information, all inside WhatsApp.',
+  dashboard: 'Dashboard',
+  library: 'Library',
+  libraryName: 'Baileys',
+  web: 'Web',
+  welcomeName: 'Hi, welcome {name}',
+  firstStep: 'First Step',
+  registerFirst: 'Register First',
+  registerDesc: 'Unlock every feature',
+  menuCategories: 'Menu categories — {botName}',
+  allMenus: 'All Menus',
+  featuresAvailable: '{count} features available',
+  ownerChat: 'Owner Chat',
+  ownerChatDesc: 'Contact the owner if something breaks',
+  botInfoDesc: 'Version, uptime and system details',
+  official: '{botName} OFFICIAL',
+  framework: 'WhatsApp automation framework',
+  select: 'Select',
+  there: 'there',
+};
 
 const WEB_LINK = brand.contact?.link || 'https://wa.me/moonson3';
 
-/** HH:MM:SS — the uptime shape the source card uses. */
 function clockString(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds || 0));
   const h = Math.floor(s / 3600);
@@ -49,21 +48,21 @@ function clockString(totalSeconds) {
 
 function buildDashboardText({ tag, botName, uptime, stats }) {
   return [
-    `Hi ${tag}!`,
-    `I am an automated system (WhatsApp Bot) that can help you run commands, search and pull information, all inside WhatsApp.`,
-    ``,
-    `𝗗 𝗔 𝗦 𝗛 𝗕 𝗢 𝗔 𝗥 𝗗`,
-    `╰ ▸ 𝗕𝗼𝘁 𝗡𝗮𝗺𝗲 : ${botName}`,
-    `    ▸ 𝗟𝗶𝗯𝗿𝗮𝗿𝘆 : Baileys`,
-    `    ▸ 𝗨𝗽𝘁𝗶𝗺𝗲 : ${uptime}`,
-    ``,
-    `*𝗦 𝗧 𝗔 𝗧 𝗜 𝗦 𝗧 𝗜 𝗖 𝗦*`,
-    `╰ ▸ 𝗪𝗲𝗯 : ${WEB_LINK}`,
-    `    ▸ 𝗥𝗲𝗴𝗶𝘀𝘁𝗲𝗿𝗲𝗱 𝗨𝘀𝗲𝗿 : ${stats.users}`,
-    `    ▸ 𝗕𝗮𝗻𝗻𝗲𝗱 𝗨𝘀𝗲𝗿 : ${stats.bannedUsers}`,
-    `    ▸ 𝗣𝗿𝗲𝗺𝗶𝘂𝗺 𝗨𝘀𝗲𝗿 : ${stats.premiumUsers}`,
-    ``,
-    `> Report it if you find a bug in a feature`,
+    `${fill(strings.menu.hiUser, { name: tag })}!`,
+    TEXT.intro,
+    '',
+    toSmallcaps(TEXT.dashboard),
+    `╰ ▸ ${toSmallcaps(strings.menu.botName)} : ${botName}`,
+    `    ▸ ${toSmallcaps(TEXT.library)} : ${TEXT.libraryName}`,
+    `    ▸ ${toSmallcaps(strings.menu.uptime)} : ${uptime}`,
+    '',
+    `*${toSmallcaps(strings.menu.statisticsTitle)}*`,
+    `╰ ▸ ${toSmallcaps(TEXT.web)} : ${WEB_LINK}`,
+    `    ▸ ${toSmallcaps(strings.menu.registeredUsers)} : ${stats.users}`,
+    `    ▸ ${toSmallcaps(strings.menu.bannedUsers)} : ${stats.bannedUsers}`,
+    `    ▸ ${toSmallcaps(strings.menu.premiumUsers)} : ${stats.premiumUsers}`,
+    '',
+    `> ${strings.menu.reportBug}`,
   ].join('\n');
 }
 
@@ -74,46 +73,46 @@ function buildSections({ p, name, botName, totalCommands, categories }) {
     .sort()
     .map((cat) => ({
       title: cat.toUpperCase(),
-      description: `${countOf(cat)} commands available`,
+      description: fill(strings.menu.commandsAvailable, { count: countOf(cat) }),
       id: `${p}help ${cat}`,
     }));
 
   return [
     {
-      title: `Hi, welcome ${name}`,
-      highlight_label: 'First Step',
+      title: fill(TEXT.welcomeName, { name }),
+      highlight_label: TEXT.firstStep,
       rows: [
         {
-          title: 'Register First',
-          description: 'Unlock every feature',
+          title: TEXT.registerFirst,
+          description: TEXT.registerDesc,
           id: `${p}verify`,
         },
       ],
     },
     {
-      title: `Menu categories — ${botName}`,
-      highlight_label: 'All Menus',
+      title: fill(TEXT.menuCategories, { botName }),
+      highlight_label: TEXT.allMenus,
       rows: [
         {
-          title: 'All Menu',
-          description: `${totalCommands} features available`,
+          title: strings.menu.allMenu,
+          description: fill(TEXT.featuresAvailable, { count: totalCommands }),
           id: `${p}help`,
         },
         ...categoryRows,
       ],
     },
     {
-      title: 'Owner info',
-      highlight_label: 'Owner',
+      title: strings.menu.ownerInfo,
+      highlight_label: strings.menu.owner,
       rows: [
         {
-          title: 'Owner Chat',
-          description: 'Contact the owner if something breaks',
+          title: TEXT.ownerChat,
+          description: TEXT.ownerChatDesc,
           id: `${p}owner`,
         },
         {
-          title: 'Bot Info',
-          description: 'Version, uptime and system details',
+          title: strings.menu.botInfo,
+          description: TEXT.botInfoDesc,
           id: `${p}about`,
         },
       ],
@@ -127,8 +126,7 @@ export function buildMenu6MessageParams({ botName, webLink = WEB_LINK, now = Dat
       text: botName,
       url: webLink,
       copy_code: toSmallcaps(botName),
-      // This fork/client expects milliseconds here. Keep the banner active,
-      // matching the far-future timestamp used by its native-flow builders.
+      // Milliseconds here; far-future keeps the banner active.
       expiration_time: now * 999,
     },
     bottom_sheet: {
@@ -138,8 +136,8 @@ export function buildMenu6MessageParams({ botName, webLink = WEB_LINK, now = Dat
       button_title: '\u25b8',
     },
     tap_target_configuration: {
-      title: `${botName} OFFICIAL`,
-      description: brand.description || 'WhatsApp automation framework',
+      title: fill(TEXT.official, { botName }),
+      description: brand.description || TEXT.framework,
       canonical_url: webLink,
       domain: webLink,
       button_index: 0,
@@ -152,7 +150,7 @@ export function buildMenu6Buttons({ p, sections, webLink = WEB_LINK }) {
     {
       name: 'single_select',
       buttonParamsJson: JSON.stringify({
-        title: 'S E L E C T',
+        title: TEXT.select,
         icon: 'PROMOTION',
         sections,
       }),
@@ -160,14 +158,14 @@ export function buildMenu6Buttons({ p, sections, webLink = WEB_LINK }) {
     {
       name: 'cta_url',
       buttonParamsJson: JSON.stringify({
-        display_text: 'Owner',
+        display_text: strings.menu.owner,
         url: webLink,
       }),
     },
     {
       name: 'quick_reply',
       buttonParamsJson: JSON.stringify({
-        display_text: 'Menu All',
+        display_text: strings.menu.allMenu,
         id: `${p}help`,
       }),
     },
@@ -177,7 +175,7 @@ export function buildMenu6Buttons({ p, sections, webLink = WEB_LINK }) {
 export const dashboardSelectMenu = {
   id: 6,
   name: 'dashboardSelect',
-  description: 'Select card — image header, dashboard footer, promotion-styled category picker in a bottom sheet',
+  description: TEXT.description,
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
@@ -189,15 +187,13 @@ export const dashboardSelectMenu = {
     // Username first, phone digits next — never the raw LID.
     const identity = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? jid : null);
     const number = identity?.number || null;
-    const name = identity?.username || number || identity?.pushName || 'there';
-    const tag = number ? `@${number}` : identity?.username ? `@${identity.username}` : 'there';
+    const name = identity?.username || number || identity?.pushName || TEXT.there;
+    const tag = number ? `@${number}` : identity?.username ? `@${identity.username}` : TEXT.there;
 
     const stats = db.getStats();
     const uptime = clockString(process.uptime());
 
-    // Header banner: upload the shared crown art to WhatsApp's CDN. A plain
-    // URL with hand-set media fields is rejected by clients, so this is the
-    // only shape that renders — and the card still sends if it fails.
+    // Upload the banner; hand-set media fields on a URL get rejected.
     let headerImage = null;
     try {
       ({ imageMessage: headerImage } = await prepareWAMessageMedia(

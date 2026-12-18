@@ -1,18 +1,59 @@
-/**
- * checkwa.js — Check WhatsApp ban status for a phone number.
- *
- * Fixed: removed dead 'ban' button (no ban command exists).
- * Fixed: removed nonsensical 'checkwa reply' option (reply isn't a subcommand).
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { checkWhatsApp } from '../../lib/waBanCheck.js';
 import { richTableCard, selectMenu } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Check if a phone number is on WhatsApp and whether it has been banned.",
+  whatsappBanCheckProvide: `🔎 *WHATSAPP BAN CHECK*
+
+Provide a number to check, or reply to a message and run this command.`,
+  ownerOnlyCommand: "Owner-only command",
+  lookupOptions: "⚙️ Lookup Options",
+  relatedCommands: "Related Commands",
+  getChatId: "🆔 Get Chat ID",
+  getJidCurrentChat: "Get JID for current chat",
+  userInfo: "👤 User Info",
+  lookUpUserDetails: "Look up user details",
+  couldNotParseAs: "Could not parse that as a valid phone number. Include the country code, e.g. `6281234567890`.",
+  checkFailedErr: "*Check failed:* {err}",
+  whatsapp: "On WhatsApp",
+  unknownLookupFailed: "Unknown (lookup failed)",
+  yes: "✅ Yes",
+  no: "❌ No",
+  resolvedJid: "Resolved JID",
+  banned: "🚫 BANNED",
+  banStatus: "Ban Status",
+  appealToken: "Appeal Token",
+  appAppeal: "In-App Appeal",
+  notAvailable: "Not available",
+  restrictedOfficialWaRequired: "⚠️ Restricted (official WA required)",
+  deepCheckThrottledTry: "⏳ Deep check throttled — try again in ~{mins} min",
+  unknownProbeThrottled: "Unknown (probe throttled)",
+  cleanNotBanned: "✅ Clean — not banned",
+  banStatusUnverifiableStatus: "ℹ️ Ban status unverifiable ({status})",
+  whatsappBanCheck: "🔎 WHATSAPP BAN CHECK",
+  nexoraWaCheck: "NEXORA • WA Check",
+  checkCompleteNumberStatus: `Check complete for *{number}*
+
+Status: *{statusLabel}*`,
+  whatWouldLikeDo: "What would you like to do next?",
+  moreActions: "⚙️ More Actions",
+  lookupActions: "Lookup Actions",
+  checkAnotherNumber: "🔁 Check Another Number",
+  runNewBanCheck: "Run a new ban check",
+  getCurrentChatJid: "Get current chat JID",
+  nexoraWaCheck2: "_NEXORA • WA Check_",
+  headerField: "Field",
+  headerValue: "Value",
+};
 
 export default {
   name: 'checkwa',
   aliases: ['checkban', 'wacheck', 'iswabanned'],
   category: 'owner',
-  description: 'Check if a phone number is on WhatsApp and whether it has been banned.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { owner: true },
   execute: async ({ sock, m, args, prefix }) => {
@@ -24,12 +65,12 @@ export default {
 
     if (!raw) {
       return await selectMenu(sock, m.from, {
-        text:   '🔎 *WHATSAPP BAN CHECK*\n\nProvide a number to check, or reply to a message and run this command.',
-        footer: 'Owner-only command',
-      }, '⚙️ Lookup Options', [
-        { title: 'Related Commands', rows: [
-          { id: `${p}checkchid`,  title: '🆔 Get Chat ID',  description: 'Get JID for current chat' },
-          { id: `${p}userinfo`,    title: '👤 User Info',     description: 'Look up user details' },
+        text:   TEXT.whatsappBanCheckProvide,
+        footer: TEXT.ownerOnlyCommand,
+      }, TEXT.lookupOptions, [
+        { title: TEXT.relatedCommands, rows: [
+          { id: `${p}checkchid`,  title: TEXT.getChatId,  description: TEXT.getJidCurrentChat },
+          { id: `${p}userinfo`,    title: TEXT.userInfo,     description: TEXT.lookUpUserDetails },
         ]},
       ], [], { quoted: m });
     }
@@ -38,7 +79,7 @@ export default {
     const jid     = cleaned.startsWith('+') ? cleaned : `+${cleaned}`;
 
     if (jid.length < 6) {
-      return await m.reply.error('Could not parse that as a valid phone number. Include the country code, e.g. `6281234567890`.');
+      return await m.reply.error(TEXT.couldNotParseAs);
     }
 
     await withReactionStatus(m, async () => {
@@ -59,63 +100,63 @@ export default {
         result = await checkWhatsApp(jid);
       } catch (err) {
         console.error('[checkwa]', err);
-        await m.reply.error(`*Check failed:* ${err.message || err}`);
+        await m.reply.error(fill(TEXT.checkFailedErr, { err: err.message || err }));
         throw err;
       }
 
       const rows = [['Number', result.number]];
-      rows.push(['On WhatsApp', exists === null ? 'Unknown (lookup failed)' : exists ? '✅ Yes' : '❌ No']);
-      if (resolvedJid) rows.push(['Resolved JID', resolvedJid]);
+      rows.push([TEXT.whatsapp, exists === null ? TEXT.unknownLookupFailed : exists ? TEXT.yes : TEXT.no]);
+      if (resolvedJid) rows.push([TEXT.resolvedJid, resolvedJid]);
       let statusLabel;
 
       if (result.isBanned) {
-        statusLabel = '🚫 BANNED';
-        rows.push(['Ban Status', statusLabel]);
+        statusLabel = TEXT.banned;
+        rows.push([TEXT.banStatus, statusLabel]);
         if (result.data?.violation_type)           rows.push(['Violation',   result.data.violation_type]);
-        if (result.data?.appeal_token)             rows.push(['Appeal Token', result.data.appeal_token]);
+        if (result.data?.appeal_token)             rows.push([TEXT.appealToken, result.data.appeal_token]);
         if (result.data?.in_app_ban_appeal != null) {
-          rows.push(['In-App Appeal', result.data.in_app_ban_appeal ? 'Available' : 'Not available']);
+          rows.push([TEXT.appAppeal, result.data.in_app_ban_appeal ? 'Available' : TEXT.notAvailable]);
         }
       } else if (result.isNeedOfficialWa) {
-        statusLabel = '⚠️ Restricted (official WA required)';
-        rows.push(['Ban Status', statusLabel]);
+        statusLabel = TEXT.restrictedOfficialWaRequired;
+        rows.push([TEXT.banStatus, statusLabel]);
       } else if (result.status === 'unavailable') {
         const mins = Math.ceil((result.retryAfter || 3600) / 60);
-        statusLabel = `⏳ Deep check throttled — try again in ~${mins} min`;
-        rows.push(['Ban Status', 'Unknown (probe throttled)']);
+        statusLabel = fill(TEXT.deepCheckThrottledTry, { mins: mins });
+        rows.push([TEXT.banStatus, TEXT.unknownProbeThrottled]);
       } else if (result.status === 'clean') {
-        statusLabel = '✅ Clean — not banned';
-        rows.push(['Ban Status', statusLabel]);
+        statusLabel = TEXT.cleanNotBanned;
+        rows.push([TEXT.banStatus, statusLabel]);
       } else {
-        statusLabel = `ℹ️ Ban status unverifiable (${result.reason || result.status})`;
-        rows.push(['Ban Status', statusLabel]);
+        statusLabel = fill(TEXT.banStatusUnverifiableStatus, { status: result.reason || result.status });
+        rows.push([TEXT.banStatus, statusLabel]);
       }
 
       try {
         await richTableCard(sock, m.from, {
-          title:   '🔎 WHATSAPP BAN CHECK',
-          headers: ['Field', 'Value'],
+          title:   TEXT.whatsappBanCheck,
+          headers: [TEXT.headerField, TEXT.headerValue],
           rows,
-          footer:  'NEXORA • WA Check',
+          footer:  TEXT.nexoraWaCheck,
         }, { quoted: m });
 
         return await selectMenu(sock, m.from, {
-          text:   `Check complete for *${result.number}*\n\nStatus: *${statusLabel}*`,
-          footer: 'What would you like to do next?',
-        }, '⚙️ More Actions', [
-          { title: 'Lookup Actions', rows: [
-            { id: `${p}checkwa `,     title: '🔁 Check Another Number', description: 'Run a new ban check' },
-            { id: `${p}checkchid`,   title: '🆔 Get Chat ID',          description: 'Get current chat JID' },
-            { id: `${p}userinfo`,    title: '👤 User Info',              description: 'Look up user details' },
+          text:   fill(TEXT.checkCompleteNumberStatus, { number: result.number, statusLabel: statusLabel }),
+          footer: TEXT.whatWouldLikeDo,
+        }, TEXT.moreActions, [
+          { title: TEXT.lookupActions, rows: [
+            { id: `${p}checkwa `,     title: TEXT.checkAnotherNumber, description: TEXT.runNewBanCheck },
+            { id: `${p}checkchid`,   title: TEXT.getChatId,          description: TEXT.getCurrentChatJid },
+            { id: `${p}userinfo`,    title: TEXT.userInfo,              description: TEXT.lookUpUserDetails },
           ]},
         ], [], { quoted: m });
       } catch (err) {
         console.warn('[checkwa] Tier 1 failed:', err.message);
         const { replyTable } = await import('../../lib/cosmetics.js');
         await replyTable(m, sock, {
-          caption: '🔎 WHATSAPP BAN CHECK',
+          caption: TEXT.whatsappBanCheck,
           rows,
-          footer:  '_NEXORA • WA Check_',
+          footer:  TEXT.nexoraWaCheck2,
         });
       }
     });

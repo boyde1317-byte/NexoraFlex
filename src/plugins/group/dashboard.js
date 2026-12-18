@@ -1,39 +1,48 @@
-/**
- * dashboard.js — one-menu control panel for every group feature.
- *
- * The NIXCODE-style "group dashboard": a single native list showing the
- * live on/off state of every per-group toggle, with rows that dispatch
- * the underlying command (`.antilink on` etc.) so admins never memorize
- * a dozen commands again. Fully localized via i18n.
- *
- * Rows are built from the live group record, so the state shown is
- * always what the enforcing code actually reads (db.getGroup(jid).<key>).
- */
 import { selectMenu, actionCardWithAd } from '../../lib/interactiveKit.js';
 import { LANGUAGES, getChatLanguage, t } from '../../lib/i18n.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
 
+// Edit text here
+const TEXT = {
+  description: 'Group dashboard — every group feature in one menu with live on/off states. Tap a row to flip it.',
+  message: 'Delete & warn non-admin links',
+  message2: 'Flood/spam guard',
+  message3: 'Block sticker spam',
+  message4: 'Guard against mass @tags',
+  message5: 'Kick other bots',
+  message6: 'Recover deleted messages',
+  message7: 'Restrict foreign numbers',
+  message8: 'Bypass view-once media',
+  message9: 'Banned-word filter',
+  message10: 'Greet new members',
+  message11: 'Farewell message on exit',
+  title: '⚙️ Advanced Settings',
+  rowDescription: 'Warn thresholds, limits, feature flags',
+  title2: '📋 Group Info',
+  rowDescription2: 'Members, admin list, description',
+};
+
 // Every per-group toggle, in display order.
 // key = group record field · cmd = plugin that owns the toggle
 const FEATURES = [
-  { key: 'antilink',     cmd: 'antilink',     icon: '🔗', desc: 'Delete & warn non-admin links' },
-  { key: 'antispam',     cmd: 'antispam',     icon: '🚫', desc: 'Flood/spam guard' },
-  { key: 'antisticker',  cmd: 'antisticker',  icon: '🎨', desc: 'Block sticker spam' },
-  { key: 'antitag',      cmd: 'antitag',      icon: '🏷️', desc: 'Guard against mass @tags' },
-  { key: 'antibot',      cmd: 'antibot',      icon: '🤖', desc: 'Kick other bots' },
-  { key: 'antidelete',   cmd: 'antidelete',   icon: '🗑️', desc: 'Recover deleted messages' },
-  { key: 'antiforeign',  cmd: 'antiforeign',  icon: '🌍', desc: 'Restrict foreign numbers' },
-  { key: 'antiviewonce', cmd: 'antiviewonce', icon: '👁️', desc: 'Bypass view-once media' },
-  { key: 'antiword',     cmd: 'antiword',     icon: '🔇', desc: 'Banned-word filter' },
-  { key: 'welcome',      cmd: 'welcome',      icon: '👋', desc: 'Greet new members' },
-  { key: 'goodbye',      cmd: 'goodbye',      icon: '👋', desc: 'Farewell message on exit' },
+  { key: 'antilink',     cmd: 'antilink',     icon: '🔗', desc: TEXT.message },
+  { key: 'antispam',     cmd: 'antispam',     icon: '🚫', desc: TEXT.message2 },
+  { key: 'antisticker',  cmd: 'antisticker',  icon: '🎨', desc: TEXT.message3 },
+  { key: 'antitag',      cmd: 'antitag',      icon: '🏷️', desc: TEXT.message4 },
+  { key: 'antibot',      cmd: 'antibot',      icon: '🤖', desc: TEXT.message5 },
+  { key: 'antidelete',   cmd: 'antidelete',   icon: '🗑️', desc: TEXT.message6 },
+  { key: 'antiforeign',  cmd: 'antiforeign',  icon: '🌍', desc: TEXT.message7 },
+  { key: 'antiviewonce', cmd: 'antiviewonce', icon: '👁️', desc: TEXT.message8 },
+  { key: 'antiword',     cmd: 'antiword',     icon: '🔇', desc: TEXT.message9 },
+  { key: 'welcome',      cmd: 'welcome',      icon: '👋', desc: TEXT.message10 },
+  { key: 'goodbye',      cmd: 'goodbye',      icon: '👋', desc: TEXT.message11 },
 ];
 
 export default {
   name: 'dashboard',
   aliases: ['panel', 'groupdash', 'gdash'],
   category: 'group',
-  description: 'Group dashboard — every group feature in one menu with live on/off states. Tap a row to flip it.',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true },
   cooldown: 3000,
   execute: async ({ m, sock, db, prefix, config }) => {
@@ -70,8 +79,8 @@ export default {
           title: `${t(lang, 'dash_language_row')} — ${currentLang.flag} ${currentLang.name}`,
           description: t(lang, 'dash_lang_desc', { current: currentLang.name }),
         },
-        { id: `${p}groupsettings`, title: '⚙️ Advanced Settings', description: 'Warn thresholds, limits, feature flags' },
-        { id: `${p}groupinfo`,     title: '📋 Group Info',          description: 'Members, admin list, description' },
+        { id: `${p}groupsettings`, title: TEXT.title, description: TEXT.rowDescription },
+        { id: `${p}groupinfo`,     title: TEXT.title2,          description: TEXT.rowDescription2 },
       ]},
     ]);
   },

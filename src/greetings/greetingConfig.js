@@ -1,15 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { assetManager } from '../assets/assetManager.js';
+import { strings } from '../../config/strings.js';
 
 const GREETING_DB_PATH = path.join(process.cwd(), 'database', 'greeting.json');
 
+// Defaults seed from config/strings.js. database/greeting.json is merged
+// over these on load, so saved owner text always wins and is never
+// overwritten by editing strings.js.
 const defaultGreetingConfig = {
   enabled: true,
   goodbyeEnabled: true,
-  style: 5, // product card (menu banner) — styles 1-4 stay selectable
-  welcomeText: "👋 Welcome to *{group}*!{user}\n\n_We are glad to have you here._ \n\n> claim your Inner Circle spot: {channel}",
-  goodbyeText: "🥴 Goodbye {user}! We won't miss you.",
+  style: 5,
+  welcomeText: strings.greetings.welcome,
+  goodbyeText: strings.greetings.goodbye,
   welcomeImage: "https://cdn.jsdelivr.net/gh/boyde1317-byte/NexoraFlex@main/media/brand/nexora-welcome.jpg",
   goodbyeImage: "https://cdn.jsdelivr.net/gh/boyde1317-byte/NexoraFlex@main/media/brand/nexora-goodbye.jpg"
 };
@@ -76,7 +80,7 @@ export const greetingConfig = {
   setStyle(styleId) {
     const data = this.load();
     const styleNum = parseInt(styleId, 10);
-    if ([1, 2, 3, 4].includes(styleNum)) {
+    if ([1, 2, 3, 4, 5].includes(styleNum)) {
       data.style = styleNum;
       this.save(data);
       return true;
@@ -112,7 +116,6 @@ export const greetingConfig = {
     const data = this.load();
     data.welcomeImage = urlOrPath;
     this.save(data);
-    // Register custom welcome asset as manual override
     assetManager.registerManualAsset('welcome', urlOrPath);
   },
 
@@ -124,7 +127,6 @@ export const greetingConfig = {
     const data = this.load();
     data.goodbyeImage = urlOrPath;
     this.save(data);
-    // Register custom goodbye asset as manual override
     assetManager.registerManualAsset('goodbye', urlOrPath);
   }
 };

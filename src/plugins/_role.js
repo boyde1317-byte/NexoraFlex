@@ -1,4 +1,3 @@
-// ── INERT FRAMEWORK HOOK (staged from LUNA MD, NexoraFlex format) ──────────
 // LUNA MD "before"/"all" hook: in the old framework this ran on every message.
 // In NexoraFlex it is INERT: the loader (src/core/client.js) only registers a
 // plugin whose default export is an object with a string `name` and an
@@ -11,6 +10,12 @@
 //   [PLUGIN ERROR] Failed to load _role.js, records it in the failed list, and keeps
 //   loading the other plugins. It never reaches the name/execute checks.
 import { canLevelUp } from '../lib/levelling.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  congratulationsHaveLevelledUp: "Congratulations, you have levelled up!\n\n• Level Up : *{before}* -> *{level}*",
+};
 
 let handler = (m) => m;
 
@@ -196,7 +201,7 @@ handler.before = function (m) {
 	user.role = role;
 
 	if (user.autolevelup && before !== user.level) {
-		m.reply(`Congratulations, you have levelled up!\n\n• Level Up : *${before}* -> *${user.level}*`);
+		m.reply(fill(TEXT.congratulationsHaveLevelledUp, { before, level: (user.level) }));
 	}
 
 	return true;

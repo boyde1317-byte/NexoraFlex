@@ -11,6 +11,18 @@ import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { renderShipCard } from '../../lib/cardEngine.js';
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Ship two people (.ship @a @b) or yourself with someone (.ship @user). Same pair, same fate.",
+  tagWhoShipPrefix: "Tag who to ship: *{prefix}ship @crush* or *{prefix}ship @a @b*",
+  titleShip: "SHIP",
+  shippingYourselfYourselfObviously: "Shipping yourself with yourself... 100% obviously. Try tagging someone else. 💀",
+  shipMeterLabelLabel: "💖 *SHIP METER*\n\n{label} 💕 {label2}\n\n*{pct}%* — {verdict}",
+  shipErrorError: "Ship error: {error}",
+  captionShipMeterNameaNameb: "💖 *SHIP METER*\n\n{nameA} 💕 {nameB}\n\n*{pct}%* — {verdict}",
+};
 
 const VERDICTS = [
   { min: 95, line: '💍 *SOULMATES. Book the venue.*' },
@@ -39,7 +51,7 @@ export default {
   name: 'ship',
   aliases: ['compatibility', 'lovecalc'],
   category: 'fun',
-  description: 'Ship two people (.ship @a @b) or yourself with someone (.ship @user). Same pair, same fate.',
+  description: TEXT.description,
   cooldown: 6000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -54,8 +66,8 @@ export default {
           const quotedSender = m.quoted?.sender || m.msg?.contextInfo?.participant;
           if (quotedSender) b = quotedSender;
         }
-        if (!b) return await m.reply.warn(`Tag who to ship: *${p}ship @crush* or *${p}ship @a @b*`, 'SHIP');
-        if (a === b) return await m.reply.warn('Shipping yourself with yourself... 100% obviously. Try tagging someone else. 💀', 'SHIP');
+        if (!b) return await m.reply.warn(fill(TEXT.tagWhoShipPrefix, { prefix: (p) }), TEXT.titleShip);
+        if (a === b) return await m.reply.warn(TEXT.shippingYourselfYourselfObviously, TEXT.titleShip);
 
         const pct = shipPercent(a, b);
         const verdict = verdictFor(pct);
@@ -75,7 +87,7 @@ export default {
           });
           await sock.sendMessage(m.from, {
             image: card,
-            caption: `💖 *SHIP METER*\n\n${nameA} 💕 ${nameB}\n\n*${pct}%* — ${verdict}`,
+            caption: fill(TEXT.captionShipMeterNameaNameb, { nameA, nameB, pct, verdict }),
             mentions: [a, b],
           }, { quoted: m });
         } catch (err) {
@@ -83,9 +95,7 @@ export default {
           const shipA = await mentionChip(sock, a, m.isGroup ? m.from : null);
           const shipB = await mentionChip(sock, b, m.isGroup ? m.from : null);
           await m.reply(
-            `💖 *SHIP METER*\n\n` +
-            `${shipA.label} 💕 ${shipB.label}\n\n` +
-            `*${pct}%* — ${verdict}`,
+            fill(TEXT.shipMeterLabelLabel, { label: (shipA.label), label2: (shipB.label), pct, verdict }),
             { mentions: [a, b] }
           );
         }
@@ -95,7 +105,7 @@ export default {
           try { commitAction(b, { coinsDelta: 5, xp: 3 }); } catch { /* never break the fun */ }
         }
       } catch (e) {
-        await m.reply.error(`Ship error: ${e.message}`);
+        await m.reply.error(fill(TEXT.shipErrorError, { error: (e.message) }));
       }
     });
   },

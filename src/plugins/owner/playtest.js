@@ -1,12 +1,3 @@
-/**
- * playtest.js — owner-only Airich song download probe.
- *
- * Usage: .playtest <song name or YouTube URL>
- *
- * The command downloads and normalizes the track, uploads the audio and cover
- * through Baileys, then sends the complete Airich mutation envelope:
- * unifiedResponseMutation + jarvis_envelope + resource references.
- */
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { prepareWAMessageMedia } from 'baileys';
@@ -17,6 +8,11 @@ import { lookupLyrics } from '../../lib/lyricsLookup.js';
 import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 
+// Edit text here
+const TEXT = {
+  description: "Download a song and test the Airich media mutation envelope.",
+};
+
 const safeResourcePart = (value) => String(value || 'track')
   .replace(/[^a-z0-9._-]+/gi, '_')
   .slice(0, 80) || 'track';
@@ -25,7 +21,7 @@ export default {
   name: 'playtest',
   aliases: ['airichplaytest', 'testplay'],
   category: 'owner',
-  description: 'Download a song and test the Airich media mutation envelope.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 15000,
 

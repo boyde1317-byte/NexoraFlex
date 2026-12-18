@@ -2,20 +2,23 @@
  * gd.js — .gd / .geometry / .dash — Geometry Dash HTML game (wide view).
  *
  * Ported from luna-md/plugins/gd.js. The game HTML/JS is kept as-is,
- * rebranded (LUNA -> NEXORA MD); the send envelope follows the ping3.js
  * INLINE pattern exactly: the house VERIFICATION_SIGNATURE constant +
  * certificate loader from src/assets/htmlgames/certificate.json, a fresh
- * crypto.randomBytes(32) messageSecret and crypto.randomUUID()
- * botResponseId per send, trusted_sources nexora.dev, and a plain-text
  * fallback if the relay fails.
- *
- * No `gdash` alias: NexoraFlex's group dashboard owns it
- * (group/dashboard.js aliases panel/groupdash/gdash).
  */
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Play Geometry Dash in-chat — tap to jump, double jump, ship mode.",
+  geometryDashChatGame: "🎮 *GEOMETRY DASH*\n\nThe in-chat game could not be delivered right now. Tap to jump, double jump, ship mode — try again in a moment.",
+  nexoraMdGeometryDash: "NEXORA MD - Geometry Dash",
+  titleNexoraMd: "NEXORA MD",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -203,16 +206,16 @@ export default {
   name: 'gd2',
   aliases: ['geometry2', 'geodash'],
   category: 'games',
-  description: 'Play Geometry Dash in-chat — tap to jump, double jump, ship mode.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     const responseId = crypto.randomUUID();
     const certificateChain = loadCertificateChain();
     const payload = {
       response_id: 'gd-geometry-dash-nexora-2026',
-      sections: [{ view_model: { primitive: { text: 'NEXORA MD - Geometry Dash', __typename: 'GenAIMarkdownTextUXPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } }],
+      sections: [{ view_model: { primitive: { text: TEXT.nexoraMdGeometryDash, __typename: 'GenAIMarkdownTextUXPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } }],
       embedded_screens: [{
-        title: 'NEXORA MD',
+        title: TEXT.titleNexoraMd,
         content: [{
           __typename: 'FOAIDNixelButtonSheets',
           tabs: [
@@ -265,7 +268,7 @@ export default {
       }, {});
     } catch (err) {
       console.warn('[gd] geometry dash relay failed, plain fallback:', err.message);
-      await m.reply('🎮 *GEOMETRY DASH*\n\nThe in-chat game could not be delivered right now. Tap to jump, double jump, ship mode — try again in a moment.');
+      await m.reply(TEXT.geometryDashChatGame);
     }
   },
 };

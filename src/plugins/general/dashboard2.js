@@ -1,26 +1,19 @@
-/**
- * dashboard2.js — .dashboard2 — command usage leaderboard.
- *
- * Ported from the LUNA MD info-dashboard plugin (luna-md/plugins/
- * info-dashboard.js). The LUNA original read per-plugin stats out of
- * db.data.stats ({ total, success, last, lastSuccess } per plugin key).
- * NexoraFlex does not keep that shape: the dispatcher
- * (src/handlers/message.js) only tallies db.data.stats.commandsUsed,
- * a { commandName: hits } map. So this port ranks commands by hits
- * alone — there is no success/last-used data to show, and none is
- * invented. Command descriptions come from the live client.commands
- * registry instead of a global.plugins object (which NexoraFlex
- * does not have).
- *
- * Why dashboard2 and not dashboard: NexoraFlex already ships
- * src/plugins/group/dashboard.js (.dashboard, group stats), so this
- * one stays separate and the existing command is untouched.
- */
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Top 50 most-used commands by hit count.',
+  empty: 'No command usage recorded yet. Run a few commands and try again.',
+  row: '*{rank}.* *{name}*\n - *Hits* : {total}\n - *About* : {about}',
+  report: '*{botName} — COMMAND DASHBOARD*\n\n*Total command runs:* {totalHits}\n*Commands tracked:* {tracked}\n\n{rows}',
+};
+
 export default {
   name: 'dashboard2',
   aliases: ['dash2'],
   category: 'general',
-  description: 'Top 50 most-used commands by hit count.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, db, client }) => {
     const used = db?.data?.stats?.commandsUsed || {};
@@ -30,7 +23,7 @@ export default {
       .sort((a, b) => b.total - a.total);
 
     if (!entries.length) {
-      return m.reply('No command usage recorded yet. Run a few commands and try again.');
+      return m.reply(TEXT.empty);
     }
 
     const totalHits = entries.reduce((sum, e) => sum + e.total, 0);
@@ -39,14 +32,11 @@ export default {
       const label = plugin?.description
         ? String(plugin.description).split('\n')[0].slice(0, 60)
         : name;
-      return `*${i + 1}.* *${name}*\n - *Hits* : ${total}\n - *About* : ${label}`;
+      return fill(TEXT.row, { rank: i + 1, name, total, about: label });
     });
 
-    await m.reply(
-      `乂 *NEXORA MD — COMMAND DASHBOARD*\n\n` +
-      `*Total command runs:* ${totalHits}\n` +
-      `*Commands tracked:* ${entries.length}\n\n` +
-      lines.join('\n\n')
-    );
+    await m.reply(fill(TEXT.report, {
+      botName: brand.name, totalHits, tracked: entries.length, rows: lines.join('\n\n'),
+    }));
   },
 };

@@ -1,13 +1,18 @@
 /**
  * tarot.js — card-of-the-day tarot draw.
  *
- * The draw is DETERMINISTIC per user per calendar day: the same person
- * gets the same card no matter how many times they ask that day (a real
- * tarot reader would judge you for asking twice anyway). A fresh UTC
- * day deals a fresh card. All meanings are original one-liners.
  */
 import { actionCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Pulls your tarot card of the day. Same card all day (a reader would judge you for asking twice).",
+  footerNexoraTarot: "NEXORA • Tarot 🔮",
+  labelCheckTomorrow: "🔮 Check Tomorrow",
+  tarotDrawDayIcon: "🔮 *TAROT DRAW OF THE DAY*\n\n{icon} *{cardName}*\n\n📜 {meaning}\n\n🎯 *Today's advice:* {value}{advice}\n\n📡 Daily mood: {mood}\n\n_Same card until midnight — the deck is watching you._",
+};
 
 const DECK = [
   { card: 'The Fool', icon: '🃏', meaning: 'New beginnings. Jump — the net is probably fine.', advice: 'Say yes to the invite.' },
@@ -43,7 +48,7 @@ export default {
   name: 'tarot',
   aliases: ['cardoftheday', 'draw'],
   category: 'fun',
-  description: 'Pulls your tarot card of the day. Same card all day (a reader would judge you for asking twice).',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -61,15 +66,10 @@ export default {
         : draw.meaning;
 
       const text =
-        `🔮 *TAROT DRAW OF THE DAY*\n\n` +
-        `${draw.icon} *${cardName}*\n\n` +
-        `📜 ${meaning}\n\n` +
-        `🎯 *Today's advice:* ${reversed ? 'Unstick it first: ' : ''}${draw.advice}\n\n` +
-        `📡 Daily mood: ${mood}\n\n` +
-        `_Same card until midnight — the deck is watching you._`;
+        fill(TEXT.tarotDrawDayIcon, { icon: (draw.icon), cardName, meaning, value: (reversed ? 'Unstick it first: ' : ''), advice: (draw.advice), mood });
 
-      await actionCard(sock, m.from, { text, footer: 'NEXORA • Tarot 🔮' },
-        [{ kind: 'action', label: '🔮 Check Tomorrow', cmd: `${p}tarot` }],
+      await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraTarot },
+        [{ kind: 'action', label: TEXT.labelCheckTomorrow, cmd: `${p}tarot` }],
         { quoted: m });
 
       await m.react('🔮');

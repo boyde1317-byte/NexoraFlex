@@ -2,29 +2,33 @@ import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
 import { channelPrivilegeLine } from '../../lib/channelPromo.js';
+import { strings, fill } from '../../../config/strings.js';
 
-/**
- * Menu template builder.
- *
- * Layout rule (2026-12-13, owner-directed): the divider look. Command
- * NAMES only, ONE COMMAND PER LINE, each category framed by a divider
- * block — `┌-------○ 「 ୨ৎ NAME 」` … `└-------○` — with the banner
- * wrapped in `━━━━━━━━⊱⋆⊰━━━━━━━━` rules. Detailed help lives in
- * `.help <command>`; the menu is a directory, not documentation.
- *
- * Structure, top to bottom: banner rule, bot name + year, banner rule,
- * greeting, PROFILE block, SYSTEM block, badge legend, one framed block
- * per category, closing rule and sign-off. Labels render in small caps,
- * category names in bold sans, the brand name via `brand.display` (a
- * custom bot name stays plain).
- */
+// Edit text here
+const TEXT = {
+  assistant: 'Assistant',
+  stillUp: 'Still up?',
+  there: 'there',
+  profile: 'Profile',
+  username: 'Username',
+  system: 'System',
+  legend: 'Legend',
+  legendOwner: 'owner only',
+  legendPremium: 'premium only',
+  legendVip: 'vip only',
+  legendLimit: 'needs limit',
+  legendAdmin: 'admin only',
+};
+
+// Text menu: command names only, one per line, divider-framed categories.
+// Labels are plain source styled at render time (small caps / bold sans);
+// only the brand name renders styled, a custom bot name stays plain.
 
 const DIVIDER = '━━━━━━━━⊱⋆⊰━━━━━━━━';
 const BLOCK_TOP = (name) => `┌-------○ 「 ୨ৎ ${name} 」`;
 const BLOCK_BOTTOM = '└-------○';
 
-// A-Z and 0-9 in Mathematical Sans-Serif Bold — the header style the
-// reference menus use. Anything else falls through untouched.
+// Mathematical bold-sans map for category headers.
 const BOLD_SANS = {
   A: '𝗔', B: '𝗕', C: '𝗖', D: '𝗗', E: '𝗘', F: '𝗙', G: '𝗚', H: '𝗛', I: '𝗜',
   J: '𝗝', K: '𝗞', L: '𝗟', M: '𝗠', N: '𝗡', O: '𝗢', P: '𝗣', Q: '𝗤', R: '𝗥',
@@ -34,7 +38,6 @@ const BOLD_SANS = {
 const boldSans = (text) =>
   String(text).toUpperCase().split('').map((ch) => BOLD_SANS[ch] || ch).join('');
 
-// Badge letters, same meaning as the reference legend.
 const BADGES = [
   ['owner', 'Ⓞ'],
   ['premium', 'ⓟ'],
@@ -52,79 +55,55 @@ const badgeFor = (cmd) => {
 };
 
 const greetingFor = (hour) => {
-  if (hour < 5) return 'Still up? 🌙';
-  if (hour < 12) return 'Good Morning 🌅';
-  if (hour < 17) return 'Good Afternoon ☀️';
-  if (hour < 21) return 'Good Evening 🌃';
-  return 'Good Night 🌙';
+  if (hour < 5) return `${TEXT.stillUp} 🌙`;
+  if (hour < 12) return `${strings.menu.greetingMorning} 🌅`;
+  if (hour < 17) return `${strings.menu.greetingAfternoon} ☀️`;
+  if (hour < 21) return `${strings.menu.greetingEvening} 🌃`;
+  return `${strings.menu.greetingNight} 🌙`;
 };
 
 export const menuTemplate = (menuData) => {
-  // Only the brand name renders styled — a custom bot name stays plain.
   const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
-
   const now = new Date();
-  const replacements = {
-    '{botName}': displayName(menuData.botName || brand.name),
-    '{owner}': menuData.ownerName || owner.ownerName,
-    '{runtime}': menuData.runtime || menuData.uptime || '0s',
-    '{commands}': menuData.totalCommands || '0',
-    '{version}': brand.version,
-    '{date}': now.toLocaleDateString(),
-    '{time}': now.toLocaleTimeString(),
-    '{prefix}': menuData.prefix || '.',
-  };
-
-  const parseText = (rawText) => {
-    let text = rawText;
-    for (const [key, value] of Object.entries(replacements)) {
-      text = text.replaceAll(key, value);
-    }
-    return text;
-  };
+  const ownerName = menuData.ownerName || owner.ownerName;
+  const runtime = menuData.runtime || menuData.uptime || '0s';
 
   const lines = [];
   const prefix = menuData.prefix || '.';
 
-  // ── Banner ───────────────────────────────────────────────────────────
   lines.push(DIVIDER);
-  lines.push(`  ${displayName(menuData.botName || brand.name)} ${toSmallcaps('Assistant')} - ${now.getFullYear()}`);
+  lines.push(`  ${displayName(menuData.botName || brand.name)} ${toSmallcaps(TEXT.assistant)} - ${now.getFullYear()}`);
   lines.push(DIVIDER);
 
-  // ── Greeting ─────────────────────────────────────────────────────────
-  const who = menuData.pushName || menuData.userName || 'there';
-  const role = menuData.role || 'Member';
-  lines.push(`${toSmallcaps('Hi')} ${who} | *${role}* !!, ${greetingFor(now.getHours())}`);
-  lines.push(`${toSmallcaps('How can I help you today?')} 🍃`);
+  const who = menuData.pushName || menuData.userName || TEXT.there;
+  const role = menuData.role || strings.menu.roleMember;
+  lines.push(`${toSmallcaps(fill(strings.menu.hiUser, { name: who }))} | *${role}* !!, ${greetingFor(now.getHours())}`);
+  lines.push(`${toSmallcaps(strings.menu.howCanHelp)} 🍃`);
   lines.push('');
 
-  // ── PROFILE ──────────────────────────────────────────────────────────
-  lines.push('   `ᑭᖇOᖴIᒪᗴ`');
-  lines.push(`     ▸ ${toSmallcaps('Username')}   : \`${who}\``);
-  lines.push(`     ▸ ${toSmallcaps('Status')}     : 💎 \`${role}\``);
-  lines.push(`     ▸ ${toSmallcaps('Prefix')}     : \`${prefix}\``);
+  lines.push(`   \`${toSmallcaps(TEXT.profile)}\``);
+  lines.push(`     ▸ ${toSmallcaps(TEXT.username)}   : \`${who}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.status)}     : 💎 \`${role}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.prefix)}     : \`${prefix}\``);
   lines.push('');
 
-  // ── SYSTEM ───────────────────────────────────────────────────────────
-  lines.push('   `ՏYՏTᗴᗰ`');
-  lines.push(`     ▸ ${toSmallcaps('Bot Name')}   : \`${displayName(menuData.botName || brand.name)}\``);
-  lines.push(`     ▸ ${toSmallcaps('Owner')}      : \`{owner}\``);
-  lines.push(`     ▸ ${toSmallcaps('Version')}    : \`v{version}\``);
-  lines.push(`     ▸ ${toSmallcaps('Commands')}   : \`{commands}\``);
-  lines.push(`     ▸ ${toSmallcaps('Uptime')}     : \`{runtime}\``);
+  lines.push(`   \`${toSmallcaps(TEXT.system)}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.botName)}   : \`${displayName(menuData.botName || brand.name)}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.owner)}      : \`${ownerName}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.version)}    : \`v${brand.version}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.commands)}   : \`${menuData.totalCommands || 0}\``);
+  lines.push(`     ▸ ${toSmallcaps(strings.menu.uptime)}     : \`${runtime}\``);
   lines.push('');
 
-  // ── Badge legend ─────────────────────────────────────────────────────
-  lines.push(`┌-------○ 「 🤖 ${boldSans('Legend')} 」`);
-  lines.push(`| Ⓞ = ${toSmallcaps('owner only')}`);
-  lines.push(`| ⓟ = ${toSmallcaps('premium only')}`);
-  lines.push(`| Ⓥ = ${toSmallcaps('vip only')}`);
-  lines.push(`| Ⓛ = ${toSmallcaps('needs limit')}`);
-  lines.push(`| Ⓐ = ${toSmallcaps('admin only')}`);
+  lines.push(`┌-------○ 「 🤖 ${boldSans(TEXT.legend)} 」`);
+  lines.push(`| Ⓞ = ${toSmallcaps(TEXT.legendOwner)}`);
+  lines.push(`| ⓟ = ${toSmallcaps(TEXT.legendPremium)}`);
+  lines.push(`| Ⓥ = ${toSmallcaps(TEXT.legendVip)}`);
+  lines.push(`| Ⓛ = ${toSmallcaps(TEXT.legendLimit)}`);
+  lines.push(`| Ⓐ = ${toSmallcaps(TEXT.legendAdmin)}`);
   lines.push(BLOCK_BOTTOM);
   lines.push('');
 
-  // ── Categories: one framed block each ────────────────────────────────
   const sortedCategories = Object.keys(menuData.categories).sort();
   for (const cat of sortedCategories) {
     const cmds = menuData.categories[cat] || [];
@@ -138,14 +117,13 @@ export const menuTemplate = (menuData) => {
     lines.push('');
   }
 
-  // ── Sign-off ─────────────────────────────────────────────────────────
   lines.push(DIVIDER);
   lines.push(`| ${channelPrivilegeLine(prefix)}`);
-  lines.push(`| ${toSmallcaps('Powered by')} 〽️oonson`);
+  lines.push(`| ${toSmallcaps(fill(strings.menu.poweredBy, { creator: brand.creator }))}`);
   lines.push(DIVIDER);
-  lines.push(`> ${toSmallcaps('Enjoy the features')}`);
+  lines.push(`> ${toSmallcaps(strings.menu.enjoyFeatures)}`);
 
-  return parseText(lines.join('\n')).replace(/\n{3,}/g, '\n\n').trimEnd();
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
 };
 
 export default menuTemplate;

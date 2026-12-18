@@ -1,10 +1,6 @@
 /**
  * @file src/plugins/economy/rank.js
  * .rank — renders the user's XP rank card as a shareable image.
- *
- * Uses the NEXORA Card Engine (src/lib/cardEngine.js) so every card in the
- * bot shares one brand language. XP data comes from the same leveling.js
- * snapshot the leaderboard uses — no second xp source.
  */
 
 import { db } from '../../database/db.js';
@@ -12,12 +8,20 @@ import { getLevelProgress, rankBadge } from '../../economy/leveling.js';
 import { renderRankCard } from '../../lib/cardEngine.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Shows your XP rank card. Usage: .rank [mention/reply] — or plain .rank for yourself",
+  couldNotRenderRank: "Could not render the rank card: {error}",
+  captionNameLevelLevelRank: "⚡ *{name}* — Level {level}\nRank: {value}{value2}\n{xpToNextLevel} XP to next level\n_Keep chatting to level up_",
+};
 
 export default {
   name: 'rank',
   aliases: ['rankcard', 'level'],
   category: 'economy',
-  description: 'Shows your XP rank card. Usage: .rank [mention/reply] — or plain .rank for yourself',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -55,12 +59,10 @@ export default {
         await sock.sendMessage(m.from, {
           image: card,
           caption:
-            `⚡ *${name}* — Level ${progress.level}\n` +
-            `Rank: ${rankBadge(progress.level)}${position >= 0 ? ` • #${position + 1} overall` : ''}\n` +
-            `${progress.xpToNextLevel} XP to next level\n_Keep chatting to level up_`,
+            fill(TEXT.captionNameLevelLevelRank, { name, level: (progress.level), value: (rankBadge(progress.level)), value2: (position >= 0 ? ` • #${position + 1} overall` : ''), xpToNextLevel: (progress.xpToNextLevel) }),
         }, { quoted: m });
       } catch (err) {
-        await m.reply.error(`Could not render the rank card: ${err.message}`);
+        await m.reply.error(fill(TEXT.couldNotRenderRank, { error: (err.message) }));
         throw err;
       }
     });

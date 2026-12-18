@@ -1,11 +1,6 @@
 /**
  * leaderboard.js — Top users by XP / Coins, with pagination.
  *
- * Shows 10 users per page. Use `.lb 2` for page 2, `.lb coins 2` for page 2
- * of the coins ranking, etc.
- *
- * Removed follow-up actionCard to prevent double messages — users navigate
- * with `.lb <page>` or `.lb coins <page>` instead of tapping buttons.
  */
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
@@ -13,6 +8,23 @@ import { richTableCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { xpToLevel, rankBadge } from '../../economy/leveling.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Shows top users by XP. Use `.lb coins` to rank by coins, `.lb 2` for page 2.",
+  noOneHasEarned: "No one has earned {label} yet. The leaderboard is wide open — claim your spot with `{prefix}daily`! ✦",
+  titleLeaderboard: "LEADERBOARD",
+  titleCoinsLeaderboardPagePage: "🪙 COINS LEADERBOARD — PAGE {page}",
+  titleXpLeaderboardPagePage: "✨ XP LEADERBOARD — PAGE {page}",
+  headerNumber: "Number",
+  headerRank: "Rank",
+  pagePageTotalpagesCount: "Page {page}/{totalPages} • {count} users ranked",
+  coinsPagePage: "🪙 COINS — PAGE {page}",
+  xpPagePage: "✨ XP — PAGE {page}",
+  yourRankValueLabel: "— Your rank: #{value}  {label}: {value2}",
+  pagePageTotalpagesUse: "Page {page}/{totalPages} • Use `{prefix}lb {mode} <page>` to navigate",
+};
 
 const PLACE = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟'];
 const PAGE_SIZE = 10;
@@ -21,7 +33,7 @@ export default {
   name: 'leaderboard',
   aliases: ['lb', 'top', 'topusers', 'ranking'],
   category: 'economy',
-  description: 'Shows top users by XP. Use `.lb coins` to rank by coins, `.lb 2` for page 2.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, db, prefix }) => {
     const p = prefix || '.';
@@ -52,8 +64,8 @@ export default {
 
       if (entries.length === 0) {
         return await m.reply.info(
-          `No one has earned ${label} yet. The leaderboard is wide open — claim your spot with \`${p}daily\`! ✦`,
-          'LEADERBOARD'
+          fill(TEXT.noOneHasEarned, { label, prefix: (p) }),
+          TEXT.titleLeaderboard
         );
       }
 
@@ -67,7 +79,6 @@ export default {
       const senderNum = senderId.number || m.sender.split('@')[0].split(':')[0];
       const senderRank = entries.findIndex(e => e.number === senderNum);
 
-      // ── Tier 1: richTableCard — single message ────────────────────────
       try {
         const rows = pageEntries.map((u, i) => {
           const globalRank = startIdx + i;
@@ -85,7 +96,7 @@ export default {
           ];
         });
 
-        let footer = `Page ${page}/${totalPages} • ${entries.length} users ranked`;
+        let footer = fill(TEXT.pagePageTotalpagesCount, { page, totalPages, count: (entries.length) });
         if (senderRank >= 0) {
           const u     = entries[senderRank];
           const value = mode === 'coins'
@@ -96,8 +107,8 @@ export default {
         footer += `\nUse \`${p}lb ${mode} <page>\` to navigate`;
 
         return await richTableCard(sock, m.from, {
-          title:   mode === 'coins' ? `🪙 COINS LEADERBOARD — PAGE ${page}` : `✨ XP LEADERBOARD — PAGE ${page}`,
-          headers: ['#', 'Number', 'Rank', label],
+          title:   mode === 'coins' ? fill(TEXT.titleCoinsLeaderboardPagePage, { page }) : fill(TEXT.titleXpLeaderboardPagePage, { page }),
+          headers: ['#', TEXT.headerNumber, TEXT.headerRank, label],
           rows,
           footer,
         }, { quoted: m });
@@ -105,7 +116,6 @@ export default {
         console.warn('[leaderboard] richTableCard failed, plain-text fallback:', err.message);
       }
 
-      // ── Tier 2: asciiBuilder fallback ────────────────────────────────────
       const rows = pageEntries.map((u, i) => {
         const globalRank = startIdx + i;
         const badge  = rankBadge(u.level);
@@ -119,13 +129,13 @@ export default {
         const u     = entries[senderRank];
         const value = mode === 'coins' ? u.coins.toLocaleString() : u.xp.toLocaleString();
         rows.push('');
-        rows.push(`— Your rank: #${senderRank + 1}  ${label}: ${value}`);
+        rows.push(fill(TEXT.yourRankValueLabel, { value: (senderRank + 1), label, value2: (value) }));
       }
 
       rows.push('');
-      rows.push(`Page ${page}/${totalPages} • Use \`${p}lb ${mode} <page>\` to navigate`);
+      rows.push(fill(TEXT.pagePageTotalpagesUse, { page, totalPages, prefix: (p), mode }));
 
-      const title = mode === 'coins' ? `🪙 COINS — PAGE ${page}` : `✨ XP — PAGE ${page}`;
+      const title = mode === 'coins' ? fill(TEXT.coinsPagePage, { page }) : fill(TEXT.xpPagePage, { page });
       await m.reply(asciiBuilder.box(title, rows), { contextInfo: buildEnrichedContextInfo() });
     });
   }

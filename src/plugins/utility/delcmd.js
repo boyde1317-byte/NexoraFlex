@@ -1,11 +1,15 @@
-/**
- * delcmd.js — remove a sticker-to-command binding.
- *
- * Ported from Rem Bot's cmd-del.js. Refuses locked bindings, and unlike the
- * original it names what it removed instead of a bare "Success!".
- */
 import { db } from '../../database/db.js';
 import { deleteStickerCommand, findByCommand } from '../../lib/stickerCommand.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Delete a sticker command by name or reply. Usage: .delcmd menu or reply to a sticker with .delcmd',
+  usage: 'Usage: *{prefix}delcmd <command>* or reply to the sticker whose binding you want to delete.',
+  error: 'That sticker is not bound to a command.',
+  error2: 'That binding is locked. Run {prefix}unlockcmd first.',
+  message: 'Deleted the binding for *{prefix}{command}*',
+};
 
 function hashOf(quoted) {
   const s = quoted?.message?.stickerMessage
@@ -21,22 +25,23 @@ export default {
   name: 'delcmd',
   aliases: [],
   category: 'utility',
-  description: 'Delete a sticker command by name or reply. Usage: .delcmd menu or reply to a sticker with .delcmd',
+  description: TEXT.description,
   cooldown: 1500,
   permissions: { owner: true },
-  execute: async ({ m, args }) => {
+  execute: async ({ m, args , prefix }) => {
+    const p = prefix || '.';
     const commandName = args.join(' ').trim().replace(/^\./, '').toLowerCase();
     const byName = commandName ? findByCommand(commandName) : null;
     const hash = byName?.hash || (m.quoted ? hashOf(m.quoted) : null);
     if (!hash) {
-      return await m.reply.error('Usage: *.delcmd <command>* or reply to the sticker whose binding you want to delete.');
+      return await m.reply.error(fill(TEXT.usage, { prefix: p }));
     }
     const store = db.data.stickerCommands || {};
     const entry = byName || store[hash];
-    if (!entry) return await m.reply.error('That sticker is not bound to a command.');
-    if (entry.locked) return await m.reply.error('That binding is locked. Run .unlockcmd first.');
+    if (!entry) return await m.reply.error(TEXT.error);
+    if (entry.locked) return await m.reply.error(fill(TEXT.error2, { prefix: p }));
 
     deleteStickerCommand(hash);
-    return await m.reply.success(`Deleted the binding for *.${entry.command || 'command'}*`);
+    return await m.reply.success(fill(TEXT.message, { prefix: p, command: entry.command || 'command' }));
   },
 };

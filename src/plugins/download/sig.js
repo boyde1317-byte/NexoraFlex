@@ -1,23 +1,17 @@
-/**
- * sig.js — .sig / .iglookup / .lookupig — Instagram profile lookup card.
- *
- * Ported from LUNA MD plugins/sig.js.
- *
- * Differences from the original:
- *   - Rebrand: "© Luna - Dev moonson" / "Luna MD" -> "© NEXORA MD" /
- *     "NEXORA MD".
- *   - The card relay is sent with a `messageContextInfo` (fresh secret +
- *     botResponseId, house pattern) and a plain-text fallback if the
- *     relay fails (the original threw the raw error at the user).
- *   - `conn.relayMessage(m.chat, ...)` -> `sock.relayMessage(m.from, ...)`.
- *   - The Instagram web app ID header is a public constant, not a secret
- *     — kept as-is. The default picture is still the generic catbox link
- *     the original used; it only shows when the real profile picture
- *     cannot be fetched.
- *   - No other changes: same endpoint, same card shape, English already.
- */
 import crypto from 'crypto';
 import { hoistAfterRelay, rehostRichCardMedia } from '../../lib/richMediaHoist.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Look up an Instagram profile.',
+  howToUseUsername: '📌 *How to use:*\n\n{prefix}{command} <username>\n\nExample:\n{prefix}{command} go24.q',
+  mdFollowersFooter: '© NEXORA MD | {followers} Followers',
+  viewProfileSocialEntity: '# {{social_entity_1}}View Profile\x00{{/social_entity_1}} ',
+  followersHttpsInstagramCom: '📷 *{fullName}* (@{cleanUser})\n{bio}\n{followers} followers\nhttps://instagram.com/{cleanUser}',
+  defaultName: 'NEXORA MD',
+  defaultBio: '© NEXORA MD',
+};
 
 const DEFAULT_PIC = 'https://files.catbox.moe/qnof82.jpg';
 
@@ -25,13 +19,13 @@ export default {
   name: 'sig',
   aliases: ['iglookup', 'lookupig'],
   category: 'download',
-  description: 'Look up an Instagram profile. Usage: .sig <username>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'sig';
     const username = (args || [])[0];
     if (!username) {
-      return m.reply(`📌 *How to use:*\n\n${prefix}${cmd} <username>\n\nExample:\n${prefix}${cmd} go24.q`);
+      return m.reply(fill(TEXT.howToUseUsername, { prefix: prefix, command: cmd }));
     }
 
     const cleanUser = username
@@ -40,8 +34,8 @@ export default {
       .replace(/\/.*$/, '');
 
     let profilePic = DEFAULT_PIC;
-    let fullName = 'NEXORA MD';
-    let bio = '© NEXORA MD';
+    let fullName = TEXT.defaultName;
+    let bio = TEXT.defaultBio;
     let followers = '-';
 
     try {
@@ -65,7 +59,7 @@ export default {
       }
     } catch (_) {}
 
-    const FOOTER = `© NEXORA MD | ${followers} Followers`;
+    const FOOTER = fill(TEXT.mdFollowersFooter, { followers: followers });
     const richMsg = {
       messageType: 1,
       submessages: [],
@@ -100,7 +94,7 @@ export default {
                 primitives: [
                   { __typename: 'GenAISpacerPrimitive' },
                   {
-                    text: '# {{social_entity_1}}View Profile\0{{/social_entity_1}} ',
+                    text: TEXT.viewProfileSocialEntity,
                     inline_entities: [{
                       key: 'social_entity_1',
                       metadata: {
@@ -142,7 +136,7 @@ export default {
       try { hoistAfterRelay(sock, m.from, content); } catch (_) { /* best effort */ }
     } catch (e) {
       console.warn('[sig] profile card relay failed, plain fallback:', e?.message);
-      await m.reply(`📷 *${fullName}* (@${cleanUser})\n${bio}\n${followers} followers\nhttps://instagram.com/${cleanUser}`);
+      await m.reply(fill(TEXT.followersHttpsInstagramCom, { fullName: fullName, cleanUser: cleanUser, bio: bio, followers: followers }));
     }
   },
 };

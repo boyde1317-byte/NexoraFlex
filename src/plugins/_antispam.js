@@ -1,5 +1,4 @@
 /* global conn */
-// ── INERT FRAMEWORK HOOK (staged from LUNA MD, NexoraFlex format) ──────────
 // LUNA MD "before"/"all" hook: in the old framework this ran on every message.
 // In NexoraFlex it is INERT: the loader (src/core/client.js) only registers a
 // plugin whose default export is an object with a string `name` and an
@@ -8,6 +7,12 @@
 // it to run until it is rewritten as a NexoraFlex command plugin.
 // Expected loader outcome: SKIPPED — no default export (named `before` export only).
 //   Loader warns: [PLUGIN WARN] Skipping _antispam.js: No default export found
+
+// Edit text here
+const TEXT = {
+  youHaveBeenBanned: "⚠️ You have been banned, wait 10 seconds.",
+};
+
 export async function before(m, { isAdmin, isOwner, isBotAdmin }) {
 	const user = global.db.data.users[m.sender];
 	const chat = global.db.data.chats[m.chat];
@@ -34,7 +39,7 @@ export async function before(m, { isAdmin, isOwner, isBotAdmin }) {
 				conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } });
 			}, 10000);
 
-			return m.reply('⚠️ You have been banned, wait 10 seconds..');
+			return m.reply(TEXT.youHaveBeenBanned);
 		}
 	} else {
 		this.spam[m.sender].count = 0;

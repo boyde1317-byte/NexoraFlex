@@ -1,36 +1,11 @@
-/**
- * sniff.js — .sniff — the AI-rich rendering safari dashboard.
- *
- * Owner-only inspection front-end for src/lib/richSniffer.js:
- *
- *   .sniff                   → stats + primitive census + recent captures
- *   .sniff new               → discovery list: primitives in the corpus the
- *                              fork's toUnified() can NOT emit yet (port targets)
- *   .sniff list              → recent captures with ids
- *   .sniff dump <id>         → full JSON document (decoded unified + raw proto)
- *   .sniff replay <id>       → re-relay an archived payload verbatim (mutation
- *                              testing: edit a copy, compare renderings)
- *   .sniff code <id>         → paste a captured code primitive as a Nexora
- *                              code card and send the saved source file
- *   .sniff log [n|clear]     → persistent capture verdict trail (JSONL): every
- *                              message's verdict + every swallowed error
- *   .sniff clear             → wipe the corpus
- *
- * Capture paths (any one fills the corpus): Meta AI's own replies (rich/
- * botMetadata envelopes) AND tags — reply to any rich message and the
- * quoted payload is captured under the original's stanzaId.
- *
- * The capture layer itself is bound at socket startup (connection.js calls
- * bindRichSniffer(sock) next to bindCrmStore(sock)), so the corpus fills
- * passively: chat with Meta AI from the linked number, and every rich reply
- * is archived with its full decoded unifiedResponse.
- *
- * Follows the crm.js inspection contract: reply-to-a-message works for
- * dump/replay (uses the replied message id), documents go out as .json
- * files with a metadata caption, and everything has a text fallback.
- */
 import fs from 'node:fs';
 import { richCodeCard } from '../../lib/interactiveKit.js';
+
+// Edit text here
+const TEXT = {
+  description: "AI-rich payload sniffer: census, discovery, code export, dump, replay. Usage: .sniff [new|list|code|dump|replay|clear]",
+};
+
 import {
   sniffStats,
   primitiveCensus,
@@ -58,7 +33,7 @@ export default {
   name: 'sniff',
   aliases: ['richsniff', 'safari'],
   category: 'owner',
-  description: 'AI-rich payload sniffer: census, discovery, code export, dump, replay. Usage: .sniff [new|list|code|dump|replay|clear]',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
 
@@ -67,7 +42,6 @@ export default {
     const cmd = (args[0] || '').toLowerCase();
     const targetId = args[1] || m.quoted?.key?.id || m.quoted?.id;
 
-    // ── .sniff log [n|clear] — the persistent capture verdict trail ─────
     // Every messages.upsert verdict and every swallowed error, appended to
     // data/richsniff-events.log and surviving restarts. This is the file
     // to read when the corpus is empty but traffic flowed: each skipped
@@ -102,7 +76,6 @@ export default {
       );
     }
 
-    // ── .sniff diag — capture-path telemetry ────────────────────────────
     // Answers "why is the corpus empty" with counters: upserts seen vs
     // messages inspected vs rich envelopes recognized vs stored. A large
     // `messages` with `richSeen: 0` means the payloads arrive in an
@@ -134,7 +107,6 @@ export default {
       return m.reply(`*CAPTURE TELEMETRY*\n\n${lines.join('\n')}\n\nTip: tag (reply to) any Meta AI message to capture it — the quoted payload rides inside the tag's contextInfo. If counters stay 0: \`${p}sniff log\` for the persistent verdict trail, or \`${p}sniff raw\` right after a reply arrives.`);
     }
 
-    // ── .sniff raw — grab the last incoming message verbatim ────────────
     // Emergency hatch when diag shows richSeen: 0 — captures whatever the
     // socket last delivered (post-unwrapContainers) so we can see the real
     // envelope shape offline and port extractRichPayload to it.
@@ -157,13 +129,11 @@ export default {
       }, { quoted: m });
     }
 
-
     if (cmd === 'clear') {
       const ok = clearCaptures();
       return m.reply(ok ? 'Corpus wiped.' : 'Corpus wipe failed.');
     }
 
-    // ── .sniff new — the discovery list ──────────────────────────────────
     if (cmd === 'new') {
       const news = findNewPrimitives();
       if (!news.length) {
@@ -178,7 +148,6 @@ export default {
       );
     }
 
-    // ── .sniff list — recent captures ────────────────────────────────────
     if (cmd === 'list') {
       const rows = recentCaptures(15);
       if (!rows.length) return m.reply('Corpus is empty. Chat with Meta AI from the linked number first.');
@@ -187,7 +156,6 @@ export default {
       return m.reply(`*Recent rich captures:*\n\n${lines.join('\n')}\n\nUse ${p}sniff code for the latest response, or ${p}savesniffs to export every capture.`);
     }
 
-    // ── .sniff dump — full document for the latest/replied capture ───────
     if (cmd === 'dump') {
       const summary = targetId ? allCaptures(1000).find((item) => item.id === targetId) : recentCaptures(1)[0];
       const lookupId = summary?.id || targetId;
@@ -257,7 +225,6 @@ export default {
       return m.reply(`Replayed \`${String(targetId).slice(0, 24)}…\` to this chat.\nNew id: ${result.messageId}\nPayload: ${result.typename || 'unknown primitives'}`);
     }
 
-    // ── .sniff — the dashboard ───────────────────────────────────────────
     const stats = sniffStats();
     const census = primitiveCensus();
     const news = findNewPrimitives();

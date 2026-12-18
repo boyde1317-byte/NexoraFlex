@@ -7,6 +7,16 @@ import { db } from '../../database/db.js';
 import { gachaPull, PULL_COST, PITY_THRESHOLD, TIER_EMOJI } from '../../economy/gacha.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Pull the slot machine for coins, gems and XP. {pullCost} coins per pull. Pity guarantees Rare+ every {pityThreshold} pulls.",
+  titleNexoraGacha: "NEXORA • Gacha",
+  labelPullAgainPullcost: "🎰 Pull Again ({pullCost} 🪙)",
+  labelBalance: "💰 Balance",
+  gachaPullEmojiTier: "🎰 *GACHA PULL* 🎰\n\n{emoji} *{tier}* {emoji}\n\n{msg}\n\n{effectLine}{value}",
+};
 
 export default {
   name: 'gacha',
@@ -15,7 +25,7 @@ export default {
   // command names). `.roll` keeps the gacha reachable without the collision.
   aliases: ['wish', 'summon'],
   category: 'economy',
-  description: `Pull the slot machine for coins, gems and XP. ${PULL_COST} coins per pull. Pity guarantees Rare+ every ${PITY_THRESHOLD} pulls.`,
+  description: fill(TEXT.description, { pullCost: (PULL_COST), pityThreshold: (PITY_THRESHOLD) }),
   cooldown: 6000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -39,21 +49,20 @@ export default {
 
         const isBig = ['Epic', 'Legendary'].includes(tier);
         const text =
-          `🎰 *GACHA PULL* 🎰\n\n${emoji} *${tier.toUpperCase()}* ${emoji}\n\n${reward.msg.replace('{n}', reward.amount.toLocaleString())}\n\n${effectLine}` +
-          (result.usedPity
+          fill(TEXT.gachaPullEmojiTier, { emoji, tier: (tier.toUpperCase()), msg: (reward.msg.replace('{n}', reward.amount.toLocaleString())), effectLine, value: ((result.usedPity
             ? `\n\n🌠 *Pity triggered!* The machine owed you.`
-            : `\n\n_Pity: ${result.pityCounter}/${result.pityAt} pulls until a guaranteed Rare+ (Rare+ resets it)_`);
+            : `\n\n_Pity: ${result.pityCounter}/${result.pityAt} pulls until a guaranteed Rare+ (Rare+ resets it)_`)) });
 
         const buttons = [
-          { kind: 'action', label: `🎰 Pull Again (${PULL_COST} 🪙)`, cmd: `${p}gacha` },
-          { kind: 'action', label: '💰 Balance', cmd: `${p}balance` },
+          { kind: 'action', label: fill(TEXT.labelPullAgainPullcost, { pullCost: (PULL_COST) }), cmd: `${p}gacha` },
+          { kind: 'action', label: TEXT.labelBalance, cmd: `${p}balance` },
         ];
 
         if (isBig) {
           // Big wins deserve the dramatic rich card.
-          await mixedCard(sock, m.from, { text, footer: 'NEXORA • Gacha' }, buttons, { quoted: m });
+          await mixedCard(sock, m.from, { text, footer: TEXT.titleNexoraGacha }, buttons, { quoted: m });
         } else {
-          await m.reply.info(text, 'NEXORA • Gacha');
+          await m.reply.info(text, TEXT.titleNexoraGacha);
         }
       } catch (err) {
         await m.reply.warn(err.message);

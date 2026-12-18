@@ -1,16 +1,7 @@
-/**
- * testcallquote.js — render test for a fake call-log quoted context.
- *
- * Usage: .testcallquote
- * Relays text with the callLogMesssage shape below inside
- * contextInfo.quotedMessage. The triple-s field name is the actual WhatsApp
- * proto spelling.
- *
- * This must relay by hand: sock.sendMessage({ quoted }) runs the quote
- * through Baileys' getContentType(), which does not know callLogMesssage and
- * silently replaces the quoted message with {} — the strip never paints.
- * Enum fields are numeric because proto fromObject drops string "1".
- */
+// Edit text here
+const TEXT = {
+  description: "Render-test the fake call-log quote. Usage: .testcallquote",
+};
 
 const fakeCallQuote = {
   key: {
@@ -36,7 +27,7 @@ export default {
   name: 'testcallquote',
   aliases: ['callquote'],
   category: 'owner',
-  description: 'Render-test the fake call-log quote. Usage: .testcallquote',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock }) => {

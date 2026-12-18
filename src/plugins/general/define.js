@@ -1,23 +1,48 @@
-/**
- * define.js — dictionary cards WITH AUDIO PRONUNCIATION.
- *
- * Data: Free Dictionary API (dictionaryapi.dev, keyless) — meanings,
- * examples, synonyms, phonetics, and recorded native pronunciations.
- *
- * Flow:
- *   .define <word>  → meanings TABLE + example/synonyms card, and if
- *                     the API has a recording, the pronunciation
- *                     arrives as an audio message right after —
- *                     tap the card to replay it
- *   .define say <w> → just the pronunciation audio
- *   unknown words (slang…) → AI fallback writes the same shape,
- *                     footer notes it is AI-defined (no audio)
- */
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Dictionary card with meanings table and audio pronunciation.',
+  usage: 'Usage: `{prefix}define <word>`\n\nExamples:\n• `{prefix}define serendipity` — meanings table + example, and the pronunciation plays if a recording exists\n• `{prefix}define say quixotic` — just the audio\n\nUnknown words (slang, brand-new terms) fall back to AI definitions.',
+  footer: '{botName} • Dictionary',
+  noAudio: 'No audio recording for "{word}" in the dictionary — try `{prefix}define {word}` for the meanings.',
+  audioFailed: 'Could not send the pronunciation audio.',
+  emptyWord: 'Give me a word to define.',
+  unreachable: 'The dictionary service is unreachable right now, and no AI fallback is set up.',
+  notInDictionary: '"{word}" is not in the dictionary, and no AI fallback is set up.',
+  aiUnknown: 'Even the AI doesn\'t know "{word}" — is that a typo?',
+  wordTitle: '📕 *{word}*\n_{phonetic}_',
+  aiDefinition: 'AI definition',
+  meaningsTitle: '📖 MEANINGS — {word}',
+  aiFooterUnreachable: '{botName} • AI Dictionary • dictionary service unreachable',
+  aiFooterUnknown: '{botName} • AI Dictionary • not in the standard dictionary',
+  meaningRow: '*{type}*\n{definition}{example}',
+  exampleLine: '\n_“{example}”_',
+  exampleBlock: '💬 _“{example}”_\n\n',
+  synonymsLine: '🔗 *Synonyms:* {synonyms}',
+  synonymsBlock: '🔗 *Synonyms:* {synonyms}\n\n',
+  exampleSynonyms: '{example}{synonyms}',
+  aiFooter: '{botName} • AI Dictionary',
+  action: 'Definition',
+  tapToHear: ' • tap the 🔊 button to hear it',
+  tableFooter: '{botName} • Dictionary • {count} meanings',
+  sourceTitle: 'Dictionary entry — {word}',
+  sourcesText: '📖 Sources for "{word}"',
+  sourcesFooter: '{botName} • Dictionary • Rich Citations V2',
+  pronounceButton: '🔊 Pronounce',
+  copyButton: '📋 Copy Meanings',
+  fullEntryButton: '📖 Full Entry',
+  cardText: '{example}{synonyms}{audioNote}',
+  audioSent: '🔊 Pronunciation sent above — tap the button to replay.',
+  noAudioNote: '_(No audio recording for this word.)_',
+  labels: { type: 'Type', meaning: 'Meaning' },
+};
 
 const MAX_ROWS = 6;
 
@@ -31,18 +56,17 @@ async function fetchEntriesOnce(word) {
   return res.json();
 }
 
-/** dictionaryapi.dev is intermittently flaky — retry once before giving up. */
+// dictionaryapi.dev is flaky: retry once; a 404 is definitive.
 async function fetchEntries(word) {
   try {
     return await fetchEntriesOnce(word);
   } catch (err) {
-    if (err.message.includes('HTTP 404')) return null; // definitive: not a word
+    if (err.message.includes('HTTP 404')) return null;
     await new Promise(r => setTimeout(r, 1500));
-    return fetchEntriesOnce(word); // last try — caller handles the failure
+    return fetchEntriesOnce(word);
   }
 }
 
-/** Flatten entries → first N {type, definition} rows + one example + synonyms. */
 function distill(entries) {
   const rows = [];
   let example = null;
@@ -87,53 +111,45 @@ export default {
   name: 'define',
   aliases: ['definition', 'dict', 'dictionary', 'meaning'],
   category: 'general',
-  description: 'Dictionary card with meanings table + audio pronunciation. Usage: .define <word>',
+  description: TEXT.description,
   cooldown: 6000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const sub = args[0]?.toLowerCase();
 
     if (!args.length) {
-      return await m.reply.info(
-        `Usage: \`${p}define <word>\`\n\nExamples:\n• \`${p}define serendipity\` — meanings table + example, and the pronunciation plays if a recording exists\n• \`${p}define say quixotic\` — just the audio\n\nUnknown words (slang, brand-new terms) fall back to AI definitions.`,
-        'NEXORA • Dictionary'
-      );
+      return await m.reply.info(fill(TEXT.usage, { prefix: p }), fill(TEXT.footer, { botName: brand.name }));
     }
 
     await withReactionStatus(m, async () => {
-      // ── .define say <word> ─────────────────────────────────────────
       if (sub === 'say' && args[1]) {
         const word = args[1].replace(/[^\p{L}\p{N}'-]/gu, '');
         let entries = null;
         try { entries = await fetchEntries(word); } catch { entries = null; }
         const audio = entries ? findAudio(entries) : null;
         if (!audio) {
-          return await m.reply.error(`No audio recording for "${word}" in the dictionary — try \`${p}define ${word}\` for the meanings.`);
+          return await m.reply.error(fill(TEXT.noAudio, { word, prefix: p }));
         }
         const ok = await sendPronunciation({ m, sock, url: audio.url });
-        if (!ok) return await m.reply.error('Could not send the pronunciation audio.');
+        if (!ok) return await m.reply.error(TEXT.audioFailed);
         return;
       }
 
-      // ── .define <word> ─────────────────────────────────────────────
       const word = args.join(' ').replace(/[^\p{L}\p{N}'\s-]/gu, '').trim();
-      if (!word) return await m.reply.error('Give me a word to define.');
+      if (!word) return await m.reply.error(TEXT.emptyWord);
 
       let entries = null;
       let unreachable = false;
       try {
         entries = await fetchEntries(word);
       } catch {
-        unreachable = true; // dictionaryapi.dev down — AI defines it instead
+        unreachable = true;
       }
 
       if (!entries?.length) {
-        // AI fallback — the dictionary is down, or doesn't know slang/new terms
         if (!hasApiKey()) {
           return await m.reply.error(
-            unreachable
-              ? 'The dictionary service is unreachable right now — and no AI fallback is configured (GROQ_API_KEY).'
-              : `"${word}" is not in the dictionary — and no AI fallback is configured (GROQ_API_KEY).`
+            unreachable ? TEXT.unreachable : fill(TEXT.notInDictionary, { word })
           );
         }
         try {
@@ -148,33 +164,36 @@ export default {
           const raw = (res?.candidates?.[0]?.content?.parts || []).map(x => x.text).filter(Boolean).join('').trim();
           const json = JSON.parse((raw.match(/\{[\s\S]*\}/) || ['{}'])[0]);
           if (json.error || !json.meanings?.length) {
-            return await m.reply.error(`Even the AI doesn't know "${word}" — is that a typo?`);
+            return await m.reply.error(fill(TEXT.aiUnknown, { word }));
           }
           await sock.sendMessage(m.from, {
-            text: `📕 *${word.toUpperCase()}*\n_${json.phonetic || 'AI definition'}_`,
+            text: fill(TEXT.wordTitle, { word: word.toUpperCase(), phonetic: json.phonetic || TEXT.aiDefinition }),
           }, { quoted: m });
           try {
             await richTableCard(sock, m.from, {
-              title: `📖 MEANINGS — ${word.toUpperCase()}`,
-              headers: ['Type', 'Meaning'],
+              title: fill(TEXT.meaningsTitle, { word: word.toUpperCase() }),
+              headers: [TEXT.labels.type, TEXT.labels.meaning],
               rows: json.meanings.map(x => [x.type || '—', String(x.definition || '').slice(0, 120)]),
-              footer: unreachable ? 'NEXORA • AI Dictionary • dictionary service unreachable' : 'NEXORA • AI Dictionary • not in the standard dictionary',
+              footer: fill(unreachable ? TEXT.aiFooterUnreachable : TEXT.aiFooterUnknown, { botName: brand.name }),
             }, { quoted: m });
           } catch {
             await sock.sendMessage(m.from, {
-              text: json.meanings.map(x => `*${x.type}*\n${x.definition}${x.example ? `\n_“${x.example}”_` : ''}`).join('\n\n'),
+              text: json.meanings.map(x => fill(TEXT.meaningRow, { type: x.type, definition: x.definition, example: x.example ? fill(TEXT.exampleLine, { example: x.example }) : '' })).join('\n\n'),
             }, { quoted: m });
           }
           const ex = json.meanings.find(x => x.example)?.example;
           if (ex || json.synonyms?.length) {
             await mixedCard(sock, m.from, {
-              text: `${ex ? `💬 _“${ex}”_\n\n` : ''}${json.synonyms?.length ? `🔗 *Synonyms:* ${json.synonyms.join(', ')}` : ''}`.trim(),
-              footer: 'NEXORA • AI Dictionary',
+              text: fill(TEXT.exampleSynonyms, {
+                example: ex ? fill(TEXT.exampleBlock, { example: ex }) : '',
+                synonyms: json.synonyms?.length ? fill(TEXT.synonymsLine, { synonyms: json.synonyms.join(', ') }) : '',
+              }).trim(),
+              footer: fill(TEXT.aiFooter, { botName: brand.name }),
             }, [], { quoted: m });
           }
           return;
         } catch (err) {
-          return await m.reply.error(`Definition failed: ${err.message}`);
+          return await m.reply.error(fill(strings.common.failedAction, { action: TEXT.action, error: err.message }));
         }
       }
 
@@ -183,39 +202,38 @@ export default {
       const phonetic = entries[0].phonetic || (entries[0].phonetics || []).find(x => x.text)?.text || '';
 
       await sock.sendMessage(m.from, {
-        text: `📕 *${entries[0].word.toUpperCase()}*\n_${phonetic}${audio ? ' • tap the 🔊 button to hear it' : ''}_`,
+        text: fill(TEXT.wordTitle, { word: entries[0].word.toUpperCase(), phonetic: phonetic + (audio ? TEXT.tapToHear : '') }),
       }, { quoted: m });
 
       if (rows.length) {
         try {
           await richTableCard(sock, m.from, {
-            title: `📖 MEANINGS — ${entries[0].word.toUpperCase()}`,
-            headers: ['Type', 'Meaning'],
+            title: fill(TEXT.meaningsTitle, { word: entries[0].word.toUpperCase() }),
+            headers: [TEXT.labels.type, TEXT.labels.meaning],
             rows: rows.map(r => [r.type, r.definition.length > 120 ? r.definition.slice(0, 117) + '…' : r.definition]),
-            footer: `NEXORA • Dictionary • ${rows.length} meanings`,
+            footer: fill(TEXT.tableFooter, { botName: brand.name, count: rows.length }),
           }, { quoted: m });
         } catch {
           await sock.sendMessage(m.from, {
-            text: rows.map(r => `*${r.type}*\n${r.definition}`).join('\n\n'),
+            text: rows.map(r => fill(TEXT.meaningRow, { type: r.type, definition: r.definition, example: '' })).join('\n\n'),
           }, { quoted: m });
         }
       }
 
-      // ── Rich tier: native V2 sources/citations card (sendRichLinks) ────
       const sources = [];
       for (const entry of entries) {
         for (const url of entry.sourceUrls || []) {
           if (url && !sources.some(s => s.url === url)) {
-            sources.push({ title: `Dictionary entry — ${(entry.word || word).toUpperCase()}`, url });
+            sources.push({ title: fill(TEXT.sourceTitle, { word: (entry.word || word).toUpperCase() }), url });
           }
         }
       }
       if (capabilities.richResponse && sources.length >= 2) {
         try {
           await baileysBridge.sendRichLinks(sock, m.from, {
-            text: `📖 Sources for "${word}"`,
+            text: fill(TEXT.sourcesText, { word }),
             links: sources.slice(0, 6),
-            footer: `NEXORA • Dictionary • Rich Citations V2`,
+            footer: fill(TEXT.sourcesFooter, { botName: brand.name }),
           }, { quoted: m });
         } catch (err) {
           console.warn('[define] sources card failed:', err.message);
@@ -223,18 +241,21 @@ export default {
       }
 
       const buttons = [];
-      if (audio) buttons.push({ kind: 'action', label: '🔊 Pronounce', cmd: `${p}define say ${entries[0].word}` });
-      buttons.push({ kind: 'copy', label: '📋 Copy Meanings', value: rows.map(r => `${r.type}: ${r.definition}`).join('\n') });
+      if (audio) buttons.push({ kind: 'action', label: TEXT.pronounceButton, cmd: `${p}define say ${entries[0].word}` });
+      buttons.push({ kind: 'copy', label: TEXT.copyButton, value: rows.map(r => `${r.type}: ${r.definition}`).join('\n') });
       if (entries[0].sourceUrls?.[0]) {
-        buttons.push({ kind: 'url', label: '📖 Full Entry', url: entries[0].sourceUrls[0], useWebview: true });
+        buttons.push({ kind: 'url', label: TEXT.fullEntryButton, url: entries[0].sourceUrls[0], useWebview: true });
       }
 
       await mixedCard(sock, m.from, {
-        text: `${example ? `💬 _“${example}”_\n\n` : ''}${synonyms.length ? `🔗 *Synonyms:* ${synonyms.join(', ')}\n\n` : ''}${audio ? '🔊 Pronunciation sent above — tap the button to replay.' : '_(No audio recording for this word.)_'}`.trim(),
-        footer: 'NEXORA • Dictionary',
+        text: fill(TEXT.cardText, {
+          example: example ? fill(TEXT.exampleBlock, { example }) : '',
+          synonyms: synonyms.length ? fill(TEXT.synonymsBlock, { synonyms: synonyms.join(', ') }) : '',
+          audioNote: audio ? TEXT.audioSent : TEXT.noAudioNote,
+        }).trim(),
+        footer: fill(TEXT.footer, { botName: brand.name }),
       }, buttons, { quoted: m });
 
-      // The pronunciation lands right after the card
       if (audio) await sendPronunciation({ m, sock, url: audio.url });
     });
   },

@@ -1,55 +1,23 @@
-/**
- * ping3.js — .ping3 / .speed3 — galaxy portal ping.
- *
- * A two-tab in-chat HTML surface (FOAIDNixelButtonSheets): "Live Speed"
- * (portal intro, eight planets with live stats) and "Server Live" (six
- * planets, server monitor). Ported from the LUNA MD plugin of the same
- * shape; the HTML and the two-tab envelope are kept as-is, only the
- * branding moved to NEXORA MD.
- *
- * Why a new command and not a replacement: NexoraFlex already ships
- * src/plugins/general/ping.js (.ping, aliases p/speed) with its own HTML
- * monitor tier via src/lib/htmlGames.js. This one stays separate so the
- * existing ping is untouched.
- *
- * Differences from the LUNA MD original (luna-md/plugins/ping3.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from` (NexoraFlex serializes the
- *     chat jid as m.from; there is no m.chat).
- *   - User/chat counts come from the execute-context `db` (db.data.users
- *     and db.data.groups). The original read db?.data?.chats — NexoraFlex
- *     has no `chats` table; groups are under db.data.groups.
- *   - The STRIPPED verification signature/certificateChain are gone. In
- *     their place this uses the same scene verification blob NexoraFlex's
- *     own HTML tier ships (src/lib/htmlGames.js): the static signature
- *     constant plus the certificate chain loaded from
- *     src/assets/htmlgames/certificate.json. If that file is missing or
- *     empty the proof block is omitted, exactly like sendHtmlGame does.
- *   - messageSecret was a hardcoded string in the original; it is now
- *     crypto.randomBytes(32) per send, and botResponseId is a fresh
- *     crypto.randomUUID() — both match what htmlGames.js does (the
- *     per-message secret is required for the client to render).
- *   - yono.dev URL / trusted_sources -> nexora.dev, matching the house
- *     HTML tier. response_id rebranded to ping-portal-galaxy-nexora-2026.
- *   - On relay failure the plugin falls back to a plain-text ping instead
- *     of throwing (the dispatcher would auto-reply an error otherwise).
- *
- * Honest note: most numbers on the planets are decorative, not measured —
- * ping starts as a random 30-70 ms and the tick jitters it, CPU/RAM
- * percentages are random, and the user count ticks up at random. Only
- * uptime, heap/RAM totals, user/group counts, host and Node version are
- * real. Same behaviour as the original; kept, not fixed.
- */
+// Planet numbers in the HTML are mostly decorative (random ping/CPU/RAM), as in the original.
 import os from 'os';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Galaxy portal ping — animated planets with live server stats across two tabs.',
+  intro: '{botName} - Live Ping',
+  introQuoted: '> {botName} - Live Ping',
+  fallback: '⚡ {botName} — ping {latency} ms\n🟢 Online • up {uptime}s • {users} users • {groups} groups',
+  tabs: { liveSpeed: 'Live Speed', serverLive: 'Server Live' },
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Scene verification blob, shared with src/lib/htmlGames.js (same value
-// every scene bot ships). The LUNA original's proofs were stripped by
-// pasting and could not be recovered; this is the house replacement.
 const VERIFICATION_SIGNATURE =
   'TklYRUwuTWVzc2FnZUJ1aWxkZXJWNC43LVZlcmlmaWNhdGlvblNpZ25hdHVyZS5NZXRhZGF0YeN55YRyad2+ZA==';
 const CERT_PATH = path.resolve(__dirname, '../../assets/htmlgames/certificate.json');
@@ -315,7 +283,7 @@ export default {
   name: 'ping3',
   aliases: ['speed3'],
   category: 'general',
-  description: 'Galaxy portal ping — animated planets with live server stats across two tabs.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, db }) => {
     const started = Date.now();
@@ -336,14 +304,14 @@ export default {
     const certificateChain = loadCertificateChain();
     const payload = {
       response_id: 'ping-portal-galaxy-nexora-2026',
-      sections: [{ view_model: { primitive: { text: 'NEXORA MD - Live Ping', __typename: 'GenAIMarkdownTextUXPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } }],
+      sections: [{ view_model: { primitive: { text: fill(TEXT.intro, { botName: brand.name }), __typename: 'GenAIMarkdownTextUXPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } }],
       embedded_screens: [{
-        title: 'NEXORA MD',
+        title: brand.name,
         content: [{
           __typename: 'FOAIDNixelButtonSheets',
           tabs: [
-            { id: 'tab_0', tab_header: 'Live Speed', sections: [{ __typename: 'GenAIUnifiedResponseSection', view_model: { __typename: 'GenAISingleLayoutViewModel', primitive: { __typename: 'GenAIaeacdsnwHtmlPrimitive', payload: pingHTML, url: 'https://nexora.dev', trusted_sources: ['nexora.dev'] } } }] },
-            { id: 'tab_1', tab_header: 'Server Live', sections: [{ __typename: 'GenAIUnifiedResponseSection', view_model: { __typename: 'GenAISingleLayoutViewModel', primitive: { __typename: 'GenAIaeacdsnwHtmlPrimitive', payload: serverHTML, url: 'https://nexora.dev', trusted_sources: ['nexora.dev'] } } }] },
+            { id: 'tab_0', tab_header: TEXT.tabs.liveSpeed, sections: [{ __typename: 'GenAIUnifiedResponseSection', view_model: { __typename: 'GenAISingleLayoutViewModel', primitive: { __typename: 'GenAIaeacdsnwHtmlPrimitive', payload: pingHTML, url: 'https://nexora.dev', trusted_sources: ['nexora.dev'] } } }] },
+            { id: 'tab_1', tab_header: TEXT.tabs.serverLive, sections: [{ __typename: 'GenAIUnifiedResponseSection', view_model: { __typename: 'GenAISingleLayoutViewModel', primitive: { __typename: 'GenAIaeacdsnwHtmlPrimitive', payload: serverHTML, url: 'https://nexora.dev', trusted_sources: ['nexora.dev'] } } }] },
           ],
           step_entries: [],
         }],
@@ -378,7 +346,7 @@ export default {
           message: {
             richResponseMessage: {
               messageType: 1,
-              submessages: [{ messageType: 2, messageText: '> NEXORA MD - Live Ping' }],
+              submessages: [{ messageType: 2, messageText: fill(TEXT.introQuoted, { botName: brand.name }) }],
               unifiedResponse: { data: b64 },
               contextInfo: {
                 forwardingScore: 1,
@@ -393,7 +361,7 @@ export default {
     } catch (err) {
       console.warn('[ping3] galaxy relay failed, plain fallback:', err.message);
       const latency = Date.now() - started;
-      await m.reply(`⚡ NEXORA MD — ping ${latency} ms\n🟢 Online • up ${_uptime.toFixed(0)}s • ${userCount} users • ${chatCount} groups`);
+      await m.reply(fill(TEXT.fallback, { botName: brand.name, latency, uptime: _uptime.toFixed(0), users: userCount, groups: chatCount }));
     }
   },
 };

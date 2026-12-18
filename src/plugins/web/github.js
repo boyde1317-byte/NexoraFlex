@@ -1,24 +1,29 @@
-/**
- * github.js — GitHub repository info lookup.
- *
- * Upgraded from copyResultCard → richTableCard + mixedCard for structured
- * repo stats display with quick follow-up actions.
- */
 import { Providers } from '../../lib/webClient.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Get information about a GitHub repository.',
+  usage: 'Usage: `{prefix}github <owner/repo>`\nExample: `{prefix}github facebook/react`',
+  githubRepoTitle: 'GITHUB REPO',
+  noDescriptionProvided: 'No description provided.',
+  githubLanguageLicenseStars: '🐙 *GITHUB: {fullName}*\n\n{description}\n\n📝 Language: {language}\n⚖️ License: {licenseName}\n⭐ Stars: {stargazersCount}\n🍴 Forks: {forksCount}\n👁️ Watchers: {subscribersCount}\n📝 Open issues: {openIssuesCount}\n🌿 Default branch: {defaultBranch}\n📅 Created: {createdAt}\n🔄 Updated: {updatedAt}\n🔗 URL: {htmlUrl}',
+  notFound: 'Repository not found or error: {error}',
+};
 
 export default {
   name: 'github',
   aliases: ['repo'],
   category: 'web',
-  description: 'Get information about a GitHub repository.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p    = prefix || '.';
     const repo = args[0];
     if (!repo || !repo.includes('/')) {
       return await m.reply.info(
-        `Usage: \`${p}github <owner/repo>\`\nExample: \`${p}github facebook/react\``,
-        'GITHUB REPO'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.githubRepoTitle
       );
     }
 
@@ -27,21 +32,10 @@ export default {
 
       // Plain-text layout is reliable across WhatsApp clients and keeps the
       // clean, divider-free presentation without exposing native table JSON.
-      const text = `🐙 *GITHUB: ${data.full_name}*\n\n` +
-        `${data.description || 'No description provided.'}\n\n` +
-        `📝 Language: ${data.language || 'N/A'}\n` +
-        `⚖️ License: ${data.license?.name || 'N/A'}\n` +
-        `⭐ Stars: ${data.stargazers_count.toLocaleString()}\n` +
-        `🍴 Forks: ${data.forks_count.toLocaleString()}\n` +
-        `👁️ Watchers: ${data.subscribers_count.toLocaleString()}\n` +
-        `📝 Open issues: ${data.open_issues_count.toLocaleString()}\n` +
-        `🌿 Default branch: ${data.default_branch || 'main'}\n` +
-        `📅 Created: ${new Date(data.created_at).toLocaleDateString('en-GB')}\n` +
-        `🔄 Updated: ${new Date(data.updated_at).toLocaleDateString('en-GB')}\n` +
-        `🔗 URL: ${data.html_url}`;
+      const text = fill(TEXT.githubLanguageLicenseStars, { fullName: data.full_name, description: data.description || TEXT.noDescriptionProvided, language: data.language || 'N/A', licenseName: data.license?.name || 'N/A', stargazersCount: data.stargazers_count.toLocaleString(), forksCount: data.forks_count.toLocaleString(), subscribersCount: data.subscribers_count.toLocaleString(), openIssuesCount: data.open_issues_count.toLocaleString(), defaultBranch: data.default_branch || 'main', createdAt: new Date(data.created_at).toLocaleDateString('en-GB'), updatedAt: new Date(data.updated_at).toLocaleDateString('en-GB'), htmlUrl: data.html_url });
       await m.reply(text);
     } catch (err) {
-      await m.reply.error(`Repository not found or error: ${err.message}`);
+      await m.reply.error(fill(TEXT.notFound, { error: err.message }));
     }
   }
 };

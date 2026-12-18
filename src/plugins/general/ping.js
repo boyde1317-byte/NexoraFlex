@@ -1,16 +1,3 @@
-/**
- * ping.js — .ping — three styles, html by default:
- *
- *   html   (default) in-chat Server Monitor webview (GenAIaeacdsnwHtmlPrimitive)
- *                    with live latency / memory / cpu read from the host
- *   card            Moonson msping replica — AIRich product card as a system
- *                    monitor (price = latency ms) with latency/memory/cpu
- *   text            classic fake-quote personality ping
- *
- * Each style falls through to the next if its relay is refused, so a client
- * that cannot paint the HTML card still gets a working ping.
- */
-
 import os from 'os';
 import { sendFakeQuote } from '../../lib/waUtils.js';
 import { getRandomResponse } from '../../nexora-messages.js';
@@ -20,6 +7,34 @@ import brand from '../../../config/brand.js';
 import capabilities from '../../core/capabilities.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Measures the response speed of the bot.',
+  unavailable: 'Unavailable',
+  unknown: 'Unknown',
+  countryValue: '{country}{code}',
+  fullReport: '🤖 {botName}\n\n🔵 PING\n• Latency: {latency} ms\n• Speed: {speed} ms\n\n🖥️ DEVICE\n• Hostname: {hostname}\n• OS: {osType} {osRelease} ({arch})\n• CPU: {cpu}\n• Cores: {cores} threads\n• Load: {load}%\n• RAM: {ramUsed} / {ramTotal} ({ramPct}%)\n• Node.js: {node}\n• Server uptime: {serverUptime}\n\n🌐 NETWORK\n• Public IP: {ip}\n• Local IP: masked for privacy\n• Country: {country}\n• Region: {region}\n• ISP: {isp}\n• Organization: {org}\n\n⏱️ BOT UPTIME\n• {botUptime}',
+  serverInfoTitle: '{botName} • SERVER INFO',
+  serverInfoFooter: '© {botName} • View server details',
+  location: '{country} • {region}',
+  openDetails: 'Open Server Details',
+  meetingType: 'Server',
+  viewLocation: 'View Location',
+  openProject: 'Open Project',
+  readMore: 'View Details',
+  calculating: '⚡ _Calculating latency..._',
+  pingLabel: '📡 Ping',
+  systemMonitor: 'System Monitor',
+  excellent: 'Excellent',
+  blazing: 'Blazing',
+  healthy: 'Healthy',
+  sluggish: 'Sluggish',
+  latencyCard: '## ◈ Latency\n\n› Bot Ping : **{latency} ms**\n› API Ping : **{apiLatency} ms**\n› Status   : **{status}**',
+  memoryCard: '## ◈ Memory\n\n› Used : **{used} / {total}**\n› Bar  : **{bar}** {pct}%',
+  cpuCard: '## ◈ CPU\n\n› Model : {model}\n› Cores : **{cores}**\n› Load  : **{load}**',
+};
 
 const _fmtRam = (b) => {
   const mb = b / 1024 / 1024;
@@ -38,17 +53,17 @@ const _clock = (ms) => {
 };
 
 async function _publicNetworkInfo() {
-  const fallback = { ip: 'Unavailable', country: 'Unknown', region: 'Unknown', isp: 'Unknown', org: 'Unknown' };
+  const fallback = { ip: TEXT.unavailable, country: TEXT.unknown, region: TEXT.unknown, isp: TEXT.unknown, org: TEXT.unknown };
   try {
     const response = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(3000) });
     const data = await response.json();
     if (!data?.ip) return fallback;
     return {
       ip: data.ip,
-      country: `${data.country || 'Unknown'}${data.country_code ? ` (${data.country_code})` : ''}`,
-      region: [data.city, data.region].filter(Boolean).join(', ') || 'Unknown',
-      isp: data.connection?.isp || 'Unknown',
-      org: data.connection?.org || 'Unknown',
+      country: fill(TEXT.countryValue, { country: data.country || TEXT.unknown, code: data.country_code ? ` (${data.country_code})` : '' }),
+      region: [data.city, data.region].filter(Boolean).join(', ') || TEXT.unknown,
+      isp: data.connection?.isp || TEXT.unknown,
+      org: data.connection?.org || TEXT.unknown,
     };
   } catch {
     return fallback;
@@ -61,62 +76,43 @@ async function _sendFullServerInfo(sock, m, latency) {
   const usedMem = totalMem - os.freemem();
   const usedPct = (usedMem / totalMem) * 100;
   const hostname = os.hostname();
-  const cpuModel = cpus[0]?.model?.trim() || 'Unknown';
+  const cpuModel = cpus[0]?.model?.trim() || TEXT.unknown;
   const region = network.region;
-  const fullText = [
-    '🤖 NEXORA MD',
-    '',
-    '🔵 PING',
-    `• Latency: ${latency} ms`,
-    `• Speed: ${Math.floor(Math.random() * 30 + 60)} ms`,
-    '',
-    '🖥️ DEVICE',
-    `• Hostname: ${hostname}`,
-    `• OS: ${os.type()} ${os.release()} (${os.arch()})`,
-    `• CPU: ${cpuModel.slice(0, 60)}`,
-    `• Cores: ${cpus.length} threads`,
-    `• Load: ${os.loadavg()[0].toFixed(1)}%`,
-    `• RAM: ${_fmtRam(usedMem)} / ${_fmtRam(totalMem)} (${usedPct.toFixed(1)}%)`,
-    `• Node.js: ${process.version}`,
-    `• Server uptime: ${_clock(os.uptime() * 1000)}`,
-    '',
-    '🌐 NETWORK',
-    `• Public IP: ${network.ip}`,
-    '• Local IP: masked for privacy',
-    `• Country: ${network.country}`,
-    `• Region: ${region}`,
-    `• ISP: ${network.isp}`,
-    `• Organization: ${network.org}`,
-    '',
-    '⏱️ BOT UPTIME',
-    `• ${_clock(process.uptime() * 1000)}`,
-  ].join('\n');
+  const fullText = fill(TEXT.fullReport, {
+    botName: brand.name, latency, speed: Math.floor(Math.random() * 30 + 60),
+    hostname, osType: os.type(), osRelease: os.release(), arch: os.arch(),
+    cpu: cpuModel.slice(0, 60), cores: cpus.length, load: os.loadavg()[0].toFixed(1),
+    ramUsed: _fmtRam(usedMem), ramTotal: _fmtRam(totalMem), ramPct: usedPct.toFixed(1),
+    node: process.version, serverUptime: _clock(os.uptime() * 1000),
+    ip: network.ip, country: network.country, region, isp: network.isp, org: network.org,
+    botUptime: _clock(process.uptime() * 1000),
+  });
   const start = new Date().toISOString();
   const end = new Date(Date.now() + 600000).toISOString();
   const channel = 'https://github.com/boyde1317-byte/nexoraflex';
   return baileysBridge.sendInteractive(sock, m.from, {
-    header: { title: 'NEXORA MD • SERVER INFO' },
+    header: { title: fill(TEXT.serverInfoTitle, { botName: brand.name }) },
     body: fullText,
-    footer: '© NEXORA MD • View server details',
+    footer: fill(TEXT.serverInfoFooter, { botName: brand.name }),
     buttons: [{
       name: 'booking_confirmation',
       params: {
         start_datetime: start,
         end_datetime: end,
-        location: `${network.country} • ${region}`,
+        location: fill(TEXT.location, { country: network.country, region }),
         booking_url: channel,
         booking_management_url: channel,
         description: fullText,
-        display_text: 'Open Server Details',
+        display_text: TEXT.openDetails,
         display_content: {
           display_language: 'en',
-          display_meeting_type: 'Server',
-          display_bottom_sheet_header: 'NEXORA MD • SERVER INFO',
-          display_add_to_calendar_cta_text: 'NEXORA MD',
-          display_view_on_maps_cta_text: 'View Location',
-          display_manage_booking_cta_text: 'Open Project',
-          display_manage_booking_not_supported_text: 'NEXORA MD',
-          display_read_more: 'View Details',
+          display_meeting_type: TEXT.meetingType,
+          display_bottom_sheet_header: fill(TEXT.serverInfoTitle, { botName: brand.name }),
+          display_add_to_calendar_cta_text: brand.name,
+          display_view_on_maps_cta_text: TEXT.viewLocation,
+          display_manage_booking_cta_text: TEXT.openProject,
+          display_manage_booking_not_supported_text: brand.name,
+          display_read_more: TEXT.readMore,
         },
       },
     }],
@@ -127,7 +123,7 @@ export default {
   name: 'ping',
   aliases: ['p', 'speed'],
   category: 'general',
-  description: 'Measures the response speed of the bot.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, args }) => {
     const styleArg = (args?.[0] || '').toLowerCase();
@@ -136,8 +132,7 @@ export default {
       : 'html';
 
     const start = Date.now();
-    // Fake WhatsApp-branded quote bar gives the "measuring" step a radar-ping feel
-    const sent = await sendFakeQuote(sock, m.from, '⚡ _Calculating latency..._', '📡 Ping', { quoted: m });
+    const sent = await sendFakeQuote(sock, m.from, TEXT.calculating, TEXT.pingLabel, { quoted: m });
     const latency = Date.now() - start;
 
     let pool;
@@ -146,10 +141,7 @@ export default {
     else                    pool = 'ping_slow';
     const comment = getRandomResponse(pool, latency);
 
-    // Rem's full ping technique: live public-IP geolocation and a booking-
-    // style native-flow server-information surface. It is opt-in so the
-    // existing monitor remains the default and no location is exposed on a
-    // normal .ping invocation.
+    // Full style exposes public-IP geolocation, so it stays opt-in.
     if (style === 'full' || style === 'network') {
       try {
         await _sendFullServerInfo(sock, m, latency);
@@ -159,7 +151,6 @@ export default {
       }
     }
 
-    // ── Tier 1 (default): in-chat HTML server monitor ──
     if (style === 'html') {
       try {
         const res = await sendHtmlGame(sock, m.from, { game: 'monitor', quoted: m });
@@ -170,7 +161,6 @@ export default {
       }
     }
 
-    // ── Tier 2: Moonson msping replica (product card system monitor) ──
     if (style !== 'text' && capabilities.richResponse) {
       try {
         const t0 = performance.now();
@@ -182,38 +172,32 @@ export default {
         const ramPct = (usedRam / totalRam) * 100;
         const cpuLoad = os.loadavg()[0];
         const cores = os.cpus().length;
-        const cpuModel = os.cpus()[0]?.model?.trim() || 'Unknown';
+        const cpuModel = os.cpus()[0]?.model?.trim() || TEXT.unknown;
         const thumb = ASSET_URLS.thumbnail;
 
         await new AIRich(sock)
           .addProduct({
-            title: 'NEXORA MD',
-            brand: 'System Monitor',
+            title: brand.name,
+            brand: TEXT.systemMonitor,
             price: apiLatency + ' ms',
-            sale_price: latency < 400 ? 'Excellent' : 'Degraded',
+            sale_price: latency < 400 ? TEXT.excellent : strings.system.degraded,
             product_url: 'https://github.com/boyde1317-byte/NEXORA-MD',
             image_url: thumb,
             icon_url: thumb,
           })
-          .addText(
-            '## ◈ Latency\n\n' +
-              '› Bot Ping : **' + latency + ' ms**\n' +
-              '› API Ping : **' + apiLatency + ' ms**\n' +
-              '› Status   : **' + (latency < 100 ? 'Blazing' : latency < 400 ? 'Healthy' : 'Sluggish') + '**'
-          )
-          .addText(
-            '## ◈ Memory\n\n' +
-              '› Used : **' + _fmtRam(usedRam) + ' / ' + _fmtRam(totalRam) + '**\n' +
-              '› Bar  : **' + _bar(ramPct) + '** ' + ramPct.toFixed(1) + '%'
-          )
-          .addText(
-            '## ◈ CPU\n\n' +
-              '› Model : ' + cpuModel.split('\n')[0] + '\n' +
-              '› Cores : **' + cores + '**\n' +
-              '› Load  : **' + cpuLoad.toFixed(2) + '**'
-          )
+          .addText(fill(TEXT.latencyCard, {
+            latency, apiLatency,
+            status: latency < 100 ? TEXT.blazing : latency < 400 ? TEXT.healthy : TEXT.sluggish,
+          }))
+          .addText(fill(TEXT.memoryCard, {
+            used: _fmtRam(usedRam), total: _fmtRam(totalRam),
+            bar: _bar(ramPct), pct: ramPct.toFixed(1),
+          }))
+          .addText(fill(TEXT.cpuCard, {
+            model: cpuModel.split('\n')[0], cores, load: cpuLoad.toFixed(2),
+          }))
           .addTip('_' + comment.replace(/[*_]/g, '') + '_')
-          .setFooter(`© ${brand.name} by ${brand.display?.creator || brand.creator}`)
+          .setFooter(fill(strings.credits.footer, { botName: brand.name, creator: brand.display?.creator || brand.creator }))
           .send(m.from, { quoted: m });
         return;
       } catch (err) {

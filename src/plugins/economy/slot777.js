@@ -2,33 +2,25 @@
  * slot777.js — Slot 777 HTML game (LUNA slot.js port).
  *
  *   .slot777   playable slot machine card (client-side reels + sounds)
- *
  * Ported from the LUNA MD slot.js plugin. NexoraFlex already ships
- * .slots (src/plugins/economy/slots.js, aliases slot/reels) — a
  * coin-betting slot — so this HTML variant is .slot777 and never
  * shadows it. Note: the LUNA command regex also matched `slot`; that
- * alias is NOT taken here.
- *
  * Differences from the LUNA MD original (luna-md/plugins/slot.js):
- *   - The HTML scene now uses the house verification envelope from
  *     src/plugins/general/ping3.js: the shared VERIFICATION_SIGNATURE
  *     constant + certificate chain from
  *     src/assets/htmlgames/certificate.json, a fresh
- *     crypto.randomBytes(32) messageSecret and a fresh
- *     crypto.randomUUID() botResponseId per send. The LUNA original
- *     sent a base64 string secret and no proofs at all.
- *   - On relay failure the plugin falls back to plain text instead of
- *     throwing.
- *   - Branding 'LUNA MD' -> 'NEXORA MD' (header, footer, jackpot line,
- *     submessage, disclaimer); response_id 'alya-slot-...' ->
- *     'nexora-slot-777-...'.
  *   - The game itself is unchanged and client-side only: the 1,000 GP
- *     balance lives inside the card, no coins move in the bot db.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Edit text here
+const TEXT = {
+  description: "Slot 777 — playable slot machine card (client-side reels, 1,000 GP to start).",
+  slotSlotMachineCard: "🎰 *Slot 777*\n\nThe slot machine card failed to send. Try again — the reels are client-side, 1,000 GP to start, 10 GP a spin.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -109,7 +101,7 @@ export default {
   name: 'slot7772',
   aliases: [],
   category: 'economy',
-  description: 'Slot 777 — playable slot machine card (client-side reels, 1,000 GP to start).',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     const responseId = `nexora-slot-777-${Date.now()}`;
@@ -170,7 +162,7 @@ export default {
       }, {});
     } catch (err) {
       console.warn('[slot777] HTML relay failed, plain fallback:', err.message);
-      await m.reply('🎰 *Slot 777*\n\nThe slot machine card failed to send. Try again — the reels are client-side, 1,000 GP to start, 10 GP a spin.');
+      await m.reply(TEXT.slotSlotMachineCard);
     }
   },
 };

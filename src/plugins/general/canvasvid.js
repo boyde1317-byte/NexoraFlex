@@ -1,14 +1,3 @@
-/**
- * Plugins: menucanvasvid
- * Author : OVAL/VALEN
- * Scrape: no.
- * req   : -
- * Type   : ESM
- * source code: https://whatsapp.com/channel/0029Vb9fLIaCcW4kBde0TN0b
-*/
-
-
-// canvasvid.valen
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 import { downloadContentFromMessage } from "baileys";
 import { ytdlpDownload, cleanupDownload } from "../../lib/ytdlp.js";
@@ -19,6 +8,61 @@ import { spawn } from "child_process";
 import fs from "fs/promises";
 import { existsSync } from "fs";
 import path from "path";
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Create an animated glassmorphism menu video. Reply to an image and use canvasvid.',
+  settings: '⚙️ *YOUR CANVASVID SETTINGS*\n\n• *Name:* {name}\n• *Greeting:* {greeting}\n• *ID pill:* {idText}\n• *Badge:* {badge}\n• *Japanese text:* {jpText}\n• *Song:* {songTitle} - {songArtist}\n• *Spotify:* {spotify}\n• *Theme:* {theme}{accent}\n• *Background:* {background}\n• *Blur BG:* {blur}\n• *Character:* {character}\n• *Avatar:* {avatar}\n• *RemoveBG:* {removebg}\n• *Time / Date:* {time} | {date}\n• *Duration:* {duration} seconds\n\n💡 Quick edit: `{prefix}{command} set <option> <value>`\n🔄 Reset all: `{prefix}{command} reset`\n⚡ _Credits: *Valen*_',
+  savedPhoto: 'Saved photo',
+  autoBackground: 'Auto (theme / photo)',
+  useWhatsAppName: '_(use WhatsApp name)_',
+  defaultGreeting: '_(HI <NAME>...!!)_',
+  whatsAppNumber: '_(WhatsApp number)_',
+  defaultBadge: 'Valen',
+  defaultJp: 'ルビー',
+  defaultSongTitle: 'Midnight Sakura',
+  defaultSongArtist: 'Valen Studio',
+  none: '_(none)_',
+  defaultTheme: 'sakura',
+  accentSuffix: ' (Accent: {accent})',
+  auto: '_(auto)_',
+  replyAuto: '_(reply/auto)_',
+  whatsAppProfilePhoto: '_(WhatsApp profile photo)_',
+  on: 'ON',
+  off: 'OFF',
+  autoLocalTime: 'Auto local time',
+  today: 'Today',
+  setOptions: '⚙️ *CanvasVid options:*\n• `{prefix}{command} set name <Your Name>`\n• `{prefix}{command} set greeting <Greeting Text>`\n• `{prefix}{command} set bg <url / #hex / #hex1,#hex2>` _(or reply with a photo)_\n• `{prefix}{command} set char <url>` _(or reply with a photo)_\n• `{prefix}{command} set avatar <url>` _(or reply with a photo)_\n• `{prefix}{command} set bento1|bento2|bento3 <url>` _(or reply with a photo)_\n• `{prefix}{command} set song <Title - Artist>`\n• `{prefix}{command} set jp <Katakana>`\n• `{prefix}{command} set id <Pill Text>`\n• `{prefix}{command} set badge <Badge Text>`\n• `{prefix}{command} set theme sakura|cyber|crimson`\n• `{prefix}{command} set accent <#hex>`\n• `{prefix}{command} set bgblur <0-30>`\n• `{prefix}{command} set time <12:25|auto>`\n• `{prefix}{command} set date <10/12/2026|auto>`\n• `{prefix}{command} set duration <3-30>`\n• `{prefix}{command} set removebg <on|off>`\n• `{prefix}{command} set spotify <url|off>`\n• `{prefix}{command} reset`\n\n⚡ _Credits: *Valen*_',
+  resetDone: '🔄 All CanvasVid settings reset to defaults!',
+  bgInvalid: '❌ Enter an image URL, local path (`assets/canval.jpg`), hex color (`#ff4d8d`), or reply with a photo!',
+  charInvalid: '❌ Enter an image URL or reply with a character photo!',
+  avatarInvalid: '❌ Enter an image URL or reply with an avatar photo!',
+  bentoInvalid: '❌ Enter an image URL or reply with a photo for {key}!',
+  themeInvalid: '❌ Theme must be one of: `sakura`, `cyber`, or `crimson`!',
+  accentInvalid: '❌ Enter a hex color code, for example: `#00e5ff`',
+  blurInvalid: '❌ Enter a blur value from 0–30!',
+  timeInvalid: '❌ Time format must be `HH:MM`, for example: `12:25`!',
+  spotifyInvalid: '❌ Enter a valid Spotify URL!',
+  unknownOption: '❌ Unknown option `{key}`. Type `{prefix}{command} set` to see the list.',
+  updated: '✅ Updated *{key}*!\n\n{status}',
+  friend: 'FRIEND',
+  menuCaption: 'HELLO *{name}*, WELCOME TO `{botName}` 🌸\n\n• *Prefix:* `{prefix}`\n• *Date:* {date}\n{totalLine}{categories}\n💡 Type `{prefix}help <category>` to open a category\n⚡ _Menu style 7 • {total} commands_',
+  menuTotal: '• *Total Features:* {total}\n',
+  menuCategories: '\n*📂 MENU CATEGORIES:*\n{rows}\n',
+  menuCategoryRow: '◦ *{category}* ({count})',
+  help: '🌸 *ANIME GLASS CANVAS VIDEO*\n\n*Direct usage:*\nReply with a character/background photo (or photo + audio), then type:\n> {prefix}{command} Name | Title - Artist | ヤエミコ | 0851xxx\n\n*Or use flexible flags:*\n• `--name Ruby` • `--greeting MY QUEEN` • `--badge RUBY`\n• `--song Cupid - FIFTY FIFTY` • `--jp ルビー` • `--id 0851xxx`\n• `--bg <url / #hex / #hex1,#hex2>` • `--bgblur 0..30`\n• `--char <url>` • `--avatar <url>` • `--bento1/2/3 <url>`\n• `--theme sakura|cyber|crimson` • `--accent #hex`\n• `--time 12:25` • `--date 10/12/2026` • `--duration 8`\n• `--removebg` • `--spotify <url>`\n\n*Save settings permanently:*\n• `{prefix}{command} set bg <url/#hex>` _(or reply with a photo)_\n• `{prefix}{command} set name <Name>` _(and other options)_\n• `{prefix}{command} config` _(check settings)_ | `{prefix}{command} reset`\n\n⚡ _Credits: *Valen*_',
+  ownerReset: '🔒 Owner only to reset Menu2 settings!',
+  resetAll: '🔄 All {scope} settings reset to defaults!',
+  menu2Word: 'Menu2',
+  canvasVidWord: 'CanvasVid',
+  ownerChange: '🔒 Owner only to change Menu2 global settings!',
+  userWord: 'USER',
+  videoCaption: '🌸 *Canvas Glass Video* ({theme})\n👤 *{name}* | 🎵 _{songTitle} - {songArtist}_{tip}\n⚡ _Credits: *Valen*_',
+  fallbackTip: '\n💡 _Tip: Reply with a character photo to replace the default!_',
+  buildAction: 'Building the Canvas Video',
+};
 
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -1057,33 +1101,33 @@ async function renderCanvasVideo(renderer, totalDuration, audioPath, outputPath)
 
 function formatPresetStatus(preset = {}, prefix = ".", usedCmd = "canvasvid") {
   const bgInfo = preset.bgFile
-    ? "Saved photo"
+    ? TEXT.savedPhoto
     : preset.bgUrl
       ? preset.bgUrl
       : preset.bgColors?.length
         ? preset.bgColors.join(" → ")
-        : "Auto (theme / photo)";
-  return (
-    `⚙️ *YOUR CANVASVID SETTINGS*\n\n` +
-    `• *Name:* ${preset.nama || "_(use WhatsApp name)_"}\n` +
-    `• *Greeting:* ${preset.sapaan || "_(HI <NAME>...!!)_"}\n` +
-    `• *ID pill:* ${preset.idText || "_(WhatsApp number)_"}\n` +
-    `• *Badge:* ${preset.badge || "Valen"}\n` +
-    `• *Japanese text:* ${preset.jpText || "ルビー"}\n` +
-    `• *Song:* ${preset.songTitle || "Midnight Sakura"} - ${preset.songArtist || "Valen Studio"}\n` +
-    `• *Spotify:* ${preset.spotifyUrl || "_(none)_"}\n` +
-    `• *Theme:* ${preset.theme || "sakura"}${preset.accent ? ` (Accent: ${preset.accent})` : ""}\n` +
-    `• *Background:* ${bgInfo}\n` +
-    `• *Blur BG:* ${preset.bgBlur !== undefined ? preset.bgBlur : "_(auto)_"}\n` +
-    `• *Character:* ${preset.charFile ? "Saved photo" : preset.charUrl || "_(reply/auto)_"}\n` +
-    `• *Avatar:* ${preset.avatarFile ? "Saved photo" : preset.avatarUrl || "_(WhatsApp profile photo)_"}\n` +
-    `• *RemoveBG:* ${preset.removebg ? "ON" : "OFF"}\n` +
-    `• *Time / Date:* ${preset.jam || "Auto local time"} | ${preset.tanggal || "Today"}\n` +
-    `• *Duration:* ${preset.duration || DEFAULT_DURATION} seconds\n\n` +
-    `💡 Quick edit: \`${prefix}${usedCmd} set <option> <value>\`\n` +
-    `🔄 Reset all: \`${prefix}${usedCmd} reset\`\n` +
-    `⚡ _Credits: *Valen*_`
-  );
+        : TEXT.autoBackground;
+  return fill(TEXT.settings, {
+    name: preset.nama || TEXT.useWhatsAppName,
+    greeting: preset.sapaan || TEXT.defaultGreeting,
+    idText: preset.idText || TEXT.whatsAppNumber,
+    badge: preset.badge || TEXT.defaultBadge,
+    jpText: preset.jpText || TEXT.defaultJp,
+    songTitle: preset.songTitle || TEXT.defaultSongTitle,
+    songArtist: preset.songArtist || TEXT.defaultSongArtist,
+    spotify: preset.spotifyUrl || TEXT.none,
+    theme: preset.theme || TEXT.defaultTheme,
+    accent: preset.accent ? fill(TEXT.accentSuffix, { accent: preset.accent }) : "",
+    background: bgInfo,
+    blur: preset.bgBlur !== undefined ? preset.bgBlur : TEXT.auto,
+    character: preset.charFile ? TEXT.savedPhoto : preset.charUrl || TEXT.replyAuto,
+    avatar: preset.avatarFile ? TEXT.savedPhoto : preset.avatarUrl || TEXT.whatsAppProfilePhoto,
+    removebg: preset.removebg ? TEXT.on : TEXT.off,
+    time: preset.jam || TEXT.autoLocalTime,
+    date: preset.tanggal || TEXT.today,
+    duration: preset.duration || DEFAULT_DURATION,
+    prefix, command: usedCmd,
+  });
 }
 
 async function saveUserAssetImage(userKey, slot, imgMsg, imgType) {
@@ -1098,29 +1142,7 @@ async function saveUserAssetImage(userKey, slot, imgMsg, imgType) {
 async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas, prefix, usedCmd }) {
   const mKey = rawArgs.match(/^([a-z0-9_]+)(?:\s+([\s\S]+))?$/i);
   if (!mKey) {
-    return balas(
-      `⚙️ *CanvasVid options:*\n` +
-      `• \`${prefix}${usedCmd} set name <Your Name>\`\n` +
-      `• \`${prefix}${usedCmd} set greeting <Greeting Text>\`\n` +
-      `• \`${prefix}${usedCmd} set bg <url / #hex / #hex1,#hex2>\` _(or reply with a photo)_\n` +
-      `• \`${prefix}${usedCmd} set char <url>\` _(or reply with a photo)_\n` +
-      `• \`${prefix}${usedCmd} set avatar <url>\` _(or reply with a photo)_\n` +
-      `• \`${prefix}${usedCmd} set bento1|bento2|bento3 <url>\` _(or reply with a photo)_\n` +
-      `• \`${prefix}${usedCmd} set song <Title - Artist>\`\n` +
-      `• \`${prefix}${usedCmd} set jp <Katakana>\`\n` +
-      `• \`${prefix}${usedCmd} set id <Pill Text>\`\n` +
-      `• \`${prefix}${usedCmd} set badge <Badge Text>\`\n` +
-      `• \`${prefix}${usedCmd} set theme sakura|cyber|crimson\`\n` +
-      `• \`${prefix}${usedCmd} set accent <#hex>\`\n` +
-      `• \`${prefix}${usedCmd} set bgblur <0-30>\`\n` +
-      `• \`${prefix}${usedCmd} set time <12:25|auto>\`\n` +
-      `• \`${prefix}${usedCmd} set date <10/12/2026|auto>\`\n` +
-      `• \`${prefix}${usedCmd} set duration <3-30>\`\n` +
-      `• \`${prefix}${usedCmd} set removebg <on|off>\`\n` +
-      `• \`${prefix}${usedCmd} set spotify <url|off>\`\n` +
-      `• \`${prefix}${usedCmd} reset\`\n\n` +
-      `⚡ _Credits: *Valen*_`
-    );
+    return balas(fill(TEXT.setOptions, { prefix, command: usedCmd }));
   }
 
   const key = mKey[1].toLowerCase();
@@ -1131,7 +1153,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   if (key === "reset") {
     delete presets[userKey];
     await savePresets(presets);
-    return balas("🔄 All CanvasVid settings reset to defaults!");
+    return balas(TEXT.resetDone);
   }
 
   if (["bg", "background"].includes(key)) {
@@ -1148,7 +1170,7 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
         cur.bgFile = localPath; delete cur.bgUrl; delete cur.bgColors;
       } else {
         const hex = parseHexList(val);
-        if (!hex) return balas("❌ Enter an image URL, local path (`assets/canval.jpg`), hex color (`#ff4d8d`), or reply with a photo!");
+        if (!hex) return balas(TEXT.bgInvalid);
         cur.bgColors = hex; delete cur.bgUrl; delete cur.bgFile;
       }
     }
@@ -1156,17 +1178,17 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
     if (isResetVal) { delete cur.charUrl; delete cur.charFile; }
     else if (quoted.imgMsg && !val) { cur.charFile = await saveUserAssetImage(userKey, "char", quoted.imgMsg, quoted.imgType); delete cur.charUrl; }
     else if (/^https?:\/\//i.test(val)) { cur.charUrl = val; delete cur.charFile; }
-    else return balas("❌ Enter an image URL or reply with a character photo!");
+    else return balas(TEXT.charInvalid);
   } else if (["avatar", "pfp", "pp"].includes(key)) {
     if (isResetVal) { delete cur.avatarUrl; delete cur.avatarFile; }
     else if (quoted.imgMsg && !val) { cur.avatarFile = await saveUserAssetImage(userKey, "avatar", quoted.imgMsg, quoted.imgType); delete cur.avatarUrl; }
     else if (/^https?:\/\//i.test(val)) { cur.avatarUrl = val; delete cur.avatarFile; }
-    else return balas("❌ Enter an image URL or reply with an avatar photo!");
+    else return balas(TEXT.avatarInvalid);
   } else if (["bento1", "bento2", "bento3"].includes(key)) {
     if (isResetVal) delete cur[key];
     else if (quoted.imgMsg && !val) cur[key] = await saveUserAssetImage(userKey, key, quoted.imgMsg, quoted.imgType);
     else if (/^https?:\/\//i.test(val)) cur[key] = val;
-    else return balas(`❌ Enter an image URL or reply with a photo for ${key}!`);
+    else return balas(fill(TEXT.bentoInvalid, { key }));
   } else if (["name"].includes(key)) {
     if (isResetVal || !val) delete cur.nama; else cur.nama = val;
   } else if (["greeting"].includes(key)) {
@@ -1185,26 +1207,26 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   } else if (["artist"].includes(key)) {
     if (isResetVal || !val) delete cur.songArtist; else cur.songArtist = val;
   } else if (["theme"].includes(key)) {
-    if (!THEMES[val.toLowerCase()]) return balas("❌ Theme must be one of: `sakura`, `cyber`, or `crimson`!");
+    if (!THEMES[val.toLowerCase()]) return balas(TEXT.themeInvalid);
     cur.theme = val.toLowerCase();
   } else if (["accent", "color"].includes(key)) {
     if (isResetVal) delete cur.accent;
     else {
       const hex = parseHexList(val);
-      if (!hex?.[0]) return balas("❌ Enter a hex color code, for example: `#00e5ff`");
+      if (!hex?.[0]) return balas(TEXT.accentInvalid);
       cur.accent = hex[0];
     }
   } else if (["bgblur", "blur"].includes(key)) {
     if (isResetVal) delete cur.bgBlur;
     else {
       const n = Number(val);
-      if (Number.isNaN(n)) return balas("❌ Enter a blur value from 0–30!");
+      if (Number.isNaN(n)) return balas(TEXT.blurInvalid);
       cur.bgBlur = Math.min(30, Math.max(0, n));
     }
   } else if (["time"].includes(key)) {
     if (isResetVal) delete cur.jam;
     else if (/^\d{1,2}:\d{2}$/.test(val)) cur.jam = val;
-    else return balas("❌ Time format must be `HH:MM`, for example: `12:25`!");
+    else return balas(TEXT.timeInvalid);
   } else if (["date"].includes(key)) {
     if (isResetVal) delete cur.tanggal;
     else cur.tanggal = val;
@@ -1216,14 +1238,14 @@ async function handleSetSubcommand({ rawArgs, m, quoted, userKey, presets, balas
   } else if (["spotify", "sp"].includes(key)) {
     if (isResetVal) delete cur.spotifyUrl;
     else if (/^https?:\/\//i.test(val)) cur.spotifyUrl = val;
-    else return balas("❌ Enter a valid Spotify URL!");
+    else return balas(TEXT.spotifyInvalid);
   } else {
-    return balas(`❌ Unknown option \`${key}\`. Type \`${prefix}${usedCmd} set\` to see the list.`);
+    return balas(fill(TEXT.unknownOption, { key, prefix, command: usedCmd }));
   }
 
   presets[userKey] = cur;
   await savePresets(presets);
-  return balas(`✅ Updated *${key}*!\n\n` + formatPresetStatus(cur, prefix, usedCmd));
+  return balas(fill(TEXT.updated, { key, status: formatPresetStatus(cur, prefix, usedCmd) }));
 }
 
 async function ambilFotoProfilUser(sock, m) {
@@ -1249,7 +1271,7 @@ async function ambilFotoProfilUser(sock, m) {
 }
 
 function buatCaptionMenu7({ nama, menuData, prefix = ".", timeZone = "Africa/Accra" }) {
-  const namaBot = String(menuData?.botName || "NEXORA MD").toUpperCase();
+  const namaBot = String(menuData?.botName || brand.name).toUpperCase();
   const categories = menuData?.categories || {};
   const tanggal = new Date().toLocaleDateString("id-ID", {
     timeZone,
@@ -1265,28 +1287,26 @@ function buatCaptionMenu7({ nama, menuData, prefix = ".", timeZone = "Africa/Acc
     .sort(([a], [b]) => a.localeCompare(b));
   const total = entries.reduce((acc, [, commands]) => acc + commands.length, 0);
 
-  let teks =
-    `HELLO *${bersihkanTeks(nama) || "FRIEND"}*, WELCOME TO \`${namaBot}\` 🌸\n\n` +
-    `• *Prefix:* \`${prefix}\`\n` +
-    `• *Date:* ${tanggal}\n` +
-    (total > 0 ? `• *Total Features:* ${total}\n` : "");
-
-  if (entries.length > 0) {
-    teks += `\n*📂 MENU CATEGORIES:*\n`;
-    teks += entries.map(([k, commands]) => `◦ *${String(k).toUpperCase()}* (${commands.length})`).join("\n") + "\n";
-  }
-
-  teks +=
-    `\n💡 Type \`${prefix}help <category>\` to open a category\n` +
-    `⚡ _Menu style 7 • ${total} commands_`;
-  return teks;
+  const categoryLines = entries.length > 0
+    ? fill(TEXT.menuCategories, {
+        rows: entries.map(([k, commands]) => fill(TEXT.menuCategoryRow, {
+          category: String(k).toUpperCase(), count: commands.length,
+        })).join("\n"),
+      })
+    : "";
+  return fill(TEXT.menuCaption, {
+    name: bersihkanTeks(nama) || TEXT.friend,
+    botName: namaBot, prefix, date: tanggal,
+    totalLine: total > 0 ? fill(TEXT.menuTotal, { total }) : "",
+    categories: categoryLines, total,
+  });
 }
 
 export default {
   name: "canvasvid",
   aliases: ["canvavideo", "animeshowcase", "glassvid"],
   category: "media",
-  description: "Create an animated glassmorphism menu video. Reply to an image and use .canvasvid",
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ sock, m, jid, body, args, prefix, config, isOwner, menuMode = false, menuData = null, returnVideo = false, canvasOptions = null }) => {
     const p = prefix || config.prefix?.[0] || ".";
@@ -1301,25 +1321,7 @@ export default {
     const presets = await loadPresets();
 
     if (/^(--help|help)$/i.test(rawText)) {
-      return balas(
-        `🌸 *ANIME GLASS CANVAS VIDEO*\n\n` +
-        `*Direct usage:*\n` +
-        `Reply with a character/background photo (or photo + audio), then type:\n` +
-        `> ${prefix}${usedCmd} Name | Title - Artist | ヤエミコ | 0851xxx\n\n` +
-        `*Or use flexible flags:*\n` +
-        `• \`--name Ruby\` • \`--greeting MY QUEEN\` • \`--badge RUBY\`\n` +
-        `• \`--song Cupid - FIFTY FIFTY\` • \`--jp ルビー\` • \`--id 0851xxx\`\n` +
-        `• \`--bg <url / #hex / #hex1,#hex2>\` • \`--bgblur 0..30\`\n` +
-        `• \`--char <url>\` • \`--avatar <url>\` • \`--bento1/2/3 <url>\`\n` +
-        `• \`--theme sakura|cyber|crimson\` • \`--accent #hex\`\n` +
-        `• \`--time 12:25\` • \`--date 10/12/2026\` • \`--duration 8\`\n` +
-        `• \`--removebg\` • \`--spotify <url>\`\n\n` +
-        `*Save settings permanently:*\n` +
-        `• \`${prefix}${usedCmd} set bg <url/#hex>\` _(or reply with a photo)_\n` +
-        `• \`${prefix}${usedCmd} set name <Name>\` _(and other options)_\n` +
-        `• \`${prefix}${usedCmd} config\` _(check settings)_ | \`${prefix}${usedCmd} reset\`\n\n` +
-        `⚡ _Credits: *Valen*_`
-      );
+      return balas(fill(TEXT.help, { prefix, command: usedCmd }));
     }
 
     if (/^(config|status|check|settings)$/i.test(rawText)) {
@@ -1327,14 +1329,14 @@ export default {
     }
 
     if (/^reset$/i.test(rawText)) {
-      if (isMenu2 && !isOwner) return balas("🔒 Owner only to reset Menu2 settings!");
+      if (isMenu2 && !isOwner) return balas(TEXT.ownerReset);
       delete presets[userKey];
       await savePresets(presets);
-      return balas(`🔄 All ${isMenu2 ? "Menu2" : "CanvasVid"} settings reset to defaults!`);
+      return balas(fill(TEXT.resetAll, { scope: isMenu2 ? TEXT.menu2Word : TEXT.canvasVidWord }));
     }
 
     if (/^set(?:\s+|$)/i.test(rawText)) {
-      if (isMenu2 && !isOwner) return balas("🔒 Owner only to change Menu2 global settings!");
+      if (isMenu2 && !isOwner) return balas(TEXT.ownerChange);
       return await handleSetSubcommand({
         rawArgs: rawText.replace(/^set\s*/i, ""),
         m,
@@ -1351,7 +1353,7 @@ export default {
     const opts = parseOptions(rawText, activePreset);
     if (canvasOptions && typeof canvasOptions === "object") Object.assign(opts, canvasOptions);
     if (!opts.nama) {
-      opts.nama = m.pushName || "USER";
+      opts.nama = m.pushName || TEXT.userWord;
     }
     if (!opts.idText) {
       const num = String(m.senderPn || m.sender || "").split("@")[0].replace(/\D/g, "");
@@ -1483,9 +1485,6 @@ export default {
       await renderCanvasVideo(renderer, opts.duration, audioPath, outputPath);
       const videoBuf = await fs.readFile(outputPath);
 
-      // Menu 7 embeds the generated canvas video into an interactiveMessage
-      // header so the canvas and command controls arrive as one WhatsApp
-      // message. Normal .canvasvid calls continue sending a standalone video.
       if (returnVideo) {
         await m.react("✅").catch(() => {});
         return { video: videoBuf, gifPlayback: kirimSebagaiGif };
@@ -1499,19 +1498,19 @@ export default {
           mimetype: "video/mp4",
           caption: isMenu2
             ? buatCaptionMenu7({ nama: opts.nama, menuData, prefix: p, timeZone })
-            : (
-                `🌸 *Canvas Glass Video* (${theme.name})\n` +
-                `👤 *${bersihkanTeks(opts.nama) || "Valen"}* | 🎵 _${opts.songTitle} - ${opts.songArtist}_` +
-                (pakaiFallbackChar ? `\n💡 _Tip: Reply with a character photo to replace the default!_` : "") +
-                `\n⚡ _Credits: *Valen*_`
-              ),
+            : fill(TEXT.videoCaption, {
+                theme: theme.name,
+                name: bersihkanTeks(opts.nama) || TEXT.defaultBadge,
+                songTitle: opts.songTitle, songArtist: opts.songArtist,
+                tip: pakaiFallbackChar ? TEXT.fallbackTip : "",
+              }),
         },
         { quoted: m }
       );
       await m.react("✅").catch(() => {});
     } catch (err) {
       await m.react("❌").catch(() => {});
-      return balas(`❌ Failed to build Canvas Video: ${err?.message || err}`);
+      return balas(fill(strings.common.failedAction, { action: TEXT.buildAction, error: err?.message || err }));
     } finally {
       await fs.unlink(outputPath).catch(() => {});
       if (audioDir) await cleanupDownload(audioDir);

@@ -1,26 +1,39 @@
-/**
- * @file src/plugins/general/brand.js
- *
- * .brand — the NIXCODE brand card: a bubble with a "📊 View Brand Details"
- * pill that opens a full-screen sheet (description, stack, team, links) with
- * a green Contact CTA.
- *
- * The card shape itself now lives in lib/brandSheet.js, so any command can
- * paint the same sheet from data; this plugin only supplies the content.
- * interactiveMessage + nativeFlowMessage render on all modern clients, so no
- * bot-verification certificate is involved (unlike the AIRich envelope).
- */
-
 import { sendBrandSheet, renderSections } from '../../lib/brandSheet.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { config } from '../../../config/index.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Interactive brand card with a full-screen brand details sheet.',
+  services: [
+    'WhatsApp Bot Framework',
+    'Automation & Digital Solutions',
+    'Custom Command Development',
+  ],
+  values: [
+    'Innovation · Simplicity · Reliability',
+    'Community-Driven',
+  ],
+  teamLine: '{name} — Founder & Developer',
+  whatsappLine: 'WhatsApp: wa.me/{username}',
+  groupLine: 'Group: {link}',
+  channelLine: 'Channel: {link}',
+  sheetFooter: '{sections}\n\n_Powered by {botName} — {signature}_',
+  body: '» *{botName}*\n  › {description}\n\n» *Your Tech Hub*\n  › Bots · Automation · Digital Solutions\n\n_Tap the button below for full details._',
+  renderAction: 'Rendering the brand card',
+  headings: {
+    whoWeAre: 'Who We Are', whatWeDo: 'What We Do', stack: 'Our Stack',
+    team: 'Our Team', mission: 'Mission', values: 'Values', connect: 'Connect With Us',
+  },
+};
 
 export default {
   name: 'brand',
   aliases: ['brandcard'],
   category: 'general',
-  description: 'Interactive brand card with a full-screen brand details sheet (NIXCODE card).',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m }) => {
     try {
@@ -37,58 +50,54 @@ export default {
         || `https://whatsapp.com/channel/${(config.channelJid || '').replace('@newsletter', '')}`;
       const websiteLink  = process.env.BRAND_WEBSITE || brand.contact?.link || `https://wa.me/${phone}`;
 
-      // Sheet content, as data — the shared renderer turns it into the
-      // sheet's » / › markdown.
       const sections = [
         { heading: displayName, lines: [d.description || brand.description] },
         {
-          heading: 'Who We Are',
+          heading: TEXT.headings.whoWeAre,
           lines: [
             `${d.core || brand.core} · ${d.engine || brand.engine}`,
             `${d.ui || brand.ui} · ${d.plugins || brand.plugins}`,
           ],
         },
         {
-          heading: 'What We Do',
+          heading: TEXT.headings.whatWeDo,
           lines: [
-            'WhatsApp Bot Framework',
-            'Automation & Digital Solutions',
-            'Custom Command Development',
+            TEXT.services[0],
+            TEXT.services[1],
+            TEXT.services[2],
           ],
         },
         {
-          heading: 'Our Stack',
+          heading: TEXT.headings.stack,
           lines: [
             `${displayName} — v${brand.version}`,
             `${d.security || brand.security} · ${d.ai || brand.ai}`,
           ],
         },
-        { heading: 'Our Team', lines: [`${owner.ownerName} — Founder & Developer`] },
-        { heading: 'Mission', lines: [d.tagline || brand.tagline] },
+        { heading: TEXT.headings.team, lines: [fill(TEXT.teamLine, { name: owner.ownerName })] },
+        { heading: TEXT.headings.mission, lines: [d.tagline || brand.tagline] },
         {
-          heading: 'Values',
-          lines: ['Innovation · Simplicity · Reliability', 'Community-Driven'],
+          heading: TEXT.headings.values,
+          lines: TEXT.values,
         },
         {
-          heading: 'Connect With Us',
+          heading: TEXT.headings.connect,
           lines: [
-            `WhatsApp: wa.me/${brand.contact?.username || phone}`,
-            `Group: ${groupLink}`,
-            `Channel: ${channelLink}`,
+            fill(TEXT.whatsappLine, { username: brand.contact?.username || phone }),
+            fill(TEXT.groupLine, { link: groupLink }),
+            fill(TEXT.channelLine, { link: channelLink }),
           ],
         },
       ];
 
-      const description =
-        `${renderSections(sections)}\n\n` +
-        `_Powered by ${displayName} — ${d.signature || brand.signature}_`;
+      const description = fill(TEXT.sheetFooter, {
+        sections: renderSections(sections), botName: displayName,
+        signature: d.signature || brand.signature,
+      });
 
-      const body =
-        `» *${displayName}*\n` +
-        `  › ${d.description || brand.description}\n\n` +
-        `» *Your Tech Hub*\n` +
-        `  › Bots · Automation · Digital Solutions\n\n` +
-        `_Tap the button below for full details._`;
+      const body = fill(TEXT.body, {
+        botName: displayName, description: d.description || brand.description,
+      });
 
       await sendBrandSheet(sock, m.from, {
         title: displayName,
@@ -101,7 +110,7 @@ export default {
       });
     } catch (err) {
       console.error('[brand] Error:', err);
-      return await m.reply.error(`Failed to render brand card: ${err.message}`);
+      return await m.reply.error(fill(strings.common.failedAction, { action: TEXT.renderAction, error: err.message }));
     }
   },
 };

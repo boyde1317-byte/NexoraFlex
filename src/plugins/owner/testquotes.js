@@ -1,18 +1,7 @@
-/**
- * Owner-only compatibility probes for legacy quoted-message shapes.
- *
- * These are deliberately synthetic: they test serializer/client tolerance for
- * message shapes without replaying captured WhatsApp media keys, identities,
- * newsletter metadata, invite links, or third-party content.
- *
- * Commands:
- *   .testdocument     direct documentMessage with full contextInfo shape
- *   .testgif          synthetic videoMessage quote with gifPlayback
- *   .testaudio       synthetic audioMessage / PTT quote
- *   .testcontact     contactMessage quote
- *   .testgroupinvite groupInviteMessage quote
- *   .testquotes all  run every probe in sequence
- */
+// Edit text here
+const TEXT = {
+  description: "Owner-only compatibility probes for synthetic quoted-message shapes.",
+};
 
 const TEST_LABEL = 'NEXORA COMPATIBILITY TEST';
 const TEST_PARTICIPANT = '0@s.whatsapp.net';
@@ -175,7 +164,7 @@ export default {
   name: 'testdocument',
   aliases: ['testgif', 'testaudio', 'testcontact', 'testgroupinvite', 'testquotes'],
   category: 'owner',
-  description: 'Owner-only compatibility probes for synthetic quoted-message shapes.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ sock, m, commandName, args }) => {

@@ -1,32 +1,3 @@
-/**
- * enrich.js — interactive message enricher.
- *
- *   .enrich <text>   → single-select picker of rich render styles
- *
- * The text is stashed server-side and the user picks a style from a
- * single_select card; the pick arrives back as `.enrich <style>-<key>` and
- * the stored text is rendered in that style. Styles:
- *
- *   Text formatting          Fancy fonts (src/lib/fancyFonts.js)
- *   ── ✨ Bold               ── 11 Unicode styles: Bold Serif, Bold Sans,
- *      🌊 Italic                Serif Italic, Script, Gothic, Double-Struck,
- *      🔠 Monospace             Tech Mono, Small Caps, Fullwidth, Circled,
- *      🪄 Strikethrough         Outlined
- *
- *   Rich cards
- *   ── 📇 Contact card (real vcard message)
- *      💻 Code card (syntax-highlighted)
- *      📊 Table card (lines → rows, , / | → cols)
- *      📋 Copy card (tap-to-copy button)
- *      🔘 Buttons card (action + copy buttons)
- *      🧵 Quote strip (self-attributed contact quote)
- *
- *   Quote styles (cosmetic synthetic quotes — waUtils.js builders)
- *   ── 📢 Newsletter, 📣 Follow channel, 🧾 Order, 🎵 Voice note, 📍 Live location,
- *      📅 Event, 📊 Poll, 🧩 Sticker pack, 📄 Document, 🖼️ Image, 🎬 GIF, 🛍️ Product, 👥 Group invite,
- *      💳 Payment — each quotes the user's text with a different
- *      synthetic message type; the text itself is the body.
- */
 import {
   selectMenu,
   richCodeCard,
@@ -53,6 +24,84 @@ import {
   buildFakeStickerPackQuote,
 } from '../../lib/waUtils.js';
 import { getChannelPill } from '../../lib/menuContext.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: '✨ Render text as a rich message — pick a style interactively. Usage: .enrich <text>',
+  message: 'That enrichment expired — picks stay fresh for 10 minutes.\n\nRun the command again with your text.',
+  message2: 'ENRICH',
+  message3: 'Turn any text into a rich WhatsApp message.\n\nExample: `{prefix}enrich hello world`\nThen pick a style: bold, italic, monospace, strikethrough, 11 fancy Unicode fonts, contact card, code card, table, copy card, buttons, or a cosmetic quote strip (newsletter, follow channel, order, voice note, location, event, poll, sticker pack, document, image, GIF, product, group invite, payment).',
+  tooBig: 'Text too long for enrichment (max {max} characters).',
+  text: 'Choose a rich style for:\n\n" {preview} "',
+  title: '✨ Message Enricher',
+  title2: '{length} characters',
+  footer: '✦ {botName} Enrich — picks expire in 10 minutes',
+  title3: '🎨 Pick a style',
+  title4: '📝 Text formatting',
+  title5: '✨ Bold',
+  rowDescription: 'Bold the whole text',
+  title6: '🌊 Italic',
+  rowDescription2: 'Italic the whole text',
+  title7: '🔠 Monospace',
+  rowDescription3: 'Fixed-width font block',
+  title8: '🪄 Strikethrough',
+  rowDescription4: 'Struck-through text',
+  title9: '🃏 Rich cards',
+  title10: '📇 Contact Card',
+  rowDescription5: 'Send it as a real contact',
+  title11: '💻 Code Card',
+  rowDescription6: 'Syntax-highlighted code block',
+  title12: '📊 Table Card',
+  rowDescription7: 'Lines → rows, commas/pipes → columns',
+  title13: '📋 Copy Card',
+  rowDescription8: 'One-tap copy-to-clipboard button',
+  title14: '🔘 Buttons Card',
+  rowDescription9: 'Action buttons + copy button',
+  title15: '🧵 Quote Strip',
+  rowDescription10: 'Sent as a contact-card quote of you',
+  title16: '🔤 Fancy fonts',
+  title17: '🧵 Quote styles',
+  title18: '📢 Newsletter',
+  rowDescription11: 'Quote strip as a channel admin invite',
+  title19: '📣 Follow Channel',
+  rowDescription12: 'Quote strip as a channel follow card',
+  title20: '🧾 Order',
+  rowDescription13: 'Quote strip as a catalog order',
+  title21: '🎵 Voice Note',
+  rowDescription14: 'Quote strip as a voice note',
+  title22: '📍 Live Location',
+  rowDescription15: 'Quote strip as a live location card',
+  title23: '📅 Event',
+  rowDescription16: 'Quote strip as a calendar event',
+  title24: '📊 Poll',
+  rowDescription17: 'Quote strip as a poll card',
+  title25: '🧩 Sticker Pack',
+  rowDescription18: 'Quote strip as a sticker pack card',
+  title26: '📄 Document',
+  rowDescription19: 'Quote strip as a document',
+  title27: '🖼️ Image',
+  rowDescription20: 'Quote strip as a photo',
+  title28: '🎬 GIF',
+  rowDescription21: 'Quote strip as an animated GIF',
+  title29: '🛍️ Product',
+  rowDescription22: 'Quote strip as a catalog product',
+  title30: '👥 Group Invite',
+  rowDescription23: 'Quote strip as a group invite card',
+  title31: '💳 Payment',
+  rowDescription24: 'Quote strip as a payment note',
+  message4: 'Enriched Contact',
+  caption: '💻 Enriched code block',
+  footer2: '✦ {botName} Enrich',
+  failed: 'Could not build a table from that text.',
+  title32: '📊 Enriched Table',
+  text2: 'Your enriched message is ready — tap below to copy it:',
+  label: '📋 Copy Text',
+  title33: '✨ Enriched',
+  label2: '🎛️ Pick Another Style',
+  error: 'Unknown enrichment style "{style}".',
+};
 
 /* ── Pending-text store ────────────────────────────────────────────────────
  * Keyed by sender + short random id. Entries expire after 10 minutes; the
@@ -106,7 +155,7 @@ export default {
   name: 'enrich',
   aliases: ['stylish'],
   category: 'utility',
-  description: '✨ Render text as a rich message — pick a style interactively. Usage: .enrich <text>',
+  description: TEXT.description,
   cooldown: 3000,
 
   execute: async ({ m, sock, args, prefix }) => {
@@ -120,8 +169,8 @@ export default {
       const text = loadText(m.sender, key);
       if (!text) {
         return await m.reply.info(
-          'That enrichment expired — picks stay fresh for 10 minutes.\n\nRun the command again with your text.',
-          'ENRICH'
+          TEXT.message,
+          TEXT.message2
         );
       }
       if (style === 'redo') return await showPicker(m, sock, p, text, key);
@@ -132,12 +181,12 @@ export default {
     const text = args.join(' ').trim();
     if (!text) {
       return await m.reply.info(
-        `Turn any text into a rich WhatsApp message.\n\nExample: \`${p}enrich hello world\`\nThen pick a style: bold, italic, monospace, strikethrough, 11 fancy Unicode fonts, contact card, code card, table, copy card, buttons, or a cosmetic quote strip (newsletter, follow channel, order, voice note, location, event, poll, sticker pack, document, image, GIF, product, group invite, payment).`,
-        'ENRICH'
+        fill(TEXT.message3, { prefix: p }),
+        TEXT.message2
       );
     }
     if (text.length > 3500) {
-      return await m.reply.error('Text too long for enrichment (max 3500 characters).');
+      return await m.reply.error(fill(TEXT.tooBig, { max: 3500 }));
     }
     const key = saveText(m.sender, text);
     return await showPicker(m, sock, p, text, key);
@@ -179,33 +228,33 @@ const QUOTE_BUILDERS = {
 async function showPicker(m, sock, p, text, key) {
   const preview = text.length > 80 ? text.slice(0, 77) + '…' : text;
   return await selectMenu(sock, m.from, {
-    text: `Choose a rich style for:\n\n" ${preview} "`,
-    title: '✨ Message Enricher',
-    subtitle: `${text.length} characters`,
-    footer: '✦ NEXORA Enrich — picks expire in 10 minutes',
-  }, '🎨 Pick a style', [
+    text: fill(TEXT.text, { preview }),
+    title: TEXT.title,
+    subtitle: fill(TEXT.title2, { length: text.length }),
+    footer: fill(TEXT.footer, { botName: brand.name }),
+  }, TEXT.title3, [
     {
-      title: '📝 Text formatting',
+      title: TEXT.title4,
       rows: [
-        { id: `${p}enrich bold-${key}`,    title: '✨ Bold',          description: 'Bold the whole text' },
-        { id: `${p}enrich italic-${key}`,  title: '🌊 Italic',        description: 'Italic the whole text' },
-        { id: `${p}enrich mono-${key}`,    title: '🔠 Monospace',     description: 'Fixed-width font block' },
-        { id: `${p}enrich strike-${key}`,  title: '🪄 Strikethrough', description: 'Struck-through text' },
+        { id: `${p}enrich bold-${key}`,    title: TEXT.title5,          description: TEXT.rowDescription },
+        { id: `${p}enrich italic-${key}`,  title: TEXT.title6,        description: TEXT.rowDescription2 },
+        { id: `${p}enrich mono-${key}`,    title: TEXT.title7,     description: TEXT.rowDescription3 },
+        { id: `${p}enrich strike-${key}`,  title: TEXT.title8, description: TEXT.rowDescription4 },
       ],
     },
     {
-      title: '🃏 Rich cards',
+      title: TEXT.title9,
       rows: [
-        { id: `${p}enrich contact-${key}`, title: '📇 Contact Card',  description: 'Send it as a real contact' },
-        { id: `${p}enrich code-${key}`,    title: '💻 Code Card',     description: 'Syntax-highlighted code block' },
-        { id: `${p}enrich table-${key}`,   title: '📊 Table Card',    description: 'Lines → rows, commas/pipes → columns' },
-        { id: `${p}enrich copy-${key}`,    title: '📋 Copy Card',    description: 'One-tap copy-to-clipboard button' },
-        { id: `${p}enrich buttons-${key}`, title: '🔘 Buttons Card', description: 'Action buttons + copy button' },
-        { id: `${p}enrich quote-${key}`,   title: '🧵 Quote Strip',   description: 'Sent as a contact-card quote of you' },
+        { id: `${p}enrich contact-${key}`, title: TEXT.title10,  description: TEXT.rowDescription5 },
+        { id: `${p}enrich code-${key}`,    title: TEXT.title11,     description: TEXT.rowDescription6 },
+        { id: `${p}enrich table-${key}`,   title: TEXT.title12,    description: TEXT.rowDescription7 },
+        { id: `${p}enrich copy-${key}`,    title: TEXT.title13,    description: TEXT.rowDescription8 },
+        { id: `${p}enrich buttons-${key}`, title: TEXT.title14, description: TEXT.rowDescription9 },
+        { id: `${p}enrich quote-${key}`,   title: TEXT.title15,   description: TEXT.rowDescription10 },
       ],
     },
     {
-      title: '🔤 Fancy fonts',
+      title: TEXT.title16,
       rows: FANCY_FONTS.map((font) => ({
         id:          `${p}enrich ${font.id}-${key}`,
         title:       `${font.emoji} ${font.label}`,
@@ -214,22 +263,22 @@ async function showPicker(m, sock, p, text, key) {
       })),
     },
     {
-      title: '🧵 Quote styles',
+      title: TEXT.title17,
       rows: [
-        { id: `${p}enrich qnewsletter-${key}`, title: '📢 Newsletter', description: 'Quote strip as a channel admin invite' },
-        { id: `${p}enrich qfollow-${key}`,     title: '📣 Follow Channel', description: 'Quote strip as a channel follow card' },
-        { id: `${p}enrich qorder-${key}`,     title: '🧾 Order',      description: 'Quote strip as a catalog order' },
-        { id: `${p}enrich qaudio-${key}`,     title: '🎵 Voice Note', description: 'Quote strip as a voice note' },
-        { id: `${p}enrich qlocation-${key}`,   title: '📍 Live Location', description: 'Quote strip as a live location card' },
-        { id: `${p}enrich qevent-${key}`,    title: '📅 Event',       description: 'Quote strip as a calendar event' },
-        { id: `${p}enrich qpoll-${key}`,     title: '📊 Poll',        description: 'Quote strip as a poll card' },
-        { id: `${p}enrich qstickerpack-${key}`, title: '🧩 Sticker Pack', description: 'Quote strip as a sticker pack card' },
-        { id: `${p}enrich qdocument-${key}`,  title: '📄 Document',   description: 'Quote strip as a document' },
-        { id: `${p}enrich qimage-${key}`,     title: '🖼️ Image',     description: 'Quote strip as a photo' },
-        { id: `${p}enrich qgif-${key}`,       title: '🎬 GIF',        description: 'Quote strip as an animated GIF' },
-        { id: `${p}enrich qproduct-${key}`,   title: '🛍️ Product',    description: 'Quote strip as a catalog product' },
-        { id: `${p}enrich qgroup-${key}`,     title: '👥 Group Invite', description: 'Quote strip as a group invite card' },
-        { id: `${p}enrich qpayment-${key}`,   title: '💳 Payment',    description: 'Quote strip as a payment note' },
+        { id: `${p}enrich qnewsletter-${key}`, title: TEXT.title18, description: TEXT.rowDescription11 },
+        { id: `${p}enrich qfollow-${key}`,     title: TEXT.title19, description: TEXT.rowDescription12 },
+        { id: `${p}enrich qorder-${key}`,     title: TEXT.title20,      description: TEXT.rowDescription13 },
+        { id: `${p}enrich qaudio-${key}`,     title: TEXT.title21, description: TEXT.rowDescription14 },
+        { id: `${p}enrich qlocation-${key}`,   title: TEXT.title22, description: TEXT.rowDescription15 },
+        { id: `${p}enrich qevent-${key}`,    title: TEXT.title23,       description: TEXT.rowDescription16 },
+        { id: `${p}enrich qpoll-${key}`,     title: TEXT.title24,        description: TEXT.rowDescription17 },
+        { id: `${p}enrich qstickerpack-${key}`, title: TEXT.title25, description: TEXT.rowDescription18 },
+        { id: `${p}enrich qdocument-${key}`,  title: TEXT.title26,   description: TEXT.rowDescription19 },
+        { id: `${p}enrich qimage-${key}`,     title: TEXT.title27,     description: TEXT.rowDescription20 },
+        { id: `${p}enrich qgif-${key}`,       title: TEXT.title28,        description: TEXT.rowDescription21 },
+        { id: `${p}enrich qproduct-${key}`,   title: TEXT.title29,    description: TEXT.rowDescription22 },
+        { id: `${p}enrich qgroup-${key}`,     title: TEXT.title30, description: TEXT.rowDescription23 },
+        { id: `${p}enrich qpayment-${key}`,   title: TEXT.title31,    description: TEXT.rowDescription24 },
       ],
     },
   ], [], { quoted: m });
@@ -263,7 +312,7 @@ async function render(m, sock, style, text, key, p) {
       // the contact's display name. No number → the sender's own number.
       const phoneMatch = text.match(/\+?\d[\d\s-]{6,}\d/);
       const phone = (phoneMatch ? phoneMatch[0] : (m.sender || '').split('@')[0]).replace(/[\s-]/g, '');
-      const name = (phoneMatch ? text.replace(phoneMatch[0], '') : text).trim().slice(0, 60) || 'Enriched Contact';
+      const name = (phoneMatch ? text.replace(phoneMatch[0], '') : text).trim().slice(0, 60) || TEXT.message4;
       const vcard = buildVcard(name, phone);
       await sock.sendMessage(m.from, {
         contacts: { displayName: name, contacts: [{ displayName: name, vcard }] },
@@ -275,8 +324,8 @@ async function render(m, sock, style, text, key, p) {
       return await richCodeCard(sock, m.from, {
         code: text,
         language: detectLanguage(text),
-        caption: '💻 Enriched code block',
-        footer: '✦ NEXORA Enrich',
+        caption: TEXT.caption,
+        footer: fill(TEXT.footer2, { botName: brand.name }),
       }, { quoted: m });
 
     case 'table': {
@@ -284,30 +333,30 @@ async function render(m, sock, style, text, key, p) {
         .split(/\n|;\s*/)
         .map((line) => line.trim().split(/\s*[|,]\s*/).map((c) => c.trim()))
         .filter((r) => r.length && r.some(Boolean));
-      if (!rows.length) return await m.reply.error('Could not build a table from that text.');
+      if (!rows.length) return await m.reply.error(TEXT.failed);
       return await richTableCard(sock, m.from, {
-        title: '📊 Enriched Table',
+        title: TEXT.title32,
         rows,
-        footer: '✦ NEXORA Enrich',
+        footer: fill(TEXT.footer2, { botName: brand.name }),
       }, { quoted: m });
     }
 
     case 'copy':
       return await copyResultCard(sock, m.from, {
-        text: 'Your enriched message is ready — tap below to copy it:',
-        copyLabel: '📋 Copy Text',
+        text: TEXT.text2,
+        copyLabel: TEXT.label,
         copyValue: text,
-        footer: '✦ NEXORA Enrich',
+        footer: fill(TEXT.footer2, { botName: brand.name }),
       }, { quoted: m });
 
     case 'buttons':
       return await mixedCard(sock, m.from, {
         text,
-        title: '✨ Enriched',
-        footer: '✦ NEXORA Enrich',
+        title: TEXT.title33,
+        footer: fill(TEXT.footer2, { botName: brand.name }),
       }, [
-        { kind: 'action', label: '🎛️ Pick Another Style', cmd: `${p}enrich redo-${key}` },
-        { kind: 'copy',   label: '📋 Copy Text',          value: text },
+        { kind: 'action', label: TEXT.label2, cmd: `${p}enrich redo-${key}` },
+        { kind: 'copy',   label: TEXT.label,          value: text },
       ], { quoted: m });
 
     case 'quote': {
@@ -333,6 +382,6 @@ async function render(m, sock, style, text, key, p) {
     }
 
     default:
-      return await m.reply.error(`Unknown enrichment style "${style}".`);
+      return await m.reply.error(fill(TEXT.error, { style }));
   }
 }

@@ -4,6 +4,19 @@
  * OpenAI-compatible chat command backed by MaikaVerse.
  */
 
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Chat with MaikaVerse DeepSeek V4 Flash. Usage: .maika <question> or reply to a message.",
+  askMaikaSomethingExample: "Ask Maika something.\n\nExample:\n{prefix}maika explain quantum computing simply",
+  maikaverseRequestFailedError: "MaikaVerse request failed: {error}",
+  invalidJsonResponseHttp: "invalid JSON response (HTTP {status})",
+  maikaverseRejectedApiKey: "MaikaVerse rejected the API key. Ask the owner to update it.",
+  maikaverseReturnedNoAnswer: "MaikaVerse returned no answer",
+  maikaverseRejectedAvailableApi: "MaikaVerse rejected the available API keys. Ask the owner to update them.",
+};
+
 const API_URL = 'https://maikaverse.cv/v1/chat/completions';
 const DEFAULT_MODEL = 'deepseek-v4-1-flash-1214-uncensored';
 const PUBLIC_API_KEY = 'BansosAdmin';
@@ -57,7 +70,7 @@ async function requestMaika(prompt) {
       try {
         data = raw ? JSON.parse(raw) : {};
       } catch {
-        throw new Error(`invalid JSON response (HTTP ${response.status})`);
+        throw new Error(fill(TEXT.invalidJsonResponseHttp, { status: (response.status) }));
       }
 
       if (!response.ok) {
@@ -67,17 +80,17 @@ async function requestMaika(prompt) {
             console.warn('[maika] configured API key rejected; retrying bundled fallback');
             continue;
           }
-          throw new Error('MaikaVerse rejected the API key. Set MAIKAVERSE_API_KEY to a current key from @MaikaRouterBot.');
+          throw new Error(TEXT.maikaverseRejectedApiKey);
         }
         throw new Error(detail.slice(0, 300));
       }
 
       const reply = extractReply(data);
-      if (!reply) throw new Error('MaikaVerse returned no answer');
+      if (!reply) throw new Error(TEXT.maikaverseReturnedNoAnswer);
       return reply;
     }
 
-    throw new Error('MaikaVerse rejected the available API keys. Set MAIKAVERSE_API_KEY to a current key from @MaikaRouterBot.');
+    throw new Error(TEXT.maikaverseRejectedAvailableApi);
   } finally {
     clearTimeout(timer);
   }
@@ -87,14 +100,14 @@ export default {
   name: 'maika',
   aliases: ['maikaverse', 'mika'],
   category: 'ai',
-  description: 'Chat with MaikaVerse DeepSeek V4 Flash. Usage: .maika <question> or reply to a message.',
+  description: TEXT.description,
   cooldown: 5000,
 
   execute: async ({ m, args, prefix }) => {
     const p = prefix || '.';
     const input = getInput(m, args);
     if (!input) {
-      return await m.reply(`Ask Maika something.\n\nExample:\n${p}maika explain quantum computing simply`);
+      return await m.reply(fill(TEXT.askMaikaSomethingExample, { prefix: (p) }));
     }
 
     await m.react('⏳').catch(() => {});
@@ -105,7 +118,7 @@ export default {
     } catch (error) {
       await m.react('❌').catch(() => {});
       console.error('[maika]', error?.message || error);
-      return await m.reply.error(`MaikaVerse request failed: ${error?.message || 'unknown error'}`);
+      return await m.reply.error(fill(TEXT.maikaverseRequestFailedError, { error: (error?.message || 'unknown error') }));
     }
   },
 };

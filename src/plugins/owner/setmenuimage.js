@@ -3,6 +3,21 @@ import path from 'node:path';
 import { menuManager } from '../../menu/manager.js';
 import { imageManager } from '../../images/imageManager.js';
 import { imageConfig } from '../../images/imageConfig.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Saves a menu image, or sets a morning/afternoon/evening image from a URL or local path.",
+  localImageDoesNot: "Local image does not exist: `{sourceArg}`",
+  imageUrlInvalid: "That image URL is invalid.",
+  setPeriodMenuImage: "Set the *{period}* menu image for *{name}*.",
+  replyImageUsePrefix: "Reply to an image, or use `{prefix}setmenuimage <morning|afternoon|evening> <url-or-local-path>` for *{name}*.",
+  repliedMessageNotImage: "The replied message is not an image file.",
+  registeringValueImageStyle: "Registering {value}image for Style {styleId}...",
+  failedDownloadImageBuffer: "Failed to download image buffer.",
+  savedValueImageActive: "Saved {value}image to active style *{name}*.",
+  errorSavingImageAsset: "Error saving image asset: {error}",
+};
 
 const PERIODS = ['morning', 'afternoon', 'evening'];
 
@@ -10,7 +25,7 @@ export default {
   name: 'setmenuimage',
   aliases: ['setimage', 'setimg'],
   category: 'owner',
-  description: 'Saves a menu image, or sets a morning/afternoon/evening image from a URL or local path.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, args, prefix }) => {
@@ -24,37 +39,37 @@ export default {
       const isUrl = /^https?:\/\//i.test(sourceArg);
       const resolved = path.isAbsolute(sourceArg) ? sourceArg : path.resolve(process.cwd(), sourceArg);
       if (!isUrl && (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile())) {
-        return await m.reply.error(`Local image does not exist: \`${sourceArg}\``);
+        return await m.reply.error(fill(TEXT.localImageDoesNot, { sourceArg: sourceArg }));
       }
       if (isUrl) {
-        try { new URL(sourceArg); } catch { return await m.reply.error('That image URL is invalid.'); }
+        try { new URL(sourceArg); } catch { return await m.reply.error(TEXT.imageUrlInvalid); }
       }
 
       const current = imageConfig.getStyleConfig(styleId);
       imageConfig.setStyleConfig(styleId, { timeAware: { ...(current.timeAware || {}), [period]: sourceArg } });
       imageManager.clearCache(styleId);
-      return await m.reply.success(`Set the *${period}* menu image for *${activeStyle.name}*.`);
+      return await m.reply.success(fill(TEXT.setPeriodMenuImage, { period: period, name: activeStyle.name }));
     }
 
     if (!m.quoted) {
-      return await m.reply.error(`Reply to an image, or use \`${p}setmenuimage <morning|afternoon|evening> <url-or-local-path>\` for *${activeStyle.name}*.`);
+      return await m.reply.error(fill(TEXT.replyImageUsePrefix, { prefix: p, name: activeStyle.name }));
     }
 
     const qType = m.quoted.type;
     const msgObj = m.quoted.msg || {};
     const mimetype = msgObj.mimetype || '';
     const isImage = qType === 'imageMessage' || mimetype.startsWith('image/');
-    if (!isImage) return await m.reply.error('The replied message is not an image file.');
+    if (!isImage) return await m.reply.error(TEXT.repliedMessageNotImage);
 
-    await m.reply.loading(`Registering ${PERIODS.includes(period) ? `${period} ` : ''}image for Style ${styleId}...`);
+    await m.reply.loading(fill(TEXT.registeringValueImageStyle, { value: PERIODS.includes(period) ? `${period} ` : '', styleId: styleId }));
     try {
       const buffer = await m.quoted.download();
-      if (!buffer) return await m.reply.error('Failed to download image buffer.');
+      if (!buffer) return await m.reply.error(TEXT.failedDownloadImageBuffer);
       await imageManager.saveRepliedImage(styleId, buffer, mimetype, PERIODS.includes(period) ? period : null);
-      return await m.reply.success(`Saved ${PERIODS.includes(period) ? `*${period} ` : ''}image to active style *${activeStyle.name}*.`);
+      return await m.reply.success(fill(TEXT.savedValueImageActive, { value: PERIODS.includes(period) ? `*${period} ` : '', name: activeStyle.name }));
     } catch (err) {
       console.error('Failed to save menu style image:', err);
-      return await m.reply.error(`Error saving image asset: ${err.message}`);
+      return await m.reply.error(fill(TEXT.errorSavingImageAsset, { error: err.message }));
     }
   }
 };

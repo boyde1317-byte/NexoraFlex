@@ -2,25 +2,21 @@
  * scavenge.js — .scavenge — scavenge for bottles, cans and cardboard.
  *
  * Ported from LUNA MD plugins/rpg-mulung.js.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English
- *     (botol -> bottle, kaleng -> can, kardus -> cardboard).
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
  *     every count/timestamp is read with a safe fallback (see DB FIELDS).
- *   - `m.chat` -> `m.from`; the original threw a plain string on
- *     cooldown — this replies with the wait time instead.
- *   - The 30-minute "time to scavenge again" reminder is kept, sent
- *     via `sock.sendMessage` (the original used `conn.reply`).
- *   - `handler.group = true` is dropped — the NexoraFlex plugin
- *     contract has no group-only flag.
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   - lastmulung (number, 0) — ms timestamp of the last scavenge
- *   - botol (number, 0) — bottles
- *   - kaleng (number, 0) — cans
- *   - kardus (number, 0) — cardboard
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Scavenge for bottles, cans and cardboard. 30-minute cooldown.",
+  youTooTiredScavenge: "You are too tired to scavenge 😵\nWait *{time}* more.",
+  yourScavengingResultsBottles: "*Your Scavenging Results* :\n- Bottles : *{bottles}*\n- Cardboard : *{cardboard}*\n- Cans : *{cans}*",
+  timeScavengeAgain: "♻️ Time to *scavenge again*!",
+};
 
 const TIMEOUT_MS = 1800000; // 30 minutes
 
@@ -36,14 +32,14 @@ function clockString(ms) {
 export default {
   name: 'scavenge',
   category: 'rpg',
-  description: 'Scavenge for bottles, cans and cardboard. 30-minute cooldown.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db }) => {
     const user = db.getUser(m.sender);
     const now = Date.now();
     const last = num(user, 'lastmulung');
     if (last > 0 && now - last < TIMEOUT_MS) {
-      return m.reply.warn(`You are too tired to scavenge 😵\nWait *${clockString(TIMEOUT_MS - (now - last))}* more.`);
+      return m.reply.warn(fill(TEXT.youTooTiredScavenge, { time: (clockString(TIMEOUT_MS - (now - last))) }));
     }
 
     const bottles = Math.floor(Math.random() * 100);
@@ -57,14 +53,11 @@ export default {
     db.save();
 
     await m.reply(
-      `*Your Scavenging Results* :\n` +
-      `- Bottles : *${bottles}*\n` +
-      `- Cardboard : *${cardboard}*\n` +
-      `- Cans : *${cans}*`
+      fill(TEXT.yourScavengingResultsBottles, { bottles, cardboard, cans })
     );
 
     setTimeout(() => {
-      sock.sendMessage(m.from, { text: '♻️ Time to *scavenge again*!' }, { quoted: m }).catch(() => {});
+      sock.sendMessage(m.from, { text: TEXT.timeScavengeAgain }, { quoted: m }).catch(() => {});
     }, TIMEOUT_MS);
   },
 };

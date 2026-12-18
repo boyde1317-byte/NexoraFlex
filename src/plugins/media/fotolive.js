@@ -1,28 +1,21 @@
-/**
- * fotolive.js — .fotolive — turn a video into a WhatsApp "Live Photo".
- *
- * A Live Photo is two messages tied together by the association proto:
- *  - the parent is an image (the video's first frame) carrying
- *    `contextInfo.pairedMediaType: 5`
- *  - the child is the video carrying `contextInfo.pairedMediaType: 6` and a
- *    `messageContextInfo.messageAssociation` of type 12 that points at the
- *    parent's key.
- *
- * A client that understands the pair paints one tile that moves when held;
- * anything else shows a normal photo followed by a normal video, so the pair
- * degrades instead of failing. The parent key must be the key of the message
- * actually sent, which is why the relay passes `messageId: parent.key.id`.
- *
- * Usage:
- *   .fotolive                     with a video quoted
- *   .fotolive                     as the caption of a video
- */
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { generateWAMessageFromContent, prepareWAMessageMedia } from 'baileys';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Turn a video into a Live Photo (still + motion paired into one tile).',
+  sendAVideoWith: 'Send a video with `fotolive` as the caption, or reply to a video with `{prefix}fotolive`.',
+  couldNotReadThat: 'Could not read that video.',
+  thatVideoIsMb: 'That video is {sizeMb} MB. The limit is {maxMb} MB.',
+  theStillFrameCould: 'The still frame could not be uploaded.',
+  theVideoCouldNot: 'The video could not be uploaded.',
+  couldNotMakeThe: 'Could not make the Live Photo: {error}',
+};
 
 const execFileAsync = promisify(execFile);
 
@@ -94,13 +87,14 @@ export default {
   name: 'fotolive',
   aliases: ['livephoto'],
   category: 'media',
-  description: 'Turn a video into a Live Photo (still + motion paired into one tile). Usage: .fotolive as a video caption, or reply to a video',
+  description: TEXT.description,
   cooldown: 20000,
-  execute: async ({ m, sock }) => {
+  execute: async ({ m, sock, prefix }) => {
+    const p = prefix || '.';
     const source = videoSource(m);
     if (!source) {
       return await m.reply(
-        `Send a video with \`${'fotolive'}\` as the caption, or reply to a video with \`.fotolive\`.`,
+        fill(TEXT.sendAVideoWith, { prefix: p }),
       );
     }
 
@@ -108,9 +102,9 @@ export default {
 
     try {
       const videoBuffer = await source.download();
-      if (!videoBuffer?.length) throw new Error('could not read that video');
+      if (!videoBuffer?.length) throw new Error(TEXT.couldNotReadThat);
       if (videoBuffer.length > MAX_VIDEO_BYTES) {
-        throw new Error(`that video is ${(videoBuffer.length / 1024 / 1024).toFixed(1)}MB, the limit is 16MB`);
+        throw new Error(fill(TEXT.thatVideoIsMb, { sizeMb: (videoBuffer.length / 1024 / 1024).toFixed(1), maxMb: MAX_VIDEO_BYTES / 1024 / 1024 }));
       }
 
       // The video upload and the frame extraction are independent, so they
@@ -124,8 +118,8 @@ export default {
         { upload: sock.waUploadToServer },
       );
 
-      if (!imageUpload?.imageMessage) throw new Error('the still frame could not be uploaded');
-      if (!videoUpload?.videoMessage) throw new Error('the video could not be uploaded');
+      if (!imageUpload?.imageMessage) throw new Error(TEXT.theStillFrameCould);
+      if (!videoUpload?.videoMessage) throw new Error(TEXT.theVideoCouldNot);
 
       const parent = generateWAMessageFromContent(
         m.from,
@@ -149,7 +143,7 @@ export default {
     } catch (err) {
       console.error('[fotolive] failed:', err.message);
       await m.react('❌').catch(() => {});
-      await m.reply.error?.(`Could not make the Live Photo: ${err.message}`);
+      await m.reply.error?.(fill(TEXT.couldNotMakeThe, { error: err.message }));
     }
   },
 };

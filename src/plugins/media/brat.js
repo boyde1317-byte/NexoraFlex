@@ -1,39 +1,33 @@
-/**
- * brat.js — .brat — turn text into a "brat" style sticker.
- *
- * Ported from LUNA MD plugins/sticker-brat.js, then from a brat-canvas
- * version that rendered locally. The art is now drawn in-process by
- * src/lib/bratCanvas.js: no generator service, no fetch, no timeout to
- * inherit. The old version fetched from a Hugging Face Space and the command
- * simply stopped working whenever that Space was asleep.
- *
- * The image is converted with the house `wa-sticker-formatter` package, the
- * same one the other sticker commands use, then sent as a reply to the
- * triggering message.
- *
- * Text is capped at 200 characters, the same ceiling the pasted version used:
- * past that the auto-fit font drops below legible size on a phone.
- */
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { renderBrat, MAX_TEXT } from '../../lib/bratCanvas.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Turn text into a brat-style sticker (max {max} characters).',
+  usage: 'Enter text\n\nExample:\n{prefix}brat hello world',
+  textIsTooLong: 'Text is too long — {max} characters max, you sent {count}.',
+  md: 'NEXORA MD',
+  couldNotRenderThat: 'Could not render that sticker. Try shorter text.',
+};
 
 export default {
   name: 'brat',
   aliases: [],
   category: 'media',
-  description: `Turn text into a brat-style sticker. Usage: .brat <text> (max ${MAX_TEXT} characters)`,
+  description: fill(TEXT.description, { max: MAX_TEXT }),
   cooldown: 4000,
   execute: async ({ m, sock, args, prefix }) => {
     const text = (args || []).join(' ').trim();
     const p = prefix || '.';
 
     if (!text) {
-      return m.reply(`Enter text\n\nExample:\n${p}brat hello world`);
+      return m.reply(fill(TEXT.usage, { prefix: p }));
     }
 
     if (text.length > MAX_TEXT) {
-      return m.reply(`Text is too long — ${MAX_TEXT} characters max, you sent ${text.length}.`);
+      return m.reply(fill(TEXT.textIsTooLong, { max: MAX_TEXT, count: text.length }));
     }
 
     await withReactionStatus(m, async () => {
@@ -41,8 +35,8 @@ export default {
         const { buffer } = renderBrat(text);
 
         const sticker = new Sticker(buffer, {
-          pack: 'NEXORA MD',
-          author: 'NEXORA MD',
+          pack: TEXT.md,
+          author: TEXT.md,
           type: StickerTypes.FULL,
           quality: 70,
         });
@@ -51,7 +45,7 @@ export default {
         await sock.sendMessage(m.from, { sticker: stickerBuffer }, { quoted: m });
       } catch (e) {
         console.error('[brat]', e);
-        await m.reply('Could not render that sticker. Try shorter text.');
+        await m.reply(TEXT.couldNotRenderThat);
       }
     });
   },

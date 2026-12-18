@@ -1,23 +1,43 @@
-/**
- * media.js — Smart auto-detect downloader.
- *
- * Paste any social media URL and the bot figures out which platform it's from
- * and downloads it automatically. No need to remember which command to use.
- *
- * Specialized routes: YouTube, TikTok, Instagram, Facebook, Twitter/X, Spotify, Pinterest.
- * Other public URLs fall through to yt-dlp's full extractor catalog.
- *
- * Usage:
- *   .dl <url>              — auto-detect and download
- *   .dl audio <url>        — force audio-only
- *   .dl video <url>        — force video
- *   <url>                  — same as .dl <url>
- */
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
 import { youtubeVideoBuffer, youtubeAudioBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
 import { DownloadProgress} from '../../lib/progress.js';
 import { ytdlpDownload, cleanupDownload } from '../../lib/ytdlp.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Smart downloader: send a public URL by itself or use the dl command.',
+  anotherMediaDownloadIs: 'another media download is already in progress; please wait for it to finish',
+  theFileIsMb: 'That file is {sizeMb} MB. The limit is {max} MB.',
+  audio: 'Audio',
+  video: 'Video',
+  ready: '{downloadTitle} ready!',
+  ytDlpCouldNot: 'yt-dlp could not download that URL',
+  usage: 'Usage: `{prefix}dl <url>` or send a URL by itself\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. YouTube search/metadata uses YouTube.js; direct media downloads use the appropriate media extractor. Every other public URL is passed to the generic supported-site catalog.\n\nExamples:\n• `{prefix}dl https://youtu.be/dQw4w9WgXcQ`\n• Send `https://youtu.be/dQw4wWgXcQ` by itself\n• `{prefix}dl audio https://youtube.com/watch?v=xxx` — force audio\n• `{prefix}dl https://example-video-site.com/video` — generic fallback',
+  smartDownloaderTitle: 'SMART DOWNLOADER',
+  downloading: 'Downloading from {platform}',
+  youTubeVideo: 'YouTube Video',
+  videoTitleResult: '🎬 *{videoTitle}*{author}',
+  gotItSendingVideo: 'Got it! Sending video...',
+  tikTokVideo: 'TikTok Video',
+  noWatermark: '🎬 *{title}*\n_No watermark_',
+  foundItemSending: 'Found {count} item{items}. Sending...',
+  instagramDownloadItems: '📥 *Instagram Download* ({count} items)',
+  itemOf: '📥 Item {i} of {count}',
+  gotItSendingVideo2: 'Got it! Sending {quality} video...',
+  facebookVideo: '🎬 *Facebook Video* ({quality})',
+  titleResult: '🎬 *{title}*',
+  xTwitterVideo: '🎬 X / Twitter Video',
+  gotItSendingAudio: 'Got it! Sending audio...',
+  foundImageSending: 'Found {count} image{images}. Sending...',
+  pinterest: '📌 *Pinterest*',
+  failed: '{platform} download failed; generic yt-dlp fallback also failed: {fallbackErrorMessage}',
+  failed2: 'generic yt-dlp download failed: {error}',
+  timeoutAudio: 'WhatsApp timed out while sending the audio.',
+  timeoutVideo: 'WhatsApp timed out while sending the video.',
+  timeoutFile: 'WhatsApp timed out while sending the file.',
+};
 
 function detectPlatform(url) {
   const lower = url.toLowerCase();
@@ -52,7 +72,7 @@ function withTimeout(promise, timeoutMs, message) {
 /** Download any yt-dlp-supported URL and buffer it before deleting its temp dir. */
 async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
   if (genericDownloadBusy) {
-    throw new Error('another media download is already in progress; please wait for it to finish');
+    throw new Error(TEXT.anotherMediaDownloadIs);
   }
   genericDownloadBusy = true;
   const attempts = mode === 'audio' ? ['audio'] : mode === 'video' ? ['video'] : ['video', 'audio'];
@@ -64,14 +84,14 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
       try {
         download = await ytdlpDownload(url, { mode: attempt, maxHeight: 720 });
         if (MAX_GENERIC_BYTES && download.sizeBytes > MAX_GENERIC_BYTES) {
-          throw new Error(`the file is ${(download.sizeBytes / 1024 / 1024).toFixed(0)} MB; DL_MAX_MB is ${MAX_GENERIC_BYTES / 1024 / 1024} MB`);
+          throw new Error(fill(TEXT.theFileIsMb, { sizeMb: (download.sizeBytes / 1024 / 1024).toFixed(0), max: MAX_GENERIC_BYTES / 1024 / 1024 }));
         }
         if (attempt === 'audio') {
           await withTimeout(sock.sendMessage(m.from, {
             audio: { url: download.file },
             mimetype: download.mimetype || 'audio/mpeg',
             ptt: false,
-          }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the audio');
+          }, { quoted: m }), SEND_TIMEOUT_MS, TEXT.timeoutAudio);
         } else {
           const caption = `🎬 *${download.title || 'Video'}*${download.author ? `\n👤 ${download.author}` : ''}`;
           try {
@@ -79,7 +99,7 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
               video: { url: download.file },
               mimetype: download.mimetype || 'video/mp4',
               caption,
-            }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the video');
+            }, { quoted: m }), SEND_TIMEOUT_MS, TEXT.timeoutVideo);
           } catch (err) {
             // Large videos can be refused on the video channel; the document
             // channel takes the same file with a far higher ceiling.
@@ -90,10 +110,10 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
               mimetype: download.mimetype || 'video/mp4',
               fileName: `${(download.title || 'video').slice(0, 60)}.mp4`,
               caption,
-            }, { quoted: m }), SEND_TIMEOUT_MS, 'WhatsApp timed out while sending the file');
+            }, { quoted: m }), SEND_TIMEOUT_MS, TEXT.timeoutFile);
           }
         }
-        await progress.done(`✅ ${download.title || (attempt === 'audio' ? 'Audio' : 'Video')} ready!`);
+        await progress.done(fill(TEXT.ready, { downloadTitle: download.title || (attempt === 'audio' ? TEXT.audio : TEXT.video) }));
         return;
       } catch (err) {
         if (err.code === 'SEND_TIMEOUT') throw err;
@@ -106,14 +126,14 @@ async function sendGenericYtdlp({ sock, m, url, mode, progress }) {
     genericDownloadBusy = false;
   }
 
-  throw lastError || new Error('yt-dlp could not download that URL');
+  throw lastError || new Error(TEXT.ytDlpCouldNot);
 }
 
 export default {
   name: 'download',
   aliases: ['dl', 'autodl'],
   category: 'download',
-  description: 'Smart downloader — send a public URL by itself or use .dl <url>; YouTube.js resolves YouTube metadata and specialized extractors deliver media.',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -129,8 +149,8 @@ export default {
 
     if (!url) {
       return await m.reply.info(
-        `Usage: \`${p}dl <url>\` or send a URL by itself\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. YouTube search/metadata uses YouTube.js; direct media downloads use the appropriate media extractor. Every other public URL is passed to the generic supported-site catalog.\n\nExamples:\n• \`${p}dl https://youtu.be/dQw4w9WgXcQ\`\n• Send \`https://youtu.be/dQw4wWgXcQ\` by itself\n• \`${p}dl audio https://youtube.com/watch?v=xxx\` — force audio\n• \`${p}dl https://example-video-site.com/video\` — generic fallback`,
-        'SMART DOWNLOADER'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.smartDownloaderTitle
       );
     }
 
@@ -138,16 +158,16 @@ export default {
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start(`Downloading from ${platform}`);
+      await progress.start(fill(TEXT.downloading, { platform: platform }));
       try {
         switch (platform) {
-          // ── Generic yt-dlp catalog ─────────────────────────────────────
+          
           case 'generic': {
             await sendGenericYtdlp({ sock, m, url, mode, progress });
             break;
           }
 
-          // ── YouTube ──────────────────────────────────────────────────
+          
           case 'youtube': {
             // Video first (auto/video): download the file, don't hand
             // WhatsApp a raw googlevideo URL — WhatsApp fetches those from
@@ -161,7 +181,7 @@ export default {
                 await sock.sendMessage(m.from, {
                   video: video.buffer,
                   mimetype: 'video/mp4',
-                  caption: `🎬 *${video.title || 'YouTube Video'}*${video.author ? `\n👤 ${video.author}` : ''}`,
+                  caption: fill(TEXT.videoTitleResult, { videoTitle: video.title || TEXT.youTubeVideo, author: video.author ? `\n👤 ${video.author}` : '' }),
                 }, { quoted: m });
                 break;
               } catch (err) {
@@ -183,27 +203,27 @@ export default {
             break;
           }
 
-          // ── TikTok ───────────────────────────────────────────────────
+          
           case 'tiktok': {
             const data = await tiktokDownload(url);
-            await progress.done('✅ Got it! Sending video...');
+            await progress.done(TEXT.gotItSendingVideo);
             await sock.sendMessage(m.from, {
               video: { url: data.video },
-              caption: `🎬 *${data.title || 'TikTok Video'}*\n_No watermark_`,
+              caption: fill(TEXT.noWatermark, { title: data.title || TEXT.tikTokVideo }),
             }, { quoted: m });
             break;
           }
 
-          // ── Instagram ────────────────────────────────────────────────
+          
           case 'instagram': {
             const items = await instagramDownload(url);
-            await progress.done(`✅ Found ${items.length} item${items.length !== 1 ? 's' : ''}. Sending...`);
+            await progress.done(fill(TEXT.foundItemSending, { count: items.length, items: items.length !== 1 ? 's' : '' }));
             for (let i = 0; i < Math.min(items.length, 10); i++) {
               const item = items[i];
               // Token links have no extension and answer octet-stream, so
               // the old `.mp4`/resolution check sent every reel as an image.
               const isVideo = await sniffIsVideo(item.url);
-              const caption = i === 0 ? `📥 *Instagram Download* (${items.length} items)` : `📥 Item ${i + 1} of ${items.length}`;
+              const caption = i === 0 ? fill(TEXT.instagramDownloadItems, { count: items.length }) : fill(TEXT.itemOf, { i: i + 1, count: items.length });
               if (isVideo) {
                 await sock.sendMessage(m.from, { video: { url: item.url }, caption }, { quoted: i === 0 ? m : undefined });
               } else {
@@ -213,34 +233,34 @@ export default {
             break;
           }
 
-          // ── Facebook ─────────────────────────────────────────────────
+          
           case 'facebook': {
             const data = await facebookDownload(url);
             const best = data.hd || data.sd;
             const quality = data.hd ? 'HD' : 'SD';
-            await progress.done(`✅ Got it! Sending ${quality} video...`);
+            await progress.done(fill(TEXT.gotItSendingVideo2, { quality: quality }));
             await sock.sendMessage(m.from, {
               video: { url: best },
-              caption: `🎬 *Facebook Video* (${quality})`,
+              caption: fill(TEXT.facebookVideo, { quality: quality }),
             }, { quoted: m });
             break;
           }
 
-          // ── Twitter/X ────────────────────────────────────────────────
+          
           case 'twitter': {
             const data = await twitterDownload(url);
-            await progress.done('✅ Got it! Sending video...');
+            await progress.done(TEXT.gotItSendingVideo);
             await sock.sendMessage(m.from, {
               video: { url: data.url },
-              caption: data.title ? `🎬 *${data.title}*` : '🎬 X / Twitter Video',
+              caption: data.title ? fill(TEXT.titleResult, { title: data.title }) : TEXT.xTwitterVideo,
             }, { quoted: m });
             break;
           }
 
-          // ── Spotify ──────────────────────────────────────────────────
+          
           case 'spotify': {
             const data = await spotifyDownload(url);
-            await progress.done('✅ Got it! Sending audio...');
+            await progress.done(TEXT.gotItSendingAudio);
             const raw = await downloadMediaBuffer(data.url, { timeoutMs: 90000 });
             const playable = await whatsappAudioBuffer(raw.buffer, raw.mimetype);
             await sock.sendMessage(m.from, {
@@ -251,16 +271,16 @@ export default {
             break;
           }
 
-          // ── Pinterest ────────────────────────────────────────────────
+          
           case 'pinterest': {
             // A pin link is not a search keyword — /pinterest searches, so it
             // answered with unrelated pins. Extract the pin's own image.
             const images = await pinterestPin(url);
-            await progress.done(`✅ Found ${images.length} image${images.length !== 1 ? 's' : ''}. Sending...`);
+            await progress.done(fill(TEXT.foundImageSending, { count: images.length, images: images.length !== 1 ? 's' : '' }));
             for (const [i, img] of images.slice(0, 10).entries()) {
               await sock.sendMessage(m.from, {
                 image: { url: img },
-                caption: i === 0 ? '📌 *Pinterest*' : undefined,
+                caption: i === 0 ? TEXT.pinterest : undefined,
               }, { quoted: i === 0 ? m : undefined });
             }
             break;
@@ -272,11 +292,11 @@ export default {
             await sendGenericYtdlp({ sock, m, url, mode, progress });
             return;
           } catch (fallbackError) {
-            await progress.fail(`${platform} download failed; generic yt-dlp fallback also failed: ${fallbackError.message}`);
+            await progress.fail(fill(TEXT.failed, { platform: platform, fallbackErrorMessage: fallbackError.message }));
             return;
           }
         }
-        await progress.fail(`generic yt-dlp download failed: ${err.message}`);
+        await progress.fail(fill(TEXT.failed2, { error: err.message }));
       }
     });
   }

@@ -1,20 +1,3 @@
-/**
- * tempmail.js — disposable email inboxes (ported from OURIN DELUXE V3.4.1).
- *
- * Create a throwaway address, use it for sign-ups, and read whatever
- * arrives — without handing out your real email.
- *
- *   .tempmail             → overview + your active address
- *   .tempmail create      → new address (replaces the old one)
- *   .tempmail inbox       → check for incoming mail
- *   .tempmail read <n>    → full body of message n
- *
- * Rich tier: create/inbox are delivered through the VIP unified-response
- * envelope (vipRichKit — the .vipcard pattern doing real work): product-card
- * header, message gallery in an hscroll, action pills. The create card is
- * followed by one short plain-text line carrying the bare address so it can
- * be copied. Plain-text fallbacks on non-rich devices.
- */
 import capabilities from '../../core/capabilities.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
@@ -22,6 +5,50 @@ import {
   followUpPills, singleSection, hScrollSection,
 } from '../../lib/vipRichKit.js';
 import { createTempMail, getInbox, formatMailTime } from '../../lib/tempmail.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: '📧 Disposable email inboxes. Usage: .tempmail [create|inbox|read]',
+  message2: '📧 *TEMP MAIL*\n\nA disposable inbox — receive sign-up mails without your real email.\n\n`{prefix}tempmail create` — new address\n`{prefix}tempmail inbox` — check for mail\n`{prefix}tempmail read <n>` — read a message\n\n{activeAddress}',
+  message3: '{botName} TEMP MAIL',
+  failed: 'Could not create an inbox: {error}',
+  message4: '{botName} Temp Mail',
+  message5: '📧 Disposable inbox ready',
+  title: '📧 Temp Mail Created',
+  message6: 'Active now',
+  message7: '✅ *Your disposable inbox is ready*\n\nUse it for sign-ups, verifications, one-off downloads — anything you don\'t want tied to your real email.\n\n📬 Check for mail: `{prefix}tempmail inbox` · Read: `{prefix}tempmail read <n>`\n\n_Throwaway by design — don\'t use it for anything important._',
+  title2: '⚡ Temp Mail',
+  label: 'Inbox',
+  label2: 'New one',
+  title3: '📬 Your inbox',
+  message8: 'waiting for mail',
+  message9: '📧 *DISPOSABLE INBOX CREATED*\n\n📬 *{email}*\n\nUse it for sign-ups — check what arrives with `{prefix}tempmail inbox`.\n\n_Throwaway by design — don\'t use it for anything important._',
+  empty2: 'No active address yet — create one first: `{prefix}tempmail create`',
+  failed2: 'Could not check the inbox: {error}',
+  message10: '📭 *Inbox empty* — nothing has arrived at {email} yet. Check again with `{prefix}tempmail inbox`.',
+  message11: '📧 *{value}.* {value2}{from}\n🕐 {value3} · `{prefix}tempmail read {value}`',
+  message12: '📬 Inbox — {length} message{value}',
+  empty3: 'No new mail',
+  message13: '{length} message{value}',
+  message14: 'read: {prefix}tempmail read {value}',
+  label3: 'Refresh',
+  label4: 'New address',
+  message15: '📭 *Inbox empty*\n\n> {email}\n\nNothing yet — check again later with `{prefix}tempmail inbox`.',
+  message16: '📧 *{value}. {value2}*\nFrom: {from} · {value3}\n{value4}',
+  message17: '📬 *INBOX — {length} message{value}*\n> {email}\n\n{txt}\n\n_Full text:_ `{prefix}tempmail read <n>`',
+  empty4: 'No active address — `{prefix}tempmail create` first.',
+  usage: 'Usage: `{prefix}tempmail read <n>` — message number from `{prefix}tempmail inbox`.',
+  empty5: 'No message {n} — the inbox has {result}.',
+  message18: '📧 *{value}*\nFrom: *{from}*\n🕐 {value2}\n\n{value3}',
+  usage2: 'Usage: `{prefix}tempmail [create|inbox|read <n>]`',
+  message: '📬 Your active address: *{tempmail}*',
+  empty: '_No address yet — `{prefix}tempmail create` first._',
+  noSubject: 'No subject',
+  noBody: '_(no body)',
+  emptyBody: '_(empty body)_',
+};
 
 const BRAND_IMAGE = 'https://res.cloudinary.com/di2a9lenz/image/upload/v1786909227/omegatech_ai_media/upload-1786909226872.jpg';
 
@@ -29,7 +56,7 @@ export default {
   name: 'tempmail',
   aliases: ['tmpmail', 'tmp'],
   category: 'utility',
-  description: '📧 Disposable email inboxes. Usage: .tempmail [create|inbox|read]',
+  description: TEXT.description,
   cooldown: 4000,
 
   execute: async ({ m, sock, db, args, prefix }) => {
@@ -38,26 +65,19 @@ export default {
     const user = db.getUser(m.sender);
 
     await withReactionStatus(m, async () => {
-      // ── Overview ──────────────────────────────────────────────────────
       if (!action) {
         return await m.reply.info(
-          `📧 *TEMP MAIL*\n\n` +
-          `A disposable inbox — receive sign-up mails without your real email.\n\n` +
-          `\`${p}tempmail create\` — new address\n` +
-          `\`${p}tempmail inbox\` — check for mail\n` +
-          `\`${p}tempmail read <n>\` — read a message\n\n` +
-          (user.tempmail
-            ? `📬 Your active address: *${user.tempmail}*`
-            : `_No address yet — \`${p}tempmail create\` first._`),
-          'NEXORA TEMP MAIL'
+          fill(TEXT.message2, { prefix: p, activeAddress: (user.tempmail
+            ? fill(TEXT.message, { tempmail: user.tempmail })
+            : fill(TEXT.empty, { prefix: p })) }),
+          fill(TEXT.message3, { botName: brand.name })
         );
       }
 
-      // ── Create a new address ──────────────────────────────────────────
       if (action === 'create' || action === 'new') {
         const result = await createTempMail();
         if (!result.ok) {
-          return await m.reply.error(`Could not create an inbox: ${result.error}`);
+          return await m.reply.error(fill(TEXT.failed, { error: result.error }));
         }
         user.tempmail = result.email;
         db.save();
@@ -67,32 +87,29 @@ export default {
         if (capabilities.richResponse) {
           try {
             await sendUnifiedRich(sock, m.from, {
-              disclaimer: 'NEXORA Temp Mail',
-              submessages: [{ messageType: 2, messageText: '📧 Disposable inbox ready' }],
+              disclaimer: fill(TEXT.message4, { botName: brand.name }),
+              submessages: [{ messageType: 2, messageText: TEXT.message5 }],
               sections: [
                 singleSection(productItemCard({
-                  title: '📧 Temp Mail Created',
+                  title: TEXT.title,
                   brand: 'NEXORA',
-                  price: 'Active now',
+                  price: TEXT.message6,
                   productUrl: 'https://temp-mail.io',
                   imageUrl: BRAND_IMAGE,
                 })),
                 singleSection(markdownText(
-                  `✅ *Your disposable inbox is ready*\n\n` +
-                  `Use it for sign-ups, verifications, one-off downloads — anything you don't want tied to your real email.\n\n` +
-                  `📬 Check for mail: \`${p}tempmail inbox\` · Read: \`${p}tempmail read <n>\`\n\n` +
-                  `_Throwaway by design — don't use it for anything important._`
+                  fill(TEXT.message7, { prefix: p })
                 )),
                 hScrollSection([
                   extWidget({
-                    title: '⚡ Temp Mail',
+                    title: TEXT.title2,
                     ctas: [
-                      { label: 'Inbox', toast: `${p}tempmail inbox`, toolCallId: '00' },
-                      { label: 'New one', toast: `${p}tempmail create`, toolCallId: '01' },
+                      { label: TEXT.label, toast: `${p}tempmail inbox`, toolCallId: '00' },
+                      { label: TEXT.label2, toast: `${p}tempmail create`, toolCallId: '01' },
                     ],
                   }),
                   ...followUpPills(['T', 'E', 'M', 'P']),
-                  productItemCard({ title: '📬 Your inbox', brand: 'temp-mail.io', price: 'waiting for mail', salePrice: 'disposable' }),
+                  productItemCard({ title: TEXT.title3, brand: 'temp-mail.io', price: TEXT.message8, salePrice: 'disposable' }),
                 ]),
               ],
               quoted: m,
@@ -105,42 +122,37 @@ export default {
         }
 
         return await m.reply(
-          `📧 *DISPOSABLE INBOX CREATED*\n\n` +
-          `📬 *${email}*\n\n` +
-          `Use it for sign-ups — check what arrives with \`${p}tempmail inbox\`.\n\n` +
-          `_Throwaway by design — don't use it for anything important._`
+          fill(TEXT.message9, { email, prefix: p })
         );
       }
 
-      // ── Inbox ─────────────────────────────────────────────────────────
       if (action === 'inbox' || action === 'check') {
         const email = user.tempmail;
         if (!email) {
-          return await m.reply.warn(`No active address yet — create one first: \`${p}tempmail create\``);
+          return await m.reply.warn(fill(TEXT.empty2, { prefix: p }));
         }
         const result = await getInbox(email);
         if (!result.ok) {
-          return await m.reply.error(`Could not check the inbox: ${result.error}`);
+          return await m.reply.error(fill(TEXT.failed2, { error: result.error }));
         }
         const msgs = result.messages;
 
         if (capabilities.richResponse) {
           try {
             const listTxt = msgs.length === 0
-              ? `📭 *Inbox empty* — nothing has arrived at ${email} yet. Check again with \`${p}tempmail inbox\`.`
+              ? fill(TEXT.message10, { email, prefix: p })
               : msgs.map((msg, i) =>
-                  `📧 *${i + 1}.* ${msg.subject ? `*${msg.subject}* — ` : ''}${msg.from}\n` +
-                  `🕐 ${formatMailTime(msg.created_at)} · \`${p}tempmail read ${i + 1}\``
+                  fill(TEXT.message11, { value: i + 1, value2: msg.subject ? `*${msg.subject}* — ` : '', from: msg.from, value3: formatMailTime(msg.created_at), prefix: p, value: i + 1 })
                 ).join('\n\n');
 
             await sendUnifiedRich(sock, m.from, {
-              disclaimer: 'NEXORA Temp Mail',
-              submessages: [{ messageType: 2, messageText: `📬 Inbox — ${msgs.length} message${msgs.length === 1 ? '' : 's'}` }],
+              disclaimer: fill(TEXT.message4, { botName: brand.name }),
+              submessages: [{ messageType: 2, messageText: fill(TEXT.message12, { length: msgs.length, value: msgs.length === 1 ? '' : 's' }) }],
               sections: [
                 singleSection(productItemCard({
                   title: `📬 ${email}`,
                   brand: 'temp-mail.io',
-                  price: msgs.length === 0 ? 'No new mail' : `${msgs.length} message${msgs.length === 1 ? '' : 's'}`,
+                  price: msgs.length === 0 ? TEXT.empty3 : fill(TEXT.message13, { length: msgs.length, value: msgs.length === 1 ? '' : 's' }),
                   imageUrl: BRAND_IMAGE,
                 })),
                 singleSection(markdownText(listTxt)),
@@ -151,13 +163,13 @@ export default {
                           title: String(msg.subject || 'No subject').slice(0, 60),
                           brand: String(msg.from || 'unknown').slice(0, 30),
                           price: formatMailTime(msg.created_at),
-                          salePrice: `read: .tempmail read ${i + 1}`,
+                          salePrice: fill(TEXT.message14, { value: i + 1, prefix: p }),
                         })),
                       extWidget({
-                        title: '⚡ Temp Mail',
+                        title: TEXT.title2,
                         ctas: [
-                          { label: 'Refresh', toast: `${p}tempmail inbox`, toolCallId: '00' },
-                          { label: 'New address', toast: `${p}tempmail create`, toolCallId: '01' },
+                          { label: TEXT.label3, toast: `${p}tempmail inbox`, toolCallId: '00' },
+                          { label: TEXT.label4, toast: `${p}tempmail create`, toolCallId: '01' },
                         ],
                       }),
                     ])]
@@ -172,40 +184,35 @@ export default {
         }
 
         if (msgs.length === 0) {
-          return await m.reply(`📭 *Inbox empty*\n\n> ${email}\n\nNothing yet — check again later with \`${p}tempmail inbox\`.`);
+          return await m.reply(fill(TEXT.message15, { email, prefix: p }));
         }
         const txt = msgs.map((msg, i) =>
-          `📧 *${i + 1}. ${msg.subject || 'No subject'}*\n` +
-          `From: ${msg.from} · ${formatMailTime(msg.created_at)}\n` +
-          `${(msg.body_text || '').substring(0, 400) || '_(no body)'}`
+          fill(TEXT.message16, { value: i + 1, value2: msg.subject || TEXT.noSubject, from: msg.from, value3: formatMailTime(msg.created_at), value4: (msg.body_text || '').substring(0, 400) || TEXT.noBody })
         ).join('\n\n');
         return await m.reply(
-          `📬 *INBOX — ${msgs.length} message${msgs.length === 1 ? '' : 's'}*\n> ${email}\n\n${txt}\n\n_Full text:_ \`${p}tempmail read <n>\``
+          fill(TEXT.message17, { length: msgs.length, value: msgs.length === 1 ? '' : 's', email, txt, prefix: p })
         );
       }
 
-      // ── Read a message body ────────────────────────────────────────────
       if (action === 'read') {
         const email = user.tempmail;
         const n = parseInt(args[1], 10);
-        if (!email) return await m.reply.warn(`No active address — \`${p}tempmail create\` first.`);
-        if (!Number.isInteger(n) || n < 1) return await m.reply.warn(`Usage: \`${p}tempmail read <n>\` — message number from \`${p}tempmail inbox\`.`);
+        if (!email) return await m.reply.warn(fill(TEXT.empty4, { prefix: p }));
+        if (!Number.isInteger(n) || n < 1) return await m.reply.warn(fill(TEXT.usage, { prefix: p }));
 
         const result = await getInbox(email);
-        if (!result.ok) return await m.reply.error(`Could not check the inbox: ${result.error}`);
+        if (!result.ok) return await m.reply.error(fill(TEXT.failed2, { error: result.error }));
         const msg = result.messages[n - 1];
-        if (!msg) return await m.reply.warn(`No message ${n} — the inbox has ${result.messages.length}.`);
+        if (!msg) return await m.reply.warn(fill(TEXT.empty5, { n, result: result.messages.length }));
 
         return await m.reply(
-          `📧 *${msg.subject || 'No subject'}*\n` +
-          `From: *${msg.from}*\n🕐 ${formatMailTime(msg.created_at)}\n\n` +
-          `${msg.body_text || '_(empty body)_'}`.slice(0, 3800)
+          fill(TEXT.message18, { value: msg.subject || TEXT.noSubject, from: msg.from, value2: formatMailTime(msg.created_at), value3: `${msg.body_text || TEXT.emptyBody}`.slice(0, 3800) })
         );
       }
 
       return await m.reply.info(
-        `Usage: \`${p}tempmail [create|inbox|read <n>]\``,
-        'NEXORA TEMP MAIL'
+        fill(TEXT.usage2, { prefix: p }),
+        fill(TEXT.message3, { botName: brand.name })
       );
     });
   },

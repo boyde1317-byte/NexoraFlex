@@ -9,6 +9,28 @@ import { withUserLock } from '../../economy/leveling.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Commit a crime for quick coins. Fail = fine + possible jail. 5min cooldown.",
+  youStillJailEven: "🚔 You're still in jail. Even criminals get lunch breaks.",
+  titleCrime: "CRIME",
+  layLowMinMore: "Lay low for *{min} more min*. The streets are watching.",
+  youLabelRewardCoins: "🕶️ You {label} — 🪙 +{reward} coins!{value}",
+  youGotCaughtCaught: "🚨 *You got caught!* You {caught}.\n💸 Fine: {fine} coins\n🚔 Jail: *{jailMin} minutes*",
+  titleCrimeFailed: "CRIME FAILED",
+  crimeErrorError: "Crime error: {error}",
+  titleCrimePays: "🕶️ CRIME PAYS",
+  footerCooldownMinPrefixCrime: "Cooldown: 5 min. {prefix}crime again later.",
+  labelCrimeAgain: "Crime again (in 5m)",
+  labelBalance: "Balance",
+  labelJob: "Job",
+  labelYouLabel: "You {label}",
+  labelTake: "Take",
+  labelReward: "🪙 +{reward}",
+  labelValue: "🪙 {value}",
+};
 
 const COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -39,7 +61,7 @@ export default {
   name: 'crime',
   aliases: ['hustle'],
   category: 'economy',
-  description: 'Commit a crime for quick coins. Fail = fine + possible jail. 5min cooldown.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -50,11 +72,11 @@ export default {
           const now = Date.now();
 
           if (u.jailUntil && now < u.jailUntil) {
-            return await m.reply.warn('🚔 You\'re still in jail. Even criminals get lunch breaks.', 'CRIME');
+            return await m.reply.warn(TEXT.youStillJailEven, TEXT.titleCrime);
           }
           if (u.lastCrime && now - u.lastCrime < COOLDOWN_MS) {
             const min = Math.ceil((COOLDOWN_MS - (now - u.lastCrime)) / 60000);
-            return await m.reply.warn(`Lay low for *${min} more min*. The streets are watching.`, 'CRIME');
+            return await m.reply.warn(fill(TEXT.layLowMinMore, { min }), TEXT.titleCrime);
           }
 
           const outcome = pickOutcome();
@@ -74,21 +96,21 @@ export default {
             });
             try {
               await richTableCard(sock, m.from, {
-                title: '🕶️ CRIME PAYS',
+                title: TEXT.titleCrimePays,
                 headers: ['', ''],
                 rows: [
-                  ['Job', `You ${outcome.label}`],
-                  ['Take', `🪙 +${reward.toLocaleString()}`],
-                  ['Balance', `🪙 ${(result.after.coins ?? 0).toLocaleString()}`],
+                  [TEXT.labelJob, fill(TEXT.labelYouLabel, { label: (outcome.label) })],
+                  [TEXT.labelTake, fill(TEXT.labelReward, { reward: (reward.toLocaleString()) })],
+                  [TEXT.labelBalance, fill(TEXT.labelValue, { value: ((result.after.coins ?? 0).toLocaleString()) })],
                 ],
-                footer: lines.length ? lines.join('\n') : `Cooldown: 5 min. ${p}crime again later.`,
+                footer: lines.length ? lines.join('\n') : fill(TEXT.footerCooldownMinPrefixCrime, { prefix: (p) }),
                 buttons: [
-                  { label: 'Crime again (in 5m)', cmd: `${p}crime` },
-                  { label: 'Balance', cmd: `${p}balance` },
+                  { label: TEXT.labelCrimeAgain, cmd: `${p}crime` },
+                  { label: TEXT.labelBalance, cmd: `${p}balance` },
                 ],
               }, { quoted: m });
             } catch (_) {
-              await m.reply(`🕶️ You ${outcome.label} — 🪙 +${reward.toLocaleString()} coins!${lines.length ? '\n' + lines.join('\n') : ''}`);
+              await m.reply(fill(TEXT.youLabelRewardCoins, { label: (outcome.label), reward: (reward.toLocaleString()), value: (lines.length ? '\n' + lines.join('\n') : '') }));
             }
           } else {
             const caught = CAUGHT_LINES[Math.floor(Math.random() * CAUGHT_LINES.length)];
@@ -104,14 +126,14 @@ export default {
               extra: { lastCrime: now, jailUntil: now + jailMin * 60000 },
             });
             await m.reply.warn(
-              `🚨 *You got caught!* You ${caught}.\n💸 Fine: ${fine.toLocaleString()} coins\n🚔 Jail: *${jailMin} minutes*`,
-              'CRIME FAILED'
+              fill(TEXT.youGotCaughtCaught, { caught, fine: (fine.toLocaleString()), jailMin }),
+              TEXT.titleCrimeFailed
             );
           }
         });
       } catch (e) {
-        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), 'CRIME');
-        await m.reply.error(`Crime error: ${e.message}`);
+        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), TEXT.titleCrime);
+        await m.reply.error(fill(TEXT.crimeErrorError, { error: (e.message) }));
       }
     });
   },

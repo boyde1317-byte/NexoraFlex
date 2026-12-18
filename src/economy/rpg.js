@@ -1,17 +1,19 @@
 /**
  * @file src/economy/rpg.js
  * NEXORA RPG core — hunting, mining and fishing that feed the shared
- * coin + XP economy (level-ups trigger the Card Engine announcement).
- *
- * Single source of truth for loot tables, cooldowns and inventory so the
- * three action plugins stay thin. All state lives on the user record under
- * `rpg: { lastHunt, lastMine, lastFish, inventory: {...} }`; every mutation
- * runs inside withUserLock so rapid-fire commands can't double-spend or
- * double-loot.
  */
 
 import { db } from '../database/db.js';
 import { grantXp, withUserLock } from './leveling.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  unknownActionAction: "Unknown action: {action}",
+  yourActionGearStill: "Your {action} gear is still cooling down — try again in *{value}*.",
+  yourBagEmptyGo: "Your bag is empty — go hunt, mine or fish something first!",
+  nothingSellHoldNo: "Nothing to sell. You hold no such resource, or the bag is empty. Check `.inv`.",
+};
 
 const ACTION_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
 const COOLDOWN_LABEL = '15 minutes';
@@ -79,14 +81,14 @@ function getRpg(jid) {
  */
 export async function runRpgAction(jid, action) {
   const table = LOOT_TABLES[action];
-  if (!table) throw new Error(`Unknown action: ${action}`);
+  if (!table) throw new Error(fill(TEXT.unknownActionAction, { action }));
 
   return withUserLock(jid, async () => {
     const rpg = getRpg(jid);
     const lastAt = rpg[`last${action[0].toUpperCase()}${action.slice(1)}`] ?? 0;
     const elapsed = Date.now() - lastAt;
     if (elapsed < ACTION_COOLDOWN_MS) {
-      const err = new Error(`Your ${action} gear is still cooling down — try again in *${msLeftLabel(ACTION_COOLDOWN_MS - elapsed)}*.`);
+      const err = new Error(fill(TEXT.yourActionGearStill, { action, value: (msLeftLabel(ACTION_COOLDOWN_MS - elapsed)) }));
       err.cooldown = true;
       throw err;
     }
@@ -130,9 +132,7 @@ export async function sellResources(jid, keys) {
       : [...new Set(keys)].filter(k => (inventory[k] ?? 0) > 0);
 
     if (sellKeys.length === 0) {
-      const err = new Error(keys.includes('all')
-        ? 'Your bag is empty — go hunt, mine or fish something first!'
-        : `Nothing to sell. You hold no such resource, or the bag is empty. Check \`.inv\`.`);
+      const err = new Error(keys.includes('all') ? TEXT.yourBagEmptyGo : TEXT.nothingSellHoldNo);
       err.friendly = true;
       throw err;
     }

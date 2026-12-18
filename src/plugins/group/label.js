@@ -1,26 +1,20 @@
-/**
- * label.js — .label — the bot's own member tag in a group.
- *
- * A group member tag is not a group setting; it rides as a protocol message:
- * `protocolMessage.type = GROUP_MEMBER_LABEL_CHANGE (30)` carrying
- * `memberLabel { label, labelTimestamp }`, relayed with a `meta` node whose
- * `appdata` is `member_tag` so the server treats it as a tag change rather than
- * a plain protocol message.
- *
- * Only the bot's own label can be set this way — the message is authored by the
- * bot, so there is no target member.
- *
- * Usage (owner, in a group):
- *   .label Lynna            set the tag
- *   .label Lynna --admin    tag plus the admin badge (needs proto support)
- *   .label --admin          badge only, empty tag
- *   .label remove            clear the tag (also: delete, del, off, reset)
- *
- * Badge note: the admin badge is `memberLabel.showAdminBadge`. The Baileys
- * proto this repo pins only defines `label` and `labelTimestamp`, so the field
- * is dropped on the way out; the command still sets the tag and says so.
- */
 import { proto } from 'baileys';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Set the bot\'s own member tag in a group. Usage: .label <text> [--admin], .label remove',
+  message: '{prefix}label',
+  message2: '*How to use:*\n`{prefix} <text>` → set the tag\n`{prefix} <text> --admin` → tag plus admin badge\n`{prefix} --admin` → badge only, empty tag\n`{prefix} remove` → clear the tag\n\nExample:\n`{prefix} Lynna --admin`',
+  message3: 'That tag has nothing usable in it. Letters and numbers only, {max} characters max, no links or symbols.',
+  message4: 'Give the badge request some text too, or use `{prefix}label remove` to clear the tag.',
+  message5: 'The admin badge needs a newer Baileys proto than the one pinned here, so there is nothing to send. Add text to set a tag, or `{prefix}label remove` to clear it.',
+  error: 'this Baileys proto has no memberLabel field',
+  message6: 'The admin badge needs a newer Baileys proto than the one pinned here, so only the tag was set.',
+  message7: 'Tag cleared.',
+  message8: 'Tag set to “{label}”.',
+  failed: 'Could not change the tag: {error}',
+};
 
 const MAX_LABEL = 30;
 const INVALID_CHARS = /[^\p{L}\p{N} ]/gu;
@@ -80,21 +74,16 @@ export default {
   name: 'label',
   aliases: ['tag', 'setlabel'],
   category: 'group',
-  description: "Set the bot's own member tag in a group. Usage: .label <text> [--admin], .label remove",
+  description: TEXT.description,
   permissions: { groupOnly: true, owner: true },
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
-    const p = `${prefix || '.'}label`;
+    const p = fill(TEXT.message, { prefix: prefix || '.' });
     const raw = args.join(' ').trim();
 
     if (!raw) {
       return await m.reply(
-        `*How to use:*\n`
-        + `\`${p} <text>\` → set the tag\n`
-        + `\`${p} <text> --admin\` → tag plus admin badge\n`
-        + `\`${p} --admin\` → badge only, empty tag\n`
-        + `\`${p} remove\` → clear the tag\n\n`
-        + `Example:\n\`${p} Lynna --admin\``,
+        fill(TEXT.message2, { prefix: p }),
       );
     }
 
@@ -108,7 +97,7 @@ export default {
     const label = deleting ? '' : cleanLabel(rest);
 
     if (!deleting && !label && !wantAdmin) {
-      return await m.reply('That tag has nothing usable in it. Letters and numbers only, 30 characters max, no links or symbols.');
+      return await m.reply(fill(TEXT.message3, { max: MAX_LABEL }));
     }
 
     // Badge-only request: an empty label here would CLEAR the current tag, so
@@ -117,8 +106,8 @@ export default {
     if (!deleting && !label && wantAdmin) {
       return await m.reply(
         BADGE_SUPPORTED
-          ? 'Give the badge request some text too, or use `.label remove` to clear the tag.'
-          : 'The admin badge needs a newer Baileys proto than the one pinned here, so there is nothing to send. Add text to set a tag, or `.label remove` to clear it.',
+          ? fill(TEXT.message4, { prefix: p })
+          : fill(TEXT.message5, { prefix: p }),
       );
     }
 
@@ -126,7 +115,7 @@ export default {
       const { message, additionalNodes } = buildLabelMessage({ label, admin: wantAdmin, deleting });
 
       if (!message.protocolMessage?.memberLabel) {
-        throw new Error('this Baileys proto has no memberLabel field');
+        throw new Error(TEXT.error);
       }
 
       await sock.relayMessage(m.from, message, { additionalNodes });
@@ -134,14 +123,14 @@ export default {
 
       const notes = [];
       if (wantAdmin && !BADGE_SUPPORTED) {
-        notes.push('The admin badge needs a newer Baileys proto than the one pinned here, so only the tag was set.');
+        notes.push(TEXT.message6);
       }
-      const head = deleting ? 'Tag cleared.' : `Tag set to “${label}”.`;
+      const head = deleting ? TEXT.message7 : fill(TEXT.message8, { label });
       return await m.reply(notes.length ? `${head}\n\n${notes.join('\n')}` : head);
     } catch (err) {
       console.error('[label] failed:', err.message);
       await m.react('❌').catch(() => {});
-      return await m.reply.error?.(`Could not change the tag: ${err.message}`);
+      return await m.reply.error?.(fill(TEXT.failed, { error: err.message }));
     }
   },
 };

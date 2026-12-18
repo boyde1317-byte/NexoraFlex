@@ -1,3 +1,13 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Approve all pending join requests for this group (admin only, bot must be admin).',
+  message: '✅ There are no pending requests right now',
+  message2: '✅ Accepted *{count}* out of {length} requests',
+  message3: '❌ Error: {error}\nMake sure the join-request feature is enabled in the group settings',
+};
 /**
  * accept.js — .accept (alias .acceptall) — approve all pending join requests.
  *
@@ -19,7 +29,7 @@ export default {
   name: 'accept',
   aliases: ['acceptall'],
   category: 'group',
-  description: 'Approve all pending join requests for this group (admin only, bot must be admin).',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true, admin: true, botAdmin: true },
   execute: async ({ m, sock }) => {
@@ -28,7 +38,7 @@ export default {
       const pending = await sock.groupRequestParticipantsList(m.from);
 
       if (!pending || pending.length === 0) {
-        return await m.reply('✅ There are no pending requests right now');
+        return await m.reply(TEXT.message);
       }
 
       let count = 0;
@@ -41,10 +51,10 @@ export default {
         } catch (_) {}
       }
 
-      await m.reply(`✅ Accepted *${count}* out of ${pending.length} requests`);
+      await m.reply(fill(TEXT.message2, { count, length: pending.length }));
     } catch (e) {
       console.error('[accept]', e);
-      await m.reply(`❌ Error: ${e.message}\nMake sure the join-request feature is enabled in the group settings`);
+      await m.reply(fill(TEXT.message3, { error: e.message }));
     }
   },
 };

@@ -1,37 +1,41 @@
-/**
- * o2.js — .o2 — owner / developer card.
- *
- * Ported from the LUNA MD o plugin (luna-md/plugins/o.js). Two messages,
- * same as the original: a GenAI entity card, then an interactive owner
- * card with a booking-style button. Rebranded throughout:
- *
- *   - LUNA MD -> NEXORA MD, dev phone 212674375708 -> moonson's
- *     233554213856, country Morocco -> Ghana.
- *   - The kappa.lol images (LUNA's hosts) are gone; the entity image
- *     and header media use the NEXORA brand assets (logo / banner).
- *   - The WhatsApp channel button is dropped (no hardcoded channel
- *     links); the second button is a wa.me chat link instead.
- *   - The yono.alya.bot@gmail.com address is dropped — no old-owner
- *     contact details are carried over.
- *   - The relay calls get a fresh crypto.randomBytes(32) messageSecret
- *     per send instead of none; on relay failure the plugin falls back
- *     to plain text instead of only flipping the reaction to ❌.
- *
- * Why o2 and not o: NexoraFlex already ships src/plugins/general/o.js
- * (.o), so this one stays separate and the existing command is untouched.
- */
 import crypto from 'crypto';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Show the owner card.',
+  entitySubtitle: 'Developer: {creator}',
+  secondary: '© 2026 {botName}',
+  rights: '*乂  {botName}  ◦  RIGHTS*\n\n*© 2026 {botName}*\n*👤 Developer:* {creator}\n*💬 WhatsApp:* wa.me/moonson3\n*🌍 Country:* Ghana\n*⚡ All Rights Reserved*',
+  poweredBy: '© Powered by {botName} | {creator} - @moonson3',
+  submessage: '{botName} by {creator} - @moonson3',
+  detailsTitle: 'OWNER   ◦   DETAILS',
+  info: '*乂  OWNER     ◦     INFO*\n\n✧ Tag : \n      ◦ {mention} 🇬🇭\n\n✧ Rights : \n      ◦ © 2026 {botName}\n      ◦ Developer {creator}\n      ◦ All Rights Reserved',
+  footer: '© 2026 {botName} • {creator} • @moonson3',
+  country: 'Ghana',
+  bookingDescription: '*◦ 👤 Name  :*  {creator}\n*◦ 💬 WhatsApp :*  wa.me/moonson3\n*◦ 🤖 Bot  :*  {botName}\n*◦ ⚡ Rights  :*  © 2026 All Rights Reserved',
+  moreInfo: 'More Owner Info',
+  meetingType: 'Info',
+  sheetHeader: '々   {botName} RIGHTS   々',
+  calendar: 'CALENDAR',
+  ownerWord: 'OWNER',
+  chat: 'Chat',
+  notSupported: '{botName} © 2026',
+  readMore: 'READ MORE',
+  chatWhatsApp: 'Chat on WhatsApp',
+  fallback: '*乂  {botName}  ◦  OWNER*\n\n👤 Developer: {creator}\n💬 WhatsApp: wa.me/moonson3\n🌍 Country: Ghana\n© 2026 {botName} — All Rights Reserved',
+};
 
 const DEV_PHONE = '233554213856';
-const DEV_NAME = 'MOONSON';
 const WA_URL = 'https://wa.me/moonson3';
 
 export default {
   name: 'o2',
   aliases: [],
   category: 'general',
-  description: "Show the NEXORA MD owner card.",
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     await sock.sendMessage(m.from, { react: { text: '⌛', key: m.key } }).catch(() => {});
@@ -55,9 +59,9 @@ export default {
             view_model: {
               primitive: {
                 __typename: 'GenAICompactEntityPrimitive',
-                title: 'NEXORA MD',
-                subtitle: 'Developer: MOONSON',
-                secondary_subtitle: '© 2026 NEXORA MD',
+                title: brand.name,
+                subtitle: fill(TEXT.entitySubtitle, { creator: brand.creator.toUpperCase() }),
+                secondary_subtitle: fill(TEXT.secondary, { botName: brand.name }),
                 entity_id: DEV_PHONE,
                 entity_url: WA_URL,
                 entity_type: 'PAGE',
@@ -71,7 +75,7 @@ export default {
           {
             view_model: {
               primitive: {
-                text: `*乂  NEXORA MD  ◦  RIGHTS*\n\n*© 2026 NEXORA MD*\n*👤 Developer:* MOONSON\n*💬 WhatsApp:* wa.me/moonson3\n*🌍 Country:* Ghana\n*⚡ All Rights Reserved*`,
+                text: fill(TEXT.rights, { botName: brand.name, creator: brand.creator.toUpperCase() }),
                 __typename: 'GenAIMarkdownTextUXPrimitive',
               },
               __typename: 'GenAISingleLayoutViewModel',
@@ -80,7 +84,7 @@ export default {
           {
             view_model: {
               primitive: {
-                text: `© Powered by NEXORA MD | MOONSON - @moonson3`,
+                text: fill(TEXT.poweredBy, { botName: brand.name, creator: brand.creator.toUpperCase() }),
                 __typename: 'GenAIMetadataTextPrimitive',
               },
               __typename: 'GenAISingleLayoutViewModel',
@@ -94,7 +98,7 @@ export default {
         botForwardedMessage: {
           message: {
             richResponseMessage: {
-              submessages: [{ messageType: 2, messageText: `NEXORA MD by MOONSON - @moonson3` }],
+              submessages: [{ messageType: 2, messageText: fill(TEXT.submessage, { botName: brand.name, creator: brand.creator.toUpperCase() }) }],
               messageType: 1,
               unifiedResponse: { data: Buffer.from(JSON.stringify(entityPayload)).toString('base64') },
               contextInfo: { forwardingScore: 2, isForwarded: true, forwardOrigin: 4 },
@@ -106,11 +110,11 @@ export default {
       await sock.relayMessage(m.from, {
         messageContextInfo: { messageSecret: crypto.randomBytes(32) },
         interactiveMessage: {
-          header: { title: '𝗢 𝗪 𝗡 𝗘 𝗥   ◦   𝗗 𝗘 𝗧 𝗔 𝗜 𝗟 𝗦', hasMediaAttachment: false },
+          header: { title: TEXT.detailsTitle, hasMediaAttachment: false },
           body: {
-            text: `*乂  𝗢 𝗪 𝗡 𝗘 𝗥     ◦     𝗜 𝗡 𝗙 𝗢*\n\n✧ Tag : \n      ◦ @${DEV_PHONE} 🇬🇭\n\n✧ Rights : \n      ◦ © 2026 NEXORA MD\n      ◦ Developer MOONSON\n      ◦ All Rights Reserved`,
+            text: fill(TEXT.info, { mention: '@' + DEV_PHONE, botName: brand.name, creator: brand.creator.toUpperCase() }),
           },
-          footer: { text: `© 2026 NEXORA MD • MOONSON • @moonson3` },
+          footer: { text: fill(TEXT.footer, { botName: brand.name, creator: brand.creator.toUpperCase() }) },
           nativeFlowMessage: {
             buttons: [
               {
@@ -119,27 +123,27 @@ export default {
                   icon: 'default',
                   start_datetime: '2026-06-10T10:37:10.967Z',
                   end_datetime: '2026-06-10T10:47:10.967Z',
-                  location: 'Ghana',
+                  location: TEXT.country,
                   booking_url: WA_URL,
                   phone_number: `+${DEV_PHONE}`,
-                  description: `*◦ 👤 Name  :*  MOONSON\n*◦ 💬 WhatsApp :*  wa.me/moonson3\n*◦ 🤖 Bot  :*  NEXORA MD\n*◦ ⚡ Rights  :*  © 2026 All Rights Reserved`,
-                  display_text: '𝐌𝐨𝐫𝐞 𝐎𝐰𝐧𝐞𝐫 𝐈𝐧𝐟𝐨',
+                  description: fill(TEXT.bookingDescription, { creator: brand.creator.toUpperCase(), botName: brand.name }),
+                  display_text: TEXT.moreInfo,
                   display_content: {
                     display_language: 'En',
-                    display_meeting_type: '𝐈𝐧𝐟𝐨',
-                    display_bottom_sheet_header: '々   NEXORA MD RIGHTS   々',
-                    display_add_to_calendar_cta_text: 'CALENDAR',
-                    display_view_on_maps_cta_text: 'O W N E R',
-                    display_manage_booking_cta_text: '𝐂𝐡𝐚𝐭',
-                    display_manage_booking_not_supported_text: 'NEXORA MD © 2026',
-                    display_read_more: 'READ MORE',
+                    display_meeting_type: TEXT.meetingType,
+                    display_bottom_sheet_header: fill(TEXT.sheetHeader, { botName: brand.name }),
+                    display_add_to_calendar_cta_text: TEXT.calendar,
+                    display_view_on_maps_cta_text: TEXT.ownerWord,
+                    display_manage_booking_cta_text: TEXT.chat,
+                    display_manage_booking_not_supported_text: fill(TEXT.notSupported, { botName: brand.name }),
+                    display_read_more: TEXT.readMore,
                   },
                 }),
               },
               {
                 name: 'cta_url',
                 buttonParamsJson: JSON.stringify({
-                  display_text: '𝐂𝐡𝐚𝐭 𝐨𝐧 𝐖𝐡𝐚𝐭𝐬𝐀𝐩𝐩',
+                  display_text: TEXT.chatWhatsApp,
                   url: WA_URL,
                 }),
               },
@@ -154,13 +158,7 @@ export default {
     } catch (err) {
       console.warn('[o2] owner card relay failed, plain fallback:', err.message);
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } }).catch(() => {});
-      await m.reply(
-        `*乂  NEXORA MD  ◦  OWNER*\n\n` +
-        `👤 Developer: MOONSON\n` +
-        `💬 WhatsApp: wa.me/moonson3\n` +
-        `🌍 Country: Ghana\n` +
-        `© 2026 NEXORA MD — All Rights Reserved`
-      );
+      await m.reply(fill(TEXT.fallback, { botName: brand.name, creator: brand.creator.toUpperCase() }));
     }
   },
 };

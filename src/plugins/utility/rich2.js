@@ -1,41 +1,9 @@
-/**
- * rich2.js — MessageBuilderV4.7 live tour (hardcoded AIRich demo).
- *
- *   .rich2   the full AIRich feature tour in one card: text, image,
- *            video, code, table, mixed product/post/reels, sources
- *
- * Ported from the LUNA MD rich.js plugin as-is, rebranded. NexoraFlex
- * already ships .rich (src/plugins/utility/rich.js, alias richresponse),
- * so this variant is .rich2 and never shadows it.
- *
- * Differences from the LUNA MD original (luna-md/plugins/rich.js):
- *   - `../lib/nnn.js` AIRich -> the shared house builder from
- *     src/lib/NIXCODE.js (v4.5).
- *   - The house AIRich has NO live-edit path: no `sendEdit()`, and no
- *     `insertAt` / `replace` / `id` options on addText/addImage/addVideo/
- *     addCode/addTable. The LUNA tour built one message up over ~15
- *     edits with loading placeholders; here the same sections are built
- *     in the same order into ONE card and sent once. The loading-state
- *     addImage('') / addVideo('') placeholders are gone — the real
- *     image/video URLs go in directly.
- *   - No `addWidget` / `addFooterAction` / `addMetadata` in the house
- *     lib: the widget becomes an addTip, the footer action becomes
- *     addFooterLinks, the metadata line becomes an addTip.
- *   - `addSource` takes arrays here ([icon, url, title]), not objects.
- *   - `addPost` / `addReels` read `profile_url` (not `profile:`), so
- *     the demo entries use that key.
- *   - The `.items` extraction (build content in a second AIRich, then
- *     mix it in with newLayout) is kept via a tiny subclass exposing
- *     the house builder's `_sections` — the house class has no `.items`
- *     getter of its own.
- *   - The hardcoded WhatsApp channel link (footer action + widget) is
- *     gone; the footer link points at the NexoraFlex repo instead.
- *   - The `delay` import from 'baileys' is gone with the edit steps.
- *   - Demo copy stays as-is (MessageBuilderV4.7 / Nixel / Fiora are the
- *     builder's own demo data); only the bot footer is rebranded to
- *     NEXORA MD.
- */
 import { AIRich } from '../../lib/NIXCODE.js';
+
+// Edit text here
+const TEXT = {
+  description: 'MessageBuilderV4.7 tour — text, image, video, code, table and mixed cards in one AIRich message.',
+};
 
 /** House AIRich plus the `.items` accessor the LUNA demo relied on. */
 class AIRichX extends AIRich {
@@ -53,7 +21,7 @@ export default {
   name: 'rich2',
   aliases: [],
   category: 'utility',
-  description: 'MessageBuilderV4.7 tour — text, image, video, code, table and mixed cards in one AIRich message.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m }) => {
     const rich = new AIRichX(sock)

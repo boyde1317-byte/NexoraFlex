@@ -1,17 +1,3 @@
-/**
- * @file src/plugins/general/credits.js
- *
- * .credits — creator, framework, version and signature, shown as the same
- * full-screen sheet `.brand` opens (lib/brandSheet.js), with a green
- * "Contact Dev" CTA and the brand contact bubble in the reply bar.
- *
- * Tier order:
- *   0. brand sheet (interactiveMessage + booking_confirmation)
- *   1. VIP rich card
- *   2. sendButtonsCard pill buttons
- *   3. plain text with enrichment
- */
-
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { sendCreditsRich } from '../../lib/vipSurfaces.js';
 import { capabilities } from '../../core/capabilities.js';
@@ -23,12 +9,30 @@ import credits from '../../core/credits.js';
 import brand from '../../../config/brand.js';
 import owner from '../../../config/owner.js';
 import { config } from '../../../config/index.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Shows bot developer, framework, and version credits.',
+  founderLine: '{name} — Founder & Developer',
+  body: '» *{botName} Credits*\n  › 💻 {developer}\n  › 🏗️ {project} · v{version}\n\n_Tap the button for the full credits sheet._',
+  newsletterName: '{botName} Updates',
+  madeWith: 'Made with ♥️ By {developer}',
+  byLine: 'By {developer}',
+  contactButton: '💬 Contact Dev',
+  aboutButton: 'ℹ️ About',
+  subtitle: 'The people behind the bot',
+  headings: {
+    developedBy: 'Developed By', founder: 'Founder',
+    signature: 'Signature', source: 'Source',
+  },
+};
 
 export default {
   name:        'credits',
   aliases:     ['credit', 'dev'],
   category:    'general',
-  description: 'Shows bot developer, framework, and version credits.',
+  description: TEXT.description,
   cooldown:    5000,
 
   execute: async ({ sock, m }) => {
@@ -39,23 +43,21 @@ export default {
     const sourceUrl = 'https://github.com/boyde1317-byte/NexoraFlex';
 
     const sections = [
-      { heading: 'Developed By', lines: [devName] },
-      { heading: 'Founder', lines: [`${owner.ownerName} — Founder & Developer`] },
-      { heading: 'Framework', lines: [d.name || credits.getProject()] },
-      { heading: 'Version', lines: [`v${credits.getVersion()}`] },
-      { heading: 'Signature', lines: [d.signature || credits.getSignature()] },
-      { heading: 'Source', lines: [sourceUrl] },
+      { heading: TEXT.headings.developedBy, lines: [devName] },
+      { heading: TEXT.headings.founder, lines: [fill(TEXT.founderLine, { name: owner.ownerName })] },
+      { heading: strings.credits.framework, lines: [d.name || credits.getProject()] },
+      { heading: strings.credits.version, lines: [`v${credits.getVersion()}`] },
+      { heading: TEXT.headings.signature, lines: [d.signature || credits.getSignature()] },
+      { heading: TEXT.headings.source, lines: [sourceUrl] },
     ];
 
-    const bodyText =
-      `» *${d.name || brand.name} Credits*\n` +
-      `  › 💻 ${devName}\n` +
-      `  › 🏗️ ${d.name || credits.getProject()} · v${credits.getVersion()}\n\n` +
-      `_Tap the button for the full credits sheet._`;
+    const bodyText = fill(TEXT.body, {
+      botName: d.name || brand.name, developer: devName,
+      project: d.name || credits.getProject(), version: credits.getVersion(),
+    });
 
-    const footerText = `© ${d.name || brand.name} by ${devName}`;
+    const footerText = fill(strings.credits.footer, { botName: d.name || brand.name, creator: devName });
 
-    // ── Tier 0: the brand sheet, with the green contact bubble ──
     try {
       await sendBrandSheet(sock, m.from, {
         title: d.name || brand.name,
@@ -74,15 +76,13 @@ export default {
     }
 
     const contextInfo = await buildEnrichedContextInfo({
-      newsletterName: `${brand.name} Updates`,
-      caption:        `${d.tagline || d.description || brand.tagline || brand.description || 'Made with \u2665\uFE0F By ' + devName}`,
+      newsletterName: fill(TEXT.newsletterName, { botName: brand.name }),
+      caption: d.tagline || d.description || brand.tagline || brand.description || fill(TEXT.madeWith, { developer: devName }),
       adTitle:        d.name || brand.name,
-      adBody:         d.tagline || `By ${devName}`,
+      adBody: d.tagline || fill(TEXT.byLine, { developer: devName }),
       sourceUrl,
     });
 
-    // The green contact bubble `.brand` shows: the bot's own vCard as the
-    // quoted context, so the reply bar paints a contact card above the sheet.
     const contactQuote = buildBrandContactQuote();
     const contactContext = {
       ...contextInfo,
@@ -93,17 +93,16 @@ export default {
     };
 
     const buttons = [
-      { displayText: '\u{1F4AC} Contact Dev', id: `${p}owner`, type: 1 },
-      { displayText: '\u2139\uFE0F About',     id: `${p}about`, type: 1 },
+      { displayText: TEXT.contactButton, id: `${p}owner`, type: 1 },
+      { displayText: TEXT.aboutButton, id: `${p}about`, type: 1 },
       buildNavigationButton(p),
     ];
 
-    // ── Tier 1: VIP rich card ──
     try {
       await sendCreditsRich(sock, m.from, {
         markdown: credits.getFullCredits(),
         title: d.name || brand.name,
-        subtitle: d.tagline || 'The people behind the bot',
+        subtitle: d.tagline || TEXT.subtitle,
         quoted: m,
       });
       return;
@@ -111,7 +110,6 @@ export default {
       console.warn('[credits] VIP card failed, using the button card:', err.message);
     }
 
-    // ── Tier 2: sendButtonsCard ──
     if (capabilities.nativeFlow) {
       try {
         return await baileysBridge.sendButtonsCard(sock, m.from, {
@@ -127,7 +125,6 @@ export default {
       }
     }
 
-    // ── Tier 3: plain text with enrichment ──
     return await sock.sendMessage(m.from, {
       text:         credits.getFullCredits(),
       contextInfo:  contactContext,

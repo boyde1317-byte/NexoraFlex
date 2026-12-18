@@ -2,19 +2,23 @@
  * ffstalk.js — .ffstalk — Free Fire profile stalk / nickname search.
  *
  * Ported from the LUNA MD commands/game/ffstalk.js, logic kept as-is
- * including the proof-of-work handshake the freefire.my.id API requires
- * (fetch a token + challenge, solve the PoW nonce, sign the request).
- *
  * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; `ctx.reply` -> `m.reply`,
- *     `ctx.args` -> `args` from the execute context.
  *   - The LUNA `permissions: { limit: true }` flag has no NexoraFlex
- *     equivalent (coin costs are handled centrally by the dispatcher),
- *     so it is dropped.
- *   - Branding: NEXORA MD.
  */
 import { createHash } from 'crypto';
 import { setTimeout as sleep } from 'timers/promises';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Look up a Free Fire profile by UID, or find a UID by nickname. Usage: .ffstalk <UID or nickname>",
+  enterFreeFireUid: "❌ Enter a Free Fire UID or Nickname!\nExample:\n> `{prefix}ffstalk 123456789` (Stalk profile by UID)\n> `{prefix}ffstalk Evos` (Find UID by Nickname)",
+  lookingUpFreeFire: "🔍 *Looking up Free Fire profile UID:* {input}...\n_Please wait, bypassing the API security..._",
+  failedWhy: "❌ Failed: {why}",
+  searchingFreeFireNickname: "🔍 *Searching for Free Fire nickname:* {input}...\n_Please wait, bypassing the API security..._",
+  noPlayerNicknameInput: "❌ No player with nickname \"{input}\".",
+  httpStatus: "HTTP {status}",
+};
 
 const BASE = 'https://freefire.my.id';
 const API = `${BASE}/api`;
@@ -69,7 +73,7 @@ async function readJson(response) {
 }
 
 function mapError(response, data) {
-  const message = text(data.error) || `HTTP ${response.status}`;
+  const message = text(data.error) || fill(TEXT.httpStatus, { status: (response.status) });
   const codes = { 400: 'INVALID_INPUT', 401: 'HANDSHAKE_REJECTED', 403: 'BLOCKED', 404: 'NOT_FOUND', 429: 'RATE_LIMITED' };
   let code = codes[response.status];
   if (!code) {
@@ -172,24 +176,22 @@ export default {
   name: 'ffstalk',
   aliases: [],
   category: 'games',
-  description: 'Look up a Free Fire profile by UID, or find a UID by nickname. Usage: .ffstalk <UID or nickname>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const input = args.join(' ').trim();
     if (!input) {
       return await m.reply(
-        '❌ Enter a Free Fire UID or Nickname!\nExample:\n' +
-        `> \`${p}ffstalk 123456789\` (Stalk profile by UID)\n` +
-        `> \`${p}ffstalk Evos\` (Find UID by Nickname)`,
+        fill(TEXT.enterFreeFireUid, { prefix: (p) }),
       );
     }
 
     // If the input is only 6-15 digits, run the stalking
     if (/^\d{6,15}$/.test(input.trim())) {
-      await m.reply(`🔍 *Looking up Free Fire profile UID:* ${input}...\n_Please wait, bypassing the API security..._`);
+      await m.reply(fill(TEXT.lookingUpFreeFire, { input }));
       const res = await freefireStalk(input);
-      if (!res.ok) return await m.reply(`❌ Failed: ${res.why}`);
+      if (!res.ok) return await m.reply(fill(TEXT.failedWhy, { why: (res.why) }));
 
       let txt = '🎮 *FREE FIRE STALK*\n\n';
       txt += `👤 *Nickname:* ${res.nickname || 'No name'}\n`;
@@ -212,10 +214,10 @@ export default {
     }
 
     // If the input contains letters, run the nickname search
-    await m.reply(`🔍 *Searching for Free Fire nickname:* ${input}...\n_Please wait, bypassing the API security..._`);
+    await m.reply(fill(TEXT.searchingFreeFireNickname, { input }));
     const res = await freefireSearch(input);
-    if (!res.ok) return await m.reply(`❌ Failed: ${res.why}`);
-    if (!res.results || res.results.length === 0) return await m.reply(`❌ No player with nickname "${input}".`);
+    if (!res.ok) return await m.reply(fill(TEXT.failedWhy, { why: (res.why) }));
+    if (!res.results || res.results.length === 0) return await m.reply(fill(TEXT.noPlayerNicknameInput, { input }));
 
     let txt = `🔎 *Search Results: ${input}*\n\n`;
     // Limit to the first 15 results so the chat does not get spammed

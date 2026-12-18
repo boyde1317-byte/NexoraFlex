@@ -1,29 +1,9 @@
-/**
- * tesbtn2.js — owner-only native-flow button test (second variant).
- *
- *   .tesbtn2   sends three test messages: plain native flow, fake
- *              catalog quote, and location-header + catalog quote
- *
- * Ported from the LUNA MD tesbtn.js plugin. The name is new (no live
- * NexoraFlex command is called tesbtn2), so nothing is shadowed.
- *
- * Differences from the LUNA MD original (luna-md/plugins/tesbtn.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, owner gating via
- *     `permissions: { owner: true }`.
- *   - The hardcoded prefix '.' is now the ctx `prefix`; the menu rows
- *     point at commands NexoraFlex actually ships (.menu, .ping, .help,
- *     .owner, .sticker, .hd, .tts, .hidetag).
- *   - The hardcoded WhatsApp channel link is gone: the CTA button and
- *     the product URL now point at the NexoraFlex repo.
- *   - `OWNER_NUMBER` was `process.env.OWNER` falling back to an old
- *     Indonesian placeholder number; it is now moonson's number,
- *     233554213856.
- *   - Branding 'LUNA MD' -> 'NEXORA MD' throughout (footer, catalog
- *     ids, location header, product description).
- *   - The location header image URL is kept as-is (external asset with
- *     a try/catch fallback to no header); only the caption text changed.
- */
 import sharp from 'sharp';
+
+// Edit text here
+const TEXT = {
+  description: "Owner-only native-flow button test: plain flow, catalog quote, and location-header variants.",
+};
 
 const FOOTER = 'NEXORA MD';
 const OWNER_NUMBER = '233554213856';
@@ -31,8 +11,6 @@ const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
 
 const LOCATION_IMAGE_URL = 'https://cloud.yardansh.com/pOnMht.jpg';
 const SUPPORT_URL = 'https://wa.me/moonson3';
-
-// ============ BUILDERS ============
 
 function buildMainSelect(prefix) {
   return JSON.stringify({
@@ -167,7 +145,7 @@ export default {
   name: 'tesbtn2',
   aliases: [],
   category: 'owner',
-  description: 'Owner-only native-flow button test: plain flow, catalog quote, and location-header variants.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock, prefix }) => {

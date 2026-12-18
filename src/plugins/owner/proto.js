@@ -1,10 +1,3 @@
-/**
- * proto.js — owner-only raw quoted-message resender.
- *
- * Rem exposes this as .proto / .resend. It relays the quoted WhatsApp
- * message payload without reconstructing it as ordinary text, then confirms
- * the operation through the same AIRich envelope used by the other tools.
- */
 import {
   generateMessageIDV2,
   generateWAMessageFromContent,
@@ -16,6 +9,11 @@ import {
   createExperimentalMessage,
 } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
+
+// Edit text here
+const TEXT = {
+  description: "Inspect, mutate, resend, or test experimental proto payloads. Usage: .proto [inspect|mutate|test|resend]",
+};
 
 function quotedContent(m) {
   return m.quoted?.message
@@ -248,7 +246,7 @@ export default {
   name: 'proto',
   aliases: ['resend', 'dump'],
   category: 'owner',
-  description: 'Inspect, mutate, resend, or test experimental proto payloads. Usage: .proto [inspect|mutate|test|resend]',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2500,
   execute: async ({ sock, m, args }) => {

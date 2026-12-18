@@ -1,3 +1,15 @@
+
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search Google News and get the results as text plus an HTML file. Usage: .google <query>',
+  message: '❌ Enter a query!\nExample: *{prefix}google national team news*',
+  message2: '🔍 _Searching for news: {query}_',
+  empty: '❌ No results found for *{query}*',
+  caption: '🔎 *GOOGLE NEWS - {query}*\n\n',
+  caption2: '📄 HTML file for *{query}*',
+};
 /**
  * google.js — .google / .gnews <query> — Google News search.
  *
@@ -94,13 +106,13 @@ export default {
   name: 'google',
   aliases: ['gnews'],
   category: 'utility',
-  description: 'Search Google News and get the results as text plus an HTML file. Usage: .google <query>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const query = args.join(' ').trim();
-    if (!query) return await m.reply(`❌ Enter a query!\nExample: *${prefix || '.'}google national team news*`);
+    if (!query) return await m.reply(fill(TEXT.message, { prefix: prefix || '.' }));
 
-    await m.reply(`🔍 _Searching for news: ${query}_`);
+    await m.reply(fill(TEXT.message2, { query }));
 
     try {
       const url = `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en&gl=US&tbm=nws`;
@@ -114,10 +126,10 @@ export default {
       const html = await res.text();
       const items = parseNewsResults(html);
 
-      if (!items.length) return await m.reply(`❌ No results found for *${query}*`);
+      if (!items.length) return await m.reply(fill(TEXT.empty, { query }));
 
       // 1. Neat text summary
-      let caption = `🔎 *GOOGLE NEWS - ${query}*\n\n`;
+      let caption = fill(TEXT.caption, { query });
       items.forEach((r, i) => {
         caption += `*${i + 1}. ${r.title}*\n`;
         caption += `${r.link}\n`;
@@ -132,11 +144,11 @@ export default {
         document: Buffer.from(doc, 'utf-8'),
         fileName: `Google-${safeName}.html`,
         mimetype: 'text/html',
-        caption: `📄 HTML file for *${query}*`,
+        caption: fill(TEXT.caption2, { query }),
       }, { quoted: m });
     } catch (e) {
       console.error('[google]', e.message);
-      await m.reply(`❌ Failed: ${e.message}`);
+      await m.reply(fill(strings.common.failed, { error: e.message }));
     }
   },
 };

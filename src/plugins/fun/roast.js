@@ -1,19 +1,24 @@
 /**
  * roast.js — playful roast generator.
  *
- * Two tiers:
- *   1. AI roast via the shared AI client (works with a free Groq key) —
- *      the model is instructed to stay witty, PG-13 and affectionate:
  *      punch at habits, never at identity.
- *   2. No AI configured? An original local one-liner list keeps the
- *      command alive in any group.
- *
- * Styles: default | savage | gentle
  */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { actionCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { aiTextGenerator, clearConversation } from '../../assets/aiTextGenerator.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Roasts someone (all love, no real damage). Styles: default / savage / gentle.",
+  usagePrefixRoastPerson: "Usage: `{prefix}roast @person [savage|gentle]`\nOr reply to their message with `{prefix}roast`.",
+  titleNexoraRoast: "NEXORA • Roast",
+  sharpeningKnives: "Sharpening the knives…",
+  footerNexoraRoast: "NEXORA • Roast 🔥",
+  labelRoastAgain: "🔥 Roast Again",
+  labelGentleMode: "🥺 Gentle Mode",
+};
 
 const LOCAL_ROASTS = [
   'Your phone battery lasts longer than your motivation.',
@@ -51,7 +56,7 @@ export default {
   name: 'roast',
   aliases: ['fry', 'diss'],
   category: 'fun',
-  description: 'Roasts someone (all love, no real damage). Styles: default / savage / gentle.',
+  description: TEXT.description,
   cooldown: 6000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -67,8 +72,8 @@ export default {
 
     if (!target && !targetIsSelf) {
       return await m.reply.info(
-        `Usage: \`${p}roast @person [savage|gentle]\`\nOr reply to their message with \`${p}roast\`.`,
-        'NEXORA • Roast'
+        fill(TEXT.usagePrefixRoastPerson, { prefix: (p) }),
+        TEXT.titleNexoraRoast
       );
     }
 
@@ -76,10 +81,9 @@ export default {
       let roastText = null;
       let aiPowered = false;
 
-      // ── Tier 1: AI roast ────────────────────────────────────────────
       if (aiTextGenerator.isEnabled()) {
         try {
-          await m.reply.loading('Sharpening the knives…');
+          await m.reply.loading(TEXT.sharpeningKnives);
           const who = targetIsSelf
             ? 'the person sending this command (they are roasting THEMSELVES, respect that energy)'
             : 'the mentioned target';
@@ -98,7 +102,6 @@ export default {
         }
       }
 
-      // ── Tier 2: local fallback ──────────────────────────────────────
       if (!roastText) {
         const pool = STYLE_LOCAL[style];
         roastText = pool[Math.floor(Math.random() * pool.length)];
@@ -113,10 +116,10 @@ export default {
         `🔪 ${roastText}\n\n` +
         `_Served fresh • ${power}_${targetIsSelf ? '\n_Still the bravest move in the group._' : ''}`;
 
-      await actionCard(sock, m.from, { text, footer: 'NEXORA • Roast 🔥' },
+      await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraRoast },
         [
-          { kind: 'action', label: '🔥 Roast Again', cmd: `${p}roast${targetIsSelf ? '' : ' ' + tag}` },
-          { kind: 'action', label: '🥺 Gentle Mode', cmd: `${p}roast gentle` },
+          { kind: 'action', label: TEXT.labelRoastAgain, cmd: `${p}roast${targetIsSelf ? '' : ' ' + tag}` },
+          { kind: 'action', label: TEXT.labelGentleMode, cmd: `${p}roast gentle` },
         ],
         { quoted: m, mentions: targetIsSelf ? [] : [target] });
 

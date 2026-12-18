@@ -2,56 +2,38 @@ import crypto from 'crypto';
 import { prepareWAMessageMedia, generateWAMessageFromContent } from 'baileys';
 import { getDisplayName } from '../../lib/displayName.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
+import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
 
-/**
- * Menu 1 — zapo menu (pick it with `.setmenu 1` / `.menu zapoMenu`).
- *
- * Ported from the LUNA MD menu5.js plugin: a zapo-style A2UI card — video
- * header, native-flow category picker, and a BloksWidget card tree.
- *
- * Read this before "fixing" the widget: `InteractiveMessage.bloksWidget`
- * (proto tag 66) does not exist in WhatsApp's proto — the fork's
- * hand-edited proto has it, real clients drop it. So the card the user
- * actually sees is the native-flow envelope (video header + single-select
- * buttons + URL button); the widget tree below is still built and sent
- * because a forked client may paint it, but nothing in the renderer
- * depends on it for content. Same situation as menu 12 (a2uiSurface.js),
- * same conclusion: the native flow carries the menu.
- *
- * Differences from the LUNA MD original:
- *   - It is a menu TYPE, not a plugin: renderer({ sock, m, menuData })
- *     instead of handler(m, { conn, usedPrefix, args }). Menu types get
- *     no args, so the original's `.menu list|all|<category>` views are
- *     gone — the renderer always shows the main menu, and category
- *     drill-down lives where NexoraFlex already puts it: `.help <category>`
- *     (the native-flow rows point there, following a2uiSurface.js).
- *     `.menu <arg>` in NexoraFlex selects a MENU STYLE, so pointing the
- *     rows at `.menu <category>` would have opened the wrong thing.
- *   - Command counts come from menuData.categories (collectMenuData),
- *     not from a `global.plugins` scan — NexoraFlex has no such global;
- *     its registry is client.commands, already grouped by the collector.
- *   - `m.chat` -> `m.from`, `conn` -> `sock`, `m.pushName` -> await
- *     getDisplayName(sock, m.sender) (NexoraFlex never sets pushName).
- *     `usedPrefix` -> menuData.prefix; owner number -> menuData.ownerNumber.
- *   - moment-timezone is not a NexoraFlex dependency: the date is built
- *     with Intl.DateTimeFormat('en-GH', timeZone 'Africa/Accra').
- *   - axios is not a NexoraFlex dependency either (only an overrides
- *     entry): the video is fetched with global fetch + AbortSignal timeout,
- *     keeping the original's dead-link detection (HTML response -> look
- *     for an .mp4 URL inside it and refetch).
- *   - If the video host is down entirely, the card is sent with a plain
- *     title header instead of throwing — the original only fell back to
- *     a URL upload and then threw, which would have dropped the user to
- *     the text menu for a dead video link.
- *   - orderMessage currency IDR -> USD; everything else in the fake quote
- *     (orderId, totals, the embedded moon-and-crown thumbnail) is kept
- *     verbatim, as is the senderKeyDistributionMessage boilerplate and
- *     the biz additionalNodes block.
- *   - The 2s menu throttle moved from conn.menuLastRequest to a
- *     module-level timestamp (one process, one socket).
- */
-// Zapo's own logo, used inside the widget tree. Third-party hotlink, kept
-// as-is from the original — the style's artwork, not a NEXORA asset.
+// Edit text here
+const TEXT = {
+  description: 'Zapo-style menu — video header, native-flow category picker, A2UI widget card',
+  category: 'Category',
+  information: 'Information',
+  menu: 'Menu',
+  menuDesc: 'Back to main menu',
+  ownerDesc: 'Contact the bot owner',
+  ping: 'Ping',
+  pingDesc: 'Check bot speed',
+  botTitle: '🤖 {botName}',
+  tagline: '⚡ Fast, light and stable WhatsApp bot.',
+  featurePlugins: 'Plugin system (command + alias)',
+  featureReload: 'Reload plugins without a full restart',
+  featureSession: 'Session saved in SQLite',
+  contactDeveloper: '📞 Contact Developer',
+  contactLine: 'Tap the button below to contact the developer @{username}.',
+  mainMenuTitle: '📋 MAIN MENU',
+  menuText: '👋 Hello {tag}\n\n👤 USER INFO\n├ Name : {name}\n└ Number : {number}\n\n🤖 BOT INFO\n├ Bot : {botName}\n├ Menu : {commands} Command\n├ User : {users} User\n├ Ping : {ping}\n├ Uptime : {uptime}\n└ Date : {date}\n\n📌 Choose a category below',
+  online: '🟢 ONLINE',
+  userLine: '👤 {name} - {number} - {ping} - {users} Users',
+};
+
+// Menu 1 (zapo): video header + native-flow category picker + A2UI widget.
+// The widget tree is sent but real clients drop bloksWidget (not in WA's
+// proto); the native-flow envelope is what the user actually sees.
+// Category rows point at `help <category>` because `menu <arg>` selects a
+// menu style. Order/payment fields in the fake quote stay verbatim.
+// Zapo's own logo (third-party artwork for this style).
 const ZAPO_LOGO = 'https://raw.githubusercontent.com/vinikjkkj/zapo/master/.github/assets/logo-light.png';
 const WIDGET_UUID = '4b108b98-fb8e-4d18-a24a-9572b5805785';
 let lastZapoRequest = 0;
@@ -75,14 +57,14 @@ function formatAccraDate(date = new Date()) {
 function buildNativeButtons({ prefix, botName, totalCommands, categories, countTag, devNumber }) {
   const catRows = categories.map((c) => ({
     title: c.toUpperCase(),
-    description: `${countTag(c)} commands`,
+    description: fill(strings.menu.categoryCommands, { count: countTag(c) }),
     id: `${prefix}help ${c}`,
   }));
   const btn1 = {
     title: '\u0000',
     sections: [
-      { title: botName, highlight_label: 'MAIN MENU', rows: [{ title: 'All Menu', description: `${totalCommands} commands`, id: `${prefix}help` }] },
-      { title: 'Category', rows: catRows },
+      { title: botName, highlight_label: strings.menu.mainMenu.toUpperCase(), rows: [{ title: strings.menu.allMenu, description: fill(strings.menu.categoryCommands, { count: totalCommands }), id: `${prefix}help` }] },
+      { title: TEXT.category, rows: catRows },
     ],
     icon: 'DEFAULT',
   };
@@ -90,21 +72,21 @@ function buildNativeButtons({ prefix, botName, totalCommands, categories, countT
     title: '\u0000',
     sections: [{
       title: botName,
-      highlight_label: 'INFORMATION',
+      highlight_label: TEXT.information.toUpperCase(),
       rows: [
-        { title: 'Menu', description: 'Back to main menu', id: `${prefix}menu` },
-        { title: 'Owner', description: 'Contact the bot owner', id: `${prefix}o` },
-        { title: 'ping', description: 'Check bot speed', id: `${prefix}ping` },
+        { title: TEXT.menu, description: TEXT.menuDesc, id: `${prefix}menu` },
+        { title: strings.menu.owner, description: TEXT.ownerDesc, id: `${prefix}o` },
+        { title: TEXT.ping, description: TEXT.pingDesc, id: `${prefix}ping` },
       ],
     }],
     icon: 'REVIEW',
   };
-  const devLink = 'https://wa.me/moonson3';
+  const devLink = brand.contact?.link || 'https://wa.me/moonson3';
   const btn3 = { display_text: '\u0000', url: devLink, merchant_url: devLink, icon: 'PROMOTION' };
   return { btn1, btn2, btn3 };
 }
 
-function buildMetaCards(menuText, devNumber, menuTitle, userInfo) {
+function buildMetaCards(menuText, devNumber, menuTitle, userInfo, botName) {
   return {
     uuid: WIDGET_UUID,
     type: 'im_a2ui',
@@ -116,14 +98,14 @@ function buildMetaCards(menuText, devNumber, menuTitle, userInfo) {
         components: [
           { id: 'root', component: 'Column', children: ['card_4', 'card_a', 'card_polling', 'card_e'] },
           { id: 'image_0', component: 'Image', url: ZAPO_LOGO, variant: 'smallFeature', fit: 'contain' },
-          { id: 'text_1', component: 'Text', text: '🤖 NEXORA MD', variant: 'h1' },
-          { id: 'text_2', component: 'Text', text: `⚡ Fast, light & stable WhatsApp bot.\n\n${userInfo.user}\n${userInfo.status}`, variant: 'body' },
+          { id: 'text_1', component: 'Text', text: fill(TEXT.botTitle, { botName }), variant: 'h1' },
+          { id: 'text_2', component: 'Text', text: `${TEXT.tagline}\n\n${userInfo.user}\n${userInfo.status}`, variant: 'body' },
           { id: 'column_3', component: 'Column', children: ['image_0', 'text_1', 'text_2'] },
           { id: 'card_4', component: 'Card', child: 'column_3' },
-          { id: 'text_5', component: 'Text', text: '✨ Main Features', variant: 'h2' },
-          { id: 'checkbox_6', component: 'CheckBox', label: 'Plugin system (command + alias)', value: true },
-          { id: 'checkbox_7', component: 'CheckBox', label: 'Reload plugins without a full restart', value: true },
-          { id: 'checkbox_8', component: 'CheckBox', label: 'Session saved in SQLite', value: true },
+          { id: 'text_5', component: 'Text', text: `✨ ${strings.menu.mainFeatures}`, variant: 'h2' },
+          { id: 'checkbox_6', component: 'CheckBox', label: TEXT.featurePlugins, value: true },
+          { id: 'checkbox_7', component: 'CheckBox', label: TEXT.featureReload, value: true },
+          { id: 'checkbox_8', component: 'CheckBox', label: TEXT.featureSession, value: true },
           { id: 'column_9', component: 'Column', children: ['text_5', 'checkbox_6', 'checkbox_7', 'checkbox_8'] },
           { id: 'card_a', component: 'Card', child: 'column_9' },
           { id: 'text_poll', component: 'Text', text: menuTitle, variant: 'h2' },
@@ -132,8 +114,8 @@ function buildMetaCards(menuText, devNumber, menuTitle, userInfo) {
           { id: 'text_user', component: 'Text', text: userInfo.user, variant: 'body' },
           { id: 'column_poll', component: 'Column', children: ['text_poll', 'text_poll2', 'text_status', 'text_user'] },
           { id: 'card_polling', component: 'Card', child: 'column_poll' },
-          { id: 'text_b', component: 'Text', text: '📞 Contact Developer', variant: 'h2' },
-          { id: 'text_c', component: 'Text', text: `Tap the button below to contact the developer @moonson3.`, variant: 'caption' },
+          { id: 'text_b', component: 'Text', text: TEXT.contactDeveloper, variant: 'h2' },
+          { id: 'text_c', component: 'Text', text: fill(TEXT.contactLine, { username: brand.contact?.username || '' }), variant: 'caption' },
           { id: 'column_d', component: 'Column', children: ['text_b', 'text_c'] },
           { id: 'card_e', component: 'Card', child: 'column_d' },
         ],
@@ -145,17 +127,17 @@ function buildMetaCards(menuText, devNumber, menuTitle, userInfo) {
 export const zapoMenu = {
   id: 1,
   name: 'zapoMenu',
-  description: 'Zapo-style menu — video header, native-flow category picker, A2UI widget card',
+  description: TEXT.description,
   supportedMessages: ['interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
     const jid = m.from || m.key?.remoteJid || m.chat;
-    const botName = menuData.botName || 'NEXORA MD';
+    const botName = menuData.botName || brand.name;
     const prefix = menuData.prefix || '.';
     const devNumber = menuData.ownerNumber || '233554213856';
-    const ownerName = menuData.ownerName || 'Moonson';
+    const ownerName = menuData.ownerName || brand.creator;
 
-    // 2s throttle, same as the original (was conn.menuLastRequest).
+    // 2s throttle.
     if (lastZapoRequest && Date.now() - lastZapoRequest < 2000) {
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
@@ -164,7 +146,7 @@ export const zapoMenu = {
     await sock.relayMessage(jid, {
       interactiveMessage: {
         header: { title: botName },
-        body: { text: `Please wait a moment, ${botName} is preparing the command list...` },
+        body: { text: fill(strings.menu.preparing, { botName }) },
         footer: { text: '\u0000' },
         nativeFlowMessage: { buttons: [{ name: 'inapp_signup', buttonParamsJson: '{}' }] },
         contextInfo: {
@@ -203,8 +185,11 @@ export const zapoMenu = {
     try { name = (await getDisplayName(sock, m.sender)) || name; } catch (_) {}
     const tag = `@${m.sender.split('@')[0]}`;
 
-    const menuTitle = '📋 MAIN MENU';
-    const menuText = `👋 Hello ${tag}\n\n👤 USER INFO\n├ Name : ${name}\n└ Number : ${m.sender.split('@')[0]}\n\n🤖 BOT INFO\n├ Bot : ${botName}\n├ Menu : ${totalCommands} Command\n├ User : ${totalUsers} User\n├ Ping : ${ping}\n├ Uptime : ${uptime}\n└ Date : ${date}\n\n📌 Choose a category below`;
+    const menuTitle = TEXT.mainMenuTitle;
+    const menuText = fill(TEXT.menuText, {
+      tag, name, number: m.sender.split('@')[0], botName,
+      commands: totalCommands, users: totalUsers, ping, uptime, date,
+    });
 
     let media = null;
     try {
@@ -217,10 +202,10 @@ export const zapoMenu = {
     }
 
     const userInfo = {
-      status: `🟢 ONLINE | ${date} | ${ping} | ${uptime}`,
-      user: `👤 ${name} - ${m.sender.split('@')[0]} - ${ping} - ${totalUsers} Users`,
+      status: `${TEXT.online} | ${date} | ${ping} | ${uptime}`,
+      user: fill(TEXT.userLine, { name, number: m.sender.split('@')[0], ping, users: totalUsers }),
     };
-    const bloksWidget = buildMetaCards(menuText, devNumber, menuTitle, userInfo);
+    const bloksWidget = buildMetaCards(menuText, devNumber, menuTitle, userInfo, botName);
     const { btn1, btn2, btn3 } = buildNativeButtons({
       prefix,
       botName,

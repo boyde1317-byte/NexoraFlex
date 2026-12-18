@@ -1,19 +1,3 @@
-/**
- * userInfo.js — Enhanced user info card with interactive buttons.
- *
- * Shows detailed user profile: name, number, level, XP, coins, rank,
- * warnings, premium status, ban status, and member since date.
- *
- * Phone display: senders can arrive as opaque LIDs (@lid) — the raw digits
- * are meaningless to humans. We resolve the real phone number through the
- * signal repository mapping, then fall back to the group metadata bridge
- * (participant nodes carry a phone_number attribute), then to the bot's own
- * JID for self-lookups. Only if all three fail do we show "hidden".
- *
- * Enrichment: the reply card is personalized — the adReply banner carries
- * the user's own profile picture, their display name, and a tap-to-chat
- * wa.me link to their number.
- */
 import { db } from '../../database/db.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { getLevelProgress, rankBadge, streakEmoji, progressBar } from '../../economy/leveling.js';
@@ -23,6 +7,39 @@ import { toSmallcaps } from '../../lib/smallcaps.js';
 import { formatDuration } from '../../lib/utils.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { resolvePhoneJid } from '../../core/serializer.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Shows your detailed user profile with stats and account info.',
+  message: 'Hidden (WhatsApp LID)',
+  message2: 'Unknown',
+  message3: '▸ *{value}*  : {value2} XP away',
+  message4: '▸ *{value}*    : {streak} day{value2} {value3}',
+  title: 'User Info',
+  message5: 'Tap to chat with +{phone}',
+  userProfile: 'User Profile',
+  name: 'Name',
+  number: 'Number',
+  status: 'Status',
+  banned: '🚫 Banned',
+  premium: '⭐ Premium',
+  active: '✅ Active',
+  leveling: 'Leveling',
+  level: 'Level',
+  totalXp: 'Total XP',
+  progress: 'Progress',
+  nextLvl: 'Next lvl',
+  coins: 'Coins',
+  streak: 'Streak',
+  account: 'Account',
+  memberSince: 'Member since',
+  accountAge: 'Account age',
+  warnings: 'Warnings',
+  banReason: 'Ban reason',
+  notSpecified: 'Not specified',
+  lastDaily: 'Last daily',
+};
 
 /** Strip device/agent suffix: '123:5@s.whatsapp.net' → '123@s.whatsapp.net' */
 const bareJid = (jid) => (jid || '').split(':')[0];
@@ -100,7 +117,7 @@ export default {
   name: 'userinfo',
   aliases: ['whoami', 'profile2'],
   category: 'utility',
-  description: 'Shows your detailed user profile with stats and account info.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
@@ -115,14 +132,13 @@ export default {
 
     const user = db.getUser(targetJid);
 
-    // ── Phone resolution (never show raw JID/LID digits) ──────────────────
     const phone = await resolveDisplayPhone(
       sock,
       targetJid,
       m.fromMe || targetJid === bareJid(sock.user?.id),
       m.isGroup ? m.from : null
     );
-    const numberLabel = phone ? `+${phone}` : 'Hidden (WhatsApp LID)';
+    const numberLabel = phone ? `+${phone}` : TEXT.message;
 
     // Name lookup goes through the resolved phone JID — getDisplayName calls
     // onWhatsApp() with the digits, which only works for phone numbers, never
@@ -133,56 +149,55 @@ export default {
     const streak = user.streak || 0;
     const memberSince = user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-US', {
       year: 'numeric', month: 'short', day: 'numeric',
-    }) : 'Unknown';
+    }) : TEXT.message2;
 
     // Account age
     const accountAge = user.createdAt
       ? formatDuration(Date.now() - user.createdAt)
-      : 'Unknown';
+      : TEXT.message2;
 
     const lines = [
-      `👤 *${toSmallcaps('User Profile')}*`,
+      `👤 *${toSmallcaps(TEXT.userProfile)}*`,
       ``,
-      `▸ *${toSmallcaps('Name')}*      : ${name}`,
-      `▸ *${toSmallcaps('Number')}*    : ${numberLabel}`,
-      `▸ *${toSmallcaps('Status')}*    : ${user.banned ? '🚫 Banned' : user.premium ? '⭐ Premium' : '✅ Active'}`,
-      ``,
-      `${'─'.repeat(22)}`,
-      `📊 *${toSmallcaps('Leveling')}*`,
-      ``,
-      `▸ *${toSmallcaps('Level')}*     : ${progress.level} ${rankBadge(progress.level)}`,
-      `▸ *${toSmallcaps('Total XP')}*  : ${progress.xp.toLocaleString()}`,
-      `▸ *${toSmallcaps('Progress')}*  : ${progressBar(progress.xpIntoLevel, progress.nextLevelXp - progress.currentLevelXp)}`,
-      `▸ *${toSmallcaps('Next lvl')}*  : ${progress.xpToNextLevel.toLocaleString()} XP away`,
-      `▸ *${toSmallcaps('Coins')}*     : ${(user.coins || 0).toLocaleString()} 🪙`,
-      `▸ *${toSmallcaps('Streak')}*    : ${streak} day${streak !== 1 ? 's' : ''} ${streakEmoji(streak)}`,
+      `▸ *${toSmallcaps(TEXT.name)}*      : ${name}`,
+      `▸ *${toSmallcaps(TEXT.number)}*    : ${numberLabel}`,
+      `▸ *${toSmallcaps(TEXT.status)}*    : ${user.banned ? TEXT.banned : user.premium ? TEXT.premium : TEXT.active}`,
       ``,
       `${'─'.repeat(22)}`,
-      `📋 *${toSmallcaps('Account')}*`,
+      `📊 *${toSmallcaps(TEXT.leveling)}*`,
       ``,
-      `▸ *${toSmallcaps('Member since')}* : ${memberSince}`,
-      `▸ *${toSmallcaps('Account age')}*  : ${accountAge}`,
-      `▸ *${toSmallcaps('Warnings')}*    : ${user.warnings || 0}/3`,
+      `▸ *${toSmallcaps(TEXT.level)}*     : ${progress.level} ${rankBadge(progress.level)}`,
+      `▸ *${toSmallcaps(TEXT.totalXp)}*  : ${progress.xp.toLocaleString()}`,
+      `▸ *${toSmallcaps(TEXT.progress)}*  : ${progressBar(progress.xpIntoLevel, progress.nextLevelXp - progress.currentLevelXp)}`,
+      fill(TEXT.message3, { value: toSmallcaps(TEXT.nextLvl), value2: progress.xpToNextLevel.toLocaleString() }),
+      `▸ *${toSmallcaps(TEXT.coins)}*     : ${(user.coins || 0).toLocaleString()} 🪙`,
+      fill(TEXT.message4, { value: toSmallcaps(TEXT.streak), streak, value2: streak !== 1 ? 's' : '', value3: streakEmoji(streak) }),
+      ``,
+      `${'─'.repeat(22)}`,
+      `📋 *${toSmallcaps(TEXT.account)}*`,
+      ``,
+      `▸ *${toSmallcaps(TEXT.memberSince)}* : ${memberSince}`,
+      `▸ *${toSmallcaps(TEXT.accountAge)}*  : ${accountAge}`,
+      `▸ *${toSmallcaps(TEXT.warnings)}*    : ${user.warnings || 0}/3`,
     ];
 
     if (user.banned) {
-      lines.push(`▸ *${toSmallcaps('Ban reason')}* : ${user.banReason || 'Not specified'}`);
+      lines.push(`▸ *${toSmallcaps(TEXT.banReason)}* : ${user.banReason || TEXT.notSpecified}`);
     }
 
     if (user.lastDaily) {
       const lastDaily = new Date(user.lastDaily);
-      lines.push(`▸ *${toSmallcaps('Last daily')}* : ${lastDaily.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
+      lines.push(`▸ *${toSmallcaps(TEXT.lastDaily)}* : ${lastDaily.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`);
     }
 
-    const text = asciiBuilder.box('User Info', lines);
+    const text = asciiBuilder.box(TEXT.title, lines);
 
-    // ── Enriched, personalized card ────────────────────────────────────────
     // AdReply banner carries the target's own profile picture + name, and
     // tapping it opens a wa.me chat with their number.
     const pfp = await fetchProfilePicture(sock, phone ? `${phone}@s.whatsapp.net` : targetJid);
     const contextInfo = await buildEnrichedContextInfo({
       adTitle: name,
-      adBody: phone ? `Tap to chat with +${phone}` : 'User Profile',
+      adBody: phone ? fill(TEXT.message5, { phone }) : TEXT.userProfile,
       sourceUrl: phone ? `https://wa.me/${phone}` : undefined,
       thumbnail: pfp || undefined,
       renderLargerThumbnail: true,

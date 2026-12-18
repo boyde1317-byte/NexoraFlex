@@ -1,27 +1,3 @@
-/**
- * nowplaying.js — .nowplaying — a song as a rich "Now Playing" card.
- *
- * The card is built with the repo's AIRich port (src/lib/NIXCODE.js) — the
- * same builder the Hoshino Ai Bot's plugins use (hsnai's AIRich). That is the
- * shape that actually paints: sections paired one-for-one with submessages
- * (TEXT=2, GRID_IMAGE=1, CODE=5), `unifiedResponse.data` as base64 of the
- * escaped JSON, `forwardedAiBotMessageInfo.botJid`, `forwardOrigin: 4`.
- *
- * The media itself rides in the mutation after all. A copy of the envelope
- * with random jarvis tokens and no `![alt](path)` markers in display_text
- * never painted, which made it look like a third-party relay could not do
- * this at all. The working payload (Hoshino play4) derives each token from
- * the resource path and points the body at it, and that does paint: see
- * scripts/test-nowplaying-card.mjs for the link chain it depends on.
- *
- * Usage:
- *   .nowplaying <song name | YouTube URL>   search, download, then build the card
- *   .nowplaying                              with an audio/voice message quoted
- *   .nowplaying <title> - <artist>          with an audio quoted, to name it
- *
- * Lyrics are best effort (lookupLyrics()); a track with none still gets the card.
- * Every send is wrapped: on failure the audio goes out with a text card.
- */
 import capabilities from '../../core/capabilities.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
@@ -36,6 +12,25 @@ import { buildNowPlayingArt } from '../../lib/nowPlayingArt.js';
 import { prepareWAMessageMedia } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import brand from '../../../config/brand.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'A song as a rich "Now Playing" card: cover art, banner and lyrics.',
+  couldNotReadThe: 'Could not read the quoted audio.',
+  quotedAudioTitle: 'Quoted audio',
+  unknownArtist: 'Unknown artist',
+  youTubeSearchReturnedNo: 'YouTube search returned no playable result.',
+  unknown: 'Unknown',
+  nowPlaying: '✦ **NOW PLAYING** ✦\n\n**🎵 {trackTitle}**\n🎤 {artist}\n⏱ {duration}',
+  playedWithLoveBy: '✦ Played with love by **{brandName}** ✦',
+  audio: 'Audio: {resource}',
+  photo: 'Photo: {resource}',
+  lyrics: '**🎶 Lyrics**',
+  nowPlayingTitle: '✦ NOW PLAYING ✦',
+  coverAlt: 'Cover',
+  nowPlayingAlt: 'Now Playing',
+};
 
 const MAX_LYRICS_CHARS = 4000;
 
@@ -86,14 +81,14 @@ async function resolveTrack({ m, args }) {
 
   if (quoted) {
     const buffer = await quoted.download();
-    if (!buffer?.length) throw new Error('Could not read the quoted audio.');
+    if (!buffer?.length) throw new Error(TEXT.couldNotReadThe);
     // "<title> - <artist>" names the quoted audio; a bare string is the title.
     const [titlePart, ...rest] = query.split(' - ');
     return {
       buffer,
       mimetype: quoted.node.mimetype || 'audio/mp4',
-      title: (titlePart || '').trim() || 'Quoted audio',
-      artist: cleanArtist(rest.join(' - ').trim()) || 'Unknown artist',
+      title: (titlePart || '').trim() || TEXT.quotedAudioTitle,
+      artist: cleanArtist(rest.join(' - ').trim()) || TEXT.unknownArtist,
       duration: null,
       source: null,
     };
@@ -105,7 +100,7 @@ async function resolveTrack({ m, args }) {
   // we have a concrete URL because this command needs a local MP3 buffer for
   // WhatsApp and the rich card.
   const source = isUrl(query) ? query : (await youtubeSearch(query))[0]?.url;
-  if (!source) throw new Error('YouTube search returned no playable result.');
+  if (!source) throw new Error(TEXT.youTubeSearchReturnedNo);
   const download = await ytdlpDownload(source, { mode: 'audio' });
   let raw;
   try {
@@ -127,7 +122,7 @@ async function resolveTrack({ m, args }) {
     buffer: playable.buffer,
     mimetype: playable.mimetype || 'audio/mpeg',
     title: cleanTitle(parsed.title),
-    artist: cleanArtist(parsed.artist || download.author) || 'Unknown artist',
+    artist: cleanArtist(parsed.artist || download.author) || TEXT.unknownArtist,
     duration: download.duration ? formatSeconds(download.duration) : null,
     source,
   };
@@ -136,7 +131,7 @@ async function resolveTrack({ m, args }) {
 /** Plain-text card, used whenever the rich card is unavailable. */
 function fallbackText(track, lyrics) {
   const lines = [
-    '✦ NOW PLAYING ✦',
+    TEXT.nowPlayingTitle,
     '',
     `🎵 ${track.title}`,
     `🎤 ${track.artist}`,
@@ -184,8 +179,7 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   const audioResource = `${root}/${slug}.mp3`;
   const coverResource = `${root}/cover.jpg`;
   const cardResource = `${root}/card.jpg`;
-  const header = `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${track.title}**\n`
-    + `\ud83c\udfa4 ${track.artist}\n\u23f1 ${track.duration || 'Unknown'}`;
+  const header = fill(TEXT.nowPlaying, { trackTitle: track.title, artist: track.artist, duration: track.duration || TEXT.unknown });
   const lyricsBody = lyrics ? trimLyrics(lyrics) : null;
 
   // The body WhatsApp paints is this display_text, and media only appears where
@@ -195,10 +189,10 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   const displayText = [
     header,
     audio ? `![${altText(`${track.title} - ${track.artist}`)}](${audioResource})` : null,
-    cover ? `![${altText('Cover')}](${coverResource})` : null,
-    card ? `![${altText('Now Playing')}](${cardResource})` : null,
+    cover ? `![${altText(TEXT.coverAlt)}](${coverResource})` : null,
+    card ? `![${altText(TEXT.nowPlayingAlt)}](${cardResource})` : null,
     lyricsBody ? `**\ud83c\udfb6 Lyrics**\n\n\`\`\`text\n${lyricsBody}\n\`\`\`` : null,
-    `\u2726 Played with love by **${brandName}** \u2726`,
+    fill(TEXT.playedWithLoveBy, { brandName: brandName }),
   ].filter(Boolean).join('\n\n');
 
   const rich = new AIRich(sock).setLegacyMediaEnvelope({ displayText });
@@ -223,14 +217,14 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
   }
 
   rich.addText(header);
-  if (audio) rich.addText(`Audio: ${iso(track.title)}`);
-  if (cover) rich.addText(`Photo: ${iso('Cover')}`);
-  if (card) rich.addText(`Photo: ${iso('Now Playing')}`);
+  if (audio) rich.addText(fill(TEXT.audio, { resource: iso(track.title) }));
+  if (cover) rich.addText(fill(TEXT.photo, { resource: iso(TEXT.coverAlt) }));
+  if (card) rich.addText(fill(TEXT.photo, { resource: iso(TEXT.nowPlayingAlt) }));
   if (lyricsBody) {
-    rich.addText(`**\ud83c\udfb6 Lyrics**`);
+    rich.addText(TEXT.lyrics);
     rich.addCode('text', lyricsBody);
   }
-  rich.addText(`\u2726 Played with love by **${brandName}** \u2726`);
+  rich.addText(fill(TEXT.playedWithLoveBy, { brandName: brandName }));
 
   await rich.send(jid, { quoted: m });
 }
@@ -239,7 +233,7 @@ export default {
   name: 'nowplaying',
   aliases: ['np', 'nowplay', 'musiccard'],
   category: 'media',
-  description: 'A song as a rich "Now Playing" card: cover art, banner and lyrics. Usage: .nowplaying <song | URL>, or reply to audio',
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ m, sock, args }) => {
     const track = await resolveTrack({ m, args }).catch((err) => {

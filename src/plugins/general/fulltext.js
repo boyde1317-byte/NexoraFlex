@@ -1,19 +1,20 @@
-/**
- * fulltext.js — .fulltext / .fulltextlist
- *
- * Sends the complete command list in the supplied location-header interactive
- * envelope, using the shared crown thumbnail artwork.
- */
 import crypto from 'node:crypto';
 import { buildTextMenu } from '../../menu/formatter.js';
 import { collectMenuData } from '../../menu/collector.js';
 import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Shows the complete command list with the crown header.',
+  headerAddress: 'Bot Wa Multi Device',
+};
 
 export default {
   name: 'fulltext',
   aliases: ['fulltextlist', 'textlist'],
   category: 'general',
-  description: 'Shows the complete command list with the crown header.',
+  description: TEXT.description,
   cooldown: 2000,
 
   execute: async ({ sock, m }) => {
@@ -31,8 +32,8 @@ export default {
               locationMessage: {
                 degreesLatitude: 0,
                 degreesLongitude: 0,
-                name: 'NEXORA MD',
-                address: 'Bot Wa Multi Device',
+                name: brand.name,
+                address: TEXT.headerAddress,
                 jpegThumbnail: CROWN_JPEG_THUMBNAIL,
               },
             },

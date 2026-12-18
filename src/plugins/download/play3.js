@@ -1,44 +1,29 @@
-/**
- * play3.js — .play3 / .yta2 / .ytmp32 / .ytmp42 / .ytmp5 / .ytmp6 / .ytv2 —
- * YouTube audio/video downloader with a follow-card for audio.
- *
- * Ported from LUNA MD plugins/play3.js. Search via yt-search, download via
- * a fallback chain of third-party extractors (ytdlv1 -> ytdlv4 -> ytdlv2).
- * Audio requests first show a channel follow card (HTML scene), falling
- * back to a location card, then a plain captioned thumbnail.
- *
- * Differences from the LUNA MD original:
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, `command` -> ctx `commandName`.
- *   - DROPPED: the SaveNow backend (ytdlv3). It carried a hardcoded
- *     SaveNow API key in the source; NexoraFlex ports carry no hardcoded
- *     keys, so that backend is gone and the chain is v1 -> v4 -> v2.
- *   - The savetube AES key ('C5D58EF67A7584E4A29F6C35BBC4EB12') is kept:
- *     it is a protocol constant the savetube API requires to decrypt its
- *     own responses, not an account credential.
- *   - The follow card's relay now follows the house HTML pattern (see
- *     src/plugins/general/ping3.js): the shared VERIFICATION_SIGNATURE
- *     constant + certificate chain loaded from
- *     src/assets/htmlgames/certificate.json (the original inlined a
- *     NIXEL certificate chain), a fresh crypto.randomBytes(32)
- *     messageSecret and crypto.randomUUID() botResponseId per send, and
- *     trusted_sources nexora.dev (was nixel.dev). The card id was
- *     'rem-bot-' + Date.now(); it is now a random UUID.
- *   - Views formatted with en-US locale (was id-ID).
- *   - Branding LUNA MD -> NEXORA MD.
- *
- * Deps: sharp only (house dependency). Search goes through the house
- * `youtubeSearch` in src/lib/downloader.js (same backend `.play` uses);
- * all HTTP is global `fetch`. yt-search/axios are not NexoraFlex
- * dependencies and are not used here. The channel lookup that used
- * yt-search's channel search is gone — the follow card now uses the
- * channel data from the video's own search result.
- */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import { youtubeSearch, youtubeAudioBuffer, youtubeVideoBuffer } from '../../lib/downloader.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'YouTube audio/video downloader (alt).',
+  http: 'HTTP {status}',
+  youTubeMediaTitle: 'YouTube Media',
+  thumbnailFetch: 'thumbnail fetch {status}',
+  title: '🎵 {title}',
+  caption: 'NEXORA MD',
+  youTubeSubtitle: 'YouTube',
+  youTubeChannelSubtitle: 'YouTube Channel',
+  usage: '*Example:*\n{prefix}{command} https://youtu.be/xxx\n{prefix}{command} latest dj',
+  notFound: 'Not found: {query}',
+  captionShort: '🎵 *{title}*\n👤 {channel}\n⏱️ {duration}\n👁️ {views}\n🔗 {url}\n\nNEXORA MD',
+  failed: 'Download failed, try again.',
+  audioFetch: 'audio fetch {audioResStatus}',
+  md3: '*{title}*\n\nNEXORA MD',
+  error: 'Error: {error}',
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -96,7 +81,7 @@ const savetube = {
         body: method === 'post' ? JSON.stringify(data) : undefined,
         signal: AbortSignal.timeout(30000),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw new Error(fill(TEXT.http, { status: res.status }));
       const response = await res.json().catch(() => null);
       return { status: true, code: res.status, data: response };
     } catch (error) { return { status: false, code: error.status || 500, error: error.message }; }
@@ -117,7 +102,7 @@ const savetube = {
       if (!result.status) return result;
       const decrypted = await savetube.crypto.decrypt(result.data.data);
       const dl = await savetube.request(`https://${cdn}${savetube.api.download}`, { id, downloadType: savetube.formatAudio.includes(format) ? 'audio' : 'video', quality: savetube.formatAudio.includes(format) ? '128' : format, key: decrypted.key });
-      return { status: true, title: decrypted.title || 'YouTube Media', download_url: dl.data.data.downloadUrl };
+      return { status: true, title: decrypted.title || TEXT.youTubeMediaTitle, download_url: dl.data.data.downloadUrl };
     } catch { return { status: false }; }
   },
 };
@@ -134,7 +119,7 @@ async function ytdlv1(url, type) {
     if (!res.ok) return { status: false };
     const data = await res.json().catch(() => null);
     if (!data || !data.download_url) return { status: false };
-    return { title: data.title || 'YouTube Media', download_url: data.download_url, status: true };
+    return { title: data.title || TEXT.youTubeMediaTitle, download_url: data.download_url, status: true };
   } catch { return { status: false }; }
 }
 
@@ -170,7 +155,7 @@ async function ytdlv4(url, res) {
   try {
     const format = (res === 'audio' || res === 'mp3') ? 'mp3' : res;
     const data = await savetube.download(url, format);
-    if (data && data.status && data.download_url) return { status: true, title: data.title || 'YouTube Media', download_url: data.download_url };
+    if (data && data.status && data.download_url) return { status: true, title: data.title || TEXT.youTubeMediaTitle, download_url: data.download_url };
     return { status: false };
   } catch { return { status: false }; }
 }
@@ -197,7 +182,7 @@ export async function resolvePlay3Media(url, res) {
       return {
         status: true,
         source: audio.source || 'yt-dlp',
-        title: audio.title || 'YouTube Media',
+        title: audio.title || TEXT.youTubeMediaTitle,
         buffer: audio.buffer,
         mimetype: audio.mimetype || 'audio/mpeg',
       };
@@ -206,7 +191,7 @@ export async function resolvePlay3Media(url, res) {
     return {
       status: true,
       source: video.source || 'yt-dlp',
-      title: video.title || 'YouTube Media',
+      title: video.title || TEXT.youTubeMediaTitle,
       buffer: video.buffer,
       mimetype: video.mimetype || 'video/mp4',
     };
@@ -216,13 +201,12 @@ export async function resolvePlay3Media(url, res) {
   return await ytdlAuto(url, res);
 }
 
-// ================= LOCATION CARD - NEXORA MD =================
 async function sendLocationCard(sock, chat, quoted, info) {
   const res = await fetch(info.thumbnail, {
     headers: { 'User-Agent': 'Mozilla/5.0' },
     signal: AbortSignal.timeout(30000),
   });
-  if (!res.ok) throw new Error(`thumbnail fetch ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.thumbnailFetch, { status: res.status }));
 
   const jpegThumbnail = await sharp(Buffer.from(await res.arrayBuffer()))
     .resize(300, 300, { fit: 'inside' })
@@ -233,10 +217,10 @@ async function sendLocationCard(sock, chat, quoted, info) {
     locationMessage: {
       degreesLatitude: 0,
       degreesLongitude: 0,
-      name: `🎵 ${info.title}`,
+      name: fill(TEXT.title, { title: info.title }),
       address: `👤 ${info.channel} • ⏱️ ${info.duration} • 👁️ ${info.views}`,
       url: info.url,
-      comment: 'NEXORA MD',
+      comment: TEXT.caption,
       jpegThumbnail,
       contextInfo: quoted?.key ? {
         stanzaId: quoted.key.id,
@@ -249,7 +233,6 @@ async function sendLocationCard(sock, chat, quoted, info) {
   await sock.relayMessage(chat, msg, {});
 }
 
-// ================= CHANNEL FOLLOW + RGB TEXT CARD - NEXORA MD =================
 async function getChannelInfo(info) {
   // The original looked the channel up with yt-search's channel search;
   // there is no house channel search, so the follow card uses the channel
@@ -265,7 +248,7 @@ async function sendFollowCard(sock, chat, info) {
   let img = '';
   try {
     const res = await fetch(info.thumbnail, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`thumbnail fetch ${res.status}`);
+    if (!res.ok) throw new Error(fill(TEXT.thumbnailFetch, { status: res.status }));
     const jpegThumbnail = await sharp(Buffer.from(await res.arrayBuffer()))
       .resize(480, 270, { fit: 'cover' })
       .jpeg({ quality: 70 })
@@ -320,8 +303,8 @@ ${img ? `<div class="loc"><img src="${img}"><span class="pin">📍</span><div cl
           primitive: {
             __typename: 'GenAICompactEntityPrimitive',
             title: ch.name,
-            subtitle: ch.subs || 'YouTube',
-            secondary_subtitle: 'YouTube Channel',
+            subtitle: ch.subs || TEXT.youTubeSubtitle,
+            secondary_subtitle: TEXT.youTubeChannelSubtitle,
             entity_id: info.id || info.url,
             entity_url: ch.url,
             entity_type: 'PAGE',
@@ -379,13 +362,13 @@ export default {
   name: 'play3',
   aliases: ['yta2', 'ytmp32', 'ytmp42', 'ytmp5', 'ytmp6', 'ytv2'],
   category: 'download',
-  description: 'YouTube audio/video downloader (alt). Usage: .play3 <title or URL> — .ytmp32/.ytmp42 for audio, .ytv2/.ytmp5/.ytmp6 for video.',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const q = args.join(' ').trim();
     const command = commandName || 'play3';
     const type = /mp3|audio|play/i.test(command) ? 'mp3' : 'mp4';
-    if (!q) return m.reply(`*Example:*\n${prefix + command} https://youtu.be/xxx\n${prefix + command} latest dj`);
+    if (!q) return m.reply(fill(TEXT.usage, { prefix: prefix, command: command, prefix: prefix, command: command }));
 
     await sock.sendMessage(m.from, { react: { text: '🕕', key: m.key } });
 
@@ -396,7 +379,7 @@ export default {
 
       if (!isUrl) {
         const search = await ytSearch(q, 1);
-        if (!search.length) return m.reply(`❌ Not found: ${q}`);
+        if (!search.length) return m.reply(fill(TEXT.notFound, { query: q }));
         info = search[0];
       } else {
         const id = savetube.youtube(q);
@@ -407,7 +390,7 @@ export default {
             const oRes = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://youtu.be/${id}`)}&format=json`, { signal: AbortSignal.timeout(15000) });
             const o = oRes.ok ? await oRes.json().catch(() => null) : null;
             info = {
-              title: o?.title || 'YouTube',
+              title: o?.title || TEXT.youTubeSubtitle,
               channel: o?.author_name || 'Unknown',
               channelUrl: o?.author_url || '',
               duration: '0:00',
@@ -416,7 +399,7 @@ export default {
               url: `https://youtu.be/${id}`,
             };
           } catch {
-            info = { title: 'YouTube', channel: '-', duration: '-', views: '-', thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, url: `https://youtu.be/${id}` };
+            info = { title: TEXT.youTubeSubtitle, channel: '-', duration: '-', views: '-', thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, url: `https://youtu.be/${id}` };
           }
         }
       }
@@ -429,7 +412,7 @@ export default {
           try {
             await sendLocationCard(sock, m.from, m, info);
           } catch {
-            const caption = `🎵 *${info.title}*\n👤 ${info.channel}\n⏱️ ${info.duration}\n👁️ ${info.views}\n🔗 ${info.url}\n\nNEXORA MD`;
+            const caption = fill(TEXT.captionShort, { title: info.title, channel: info.channel, duration: info.duration, views: info.views, url: info.url });
             await sock.sendMessage(m.from, { image: { url: info.thumbnail }, caption }, { quoted: m });
           }
         }
@@ -440,7 +423,7 @@ export default {
 
       if (!result || !result.status) {
         await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-        return m.reply('❌ Download failed, try again.');
+        return m.reply(TEXT.failed);
       }
 
       if (type === 'mp3') {
@@ -450,20 +433,20 @@ export default {
             headers: { 'User-Agent': 'Mozilla/5.0' },
             signal: AbortSignal.timeout(120000),
           });
-          if (!audioRes.ok) throw new Error(`audio fetch ${audioRes.status}`);
+          if (!audioRes.ok) throw new Error(fill(TEXT.audioFetch, { audioResStatus: audioRes.status }));
           audioBuf = Buffer.from(await audioRes.arrayBuffer());
         }
         await sock.sendMessage(m.from, { audio: audioBuf, mimetype: result.mimetype || 'audio/mpeg', fileName: `${result.title}.mp3` }, { quoted: m });
       } else if (result.buffer) {
-        await sock.sendMessage(m.from, { video: result.buffer, mimetype: result.mimetype || 'video/mp4', caption: `✅ *${result.title}*\n\nNEXORA MD` }, { quoted: m });
+        await sock.sendMessage(m.from, { video: result.buffer, mimetype: result.mimetype || 'video/mp4', caption: fill(TEXT.md3, { title: result.title }) }, { quoted: m });
       } else {
-        await sock.sendMessage(m.from, { video: { url: result.download_url }, caption: `✅ *${result.title}*\n\nNEXORA MD`, mimetype: 'video/mp4' }, { quoted: m });
+        await sock.sendMessage(m.from, { video: { url: result.download_url }, caption: fill(TEXT.md3, { title: result.title }), mimetype: 'video/mp4' }, { quoted: m });
       }
 
       await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
     } catch (e) {
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      m.reply(`❌ Error: ${e.message}`);
+      m.reply(fill(TEXT.error, { error: e.message }));
     }
   },
 };

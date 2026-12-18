@@ -1,2 +1,7 @@
 import { makeActionPlugin } from '../../lib/rpgPluginFactory.js';
-export default makeActionPlugin('mine', '⛏️', 'Swing the pickaxe for ore and hidden gems.');
+// Edit text here
+const TEXT = {
+  description: "Swing the pickaxe for ore and hidden gems.",
+};
+
+export default makeActionPlugin('mine', '⛏️', TEXT.description);

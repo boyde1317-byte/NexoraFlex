@@ -1,5 +1,10 @@
 import { greetingBuilder } from '../greetingBuilder.js';
 import { greetingConfig } from '../greetingConfig.js';
+import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = { memberLeftTitle: 'A member left {group}' };
 
 export const welcome3 = {
   id: 3,
@@ -18,8 +23,8 @@ export const welcome3 = {
       contextInfo: {
         mentionedJid: [userJid],
         externalAdReply: {
-          title: isWelcome ? `Welcome to ${variables.groupName}` : `A member left ${variables.groupName}`,
-          body: 'NEXORA MD',
+          title: fill(isWelcome ? strings.greetings.welcomeTitle : TEXT.memberLeftTitle, { group: variables.groupName }),
+          body: brand.name,
           mediaType: 1,
           renderLargerThumbnail: false,
           thumbnailUrl: thumbnailPic,

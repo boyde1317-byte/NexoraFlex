@@ -1,20 +1,17 @@
-/**
- * fakeprofile.js — fake WhatsApp profile screenshot card.
- *
- * Renders the replied photo as a profile avatar on a pixel-accurate
- * WhatsApp profile page template (canvas-drawn, @napi-rs/canvas).
- * Ported from Yorumi-MD's `fakeprofil`, NEXORA-ified:
- *  - template ships in-repo (media/images/profile/fakeprofile-template.jpg)
- *    instead of a third-party image host that can rot
- *  - menu-identity framing on usage errors
- *  - graceful fallbacks when no photo is replied to
- *
- * Usage: reply to (or send with) a photo, then:
- *   .fakeprofile Sammy|+234xxxxxxxxxx|Just vibing ✨
- */
 import fs from 'fs';
 import path from 'path';
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Render a fake WhatsApp profile screenshot from a photo.',
+  replyToA: 'Reply to a photo, then:\n`{prefix}fakeprofile Name|+234xxxxxxxxxx|Your bio`',
+  wrongFormatAllThree: 'Wrong format — all three fields are required.\n\n{usage}',
+  noPhotoFoundReply: 'No photo found — reply to the photo you want as the profile picture.\n\n{usage}',
+  fakeProfileReady: '✦ *Fake profile ready!*\n👤 {username}\n📱 {nomor}\n📝 {bio}',
+  couldNotRenderThe: 'Could not render the profile card: {error}',
+};
 
 // Repo-root relative (bot always launches from the repo root — same
 // convention as tempDir in tovn.js / backupService).
@@ -65,23 +62,23 @@ export default {
   name: 'fakeprofile',
   aliases: ['fprof'],
   category: 'media',
-  description: 'Renders a fake WhatsApp profile screenshot. Reply to a photo with: .fakeprofile Name|+number|bio',
+  description: TEXT.description,
   cooldown: 12000,
 
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
-    const usage = `Reply to a photo, then:\n\`${p}fakeprofile Name|+234xxxxxxxxxx|Your bio\``;
+    const usage = fill(TEXT.replyToA, { prefix: p });
 
     const raw = args.join(' ').trim();
     const [username, nomor, bio] = raw.split('|').map((x) => (x || '').trim());
     if (!username || !nomor || !bio) {
-      return await m.reply.error(`Wrong format — all three fields are required.\n\n${usage}`);
+      return await m.reply.error(fill(TEXT.wrongFormatAllThree, { usage: usage }));
     }
 
     const q = m.hasMedia ? m : m.quoted;
     const mime = q ? (q.msg?.mimetype || q.mimetype || '') : '';
     if (!q || !/image/.test(mime)) {
-      return await m.reply.error(`No photo found — reply to the photo you want as the profile picture.\n\n${usage}`);
+      return await m.reply.error(fill(TEXT.noPhotoFoundReply, { usage: usage }));
     }
 
     try {
@@ -89,11 +86,11 @@ export default {
       const buffer = await render(photo, username, nomor, bio);
       await sock.sendMessage(m.from, {
         image: buffer,
-        caption: `✦ *Fake profile ready!*\n👤 ${username}\n📱 ${nomor}\n📝 ${bio}`,
+        caption: fill(TEXT.fakeProfileReady, { username: username, nomor: nomor, bio: bio }),
       }, { quoted: m });
     } catch (err) {
       console.error('[fakeprofile] render failed:', err.message);
-      await m.reply.error(`Could not render the profile card: ${err.message}`);
+      await m.reply.error(fill(TEXT.couldNotRenderThe, { error: err.message }));
     }
   },
 };

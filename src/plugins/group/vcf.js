@@ -1,21 +1,20 @@
-/**
- * vcf.js — export every member of this group as a .vcf contact file.
- *
- * Reply with the file, import it in the phone's contacts app, and the whole
- * group lands in the address book linked to the WhatsApp accounts that are
- * already there (the `waid` parameter does that, see src/lib/vcf.js).
- *
- * Numbers come straight from the group metadata's `phoneNumber` attribute,
- * with a local LID → PN mapping as the fallback. Deliberately no USync call
- * per member: the identity helper fetches a username one member at a time,
- * which is fine for a tag-all of thirty people and a rate-limit trap for a
- * group of five hundred.
- *
- * Members who hide their number are skipped, never written with LID digits,
- * because those digits import as a contact that can never be called.
- */
+// No per-member USync (rate-limit trap in big groups); members who hide
+// their number are skipped, never written with LID digits.
 import { resolvePhoneJid } from '../../core/serializer.js';
 import { buildVCards, normalizePhone, sanitizeFileName } from '../../lib/vcf.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Saves every group member as a .vcf contact file you can import.',
+  failed: 'Could not read this group’s member list.',
+  empty: 'No member numbers could be resolved in this group.',
+  caption: '📇 *GROUP CONTACTS*',
+  caption2: '• Group    : {subject}',
+  caption3: '• Contacts : {count} of {length}',
+  caption4: '• Skipped  : {hidden} (hidden number or duplicate)',
+  caption5: '_Import the file to add everyone to your address book._',
+};
 
 /** Best-effort real number for one participant node. Never throws. */
 async function resolveMemberNumber(sock, participant) {
@@ -48,7 +47,7 @@ export default {
   name: 'vcf',
   aliases: ['vcard', 'savecontacts', 'exportcontacts'],
   category: 'group',
-  description: 'Saves every group member as a .vcf contact file you can import.',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true },
   cooldown: 15000,
   execute: async ({ sock, m }) => {
@@ -61,7 +60,7 @@ export default {
     }
 
     if (!meta?.participants?.length) {
-      return m.reply.error('Could not read this group’s member list.');
+      return m.reply.error(TEXT.failed);
     }
 
     const participants = meta.participants;
@@ -77,20 +76,20 @@ export default {
     const { vcf, count } = buildVCards(contacts);
 
     if (!count) {
-      return m.reply.error('No member numbers could be resolved in this group.');
+      return m.reply.error(TEXT.empty);
     }
 
     const hidden = participants.length - count;
     const subject = meta.subject || 'group';
 
     const caption = [
-      '📇 *GROUP CONTACTS*',
+      TEXT.caption,
       '',
-      `• Group    : ${subject}`,
-      `• Contacts : ${count} of ${participants.length}`,
-      hidden ? `• Skipped  : ${hidden} (hidden number or duplicate)` : null,
+      fill(TEXT.caption2, { subject }),
+      fill(TEXT.caption3, { count, length: participants.length }),
+      hidden ? fill(TEXT.caption4, { hidden }) : null,
       '',
-      '_Import the file to add everyone to your address book._',
+      TEXT.caption5,
     ]
       .filter(Boolean)
       .join('\n');

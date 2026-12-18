@@ -1,37 +1,38 @@
 /**
  * logo.js — Main command of the logomaker category.
  *
- *   .logo <text>            → minimalist professional logo
- *   .logo <text> <style>    → themed logo (neon, gaming, fire, glass,
- *                              metallic, mascot, retro, minimalist)
- *   .logo styles            → menu of all styles
- *
- * Themed shortcuts (.neon, .gaming, .fire, .glass, .metallic, .mascot,
- * .retro) live in this folder and share the logoMaker engine.
  */
 import { STYLES, sendLogo } from '../../lib/logoMaker.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "AI logo maker. Usage: .logo <text> [style] — .logo styles to list styles",
+  titleLogoMaker: "🎨 LOGO MAKER",
+  footerPrefixLogoTextStyle: "{prefix}logo <text> [style]  •  e.g. {prefix}logo NEXORA neon",
+  headerStyle: "Style",
+  headerLooksLike: "Looks like",
+};
 
 export default {
   name: 'logo',
   aliases: ['logomaker', 'makelogo'],
   category: 'logomaker',
-  description: 'AI logo maker. Usage: .logo <text> [style] — .logo styles to list styles',
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
 
-    // ── style menu ───────────────────────────────────────────────────────
     if (!args.length || args[0]?.toLowerCase() === 'styles') {
       return await richTableCard(sock, m.from, {
-        title: '🎨 LOGO MAKER',
-        headers: ['Style', 'Looks like'],
+        title: TEXT.titleLogoMaker,
+        headers: [TEXT.headerStyle, TEXT.headerLooksLike],
         rows: Object.entries(STYLES).map(([id, s]) => [`${s.emoji} ${s.label}`, s.hint]),
-        footer: `${p}logo <text> [style]  •  e.g. ${p}logo NEXORA neon`,
+        footer: fill(TEXT.footerPrefixLogoTextStyle, { prefix: (p) }),
       }, { quoted: m });
     }
 
-    // ── <text> [style] — last word wins if it names a style ───────────────
     const words = args.slice();
     let styleId = 'minimalist';
     const last = words[words.length - 1]?.toLowerCase();

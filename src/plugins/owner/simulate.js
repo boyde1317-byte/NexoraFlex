@@ -1,30 +1,8 @@
-/**
- * simulate.js — .simulate <welcome|bye|promote|demote> @user — fake a
- * group event so the owner can preview the welcome/bye/promote/demote
- * messages without anyone actually joining, leaving or changing rank.
- *
- * Ported from LUNA MD plugins/owner-simulate.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; owner-only + group-only via permissions.
- *   - The LUNA original called `conn.participantsUpdate({ ..., simulate: true })`
- *     — a Baileys-fork extension that fakes the event server-side. The
- *     NexoraFlex fork's `sock.groupParticipantsUpdate(jid, [...], action)`
- *     has no simulate flag, and calling it for real would actually add /
- *     remove / promote / demote someone — so this port NEVER calls it.
- *   - Instead it re-emits the event on the socket's own emitter
- *     (`sock.ev.emit('group-participants.update', ...)`), which is what
- *     the bot's group-event listener already handles for real events:
- *     the welcome/goodbye/promote/demote handlers run, nobody's
- *     membership changes.
- *
- * NOT VERIFIED: the sparse clone this was staged against has no
- * src/handlers tree, so the group-participants.update listener path
- * could not be confirmed from code. On-device check: run
- * `.simulate welcome @user` in a group and confirm the welcome card
- * fires and the user is NOT actually added/removed. If nothing fires,
- * the listener lives elsewhere and this needs wiring to it.
- */
+// Edit text here
+const TEXT = {
+  description: "Preview a group event (welcome/bye/promote/demote) without changing membership. Usage: .simulate welcome @user",
+};
+
 const ACTIONS = {
   add: 'add',
   invite: 'add',
@@ -41,7 +19,7 @@ export default {
   name: 'simulate',
   aliases: [],
   category: 'owner',
-  description: 'Preview a group event (welcome/bye/promote/demote) without changing membership. Usage: .simulate welcome @user',
+  description: TEXT.description,
   permissions: { owner: true, groupOnly: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix }) => {

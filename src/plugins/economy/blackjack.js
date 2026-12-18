@@ -1,10 +1,6 @@
 /**
  * @file src/plugins/economy/blackjack.js
  * .bj [bet] — blackjack against the house dealer.
- *
- * One game per player at a time; the hand lives on the user record
- * (`activeBj`) so Hit/Stand survive restarts. Buttons drive the follow-up
- * commands. Blackjack pays 3:2, dealer stands on 17.
  */
 
 import { db } from '../../database/db.js';
@@ -12,6 +8,34 @@ import { withUserLock } from '../../economy/leveling.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Blackjack vs the dealer. .bj <bet> deals, then Hit / Stand / Double. Blackjack pays 3:2.",
+  noHandProgressDeal: "No hand in progress. Deal with `.bj <bet>`.",
+  titleBlackjack: "BLACKJACK",
+  notEnoughCoinsDouble: "Not enough coins to double down.",
+  youHaveHandProgress: "You have a hand in progress!\n\n{value} ({value2})\nUse *{prefix}bj hit* / *{prefix}bj stand* / *{prefix}bj double*.",
+  youStillJailNo: "🚔 You're still in jail. No cards for you.",
+  notEnoughCoinsHave: "Not enough coins. You have {value}.",
+  blackjackErrorError: "Blackjack error: {error}",
+  titleBlackjackValue: "🃏 BLACKJACK — {value}",
+  footerBlackjackPaysDealerStands: "Blackjack pays 3:2. Dealer stands on 17.",
+  labelDealAgain: "Deal again",
+  labelBalance: "Balance",
+  labelHit: "Hit",
+  labelStand: "Stand",
+  labelDoubleDown: "Double down",
+  footerVerdictsValueNetCoins: "{verdicts}\n🪙 {value}{net} coins (now {totalValue}){value2}",
+  footerButtonsBelowPrefixBj: "Buttons below — or {prefix}bj hit / {prefix}bj stand / {prefix}bj double",
+  labelYourHand: "Your hand",
+  labelValuePlayertotal: "{value}  ({playerTotal})",
+  labelDealer: "Dealer",
+  labelValueValue: "{value}  ({value2})",
+  labelBet: "Bet",
+  labelBet2: "🪙 {bet}",
+};
 
 const MIN_BET = 25;
 const MAX_BET = 50000;
@@ -56,26 +80,26 @@ async function showTable(sock, m, game, phase, extra = {}) {
   const playerTotal = handValue(game.hand);
   const dealerTotal = dealerShow ? handValue(game.dealer) : handValue([game.dealer[0]]);
   const rows = [
-    ['Your hand', `${handStr(game.hand)}  (${playerTotal})`],
-    ['Dealer', `${handStr(game.dealer, !dealerShow)}  (${dealerShow ? dealerTotal : '?'})`],
-    ['Bet', `🪙 ${game.bet.toLocaleString()}`],
+    [TEXT.labelYourHand, fill(TEXT.labelValuePlayertotal, { value: (handStr(game.hand)), playerTotal })],
+    [TEXT.labelDealer, fill(TEXT.labelValueValue, { value: (handStr(game.dealer, !dealerShow)), value2: (dealerShow ? dealerTotal : '?') })],
+    [TEXT.labelBet, fill(TEXT.labelBet2, { bet: (game.bet.toLocaleString()) })],
   ];
   if (extra.row) rows.push(extra.row);
   try {
     await richTableCard(sock, m.from, {
-      title: `🃏 BLACKJACK — ${phase === 'done' ? 'RESULT' : 'YOUR MOVE'}`,
+      title: fill(TEXT.titleBlackjackValue, { value: (phase === 'done' ? 'RESULT' : 'YOUR MOVE') }),
       headers: ['', ''],
       rows,
-      footer: extra.footer || 'Blackjack pays 3:2. Dealer stands on 17.',
+      footer: extra.footer || TEXT.footerBlackjackPaysDealerStands,
       buttons: phase === 'done'
         ? [
-            { label: 'Deal again', cmd: `${PFX}bj ${game.bet}` },
-            { label: 'Balance', cmd: '.balance' },
+            { label: TEXT.labelDealAgain, cmd: `${PFX}bj ${game.bet}` },
+            { label: TEXT.labelBalance, cmd: '.balance' },
           ]
         : [
-            { label: 'Hit', cmd: `${PFX}bj hit` },
-            { label: 'Stand', cmd: `${PFX}bj stand` },
-            { label: 'Double down', cmd: `${PFX}bj double` },
+            { label: TEXT.labelHit, cmd: `${PFX}bj hit` },
+            { label: TEXT.labelStand, cmd: `${PFX}bj stand` },
+            { label: TEXT.labelDoubleDown, cmd: `${PFX}bj double` },
           ],
     }, { quoted: m });
   } catch (_) {
@@ -115,7 +139,7 @@ function settle(m, game, outcome) {
   return {
     net,
     afterCoins: result.after.coins ?? 0,
-    footer: `${verdicts[outcome]}\n🪙 ${net >= 0 ? '+' : ''}${net.toLocaleString()} coins (now ${(result.after.coins ?? 0).toLocaleString()})${lines.length ? '\n' + lines.join('\n') : ''}`,
+    footer: fill(TEXT.footerVerdictsValueNetCoins, { verdicts: (verdicts[outcome]), value: (net >= 0 ? '+' : ''), net: (net.toLocaleString()), totalValue: ((result.after.coins ?? 0).toLocaleString()), value2: (lines.length ? '\n' + lines.join('\n') : '') }),
   };
 }
 
@@ -123,7 +147,7 @@ export default {
   name: 'blackjack',
   aliases: ['bj'],
   category: 'economy',
-  description: 'Blackjack vs the dealer. .bj <bet> deals, then Hit / Stand / Double. Blackjack pays 3:2.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -134,13 +158,12 @@ export default {
           const u = db.getUser(m.sender);
           const sub = String(m.args?.[0] ?? '').toLowerCase();
 
-          // ── continue an in-progress hand ─────────────────────────────────
           const active = u.activeBj && (Date.now() - u.activeBj.ts) < GAME_TTL_MS ? u.activeBj : null;
 
           if (sub === 'hit' || sub === 'stand' || sub === 'double') {
-            if (!active) return await m.reply.warn('No hand in progress. Deal with `.bj <bet>`.', 'BLACKJACK');
+            if (!active) return await m.reply.warn(TEXT.noHandProgressDeal, TEXT.titleBlackjack);
             if (sub === 'double') {
-              if ((u.coins ?? 0) < active.bet) return await m.reply.warn('Not enough coins to double down.', 'BLACKJACK');
+              if ((u.coins ?? 0) < active.bet) return await m.reply.warn(TEXT.notEnoughCoinsDouble, TEXT.titleBlackjack);
               active.bet *= 2;
               active.hand.push(active.deck.pop());
               const busted = handValue(active.hand) > 21;
@@ -173,22 +196,21 @@ export default {
             return await dealerPlay(sock, m, active);
           }
 
-          // ── deal a new hand ────────────────────────────────────────────────
           if (active) {
             return await m.reply.warn(
-              `You have a hand in progress!\n\n${handStr(active.hand)} (${handValue(active.hand)})\nUse *${p}bj hit* / *${p}bj stand* / *${p}bj double*.`,
-              'BLACKJACK'
+              fill(TEXT.youHaveHandProgress, { value: (handStr(active.hand)), value2: (handValue(active.hand)), prefix: (p) }),
+              TEXT.titleBlackjack
             );
           }
           if (u.jailUntil && Date.now() < u.jailUntil) {
-            return await m.reply.warn('🚔 You\'re still in jail. No cards for you.', 'BLACKJACK');
+            return await m.reply.warn(TEXT.youStillJailNo, TEXT.titleBlackjack);
           }
 
           const betNum = Math.floor(Number(m.args?.[0]));
           const bet = Number.isFinite(betNum) && betNum > 0 ? betNum : 50;
-          if (bet < MIN_BET) return await m.reply.warn(`Minimum bet is ${MIN_BET} coins.`, 'BLACKJACK');
-          if (bet > MAX_BET) return await m.reply.warn(`Maximum bet is ${MAX_BET.toLocaleString()} coins.`, 'BLACKJACK');
-          if ((u.coins ?? 0) < bet) return await m.reply.warn(`Not enough coins. You have ${(u.coins ?? 0).toLocaleString()}.`, 'BLACKJACK');
+          if (bet < MIN_BET) return await m.reply.warn(fill(strings.economy.minBet, { amount: (MIN_BET) }), TEXT.titleBlackjack);
+          if (bet > MAX_BET) return await m.reply.warn(fill(strings.economy.maxBet, { amount: (MAX_BET.toLocaleString()) }), TEXT.titleBlackjack);
+          if ((u.coins ?? 0) < bet) return await m.reply.warn(fill(TEXT.notEnoughCoinsHave, { value: ((u.coins ?? 0).toLocaleString()) }), TEXT.titleBlackjack);
 
           const deck = freshDeck();
           const hand = [deck.pop(), deck.pop()];
@@ -203,12 +225,12 @@ export default {
 
           db.setUser(m.sender, { activeBj: { hand, dealer, deck, bet, ts: Date.now() } });
           await showTable(sock, m, { hand, dealer, bet }, 'move', {
-            footer: `Buttons below — or ${p}bj hit / ${p}bj stand / ${p}bj double`,
+            footer: fill(TEXT.footerButtonsBelowPrefixBj, { prefix: (p) }),
           });
         });
       } catch (e) {
-        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), 'BLACKJACK');
-        await m.reply.error(`Blackjack error: ${e.message}`);
+        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), TEXT.titleBlackjack);
+        await m.reply.error(fill(TEXT.blackjackErrorError, { error: (e.message) }));
       }
     });
   },

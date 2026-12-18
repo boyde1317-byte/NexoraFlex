@@ -2,16 +2,19 @@
  * angka.js — .guessnumber <0-9> — guess the number, win XP.
  *
  * Ported from LUNA MD plugins/fun-angka.js.
- *
  * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`.
  *   - `global.db.data.users[m.sender].exp` -> the house user record:
- *     `db.getUser(m.sender).xp` (NexoraFlex tracks `xp`, not `exp`),
  *     persisted with `db.save()`.
- *   - `pickRandom` is a local helper (the LUNA global does not exist
- *     here). The usage string keeps the `#` prefix example from the
- *     original; the real prefix comes from the bot.
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Guess the number 0-9 and win XP. Usage: .guessnumber 5",
+  enterNumberBetweenExample: "⚠️ Enter a number between 0 and 9!\nExample: {prefix}{cmd} 5",
+  guessNumberNumberGuess: "*「 🎲 GUESS THE NUMBER 」*\n\n🎯 Your Number : *{guess}*\n🤖 Bot Number  : *{botNumber}*\n\n{value}\n🎁 You got *+{bonus} XP!*",
+};
+
 function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
@@ -22,13 +25,13 @@ export default {
   name: 'guessnumber',
   aliases: ['guess', 'guessnum'],
   category: 'fun',
-  description: 'Guess the number 0-9 and win XP. Usage: .guessnumber 5',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, args, db, prefix, commandName }) => {
     const cmd = commandName || 'guessnumber';
     const guess = args[0];
     if (!guess || !DIGITS.includes(guess)) {
-      return m.reply(`⚠️ Enter a number between 0 and 9!\nExample: ${prefix}${cmd} 5`);
+      return m.reply(fill(TEXT.enterNumberBetweenExample, { prefix, cmd }));
     }
     const botNumber = pickRandom(DIGITS);
     const correct = guess === botNumber;
@@ -39,7 +42,7 @@ export default {
     user.xp = (user.xp || 0) + bonus;
     db.save();
     return m.reply(
-      `*「 🎲 GUESS THE NUMBER 」*\n\n🎯 Your Number : *${guess}*\n🤖 Bot Number  : *${botNumber}*\n\n${correct ? '✅ Your guess is **CORRECT!**' : '❌ Your guess is **WRONG!**'}\n🎁 You got *+${bonus} XP!*`
+      fill(TEXT.guessNumberNumberGuess, { guess, botNumber, value: (correct ? '✅ Your guess is **CORRECT!**' : '❌ Your guess is **WRONG!**'), bonus })
     );
   },
 };

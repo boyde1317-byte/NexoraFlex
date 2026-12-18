@@ -1,5 +1,17 @@
 import { actionCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a random truth question.",
+  truthPrompt: "✦ *TRUTH* ✦\n\n🤔 {prompt}",
+  truthPrompt2: "🤔 *TRUTH*\n\n{prompt}",
+  footerNexoraTruth: "NEXORA • Truth",
+  labelAnotherTruth: "🤔 Another Truth",
+  labelDareInstead: "🔥 Dare Instead",
+  labelBall: "🎱 8-Ball",
+};
 
 const TRUTHS = [
   // Personal & reflective
@@ -48,7 +60,7 @@ export default {
   name: 'truth',
   aliases: ['truths'],
   category: 'fun',
-  description: 'Get a random truth question.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -56,15 +68,15 @@ export default {
 
     try {
       return await actionCard(sock, m.from, {
-        text:   `🤔 *TRUTH*\n\n${prompt}`,
-        footer: 'NEXORA • Truth',
+        text:   fill(TEXT.truthPrompt2, { prompt }),
+        footer: TEXT.footerNexoraTruth,
       }, [
-        { label: '🤔 Another Truth', cmd: `${p}truth` },
-        { label: '🔥 Dare Instead',  cmd: `${p}dare` },
-        { label: '🎱 8-Ball',        cmd: `${p}8ball Will they tell the truth?` },
+        { label: TEXT.labelAnotherTruth, cmd: `${p}truth` },
+        { label: TEXT.labelDareInstead,  cmd: `${p}dare` },
+        { label: TEXT.labelBall,        cmd: `${p}8ball Will they tell the truth?` },
       ], { quoted: m });
     } catch (err) {
-      return await m.reply(`✦ *TRUTH* ✦\n\n🤔 ${prompt}`);
+      return await m.reply(fill(TEXT.truthPrompt, { prompt }));
     }
   }
 };

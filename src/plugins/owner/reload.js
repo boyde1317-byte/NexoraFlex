@@ -1,21 +1,32 @@
-/**
- * reload.js — Hot-reload plugins without restarting the bot.
- *
- * Owner-only command that reloads a single plugin, a category, or all plugins.
- * Uses the upgraded client lifecycle system to properly unload/load plugins.
- *
- * Usage:
- *   .reload <plugin>     — reload a single plugin by name
- *   .reload <category>   — reload all plugins in a category
- *   .reload all          — reload every plugin
- *   .reload              — show usage
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { client } from '../../core/client.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Hot-reload plugins without restarting the bot. Usage: .reload <plugin|category|all>",
+  pluginReload: "Plugin Reload",
+  prefixReloadPluginReload: "  `{prefix}reload <plugin>`  — reload a single plugin",
+  prefixReloadCategoryReload: "  `{prefix}reload <category>` — reload a category",
+  prefixReloadAllReload: "  `{prefix}reload all`      — reload everything",
+  availableCategories: "Available categories:",
+  sizeCommands: "  • {c} ({size} commands)",
+  reloadedAllPluginsAfter: "Reloaded all plugins — {after} commands loaded (was {before}).",
+  pluginTargetReloadedSuccessfully: "Plugin `{target}` reloaded successfully.",
+  failedReloadPluginTarget: "Failed to reload plugin `{target}`.",
+  pluginResolvedAliasTarget: "Plugin `{resolved}` (alias `{target}`) reloaded successfully.",
+  failedReloadPluginResolved: "Failed to reload plugin `{resolved}`.",
+  reloadedCategoryLabelSuccess: "Reloaded category `{label}` — {success}/{count} succeeded{value}.",
+  loadedSavedPluginRelative: "Loaded saved plugin `{relativeFile}` as `{loaded}`.",
+  foundRelativeFileBut: "Found `{relativeFile}`, but it could not be loaded.\n\n{reason}",
+  noPluginAliasCategory: "No plugin, alias, or category named `{target}` found.\nUse `{prefix}reload` to see available options.",
+  reloadFailedError: "Reload failed: {error}",
+  failedCount: ", {count} failed",
+};
 
 const PLUGINS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -41,7 +52,7 @@ export default {
   name: 'reload',
   aliases: ['rl', 'hotreload'],
   category: 'owner',
-  description: 'Hot-reload plugins without restarting the bot. Usage: .reload <plugin|category|all>',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, args, prefix }) => {
@@ -49,15 +60,15 @@ export default {
 
     if (!args[0]) {
       return await m.reply(
-        asciiBuilder.box('Plugin Reload', [
+        asciiBuilder.box(TEXT.pluginReload, [
           `Usage:`,
-          `  \`${p}reload <plugin>\`  — reload a single plugin`,
-          `  \`${p}reload <category>\` — reload a category`,
-          `  \`${p}reload all\`      — reload everything`,
+          fill(TEXT.prefixReloadPluginReload, { prefix: p }),
+          fill(TEXT.prefixReloadCategoryReload, { prefix: p }),
+          fill(TEXT.prefixReloadAllReload, { prefix: p }),
           ``,
-          `Available categories:`,
+          TEXT.availableCategories,
           ...['ai', 'anime', 'download', 'economy', 'fun', 'games', 'general', 'group', 'media', 'owner', 'utility', 'web']
-            .map(c => `  • ${c} (${client.commandsCount?.() || client.commands.size} commands)`),
+            .map(c => fill(TEXT.sizeCommands, { c: c, size: client.commandsCount?.() || client.commands.size })),
         ])
       );
     }
@@ -70,7 +81,7 @@ export default {
         await client.loadPlugins();
         const after = client.commands.size;
         return await m.reply.success(
-          `Reloaded all plugins — ${after} commands loaded (was ${before}).`
+          fill(TEXT.reloadedAllPluginsAfter, { after: after, before: before })
         );
       }
 
@@ -78,9 +89,9 @@ export default {
       if (client.commands.has(target)) {
         const result = await client.reloadPlugin(target);
         if (result) {
-          return await m.reply.success(`Plugin \`${target}\` reloaded successfully.`);
+          return await m.reply.success(fill(TEXT.pluginTargetReloadedSuccessfully, { target: target }));
         }
-        return await m.reply.error(`Failed to reload plugin \`${target}\`.`);
+        return await m.reply.error(fill(TEXT.failedReloadPluginTarget, { target: target }));
       }
 
       // Try as alias
@@ -88,9 +99,9 @@ export default {
       if (resolved && client.commands.has(resolved)) {
         const result = await client.reloadPlugin(resolved);
         if (result) {
-          return await m.reply.success(`Plugin \`${resolved}\` (alias \`${target}\`) reloaded successfully.`);
+          return await m.reply.success(fill(TEXT.pluginResolvedAliasTarget, { resolved: resolved, target: target }));
         }
-        return await m.reply.error(`Failed to reload plugin \`${resolved}\`.`);
+        return await m.reply.error(fill(TEXT.failedReloadPluginResolved, { resolved: resolved }));
       }
 
       // Try as category
@@ -111,7 +122,7 @@ export default {
           }
         }
         return await m.reply.success(
-          `Reloaded category \`${toSmallcaps(target)}\` — ${results.success}/${categoryPlugins.length} succeeded${results.fail > 0 ? `, ${results.fail} failed` : ''}.`
+          fill(TEXT.reloadedCategoryLabelSuccess, { label: toSmallcaps(target), success: results.success, count: categoryPlugins.length, value: results.fail > 0 ? fill(TEXT.failedCount, { count: results.fail }) : '' })
         );
       }
 
@@ -126,22 +137,22 @@ export default {
         const loaded = [...(client._loadedPlugins || [])]
           .find(([, record]) => path.resolve(record.filePath) === path.resolve(savedFile));
         if (loaded) {
-          return await m.reply.success(`Loaded saved plugin \`${relativeFile}\` as \`${loaded[0]}\`.`);
+          return await m.reply.success(fill(TEXT.loadedSavedPluginRelative, { relativeFile: relativeFile, loaded: loaded[0] }));
         }
         const failure = (client._pluginLoadFailures || [])
           .find((item) => path.normalize(item.file) === path.normalize(relativeFile));
         if (failure) {
           return await m.reply.error(
-            `Found \`${relativeFile}\`, but it could not be loaded.\n\n${failure.reason}`
+            fill(TEXT.foundRelativeFileBut, { relativeFile: relativeFile, reason: failure.reason })
           );
         }
       }
 
       return await m.reply.error(
-        `No plugin, alias, or category named \`${target}\` found.\nUse \`${p}reload\` to see available options.`
+        fill(TEXT.noPluginAliasCategory, { target: target, prefix: p })
       );
     } catch (err) {
-      return await m.reply.error(`Reload failed: ${err.message}`);
+      return await m.reply.error(fill(TEXT.reloadFailedError, { error: err.message }));
     }
   },
 };

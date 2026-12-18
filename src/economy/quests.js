@@ -1,13 +1,6 @@
 /**
  * @file src/economy/quests.js
  * Weekly quest system — pure helpers, no db import.
- *
- * A user's weekly quest state lives at `user.quests`:
- *   { week: <isoWeekNumber>, p: { slotWins, bjWins, robWins, crimeWins, spins, heistWins }, claimed: [ids] }
- *
- * Quests rotate deterministically per ISO week (3 of a pool of 6), so every
- * player worldwide gets the same slate — that's the shared-experience hook.
- * The state resets lazily the first time a NEW week touches it.
  */
 
 const QUEST_POOL = [

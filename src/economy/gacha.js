@@ -1,15 +1,17 @@
 /**
  * @file src/economy/gacha.js
  * NEXORA Gacha — the pull machine. 300 coins per pull, five rarity tiers,
- * and a *pity system*: every 20th pull guarantees Rare or better. Pity
  * counts persist on the user record, so the guarantee survives restarts.
- *
- * Rarity odds (before pity): Common 58%, Uncommon 25%, Rare 10%,
- * Epic 5.5%, Legendary 1.5%.
  */
 
 import { db } from '../database/db.js';
 import { grantXp, withUserLock } from './leveling.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  aPullCostsPullcost: "A pull costs {pullCost} 🪙 — you have {coins}. Top up with `.daily`, `.sell all` or a duel.",
+};
 
 export const PULL_COST = 300;
 export const PITY_THRESHOLD = 20;
@@ -64,7 +66,7 @@ export async function gachaPull(jid) {
     const user = db.getUser(jid);
     const coins = user.coins ?? 0;
     if (coins < PULL_COST) {
-      const err = new Error(`A pull costs ${PULL_COST} 🪙 — you have ${coins.toLocaleString()}. Top up with \`.daily\`, \`.sell all\` or a duel.`);
+      const err = new Error(fill(TEXT.aPullCostsPullcost, { pullCost: (PULL_COST), coins: (coins.toLocaleString()) }));
       err.friendly = true;
       throw err;
     }

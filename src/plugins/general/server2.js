@@ -1,27 +1,20 @@
-/**
- * server2.js — .server2 — server / bot status.
- *
- * Ported from the LUNA MD server plugin (luna-md/plugins/server.js).
- * The original delivered its stats inside a relayed eventMessage
- * carrying a hardcoded stanza id, a hardcoded participant LID, a
- * Bandung (Indonesia) location, and fixed start/end times — all junk
- * from a pasted example. None of that is carried over: the stats are
- * sent as a plain-text reply, which is what actually renders. All
- * numbers are still measured live (response speed, uptimes, CPU,
- * load, RAM, Node version). Bot name rebranded to NEXORA MD.
- *
- * Why server2 and not server: NexoraFlex already ships
- * src/plugins/general/server.js (.server), so this one stays separate
- * and the existing command is untouched.
- */
 import os from 'os';
 import { performance } from 'perf_hooks';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Show live server and bot status (uptime, CPU, RAM, Node).',
+  unknown: 'Unknown',
+  report: '🏓 Response Speed: {speed}ms\n⏱️ Bot Uptime: {uptimeBot}\n🌐 Server Uptime: {uptimeServer}\n💻 System: {platform} • Node {nodev}\n🧬 Kernel: {kernel} • {arch}\n🖥️ CPU: {cpus}\n📊 Load: {load}\n🧠 Bot RAM: {ramUsage}MB • Heap: {heap}MB\n🗄️ Server RAM: {usedmem}GB / {totalmem}GB\n💾 Copyright: {botName}',
+};
 
 export default {
   name: 'server2',
   aliases: [],
   category: 'general',
-  description: 'Show live server and bot status (uptime, CPU, RAM, Node).',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m }) => {
     const old = performance.now();
@@ -33,23 +26,19 @@ export default {
     const totalmem = (os.totalmem() / 1024 / 1024 / 1024).toFixed(1);
     const freemem = (os.freemem() / 1024 / 1024 / 1024).toFixed(1);
     const usedmem = (totalmem - freemem).toFixed(1);
-    const cpus = os.cpus()[0]?.model || 'Unknown';
+    const cpus = os.cpus()[0]?.model || TEXT.unknown;
     const platform = os.platform();
     const arch = os.arch();
     const nodev = process.version;
     const ramUsage = (process.memoryUsage().rss / 1024 / 1024).toFixed(0);
     const heap = (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(0);
 
-    const teks = `🏓 Response Speed: ${speed}ms
-⏱️ Bot Uptime: ${uptimeBot}
-🌐 Server Uptime: ${uptimeServer}
-💻 System: ${platform} • Node ${nodev}
-🧬 Kernel: ${os.release()} • ${arch}
-🖥️ CPU: ${cpus}
-📊 Load: ${os.loadavg().map((v) => v.toFixed(2)).join(' ')}
-🧠 Bot RAM: ${ramUsage}MB • Heap: ${heap}MB
-🗄️ Server RAM: ${usedmem}GB / ${totalmem}GB
-💾 Copyright: NEXORA MD`;
+    const teks = fill(TEXT.report, {
+      speed, uptimeBot, uptimeServer, platform, nodev,
+      kernel: os.release(), arch, cpus,
+      load: os.loadavg().map((v) => v.toFixed(2)).join(' '),
+      ramUsage, heap, usedmem, totalmem, botName: brand.name,
+    });
 
     await m.reply(teks);
   },

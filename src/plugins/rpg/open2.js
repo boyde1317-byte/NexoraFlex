@@ -2,33 +2,26 @@
  * open2.js — .open2 <crate> [count] — open loot crates for rewards.
  *
  * Ported from LUNA MD plugins/rpg-open.js.
- *
- * Why open2: NexoraFlex already has `.open` as an alias of
- * src/plugins/group/groupsettings.js, so the crate opener takes
- * `open2`.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
- *     `money` -> `coins`, `exp` -> `xp`. Every crate/item count is
  *     read with a safe fallback (see DB FIELDS).
  *   - The original relied on two LUNA globals that do not exist in
- *     NexoraFlex: `rpg.emoticon(v)` and `Array.prototype.getRandom`.
- *     Both are replaced with small locals below (emoji map + a
- *     weighted-pick from the same 0/1 arrays — the reward odds are
- *     unchanged).
- *   - `m.chat` -> `m.from`.
  *   - NOTE: the "buy more crates" hint points at `.buy <crate>`,
- *     which does not exist in NexoraFlex yet — the hint is kept
  *     because it tells the user where crates come from, but there is
- *     currently no way to buy them. Crates today only arrive from
- *     `.adventure` loot.
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   Crates (number, 0 each): common, uncommon, mythic, legendary
- *   Crate contents (number, 0 each): trash, potion, diamond, emerald,
- *     gold, iron, wood, rock, string, pet
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Open loot crates for rewards. Usage: .open2 <crate> [count]",
+  useFormatPrefixOpen: "Use the format *{prefix}open2 [crate] [count]*\nExample: *{prefix}open2 common 10*\n\nCrate List:\n{rows}",
+  noCratesOnlyHave: "No crates — you only have {value} *{type} Crate*\nType *{prefix}buy {type} {value2}* to buy more.",
+  youOpenedCountType: "You opened *{count}* {type} Crate(s) and got\n{ordinary}",
+  congratulationsGotValueValue: "Congratulations, you got {value}{value2}{value3}",
+  congratulationsGotValueValue2: "Congratulations, you got {value}{value2}{value3}{value4}{value5}",
+};
 
 const REWARDS = {
   common: {
@@ -96,7 +89,7 @@ function isNumber(n) {
 export default {
   name: 'open2',
   category: 'rpg',
-  description: 'Open loot crates for rewards. Usage: .open2 <crate> [count]',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, args, prefix, db }) => {
     const p = prefix || '.';
@@ -109,16 +102,13 @@ export default {
         .map((v) => `${CRATE_EMOJI[v] || '📦'} ${v} — you have ${num(user, v)}`)
         .join('\n');
       return m.reply(
-        `Use the format *${p}open2 [crate] [count]*\n` +
-        `Example: *${p}open2 common 10*\n\n` +
-        `Crate List:\n${rows}`
+        fill(TEXT.useFormatPrefixOpen, { prefix: (p), rows })
       );
     }
 
     if (num(user, type) < count) {
       return m.reply.warn(
-        `No crates — you only have ${num(user, type)} *${type} Crate*\n` +
-        `Type *${p}buy ${type} ${count - num(user, type)}* to buy more.`
+        fill(TEXT.noCratesOnlyHave, { value: (num(user, type)), type, prefix: (p), value2: (count - num(user, type)) })
       );
     }
 
@@ -142,17 +132,17 @@ export default {
       .map((reward) => `*${reward}:* ${crateReward[reward]}`)
       .join('\n');
 
-    await m.reply(`You opened *${count}* ${type} Crate(s) and got\n${ordinary}`);
+    await m.reply(fill(TEXT.youOpenedCountType, { count, type, ordinary }));
 
     const { diamond, mythic, pet, legendary, emerald } = crateReward;
     if (mythic || diamond) {
       await m.reply(
-        `Congratulations, you got ${diamond ? `*${diamond} Diamond*` : ''}${diamond && mythic ? ' and ' : ''}${mythic ? `*${mythic}* Mythic` : ''}`
+        fill(TEXT.congratulationsGotValueValue, { value: (diamond ? `*${diamond} Diamond*` : ''), value2: (diamond && mythic ? ' and ' : ''), value3: (mythic ? `*${mythic}* Mythic` : '') })
       );
     }
     if (pet || legendary || emerald) {
       await m.reply(
-        `Congratulations, you got ${pet ? `*${pet}* Pet` : ''}${pet && legendary && emerald ? ', ' : (pet && legendary) || (legendary && emerald) || (emerald && pet) ? ' and ' : ''}${legendary ? `*${legendary}* Legendary` : ''}${pet && legendary && emerald ? ' and ' : ''}${emerald ? `*${emerald}* Emerald` : ''}`
+        fill(TEXT.congratulationsGotValueValue2, { value: (pet ? `*${pet}* Pet` : ''), value2: (pet && legendary && emerald ? ', ' : (pet && legendary) || (legendary && emerald) || (emerald && pet) ? ' and ' : ''), value3: (legendary ? `*${legendary}* Legendary` : ''), value4: (pet && legendary && emerald ? ' and ' : ''), value5: (emerald ? `*${emerald}* Emerald` : '') })
       );
     }
   },

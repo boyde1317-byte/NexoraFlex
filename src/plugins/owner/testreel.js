@@ -1,28 +1,10 @@
-/**
- * testreel.js — .testreel — put one house-lib reel card on the wire.
- *
- * src/lib/NIXCODE.js has had an addReels primitive with no caller, so there
- * was never a way to tell whether a reel actually plays on a device. This is
- * that knob: hand it a video URL *or a share link* and it builds the same card
- * a downloader would, through the house lib rather than a private copy of the
- * class.
- *
- * A page link (instagram.com/reel/..., vm.tiktok.com/...) is resolved to the
- * direct media URL and thumbnail first. Handing the card a page URL is what
- * produced the dead white tile with an x: the primitive rehosted the HTML
- * document as if it were an mp4.
- *
- * The card itself carries a URL, never media: the receiving client fetches and
- * decodes that URL on its own, and plenty of clients never do (WhatsApp Desktop,
- * older Android, anything that already cached a failure for that URL). So the
- * sender of the command can stare at an empty tile while everyone else watches
- * the reel. `cardonly` keeps this card-only for primitive testing; without it a
- * real video message follows the card, which every client plays.
- *
- * Usage: .testreel <videoUrl|shareLink> [thumbnailUrl] [creator] [title] [cardonly]
- */
 import { AIRich } from '../../lib/NIXCODE.js';
 import { resolveReelSource } from '../../lib/reelSource.js';
+
+// Edit text here
+const TEXT = {
+  description: "🧪 Render one NIXCODE reel card from a video URL or share link.",
+};
 
 const DIRECT_VIDEO = /\.(mp4|m4v|mov|webm)(?:$|[?#])/i;
 
@@ -54,7 +36,7 @@ export default {
   name: 'testreel',
   aliases: ['reeltest', 'testreels'],
   category: 'owner',
-  description: '🧪 Render one NIXCODE reel card from a video URL or share link.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
   execute: async ({ sock, m, args }) => {

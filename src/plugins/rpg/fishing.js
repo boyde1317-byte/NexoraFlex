@@ -2,21 +2,20 @@
  * fishing.js — .fishing — go fishing and haul in a catch.
  *
  * Ported from LUNA MD plugins/rpg-mancing.js. Named fishing (the LUNA
- * command name); NEXORA MD's house command is .fish, so no collision.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users[m.sender] -> ctx db.getUser(m.sender). Fish
- *     counts (nila, bawal, lele, ikan, udang, paus, kepiting) are extra
  *     fields on the user record, defaulting to 0; db.save() persists.
- *   - conn.getName(m.sender) -> getDisplayName(sock, m.sender).
- *   - The fishing-rod gate is dropped: NEXORA MD has no rod item or shop
- *     that sells one, so requiring it would make the command unusable.
- *     Stamina still gates (missing stamina counts as full, 100).
- *   - Staged replies go through sock.sendMessage, and the waits are
- *     compressed from 8s/28s/38s to 5s/10s — same beats, less dead air.
- *   - m.chat -> m.from; all strings English, branded NEXORA MD.
  */
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Go fishing and haul in a catch. Cooldown: 4 minutes.",
+  youDoNotHave: "You do not have enough stamina\nPlease restore your stamina with *{prefix}eat*",
+  youStillTiredWait: "You are still tired\nPlease wait *{time}* more",
+  error: "Error",
+};
 
 const COOLDOWN_MS = 240000; // 4 minutes
 const FISH = [
@@ -28,7 +27,7 @@ export default {
   name: 'fishing',
   aliases: [],
   category: 'rpg',
-  description: 'Go fishing and haul in a catch. Cooldown: 4 minutes.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, db, prefix }) => {
     const user = db.getUser(m.sender);
@@ -40,10 +39,10 @@ export default {
       const diff = now - (user.lastfishing ?? 0);
 
       if ((user.stamina ?? 100) < 20) {
-        return await m.reply(`You do not have enough stamina\nPlease restore your stamina with *${p}eat*`);
+        return await m.reply(fill(TEXT.youDoNotHave, { prefix: (p) }));
       }
       if (diff < COOLDOWN_MS) {
-        return await m.reply(`You are still tired\nPlease wait *${clockString(COOLDOWN_MS - diff)}* more`);
+        return await m.reply(fill(TEXT.youStillTiredWait, { time: (clockString(COOLDOWN_MS - diff)) }));
       }
 
       const haul = Object.fromEntries(FISH.map(([key], i) => {
@@ -65,7 +64,7 @@ export default {
       }, 10000);
     } catch (e) {
       console.error('[fishing]', e);
-      await m.reply('Error');
+      await m.reply(TEXT.error);
     }
   },
 };

@@ -1,29 +1,20 @@
-/**
- * banuser2.js — .banuser2 @user — ban a user from the bot.
- *
- * Ported from the LUNA MD owner-banuser plugin
- * (luna-md/plugins/owner-banuser.js). The original set
- * global.db.data.users[who].banned = true, resolving the target from
- * m.mentionedJid[0] in groups or m.chat in DMs, and threw bare strings
- * on missing input. This port:
- *
- *   - Uses the house db: db.getUser(target) then
- *     db.setUser(target, { banned: true }) so the write is persisted.
- *   - Target resolution follows the house owner/ban.js pattern:
- *     m.mentioned[0], else the replied-to sender, else (in a DM) the
- *     sender themselves. Missing target is a plain usage reply, not a
- *     thrown string.
- *   - Adds the self-ban guard the original lacked.
- *
- * Why banuser2 and not banuser: NexoraFlex already ships
- * src/plugins/owner/ban.js (.ban, alias .banuser), so this one stays
- * separate and the existing command is untouched.
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Ban a user from using the bot (owner only). Usage: .banuser2 @user",
+  whoShouldBeBanned: `Who should be banned? Tag a user or reply to their message.
+Usage: .banuser2 @user`,
+  canBanYourself: "You can't ban yourself.",
+  userAlreadyBanned: "That user is already banned.",
+  successUserHasBeen: "Success! {user} has been banned from using NEXORA MD.",
+};
+
 export default {
   name: 'banuser2',
   aliases: [],
   category: 'owner',
-  description: 'Ban a user from using the bot (owner only). Usage: .banuser2 @user',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, db }) => {
@@ -33,17 +24,17 @@ export default {
     else if (!m.isGroup) who = m.sender;
 
     if (!who) {
-      return m.reply('Who should be banned? Tag a user or reply to their message.\nUsage: .banuser2 @user');
+      return m.reply(TEXT.whoShouldBeBanned);
     }
     if (who === m.sender) {
-      return m.reply("You can't ban yourself.");
+      return m.reply(TEXT.canBanYourself);
     }
 
     const user = db.getUser(who);
     if (user.banned) {
-      return m.reply('That user is already banned.');
+      return m.reply(TEXT.userAlreadyBanned);
     }
     db.setUser(who, { banned: true });
-    await m.reply(`Success! ${who.split('@')[0]} has been banned from using NEXORA MD.`);
+    await m.reply(fill(TEXT.successUserHasBeen, { user: who.split('@')[0] }));
   },
 };

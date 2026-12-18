@@ -1,33 +1,24 @@
 /**
  * hunter.js — .hunter — hunt a random monster for coins, XP and a
  * ticketcoin. Dying costs a level and 5 swords.
- *
  * Ported from LUNA MD plugins/rpg-hunt.js.
- *
  * NOTE: this is NOT NexoraFlex's `.hunt` (src/plugins/rpg/hunt.js,
- * the house factory action). The LUNA monster hunt is a different
- * command with its own 20-minute cooldown, health loss and death
- * penalty, so it ships as `hunter`.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
- *     `money` -> `coins`, `exp` -> `xp`. Every other user field is
  *     read with a safe fallback (see DB FIELDS).
- *   - `m.chat` -> `m.from`; mentions go through `sock.sendMessage`
- *     with `mentions: [m.sender]` instead of `conn.parseMention`.
- *   - `handler.limit = true` is dropped — NexoraFlex has no per-command
- *     limit system. `handler.group = true` is dropped (the NexoraFlex
- *     plugin contract has no group-only flag).
- *   - The original threw a plain string on cooldown; this replies with
- *     the wait time instead.
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   - lasthunt (number, 0) — ms timestamp of the last hunt
- *   - health (number, 100) — current health; hunting can kill you
- *   - sword (number, 0) — swords owned; death costs 5 if level > 0
- *   - tiketcoin (number, 0) — ticket coins earned per successful hunt
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Hunt a random monster for coins, XP and a ticketcoin. 20-minute cooldown.",
+  waitTimeHuntAgain: "Wait {time} to hunt again.",
+  mentionWereKilledBy: "@{mention} You were killed by {monsterName}",
+  successfullyFoundMonsternameMention: "Successfully found *{monsterName}*\n@{mention} You have killed it\nYou got:\n{coins} Coins\n{xp} XP\nLost -{damage} Health, {health} Health remaining\n\n+1 Ticket Coin",
+  yourLevelDroppedBy: "Your level dropped by 1 because you died while hunting!\nYou lost 5 swords because you died while hunting!",
+};
 
 const COOLDOWN_MS = 1200000; // 20 minutes
 
@@ -60,7 +51,7 @@ function clockString(ms) {
 export default {
   name: 'hunter',
   category: 'rpg',
-  description: 'Hunt a random monster for coins, XP and a ticketcoin. 20-minute cooldown.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db }) => {
     const user = db.getUser(m.sender);
@@ -68,7 +59,7 @@ export default {
     const last = num(user, 'lasthunt');
     const remaining = COOLDOWN_MS - (now - last);
     if (last > 0 && remaining > 0) {
-      return m.reply.warn(`Wait ${clockString(remaining)} to hunt again.`);
+      return m.reply.warn(fill(TEXT.waitTimeHuntAgain, { time: (clockString(remaining)) }));
     }
 
     const monster = MONSTERS[Math.floor(Math.random() * MONSTERS.length)];
@@ -81,12 +72,12 @@ export default {
     user.lasthunt = now;
 
     if (user.health < 0) {
-      let msg = `@${m.sender.split('@')[0]} You were killed by ${monsterName}`;
+      let msg = fill(TEXT.mentionWereKilledBy, { mention: (m.sender.split('@')[0]), monsterName });
       if (num(user, 'level') > 0 && num(user, 'sword') > 0) {
         user.level = num(user, 'level') - 1;
         user.sword = Math.max(0, num(user, 'sword') - 5);
         user.xp = Math.max(0, num(user, 'xp') - xp);
-        msg += `\nYour level dropped by 1 because you died while hunting!\nYou lost 5 swords because you died while hunting!`;
+        msg += TEXT.yourLevelDroppedBy;
       }
       user.health = 100;
       db.save();
@@ -99,13 +90,7 @@ export default {
     db.save();
 
     const text =
-      `Successfully found *${monsterName}*\n` +
-      `@${m.sender.split('@')[0]} You have killed it\n` +
-      `You got:\n` +
-      `${coins.toLocaleString('en-US')} Coins\n` +
-      `${xp.toLocaleString('en-US')} XP\n` +
-      `Lost -${damage} Health, ${user.health} Health remaining\n\n` +
-      `+1 Ticket Coin`;
+      fill(TEXT.successfullyFoundMonsternameMention, { monsterName, mention: (m.sender.split('@')[0]), coins: (coins.toLocaleString('en-US')), xp: (xp.toLocaleString('en-US')), damage, health: (user.health) });
     await sock.sendMessage(m.from, { text, mentions: [m.sender] }, { quoted: m });
   },
 };

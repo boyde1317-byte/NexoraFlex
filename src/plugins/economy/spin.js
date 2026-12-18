@@ -9,6 +9,31 @@ import { withUserLock } from '../../economy/leveling.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Free daily spin of the wheel! Extra spins cost 250 coins. Vault jackpot: 2000 coins.",
+  freeSpinUsedNext: "Free spin used! Next free spin in *{h}h {min}m*.\nOr buy one now: *{prefix}spin extra* ({extraSpinCost} coins)",
+  titleSpin: "SPIN",
+  extraSpinsCostExtraspincost: "Extra spins cost {extraSpinCost} coins — you have {value}.",
+  spinErrorError: "Spin error: {error}",
+  titleWheelVaultJackpot: "🎡 WHEEL — 💎 VAULT JACKPOT!!! 🎉",
+  titleDailyWheel: "🎡 DAILY WHEEL",
+  footerComeBackTomorrowFree: "Come back tomorrow for a free one!",
+  footerAnotherGoPrefixSpin: "Another go: {prefix}spin extra",
+  labelSpinAgainExtraspincostC: "Spin again ({extraSpinCost}c)",
+  labelBalance: "Balance",
+  labelQuests: "Quests",
+  labelWheel: "Wheel",
+  labelLanded: "Landed on",
+  labelEmojiLabel: "{emoji} {label}",
+  labelPrize: "Prize",
+  labelCost: "Cost",
+  labelCostExtraSpin: "-{cost} (extra spin)",
+  labelFreeSpin: "Free spin",
+  labelValue: "🪙 {value}",
+};
 
 const FREE_SPIN_MS = 24 * 60 * 60 * 1000;
 const EXTRA_SPIN_COST = 250;
@@ -41,7 +66,7 @@ export default {
   name: 'spin',
   aliases: ['wheel', 'dailywheel'],
   category: 'economy',
-  description: 'Free daily spin of the wheel! Extra spins cost 250 coins. Vault jackpot: 2000 coins.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -59,12 +84,12 @@ export default {
             const h = Math.floor((FREE_SPIN_MS - (now - (u.lastSpin ?? 0))) / 3600000);
             const min = Math.floor(((FREE_SPIN_MS - (now - (u.lastSpin ?? 0))) % 3600000) / 60000);
             return await m.reply.warn(
-              `Free spin used! Next free spin in *${h}h ${min}m*.\nOr buy one now: *${p}spin extra* (${EXTRA_SPIN_COST} coins)`,
-              'SPIN'
+              fill(TEXT.freeSpinUsedNext, { h, min, prefix: (p), extraSpinCost: (EXTRA_SPIN_COST) }),
+              TEXT.titleSpin
             );
           }
           if (isExtra && (u.coins ?? 0) < EXTRA_SPIN_COST) {
-            return await m.reply.warn(`Extra spins cost ${EXTRA_SPIN_COST} coins — you have ${(u.coins ?? 0).toLocaleString()}.`, 'SPIN');
+            return await m.reply.warn(fill(TEXT.extraSpinsCostExtraspincost, { extraSpinCost: (EXTRA_SPIN_COST), value: ((u.coins ?? 0).toLocaleString()) }), TEXT.titleSpin);
           }
 
           const cost = isExtra ? EXTRA_SPIN_COST : 0;
@@ -91,20 +116,20 @@ export default {
 
           try {
             await richTableCard(sock, m.from, {
-              title: isJackpot ? '🎡 WHEEL — 💎 VAULT JACKPOT!!! 🎉' : '🎡 DAILY WHEEL',
+              title: isJackpot ? TEXT.titleWheelVaultJackpot : TEXT.titleDailyWheel,
               headers: ['', ''],
               rows: [
-                ['Wheel', wheelStrip()],
-                ['Landed on', `${seg.emoji} ${seg.label}`],
-                ['Prize', prizeLine],
-                ['Cost', cost ? `-${cost} (extra spin)` : 'Free spin'],
-                ['Balance', `🪙 ${(result.after.coins ?? 0).toLocaleString()}`],
+                [TEXT.labelWheel, wheelStrip()],
+                [TEXT.labelLanded, fill(TEXT.labelEmojiLabel, { emoji: (seg.emoji), label: (seg.label) })],
+                [TEXT.labelPrize, prizeLine],
+                [TEXT.labelCost, cost ? fill(TEXT.labelCostExtraSpin, { cost }) : TEXT.labelFreeSpin],
+                [TEXT.labelBalance, fill(TEXT.labelValue, { value: ((result.after.coins ?? 0).toLocaleString()) })],
               ],
-              footer: lines.length ? lines.join('\n') : (freeAvailable && !isExtra ? 'Come back tomorrow for a free one!' : `Another go: ${p}spin extra`),
+              footer: lines.length ? lines.join('\n') : (freeAvailable && !isExtra ? TEXT.footerComeBackTomorrowFree : fill(TEXT.footerAnotherGoPrefixSpin, { prefix: (p) })),
               buttons: [
-                { label: 'Spin again (250c)', cmd: `${p}spin extra` },
-                { label: 'Balance', cmd: `${p}balance` },
-                { label: 'Quests', cmd: `${p}quests` },
+                { label: fill(TEXT.labelSpinAgainExtraspincostC, { extraSpinCost: (EXTRA_SPIN_COST) }), cmd: `${p}spin extra` },
+                { label: TEXT.labelBalance, cmd: `${p}balance` },
+                { label: TEXT.labelQuests, cmd: `${p}quests` },
               ],
             }, { quoted: m });
           } catch (_) {
@@ -112,8 +137,8 @@ export default {
           }
         });
       } catch (e) {
-        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), 'SPIN');
-        await m.reply.error(`Spin error: ${e.message}`);
+        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), TEXT.titleSpin);
+        await m.reply.error(fill(TEXT.spinErrorError, { error: (e.message) }));
       }
     });
   },

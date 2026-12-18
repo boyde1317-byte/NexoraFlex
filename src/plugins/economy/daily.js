@@ -10,6 +10,42 @@ import { richTableCard, actionCardWithAd} from '../../lib/interactiveKit.js';
 import { messageFormatter} from '../../ui/messageFormatter.js';
 import { asciiBuilder} from '../../ui/asciiBuilder.js';
 import { buildEnrichedContextInfo} from '../../lib/enrichContext.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Claim your daily reward. Streak bonuses stack up to 30 days (+10% per day).",
+  youAlreadyClaimedToday: "You already claimed today!\n\n⏰ Next claim in *{h}h {min}m*",
+  titleDailyReward: "DAILY REWARD",
+  alreadyClaimedTodayNext: "Already claimed today!\n\n⏰ Next claim in *{h}h {min}m*",
+  titleDailyRewardClaimed: "💰 DAILY REWARD CLAIMED",
+  footerStreakStreakDayValue: "Streak: {streak} day{value}",
+  labelCheckBalance: "Check Balance",
+  labelLeaderboard: "Leaderboard",
+  labelCoinShop: "Coin Shop",
+  footerSameTimeTomorrowBreak: "Same time tomorrow. Don't break the streak. 🔥",
+  headerReward: "Reward",
+  headerAmount: "Amount",
+  labelCoins: "🪙 Coins",
+  labelCoinsTotalcoinsTotal: "+{coins} → {totalCoins} total",
+  labelXp: "✨ XP",
+  labelXpTotalxpTotal: "+{xp} → {totalXp} total",
+  labelStreak: "🔥 Streak",
+  labelStreakDayPluralBonus: "{streak} day{plural}{bonus}",
+  labelLevel: "🏅 Level",
+  labelProgress: "📊 Progress",
+  labelLevelUp: "🎉 Level Up!",
+  labelYouNowLevelLevel: "You are now Level {level}!",
+  labelMaxStreak: "🏆 Max Streak",
+  labelAchievementUnlockedKeepUp: "Achievement unlocked! Keep it up!",
+  labelCoinsCoinsTotalTotalcoins: "🪙 Coins    : +{coins} → Total {totalCoins}",
+  labelXpXpTotalTotalxp: "✨ XP       : +{xp} → Total {totalXp}",
+  labelStreakStreakDayPlural: "🔥 Streak   : {streak} day{plural} (+{bonusPct}% bonus)",
+  labelLevelLevel: "🏅 Level    : {level}",
+  labelProgressBar: "📊 Progress : {bar}",
+  labelLevelUpNowLevel: "🎉 *LEVEL UP! You are now Level {level}!*",
+  labelMaxStreakKeepUp: "🏆 *MAX STREAK! Keep it up!*",
+};
 
 const COOLDOWN_MS  = 24 * 60 * 60 * 1000;
 const BASE_COINS   = 100;
@@ -21,7 +57,7 @@ export default {
   name: 'daily',
   aliases: ['claim', 'dailyreward', 'checkin'],
   category: 'economy',
-  description: 'Claim your daily reward. Streak bonuses stack up to 30 days (+10% per day).',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db, prefix }) => {
     const p = prefix || '.';
@@ -42,21 +78,21 @@ export default {
         try {
           const thumbnailUrl = await getBrandThumbnail();
           return await actionCardWithAd(sock, m.from, {
-            text:   messageFormatter.warn(`Already claimed today!\n\n⏰ Next claim in *${h}h ${min}m*`, 'DAILY REWARD'),
-            footer: `Streak: ${userData.streak ?? 0} day${(userData.streak ?? 0) !== 1 ? 's' : ''}`,
+            text:   messageFormatter.warn(fill(TEXT.alreadyClaimedTodayNext, { h, min }), TEXT.titleDailyReward),
+            footer: fill(TEXT.footerStreakStreakDayValue, { streak: (userData.streak ?? 0), value: ((userData.streak ?? 0) !== 1 ? 's' : '') }),
           }, [
-            { label: 'Check Balance',     cmd: `${p}balance` },
-            { label: 'Leaderboard',       cmd: `${p}top` },
-            { label: 'Coin Shop',          cmd: `${p}shop` },
+            { label: TEXT.labelCheckBalance,     cmd: `${p}balance` },
+            { label: TEXT.labelLeaderboard,       cmd: `${p}top` },
+            { label: TEXT.labelCoinShop,          cmd: `${p}shop` },
           ], {
-            title: 'DAILY REWARD',
-            body:  `Streak: ${userData.streak ?? 0} day${(userData.streak ?? 0) !== 1 ? 's' : ''}`,
+            title: TEXT.titleDailyReward,
+            body:  fill(TEXT.footerStreakStreakDayValue, { streak: (userData.streak ?? 0), value: ((userData.streak ?? 0) !== 1 ? 's' : '') }),
             thumbnailUrl,
             originalImageUrl: thumbnailUrl,
           }, { quoted: m });
         } catch (_) {
           return await m.reply.warn(
-            `You already claimed today!\n\n⏰ Next claim in *${h}h ${min}m*`, 'DAILY REWARD'
+            fill(TEXT.youAlreadyClaimedToday, { h, min }), TEXT.titleDailyReward
           );
         }
       }
@@ -75,38 +111,36 @@ export default {
 
       const bonusPct = Math.round((multiplier - 1) * 100);
 
-      // ── Tier 1: richResponse table + economy actionCard ──────────────────
       try {
         await richTableCard(sock, m.from, {
-          title:   '💰 DAILY REWARD CLAIMED',
-          headers: ['Reward', 'Amount'],
+          title:   TEXT.titleDailyRewardClaimed,
+          headers: [TEXT.headerReward, TEXT.headerAmount],
           rows: [
-            ['🪙 Coins',    `+${coins} → ${after.coins.toLocaleString()} total`],
-            ['✨ XP',       `+${xp} → ${after.xp.toLocaleString()} total`],
-            ['🔥 Streak',   `${streak} day${streak !== 1 ? 's' : ''}${bonusPct ? ` (+${bonusPct}% bonus)` : ''}`],
-            ['🏅 Level',    String(after.level)],
-            ['📊 Progress', bar],
-            ...(leveledUp        ? [['🎉 Level Up!', `You are now Level ${after.level}!`]]         : []),
-            ...(streak===MAX_STREAK ? [['🏆 Max Streak', 'Achievement unlocked! Keep it up!']] : []),
+            [TEXT.labelCoins,    fill(TEXT.labelCoinsTotalcoinsTotal, { coins, totalCoins: (after.coins.toLocaleString()) })],
+            [TEXT.labelXp,       fill(TEXT.labelXpTotalxpTotal, { xp, totalXp: (after.xp.toLocaleString()) })],
+            [TEXT.labelStreak,   fill(TEXT.labelStreakDayPluralBonus, { streak, plural: (streak !== 1 ? 's' : ''), bonus: (bonusPct ? ` (+${bonusPct}% bonus)` : '') })],
+            [TEXT.labelLevel,    String(after.level)],
+            [TEXT.labelProgress, bar],
+            ...(leveledUp        ? [[TEXT.labelLevelUp, fill(TEXT.labelYouNowLevelLevel, { level: (after.level) })]]         : []),
+            ...(streak===MAX_STREAK ? [[TEXT.labelMaxStreak, TEXT.labelAchievementUnlockedKeepUp]] : []),
           ],
-          footer: `Same time tomorrow. Don't break the streak. 🔥`,
+          footer: TEXT.footerSameTimeTomorrowBreak,
         }, { quoted: m });
         return;
       } catch (err) {
         console.warn('[daily] Tier 1 (richTable) failed:', err.message);
       }
 
-      // ── Tier 2: plain text fallback ───────────────────────────────────────
       const lines = [
-        `🪙 Coins    : +${coins} → Total ${after.coins.toLocaleString()}`,
-        `✨ XP       : +${xp} → Total ${after.xp.toLocaleString()}`,
-        `🔥 Streak   : ${streak} day${streak !== 1 ? 's' : ''} (+${bonusPct}% bonus)`,
-        `🏅 Level    : ${after.level}`,
-        `📊 Progress : ${bar}`,
-        ...(leveledUp ? ['', `🎉 *LEVEL UP! You are now Level ${after.level}!*`] : []),
-        ...(streak === MAX_STREAK ? ['', `🏆 *MAX STREAK! Keep it up!*`] : []),
+        fill(TEXT.labelCoinsCoinsTotalTotalcoins, { coins, totalCoins: (after.coins.toLocaleString()) }),
+        fill(TEXT.labelXpXpTotalTotalxp, { xp, totalXp: (after.xp.toLocaleString()) }),
+        fill(TEXT.labelStreakStreakDayPlural, { streak, plural: (streak !== 1 ? 's' : ''), bonusPct }),
+        fill(TEXT.labelLevelLevel, { level: (after.level) }),
+        fill(TEXT.labelProgressBar, { bar }),
+        ...(leveledUp ? ['', fill(TEXT.labelLevelUpNowLevel, { level: (after.level) })] : []),
+        ...(streak === MAX_STREAK ? ['', TEXT.labelMaxStreakKeepUp] : []),
       ];
-      await m.reply(asciiBuilder.box('💰 DAILY REWARD CLAIMED', lines), { contextInfo: buildEnrichedContextInfo() });
+      await m.reply(asciiBuilder.box(TEXT.titleDailyRewardClaimed, lines), { contextInfo: buildEnrichedContextInfo() });
         });
       } catch (lockErr) {
         await m.reply.warn(lockErr.message);

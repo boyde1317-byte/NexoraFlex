@@ -1,26 +1,29 @@
-/**
- * asiabox.js — .asiabox (aliases .abox, .drakor, .drama) — Asian drama
- * search / detail / episode download via asiaboxdrama.com scrape.
- *
- * Ported from the LUNA MD plugins/asiabox.js, keyless (plain HTTP
- * scrape of the site's Next.js flight data).
- *
- * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; axios replaced by global fetch
- *     (axios is not a direct NexoraFlex dependency).
- *   - `conn.reply` / `conn.sendMessage` -> `m.reply` /
- *     `sock.sendMessage`; `m.chat` -> `m.from`.
- *   - SIZE GUARD (new): before downloading an episode video the
- *     Content-Length is probed with HEAD, and the downloaded buffer is
- *     checked too — if the video is over ~100 MB the bot sends the
- *     direct link instead of the file, so a huge episode never dies
- *     mid-upload with an opaque error.
- *   - The scraper author's name is dropped from user-facing output.
- *   - The site locale path segment stays `/id/` — that is the site's
- *     URL structure, not a user-facing language; all bot text is
- *     English.
- *   - Branding: NEXORA MD. No owner numbers, keys, or channel links.
- */
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search Asian dramas and download episodes from Asiabox.',
+  notFound: 'Film not found: {slug}',
+  asiaboxDramaScraperUse: '🎬 *ASIABOX DRAMA SCRAPER* 🎬\n\nUse these commands:\n*{prefix}{command} search [title]* - Search drama/film\n*{prefix}{command} detail [slug]* - Drama detail info\n*{prefix}{command} eps [slug] [number]* - Download the video directly\n',
+  enterADramaTitle: 'Enter a drama title!',
+  searching: '⏳ _Searching for drama on Asiabox..._',
+  searchResults: '🔍 *SEARCH RESULTS:* "{query}"\n\n',
+  searchResultLine: '{i}. *{sTitle}*\n 🆔 Slug: {slug}\n 🔗 Detail: *{prefix}{command} detail {slug}*\n\n',
+  enterADramaSlug: 'Enter a drama slug! Example: *{prefix}{command} detail the-judge-from-hell*',
+  gettingDramaDetails: '⏳ _Getting drama details..._',
+  dramaDetail: '🎬 *DETAIL DRAMA* 🎬\n\n📌 *Title:* {filmTitle}\n🎭 *Genre:* {genres}\n📺 *Total Episodes:* {totalEpisode}\n\n💡 *How to download:*\nType *{prefix}{command} eps {slug} 1*\n',
+  wrongFormatUseEps: 'Wrong format! Use: *{prefix}{command} eps [slug] [number]*',
+  gettingEpisodeLink: '⏳ _Getting episode {epsNum} link..._',
+  streamingOnly: 'Streaming format video (.m3u8) can\'t be sent directly to WhatsApp.\n\nPlease watch manually via this link:\n{video}{result}',
+  thisEpisodeIsAbout: 'This episode is about {declaredSize} MB — too large to send over WhatsApp.\n\nDownload it here instead:\n{video}{result}',
+  mp4LinkFoundDownloading: '🚀 _MP4 link found! Downloading and sending the video..._',
+  failed: 'Download failed (HTTP {vidResStatus}).',
+  thisEpisodeIsMb: 'This episode is {sizeMb} MB — too large to send over WhatsApp.\n\nDownload it here instead:\n{video}',
+  episode: '🎬 *{slug}* - Episode {epsNum}',
+  failed2: 'Failed to send the video because it is too large.\n\nDownload manually:\n{video}',
+  anErrorOccurred: 'An error occurred: {error}',
+};
+
 const BASE = 'https://asiaboxdrama.com';
 // Site URL locale segment (asiaboxdrama.com serves its pages under /id/).
 const LANG = 'id';
@@ -158,7 +161,7 @@ function findEpisodes(text) {
 async function detail(slug) {
   const text = flight(await get(`${BASE}/${LANG}/movie/${slug}`));
   const film = findFilm(text, slug);
-  if (!film) throw new Error(`Film not found: ${slug}`);
+  if (!film) throw new Error(fill(TEXT.notFound, { slug: slug }));
   let eps = findEpisodes(text);
   if (!eps.length) {
     const t2 = flight(await get(`${BASE}/${LANG}/episode-list/${slug}`));
@@ -196,7 +199,7 @@ export default {
   name: 'asiabox',
   aliases: ['abox', 'drama'],
   category: 'download',
-  description: 'Search Asian dramas and download episodes from Asiabox. Usage: .asiabox search <title> | detail <slug> | eps <slug> <number>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -206,24 +209,20 @@ export default {
 
     if (!subCmd) {
       return await m.reply(
-        '🎬 *ASIABOX DRAMA SCRAPER* 🎬\n\n' +
-        'Use these commands:\n' +
-        `*${p}${command} search [title]* - Search drama/film\n` +
-        `*${p}${command} detail [slug]* - Drama detail info\n` +
-        `*${p}${command} eps [slug] [number]* - Download the video directly\n`,
+        fill(TEXT.asiaboxDramaScraperUse, { prefix: p, command: command }),
       );
     }
 
     try {
       if (subCmd === 'search' || subCmd === 's') {
-        if (!query) return await m.reply('⚠️ Enter a drama title!');
-        await m.reply('⏳ _Searching for drama on Asiabox..._');
+        if (!query) return await m.reply(TEXT.enterADramaTitle);
+        await m.reply(TEXT.searching);
         const q = new URLSearchParams({ drama: query, page: '1' });
         const res = await listing(`${BASE}/${LANG}/search?${q.toString()}`);
-        if (!res.data || !res.data.length) return await m.reply('❌ Drama not found.');
-        let text = `🔍 *SEARCH RESULTS:* "${query}"\n\n`;
+        if (!res.data || !res.data.length) return await m.reply(fill(strings.common.notFoundThing, { thing: 'Drama' }));
+        let text = fill(TEXT.searchResults, { query: query });
         res.data.slice(0, 8).forEach((s, i) => {
-          text += `${i + 1}. *${s.title}*\n 🆔 Slug: ${s.slug}\n 🔗 Detail: *${p}${command} detail ${s.slug}*\n\n`;
+          text += fill(TEXT.searchResultLine, { i: i + 1, sTitle: s.title, slug: s.slug, prefix: p, command: command });
         });
         if (res.data[0].image) {
           await sock.sendMessage(m.from, { image: { url: res.data[0].image }, caption: text }, { quoted: m });
@@ -231,16 +230,11 @@ export default {
           await m.reply(text);
         }
       } else if (subCmd === 'detail' || subCmd === 'd') {
-        if (!query) return await m.reply(`⚠️ Enter a drama slug! Example: *${p}${command} detail the-judge-from-hell*`);
-        await m.reply('⏳ _Getting drama details..._');
+        if (!query) return await m.reply(fill(TEXT.enterADramaSlug, { prefix: p, command: command }));
+        await m.reply(TEXT.gettingDramaDetails);
         const res = await detail(query);
         const film = res.film;
-        const text = '🎬 *DETAIL DRAMA* 🎬\n\n' +
-          `📌 *Title:* ${film.title}\n` +
-          `🎭 *Genre:* ${film.genres ? film.genres.join(', ') : '-'}\n` +
-          `📺 *Total Episodes:* ${res.total_episode}\n\n` +
-          '💡 *How to download:*\n' +
-          `Type *${p}${command} eps ${film.slug} 1*\n`;
+        const text = fill(TEXT.dramaDetail, { filmTitle: film.title, genres: film.genres ? film.genres.join(', ') : '-', totalEpisode: res.total_episode, prefix: p, command: command, slug: film.slug });
         if (film.image) {
           await sock.sendMessage(m.from, { image: { url: film.image }, caption: text }, { quoted: m });
         } else {
@@ -249,20 +243,18 @@ export default {
       } else if (subCmd === 'eps' || subCmd === 'e') {
         const slug = args[1];
         const epsNum = args[2];
-        if (!slug || !epsNum) return await m.reply(`⚠️ Wrong format! Use: *${p}${command} eps [slug] [number]*`);
+        if (!slug || !epsNum) return await m.reply(fill(TEXT.wrongFormatUseEps, { prefix: p, command: command }));
 
-        await m.reply(`⏳ _Getting episode ${epsNum} link..._`);
+        await m.reply(fill(TEXT.gettingEpisodeLink, { epsNum: epsNum }));
         let id;
         try { id = (await detail(slug)).film.id; } catch (_) {}
         const res = await episode(slug, epsNum, id);
 
-        if (!res.video) return await m.reply('❌ Video link not found.');
+        if (!res.video) return await m.reply(fill(strings.common.notFoundThing, { thing: 'Video link' }));
 
         if (res.video.includes('.m3u8')) {
           return await m.reply(
-            '⚠️ Streaming format video (.m3u8) can\'t be sent directly to WhatsApp.\n\n' +
-            `Please watch manually via this link:\n${res.video}` +
-            (res.subtitle ? `\n\n📝 *Subtitle:* ${res.subtitle}` : ''),
+            fill(TEXT.streamingOnly, { video: res.video, result: (res.subtitle ? `\n\n📝 *Subtitle:* ${res.subtitle}` : '') }),
           );
         }
 
@@ -270,22 +262,19 @@ export default {
         const declaredSize = await probeVideoSize(res.video);
         if (declaredSize > MAX_VIDEO_BYTES) {
           return await m.reply(
-            `⚠️ This episode is about ${(declaredSize / 1024 / 1024).toFixed(0)} MB — too large to send over WhatsApp.\n\n` +
-            `Download it here instead:\n${res.video}` +
-            (res.subtitle ? `\n\n📝 *Subtitle:* ${res.subtitle}` : ''),
+            fill(TEXT.thisEpisodeIsAbout, { declaredSize: (declaredSize / 1024 / 1024).toFixed(0), video: res.video, result: (res.subtitle ? `\n\n📝 *Subtitle:* ${res.subtitle}` : '') }),
           );
         }
 
-        await m.reply('🚀 _MP4 link found! Downloading and sending the video..._');
+        await m.reply(TEXT.mp4LinkFoundDownloading);
 
         try {
           const vidRes = await fetch(res.video, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(300000) });
-          if (!vidRes.ok) throw new Error(`Download failed (HTTP ${vidRes.status}).`);
+          if (!vidRes.ok) throw new Error(fill(TEXT.failed, { vidResStatus: vidRes.status }));
           const vidBuffer = Buffer.from(await vidRes.arrayBuffer());
           if (vidBuffer.length > MAX_VIDEO_BYTES) {
             return await m.reply(
-              `⚠️ This episode is ${(vidBuffer.length / 1024 / 1024).toFixed(0)} MB — too large to send over WhatsApp.\n\n` +
-              `Download it here instead:\n${res.video}`,
+              fill(TEXT.thisEpisodeIsMb, { sizeMb: (vidBuffer.length / 1024 / 1024).toFixed(0), video: res.video }),
             );
           }
 
@@ -293,15 +282,15 @@ export default {
             document: vidBuffer,
             mimetype: 'video/mp4',
             fileName: `${slug}-Eps-${epsNum}.mp4`,
-            caption: `🎬 *${slug}* - Episode ${epsNum}`,
+            caption: fill(TEXT.episode, { slug: slug, epsNum: epsNum }),
           }, { quoted: m });
         } catch (err) {
-          await m.reply(`⚠️ Failed to send the video because it is too large.\n\nDownload manually:\n${res.video}`);
+          await m.reply(fill(TEXT.failed2, { video: res.video }));
         }
       }
     } catch (error) {
       console.error('[AsiaBox Error]:', error);
-      await m.reply(`⚠️ An error occurred: ${error.message}`);
+      await m.reply(fill(TEXT.anErrorOccurred, { error: error.message }));
     }
   },
 };

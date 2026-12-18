@@ -1,20 +1,16 @@
-/**
- * hdr.js — .hdr — upscale an image 4x via the imglarger API.
- *
- * Ported from LUNA MD plugins/tools-hd.js (commands upscale/hd/hdr).
- * Named hdr because NEXORA MD already ships .hd (src/plugins/media/hd.js,
- * ihancer API) — this is the separate LUNA imglarger variant, fixed at 4x.
- *
- * Differences from the LUNA original:
- *   - axios + form-data + baileys.delay are gone: Node 20 ships global
- *     fetch/FormData, and form-data is not a NEXORA dependency. The
- *     upload uses a native FormData + Blob; polling sleeps on a local
- *     sleep() helper.
- *   - quoted.download() / m.download() come from the NEXORA serializer
- *     (same as house hd.js); the result is sent with sock.sendMessage
- *     instead of the LUNA conn.sendFile helper.
- *   - m.chat -> m.from; usage errors are plain replies instead of throws.
- */
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Upscale an image 4x.',
+  failed: 'Failed to upload image',
+  upscaleTimedOut: 'Upscale timed out',
+  sendReplyToA: 'Send/reply to a photo with the caption {prefix}hdr',
+  couldNotDownloadThe: 'Could not download the image — it may have expired.',
+  upscalerReturnedNoDownload: 'Upscaler returned no download link',
+  hereIsTheResult: 'Here is the result — upscaled 4x.',
+};
+
 const UPLOAD_URL = 'https://get1.imglarger.com/api/UpscalerNew/UploadNew';
 const STATUS_URL = 'https://get1.imglarger.com/api/UpscalerNew/CheckStatusNew';
 const SCALE = 4;
@@ -32,7 +28,7 @@ async function upscale(buffer, scale = SCALE) {
     body: form,
     signal: AbortSignal.timeout(60_000),
   });
-  if (!upload.ok) throw new Error('Failed to upload image');
+  if (!upload.ok) throw new Error(TEXT.failed);
   const uploadData = await upload.json();
 
   for (let i = 0; i < 20; i++) {
@@ -46,14 +42,14 @@ async function upscale(buffer, scale = SCALE) {
     if (result?.data?.status === 'success') return result;
     await sleep(5000);
   }
-  throw new Error('Upscale timed out');
+  throw new Error(TEXT.upscaleTimedOut);
 }
 
 export default {
   name: 'hdr',
   aliases: [],
   category: 'media',
-  description: 'Upscale an image 4x. Reply to a photo with .hdr, or send a photo with the caption .hdr',
+  description: TEXT.description,
   cooldown: 10000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -61,18 +57,18 @@ export default {
     const mime = quoted?.mimetype || quoted?.msg?.mimetype || '';
     const isImage = quoted?.type === 'imageMessage' || /image/.test(mime);
     if (!isImage) {
-      return await m.reply(`Send/reply to a photo with the caption ${p}hdr`);
+      return await m.reply(fill(TEXT.sendReplyToA, { prefix: p }));
     }
     try {
       const media = await quoted.download();
-      if (!media?.length) return await m.reply.error('Could not download the image — it may have expired.');
+      if (!media?.length) return await m.reply.error(TEXT.couldNotDownloadThe);
       const res = await upscale(media, SCALE);
       const url = res?.data?.downloadUrls?.[0];
-      if (!url) throw new Error('Upscaler returned no download link');
-      await sock.sendMessage(m.from, { image: { url }, caption: 'Here is the result — upscaled 4x.' }, { quoted: m });
+      if (!url) throw new Error(TEXT.upscalerReturnedNoDownload);
+      await sock.sendMessage(m.from, { image: { url }, caption: TEXT.hereIsTheResult }, { quoted: m });
     } catch (e) {
       console.error('[hdr]', e.message);
-      await m.reply.error(`Upscale failed: ${e.message}`);
+      await m.reply.error(fill(strings.common.failedAction, { action: 'Upscale', error: e.message }));
     }
   },
 };

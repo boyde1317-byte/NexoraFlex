@@ -2,6 +2,17 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Open moonson’s interactive portfolio inside WhatsApp.',
+  intro: 'moonson — Software Developer Portfolio',
+  introQuoted: '> moonson — Software Developer Portfolio',
+  cardTitle: 'moonson · Portfolio',
+  fallback: '◈ moonson — Software Developer\nWhatsApp bots, web apps, automation and APIs.\nPortfolio: {portfolioUrl}\nGitHub: {githubUrl}',
+  tabs: { profile: 'Profile', projects: 'Projects & Contact' },
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const PORTFOLIO_URL = 'https://moonson-portfolio.fly.dev/';
@@ -58,19 +69,19 @@ function buildPayload(profileHTML, projectsHTML, responseId) {
     sections: [{
       view_model: {
         primitive: {
-          text: 'moonson — Software Developer Portfolio',
+          text: TEXT.intro,
           __typename: 'GenAIMarkdownTextUXPrimitive',
         },
         __typename: 'GenAISingleLayoutViewModel',
       },
     }],
     embedded_screens: [{
-      title: 'moonson · Portfolio',
+      title: TEXT.cardTitle,
       content: [{
         __typename: 'FOAIDNixelButtonSheets',
         tabs: [
-          tab('tab_0', 'Profile', profileHTML),
-          tab('tab_1', 'Projects & Contact', projectsHTML),
+          tab('tab_0', TEXT.tabs.profile, profileHTML),
+          tab('tab_1', TEXT.tabs.projects, projectsHTML),
         ],
         step_entries: [],
       }],
@@ -106,7 +117,7 @@ async function sendPortfolio(sock, jid, payload) {
       message: {
         richResponseMessage: {
           messageType: 1,
-          submessages: [{ messageType: 2, messageText: '> moonson — Software Developer Portfolio' }],
+          submessages: [{ messageType: 2, messageText: TEXT.introQuoted }],
           unifiedResponse: { data },
           contextInfo: {
             forwardingScore: 1,
@@ -124,7 +135,7 @@ export default {
   name: 'portfolio',
   aliases: ['myportfolio'],
   category: 'general',
-  description: 'Open moonson’s interactive portfolio inside WhatsApp.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     const responseId = crypto.randomUUID();
@@ -133,7 +144,7 @@ export default {
       await sendPortfolio(sock, m.from, payload);
     } catch (error) {
       console.warn('[portfolio] HTML relay failed:', error?.message || error);
-      await m.reply(`◈ moonson — Software Developer\nWhatsApp bots, web apps, automation and APIs.\nPortfolio: ${PORTFOLIO_URL}\nGitHub: ${GITHUB_URL}`);
+      await m.reply(fill(TEXT.fallback, { portfolioUrl: PORTFOLIO_URL, githubUrl: GITHUB_URL }));
     }
   },
 };

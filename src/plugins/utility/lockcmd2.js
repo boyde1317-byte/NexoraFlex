@@ -1,3 +1,14 @@
+
+import { strings } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Lock/unlock a sticker auto-reply. Usage: reply to the sticker with .lockcmd2 or .unlockcmd2',
+  empty: '❌ No sticker hash found on that message.',
+  message: '❌ That sticker has no auto-reply text saved.',
+  message2: '✅ Done! Sticker auto-reply locked.',
+  message3: '✅ Done! Sticker auto-reply unlocked.',
+};
 /**
  * lockcmd2.js — .lockcmd2 / .unlockcmd2 — lock or unlock a sticker
  * auto-reply text binding so it cannot be changed or deleted.
@@ -39,17 +50,17 @@ export default {
   name: 'lockcmd2',
   aliases: ['unlockcmd2'],
   category: 'utility',
-  description: 'Lock/unlock a sticker auto-reply. Usage: reply to the sticker with .lockcmd2 or .unlockcmd2',
+  description: TEXT.description,
   cooldown: 1500,
   execute: async ({ m, db, commandName }) => {
-    if (!m.quoted) return m.reply('❌ Reply to a sticker!');
+    if (!m.quoted) return m.reply(strings.common.replyToSticker);
     const hash = hashOf(m.quoted);
-    if (!hash) return m.reply('❌ No sticker hash found on that message.');
+    if (!hash) return m.reply(TEXT.empty);
     const sticker = stickerStore(db);
-    if (!(hash in sticker)) return m.reply('❌ That sticker has no auto-reply text saved.');
+    if (!(hash in sticker)) return m.reply(TEXT.message);
     const lock = !/^un/i.test(commandName || 'lockcmd2');
     sticker[hash].locked = lock;
     db.save();
-    return m.reply(lock ? '✅ Done! Sticker auto-reply locked.' : '✅ Done! Sticker auto-reply unlocked.');
+    return m.reply(lock ? TEXT.message2 : TEXT.message3);
   },
 };

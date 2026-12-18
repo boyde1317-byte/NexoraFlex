@@ -1,37 +1,20 @@
-/**
- * sc.js — .sc [item name] — sell the bot script (payment request).
- *
- * Ported from the LUNA MD sc plugin (luna-md/plugins/sc.js).
- *
- * PRICE: 200 GHS (Ghana cedis), fixed. The card charges
- * priceGHS * 100 = 20000 (offset 100), i.e. 200.00 GHS.
- *
- * What changed from the original LUNA MD plugin:
- *   - Brand: LUNA MD -> NEXORA MD.
- *   - Currency: MAD (Moroccan dirham) -> GHS (Ghana cedis).
- *   - Dev phone 212674375708 (old owner, Morocco) -> the Ghana
- *     mobile-money number below.
- *   - messageSecret was a hand-rolled random byte array; it is now a
- *     fresh crypto.randomBytes(32) per send.
- *   - The MoPay digital-wallet entry (a Moroccan wallet) is now the
- *     Ghana 'Mobile Money' entry.
- *   - The two placeholder accounts (myPayPal = 'your-paypal@email.com',
- *     myBank = '0') and the Wafacash entry are gone. The card now
- *     carries the three real receiving accounts below.
- *
- * PAYMENT ACCOUNTS (all three pay the same beneficiary):
- *   1. EUR  — IBAN at Clear Junction Limited
- *   2. USD  — bank account number at Lead Bank
- *   3. GHS  — Mobile Money on the dev phone number
- *
- * The two account identifiers can be overridden by the Fly app's
- * secrets of the same name (NEXORA_EUR_IBAN / NEXORA_US_BANK_ACCOUNT),
- * so the deployed app and this file stay in step. The literals below
- * are the live values; the env vars only replace them when set.
- */
 import crypto from 'crypto';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
 
-// ── Live receiving accounts — all under the same beneficiary ──
+// Edit text here
+const TEXT = {
+  description: 'Buy the {botName} script — {price} GHS.',
+  defaultItem: '{botName} - SC',
+  subtitle: '{botName} Store',
+  body: '*{item}*\n\n💰 Amount: {price} GHS\n\nDev: {beneficiary} - {botName}\nSecure payment 💳',
+  footer: '{botName} - whatsapp-bot',
+  error: '❌ Error: {error}',
+};
+
+const PRICE_GHS = 200;
+
+// Live receiving accounts; payment fields, not display text.
 const BENEFICIARY = 'Samuel Nkansah Antwi';
 
 const EUR_IBAN = process.env.NEXORA_EUR_IBAN || 'GB37CLJU04130744591886';
@@ -47,12 +30,12 @@ export default {
   name: 'sc',
   aliases: ['script'],
   category: 'general',
-  description: 'Buy the NEXORA MD script — 200 GHS. Usage: .sc [item name]',
+  description: fill(TEXT.description, { botName: brand.name, price: PRICE_GHS }),
   cooldown: 3000,
   execute: async ({ m, sock, args }) => {
     try {
-      const itemName = args.join(' ') || 'NEXORA MD - SC';
-      const priceGHS = 200; // fixed price
+      const itemName = args.join(' ') || fill(TEXT.defaultItem, { botName: brand.name });
+      const priceGHS = PRICE_GHS;
       const priceValue = priceGHS * 100;
       const refId = `PAY-${Date.now()}`;
 
@@ -120,13 +103,13 @@ export default {
           interactiveMessage: {
             header: {
               title: itemName.slice(0, 30),
-              subtitle: 'NEXORA MD Store',
+              subtitle: fill(TEXT.subtitle, { botName: brand.name }),
               hasMediaAttachment: false,
             },
             body: {
-              text: `*${itemName}*\n\n💰 Amount: ${priceGHS} GHS\n\nDev: ${BENEFICIARY} - NEXORA MD\nSecure payment 💳`,
+              text: fill(TEXT.body, { item: itemName, price: priceGHS, beneficiary: BENEFICIARY, botName: brand.name }),
             },
-            footer: { text: 'NEXORA MD - whatsapp-bot' },
+            footer: { text: fill(TEXT.footer, { botName: brand.name }) },
             nativeFlowMessage: {
               buttons: [
                 {
@@ -162,7 +145,7 @@ export default {
       );
     } catch (e) {
       console.error('[sc]', e);
-      await sock.sendMessage(m.from, { text: `❌ Error: ${e.message}` }, { quoted: m });
+      await sock.sendMessage(m.from, { text: fill(TEXT.error, { error: e.message }) }, { quoted: m });
     }
   },
 };

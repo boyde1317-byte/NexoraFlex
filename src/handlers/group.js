@@ -6,32 +6,27 @@ import { mixedCard } from '../lib/interactiveKit.js';
 import capabilities from '../core/capabilities.js';
 import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
 import brand from '../../config/brand.js';
+import { config } from '../../config/index.js';
+import { fill } from '../../config/strings.js';
 
-/**
- * Routes group participant events to the canonical greeting pipeline.
- *
- * Runtime path (single source of truth):
- *   group-participants.update
- *     → handleGroupParticipantsUpdate   (this file — routing only)
- *     → greetingManager                 (orchestration + milestones + admin alerts)
- *     → greetingRenderer                (queue, style selection, profile pic, audio)
- *     → greetingBuilder                 (placeholder expansion)
- *     → greetingConfig                  (greeting.json — enabled, style, text, image)
- *
- * Toggle commands (.welcome on/off, .goodbye on/off) write to greetingConfig.
- * greetingRenderer checks greetingConfig.enabled / goodbyeEnabled before sending.
- *
- * Admin events (promote / demote) are forwarded to greetingManager so the bot
- * can send formatted alerts — these were previously unhandled.
- */
+// Edit text here
+const TEXT = {
+  everyone: 'everyone',
+  botIntro: "✦ *I am in.*\n\nHey *{group}* — {botName} just landed in this group.\n\nHere is the 10-second tour:\n• `{prefix}menu` — every command, swipeable\n• `{prefix}groupsettings` — Protection Hub and group config\n• `{prefix}remind 30m <text>` — reminders that survive restarts\n\n_Group admins can tune everything with `{prefix}groupsettings`._",
+  menuButton: '📖 Menu',
+  protectionHub: '🛡️ Protection Hub',
+  antibotRemoved: '🤖 {user} was turned away at the door — bot account detected (name: {verifiedName}).',
+  antiforeignRemoved: '🌍 @{number} was removed — this group only allows numbers from: {countryCodes}',
+};
+
+// Routes group participant events: bot intro card, antibot/antiforeign
+// join gates, then greetingManager for joins/leaves/promotions.
 export async function handleGroupParticipantsUpdate(update, sock) {
   try {
     const { id: groupJid, participants, action } = update;
     if (!groupJid || !participants?.length) return;
 
-    // Normalize participant entries — some event shapes hand over objects
-    // ({ jid, lid }) instead of plain JID strings, which crashed the
-    // greeting renderer (userJid.split is not a function).
+    // Participant entries can be objects ({ jid, lid }) — normalize.
     const normaliseP = (p) => typeof p === 'string'
       ? p
       : (p?.jid || p?.id || p?.lid || null);
@@ -41,8 +36,7 @@ export async function handleGroupParticipantsUpdate(update, sock) {
         const participant = normaliseP(rawP);
         if (!participant) continue;
 
-        // ── Bot added to a new group: one-time intro card ────────────────
-        // Fires only for our own number(s) so it never spams member joins.
+        // Bot added: one-time intro, only for our own number(s).
         const pNum = participant.split('@')[0].split(':')[0];
         const botSelf = sock.user?.id?.split('@')[0]?.split(':')[0];
         const isBotSelf = pNum === botSelf
@@ -51,19 +45,17 @@ export async function handleGroupParticipantsUpdate(update, sock) {
           try {
             let meta = null;
             try { meta = await sock.groupMetadata(groupJid); } catch (_) { /* non-fatal */ }
-            const intro =
-              `✦ *I'm in.*\n\n` +
-              `Hey${meta?.subject ? ` *${meta.subject}*` : ' everyone'} — ${brand.display?.name || brand.name} just landed in this group.\n\n` +
-              `Here's the 10-second tour:\n` +
-              `• \`.menu\` — every command, swipeable\n` +
-              `• \`.groupsettings\` — Protection Hub & group config\n` +
-              `• \`.remind 30m <text>\` — reminders that survive restarts\n\n` +
-              `_Group admins can tune everything with \`.groupsettings\`._`;
+            const prefix = config.prefix?.[0] || '.';
+            const intro = fill(TEXT.botIntro, {
+              group: meta?.subject || TEXT.everyone,
+              botName: brand.display?.name || brand.name,
+              prefix,
+            });
             try {
               if (capabilities.richResponse) {
-                await mixedCard(sock, groupJid, { text: intro, footer: 'NEXORA MD' }, [
-                  { kind: 'action', label: '📖 Menu', cmd: '.menu' },
-                  { kind: 'action', label: '🛡️ Protection Hub', cmd: '.groupsettings' },
+                await mixedCard(sock, groupJid, { text: intro, footer: brand.name }, [
+                  { kind: 'action', label: TEXT.menuButton, cmd: `${prefix}menu` },
+                  { kind: 'action', label: TEXT.protectionHub, cmd: `${prefix}groupsettings` },
                 ]);
               } else {
                 await sock.sendMessage(groupJid, { text: intro });
@@ -77,11 +69,7 @@ export async function handleGroupParticipantsUpdate(update, sock) {
           continue; // no greeting/anti gates for our own join
         }
 
-        // ── Anti-foreign: remove numbers outside the allowed country codes ──
-        // Exempts the bot's own numbers (main + paired sessions) and is
-        // skipped entirely when the bot isn't a group admin (kick would
-        // just fail anyway — the greeting still fires).
-        // ── Anti-bot join gate: verified bot names are turned away ──────
+        // Anti-bot join gate, then anti-foreign country-code gate.
         const antibot = db.getGroup(groupJid).antibot;
         if (antibot?.on) {
           const whitelist = Array.isArray(antibot.whitelist) ? antibot.whitelist : [];
@@ -96,7 +84,7 @@ export async function handleGroupParticipantsUpdate(update, sock) {
               if (vName && isBotName(vName)) {
                 const mentionJid = await resolveMentionJid(sock, participant, groupJid);
                 await sock.sendMessage(groupJid, {
-                  text: `🤖 ${mentionLabel(mentionJid)} was turned away at the door — bot account detected (name: ${vName}).`,
+                  text: fill(TEXT.antibotRemoved, { user: mentionLabel(mentionJid), verifiedName: vName }),
                   mentions: [mentionJid],
                 }).catch(() => {});
                 await sock.groupParticipantsUpdate(groupJid, [participant], 'remove');
@@ -115,7 +103,7 @@ export async function handleGroupParticipantsUpdate(update, sock) {
           if (!isBot && !allowed) {
             try {
               await sock.sendMessage(groupJid, {
-                text: `🌍 @${num} was removed — this group only allows numbers from: ${foreign.allow.join(', ')}`,
+                text: fill(TEXT.antiforeignRemoved, { number: num, countryCodes: foreign.allow.join(', ') }),
                 mentions: [participant],
               }).catch(() => {});
               await sock.groupParticipantsUpdate(groupJid, [participant], 'remove');

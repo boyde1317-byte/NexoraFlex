@@ -5,6 +5,15 @@
  * the shared GROQ_API_KEY configuration and GROQ_MODEL.
  */
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Technical AI chat through Groq. Usage: .deepseek <question>, or reply to a message.",
+  enterQuestionCommandExample: "Enter a question or command!\n\nExample:\n{prefix}deepseek what is AI",
+  groqRequestFailedError: "Groq request failed: {error}",
+  groqReturnedNoAnswer: "Groq returned no answer",
+};
 
 const GROQ_MODEL = () => process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const sessions = new Map();
@@ -15,7 +24,7 @@ function extractText(response) {
     .filter(Boolean)
     .join('\n')
     .trim();
-  if (!text) throw new Error('Groq returned no answer');
+  if (!text) throw new Error(TEXT.groqReturnedNoAnswer);
   return text;
 }
 
@@ -23,13 +32,13 @@ export default {
   name: 'deepseek',
   aliases: ['deepsek', 'depseek', 'dipsek'],
   category: 'ai',
-  description: 'Technical AI chat through Groq. Usage: .deepseek <question>, or reply to a message.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, args, prefix }) => {
     const p = prefix || '.';
     const input = m.quoted?.text || args.join(' ').trim();
-    if (!input) return await m.reply(`Enter a question or command!\n\nExample:\n${p}deepseek what is AI`);
-    if (!hasApiKey()) return await m.reply.error('Groq is not configured. Set GROQ_API_KEY in .env.');
+    if (!input) return await m.reply(fill(TEXT.enterQuestionCommandExample, { prefix: (p) }));
+    if (!hasApiKey()) return await m.reply.error(strings.common.notConfigured);
 
     const history = sessions.get(m.sender) || [];
     history.push({ role: 'user', parts: [{ text: input }] });
@@ -49,7 +58,7 @@ export default {
       await m.reply(reply);
     } catch (err) {
       console.error('[deepseek]', err.message);
-      await m.reply.error(`Groq request failed: ${err.message}`);
+      await m.reply.error(fill(TEXT.groqRequestFailedError, { error: (err.message) }));
     }
   },
 };

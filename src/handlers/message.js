@@ -22,6 +22,30 @@ import {
 } from '../economy/leveling.js';
 import { getDisplayName } from '../lib/displayName.js';
 import { getChatLanguage, getLocalizedResponse } from '../lib/i18n.js';
+import { strings, fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  levelUpBody: '🍻 _{name} leveled up',
+  levelUpCaption: '✨ _{name} just hit level {level}_',
+  levelUpFooter: 'Tap to view the full profile • © {botName}',
+  viewProfile: 'View Profile',
+  levelUpFallback: '🎉 _{user} hit level {level}!_',
+  viewOnceRescued: '👁️ *View-once rescued* — from {user}',
+  viewOnceFailed: '👁️ *View-once from {user}* could not be saved ({error}). Type: {type}',
+  warningRemoved: ' You have been removed.',
+  cannotRemove: '⚠️ Cannot remove {user} — I am not a group admin. Warnings kept.',
+  antitagWarning: '🚫 {user}, mass-mentioning {count} members at once is not allowed!\n⚠️ Warning {warns}/{maxWarns}.',
+  antiSticker: 'stickers are not allowed in this group!',
+  antiFlood: 'flooding the group! Slow down.',
+  antiBotName: 'bot display name detected ("{name}").',
+  antiBotBehavior: 'bot behavior detected ({reasons}). Human? Ask an admin to whitelist you.',
+  antiBannedWord: 'banned words are not allowed in this group!',
+  runCommand: '🧧 Run {prefix}{suggestion}',
+  viewHelp: '🉐️ View Help',
+  relax: 'Relax 🍺',
+  execErrorHelp: '\n\n_Type `{prefix}help {command}` for usage info, or try again._',
+};
 import { rememberLocale } from '../lib/countryLanguage.js';
 import { strikeAndKick, isExempt, isFlooding, resetFlood, snitchRemember } from '../lib/antiGuard.js';
 import { rememberRetrievableMessage } from '../lib/retrieveStore.js';
@@ -130,11 +154,11 @@ export async function awardMessageXp(m, sock) {
     try { ppUrl = await sock.profilePictureUrl(m.sender, 'image'); } catch (_) {}
 
     const bodyLines = [
-      `🍻 _${name} Leveled up`,
+      fill(TEXT.levelUpBody, { name }),
     ];
     // Fork quirk: the native-flow header title only renders when header media
     // is attached. Without a profile picture the 🎉 line must live in the body.
-    if (!ppUrl) bodyLines.unshift(`🎉 ${toSmallcaps('LEVEL UP')}`, '');
+    if (!ppUrl) bodyLines.unshift(`🎉 ${toSmallcaps(strings.economy.levelUpTitle)}`, '');
 
     // ── Rendered card image first, rich card second, plain text last ──
     try {
@@ -144,7 +168,7 @@ export async function awardMessageXp(m, sock) {
       });
       await sock.sendMessage(m.from, {
         image: cardBuf,
-        caption: `✨ _${name} just hit Level ${level}_`,
+        caption: fill(TEXT.levelUpCaption, { name, level }),
       }, { quoted: m });
       return;
     } catch (err) {
@@ -158,12 +182,12 @@ export async function awardMessageXp(m, sock) {
         text:     bodyLines.join('\n'),
         // title renders above the header image — only meaningful with media
         ...(ppUrl ? {
-          title: `🎉 ${toSmallcaps('LEVEL UP')}`,
+          title: `🎉 ${toSmallcaps(strings.economy.levelUpTitle)}`,
           image: { url: ppUrl },
         } : {}),
-        footer: `${toSmallcaps('tap to view the full profile')} • © NEXORA MD`,
+        footer: toSmallcaps(fill(TEXT.levelUpFooter, { botName: config.botName })),
       }, [
-        { kind: 'action', label: `👤 ${toSmallcaps('View Profile')}`, cmd: '.profile' },
+        { kind: 'action', label: `👤 ${toSmallcaps(TEXT.viewProfile)}`, cmd: `${config.prefix?.[0] || '.'}profile` },
       ], { quoted: m });
       if (sent) return;
     } catch (err) {
@@ -173,9 +197,7 @@ export async function awardMessageXp(m, sock) {
     const levelId = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null);
     const levelChip = levelId.number ? `@${levelId.number}` : levelId.label;
     await m.reply(
-      [
-        `🎉 _${levelChip} hit Level ${level}!_`,
-      ].join('\n'),
+      fill(TEXT.levelUpFallback, { user: levelChip, level }),
       { mentions: [m.sender] }
     );
   } catch (err) {
@@ -202,7 +224,7 @@ async function handleViewOnceRescue(rawMessage, sock, jid, sender) {
   const isGroupChat = String(jid || '').endsWith('@g.us');
   const voId = await resolveDisplayIdentity(sock, sender, isGroupChat ? jid : null);
   const voChip = voId.number ? `@${voId.number}` : voId.label;
-  const caption = `👁️ *View-once rescued* — from ${voChip}`;
+  const caption = fill(TEXT.viewOnceRescued, { user: voChip });
   const mentions = [voId.phoneJid || sender];
 
   try {
@@ -220,7 +242,7 @@ async function handleViewOnceRescue(rawMessage, sock, jid, sender) {
     await sock.sendMessage(jid, payload);
   } catch (err) {
     await sock.sendMessage(jid, {
-      text: `👁️ *View-once from ${voChip}* could not be saved (${err.message}). Type: ${type}`,
+      text: fill(TEXT.viewOnceFailed, { user: voChip, error: err.message, type }),
       mentions,
     }).catch(() => {});
   }
@@ -378,7 +400,7 @@ try {
             const guardChip = await mentionChip(sock, sender, jid.endsWith('@g.us') ? jid : null);
             const senderNum = guardChip.label;
             await sock.sendMessage(jid, {
-              text: `🚫 ${guardChip.label} Links are not allowed in this group!\n⚠️ Warning ${warns}/3${warns >= 3 ? ' — You have been removed.' : ''}`,
+              text: fill(strings.group.antilinkWarning, { user: guardChip.label, warns, maxWarns: 3 }) + (warns >= 3 ? TEXT.warningRemoved : ''),
               mentions: [sender],
             });
             if (warns >= 3) {
@@ -389,7 +411,7 @@ try {
               } catch (_) {
                 // Bot lacks admin privileges — keep warnings so spammer is caught next time
                 await sock.sendMessage(jid, {
-                  text: `⚠️ Cannot remove ${senderNum} — bot is not a group admin. Warnings retained.`,
+                  text: fill(TEXT.cannotRemove, { user: senderNum }),
                   mentions: [sender],
                 }).catch(() => {});
               }
@@ -429,7 +451,7 @@ try {
             const guardChip2 = await mentionChip(sock, sender, jid.endsWith('@g.us') ? jid : null);
             const senderNum = guardChip2.label;
             await sock.sendMessage(jid, {
-              text: `🚫 ${guardChip2.label} Mass-mentioning ${mentioned.length} members at once is not allowed!\n⚠️ Warning ${warns}/3${warns >= 3 ? ' — You have been removed.' : ''}`,
+              text: fill(TEXT.antitagWarning, { user: guardChip2.label, count: mentioned.length, warns, maxWarns: 3 }) + (warns >= 3 ? TEXT.warningRemoved : ''),
               mentions: [sender],
             });
             if (warns >= 3) {
@@ -440,7 +462,7 @@ try {
               } catch (_) {
                 // Bot lacks admin privileges — keep warnings
                 await sock.sendMessage(jid, {
-                  text: `⚠️ Cannot remove @${senderNum} — bot is not a group admin. Warnings retained.`,
+                  text: fill(TEXT.cannotRemove, { user: senderNum }),
                   mentions: [sender],
                 }).catch(() => {});
               }
@@ -475,13 +497,13 @@ try {
       if (!exempt) {
         // ── Anti-sticker: non-admin stickers are deleted ──
         if (guard.antisticker && m.type === 'stickerMessage') {
-          await strikeAndKick(sock, { jid, sender, key: m.key, reason: 'stickers are not allowed in this group!' });
+          await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiSticker });
           return;
         }
 
         // ── Anti-spam: flood control (sliding window) ──
         if (guard.antispam && isFlooding(jid, sender)) {
-          await strikeAndKick(sock, { jid, sender, key: m.key, reason: 'flooding the group! Slow down.' });
+          await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiFlood });
           resetFlood(jid, sender);
           return;
         }
@@ -506,7 +528,7 @@ try {
               // false positive costs a warning, not membership.
               await strikeAndKick(sock, {
                 jid, sender, key: m.key,
-                reason: `bot display name detected ("${rawMessage.pushName}").`,
+                reason: fill(TEXT.antiBotName, { name: rawMessage.pushName }),
               });
               resetBotTracker(jid, sender);
               return;
@@ -528,7 +550,7 @@ try {
             if (score >= 3) {
               await strikeAndKick(sock, {
                 jid, sender, key: m.key,
-                reason: `bot behavior detected (${[...sig.reasons, ...(streaking ? ['foreign command streak'] : [])].join('; ')}). Human? Ask an admin to whitelist you.`,
+                reason: fill(TEXT.antiBotBehavior, { reasons: [...sig.reasons, ...(streaking ? ['foreign command streak'] : [])].join('; ') }),
               });
               resetBotTracker(jid, sender);
               return;
@@ -542,7 +564,7 @@ try {
         if (guard.antiword?.on && Array.isArray(guard.antiword.words) && guard.antiword.words.length && body) {
           const hit = guard.antiword.words.find((w) => antiwordRe(w).test(body));
           if (hit) {
-            await strikeAndKick(sock, { jid, sender, key: m.key, reason: 'banned words are not allowed in this group!' });
+            await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiBannedWord });
             return;
           }
         }
@@ -576,7 +598,7 @@ try {
         const awayFor = formatDuration(Date.now() - senderData.afk.since);
         const afkBack = await mentionChip(sock, sender, jid.endsWith('@g.us') ? jid : null);
         await sock.sendMessage(jid, {
-          text: `👋 Welcome back ${afkBack.label}! You were AFK for ${awayFor}.`,
+          text: fill(strings.group.afkBack, { user: afkBack.label, awayFor }),
           mentions: [afkBack.mentionJid],
         }, { quoted: rawMessage }).catch(() => {});
       }
@@ -593,7 +615,7 @@ try {
           const awayFor = formatDuration(Date.now() - targetData.afk.since);
           const afkChip = await mentionChip(sock, jidCandidate, jid.endsWith('@g.us') ? jid : null);
           await sock.sendMessage(jid, {
-            text: `💤 ${afkChip.label} is AFK (${awayFor} ago): ${targetData.afk.reason}`,
+            text: fill(strings.group.afkNotice, { user: afkChip.label, awayFor, reason: targetData.afk.reason }),
             mentions: [afkChip.mentionJid],
           }, { quoted: rawMessage }).catch(() => {});
         }
@@ -716,7 +738,7 @@ try {
           const stickerChatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
           if (!stickerUserOk || !stickerChatOk) {
             try {
-              await m.reply.warn('Easy there — too many commands too fast. Give me a few seconds.');
+              await m.reply.warn(strings.common.rateLimited);
             } catch (_) {}
             return;
           }
@@ -734,7 +756,7 @@ try {
 
         // Banned users cannot trigger commands by sticker either.
         if (db.getUser(sender)?.banned) {
-          await m.reply.error('You have been banned from using this bot.');
+          await m.reply.error(strings.common.banned);
           return;
         }
 
@@ -753,9 +775,7 @@ try {
           if (cost > 0) {
             const charge = chargeCoins(db, sender, cost);
             if (!charge.ok) {
-              await m.reply.error(
-                `Not enough coins 🌵\n> Type .claim`
-              );
+              await m.reply.error(fill(strings.common.notEnoughCoins, { prefix: prefixSettings.displayPrefix }));
               return;
             }
             stickerCharge = charge.cost;
@@ -931,20 +951,20 @@ try {
     if (suggestion) {
       try {
         await actionCard(sock, jid, {
-          text:   `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nDid you mean: *${prefix}${suggestion}*?`,
+          text:   `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix, suggestion })}`,
           footer: `${config.botName}`,
         }, [
-          { label: `🧧Run ${prefix}${suggestion}`, cmd: `${prefix}${suggestion}` },
-          { label: '🉐️View Help',                      cmd: `${prefix}help` },
+          { label: fill(TEXT.runCommand, { prefix, suggestion }), cmd: `${prefix}${suggestion}` },
+          { label: TEXT.viewHelp, cmd: `${prefix}help` },
         ], { quoted: rawMessage });
       } catch (_) {
         await m.reply(
-          `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nDid you mean: *${prefix}${suggestion}*?`
+          `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix, suggestion })}`
         );
       }
     } else {
       await m.reply(
-        `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\nType *${prefix}help* to see all commands, or *${prefix}menu* for info.`
+        `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundHelp, { prefix })}`
       );
     }
     return;
@@ -1023,7 +1043,7 @@ try {
     const chatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
     if (!userOk || !chatOk) {
       try {
-        await m.reply.warn('Easy there — too many commands too fast. Give me a few seconds.');
+        await m.reply.warn(strings.common.rateLimited);
       } catch (_) {}
       return;
     }
@@ -1054,8 +1074,8 @@ try {
     if (sameCategory.length > 0) {
       try {
         await actionCard(sock, jid, {
-          text:   `${cooldownMsg}\n\nWhile you wait, try:`,
-          footer: `Relax 🍺`,
+          text:   `${cooldownMsg}\n\n${strings.common.whileYouWait}`,
+          footer: TEXT.relax,
         }, sameCategory.map(c => ({ label: `▶️ ${prefix}${c}`, cmd: `${prefix}${c}` })), { quoted: rawMessage });
       } catch (_) {
         await m.reply(cooldownMsg);
@@ -1069,7 +1089,7 @@ try {
   // 7. Database ban check
   const userData = db.getUser(sender);
   if (userData?.banned) {
-    await m.reply.error('You have been banned from using this bot.');
+    await m.reply.error(strings.common.banned);
     return;
   }
 
@@ -1090,9 +1110,7 @@ try {
     if (cost > 0) {
       const charge = chargeCoins(db, sender, cost);
       if (!charge.ok) {
-        await m.reply.error(
-          `Not enough coins🍺\nType .claim to continue`
-        );
+        await m.reply.error(fill(strings.common.notEnoughCoins, { prefix }));
         return;
       }
       coinCharge = charge.cost;
@@ -1140,8 +1158,7 @@ try {
     connectionMonitor.recordCommandExecuted(command.name);
 
     // ── Track command usage statistics ───────────────────────────────
-    // stats.commandsUsed is read by the menu collector and aiDynamic menu
-    // type but was never written — the counters were always empty.
+    // stats.commandsUsed feeds the menu collector's top commands.
     try {
       if (!db.data.stats) db.data.stats = {};
       if (!db.data.stats.commandsUsed) db.data.stats.commandsUsed = {};
@@ -1165,7 +1182,7 @@ try {
     if (_repliesAfter <= _replyCountBefore) {
       try {
         const errText = getRandomResponse('exec_error', command.name, execErr.message || 'Unknown error');
-        const helpHint = `\n\n_Type \`${prefix}help ${command.name}\` for usage info, or try again._`;
+        const helpHint = fill(TEXT.execErrorHelp, { prefix, command: command.name });
         await m.reply(errText + helpHint);
       } catch (_) {}
     }

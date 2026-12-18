@@ -6,6 +6,20 @@
  * before reacting to a post.
  */
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "List the WhatsApp channels this bot follows. Usage: .channels",
+  couldNotFetchChannel: "Could not fetch the channel list: {error}",
+  iNotFollowingAny: "I'm not following any channels yet. Follow one from your WhatsApp Channels tab, then react to posts with `{prefix}chanreact <post link> <emoji>`.",
+  titleMyChannels: "MY CHANNELS",
+  titleMyChannelsCount: "📢 MY CHANNELS ({count})",
+  footerReactPostPrefixChanreact: "React to a post: {prefix}chanreact <post link> <emoji>",
+  headerChannel: "Channel",
+  headerId: "ID",
+  headerSubs: "Subs",
+};
 
 /** WMex responses wrap data several layers deep — find the newsletter array. */
 function deepFindNewsletters(node, depth = 0) {
@@ -31,14 +45,14 @@ export default {
   name: 'channels',
   aliases: ['chan', 'chans', 'mychannels', 'newsletters'],
   category: 'channel',
-  description: 'List the WhatsApp channels this bot follows. Usage: .channels',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
 
     if (!(await m.isOwner)) {
-      return await m.reply.warn('Only the owner can see my channel list.');
+      return await m.reply.warn(strings.permissions.ownerOnly);
     }
 
     await m.react('⏳');
@@ -46,14 +60,14 @@ export default {
     try {
       raw = await sock.newsletterSubscribed();
     } catch (err) {
-      return await m.reply.error(`Could not fetch the channel list: ${err.message}`);
+      return await m.reply.error(fill(TEXT.couldNotFetchChannel, { error: (err.message) }));
     }
 
     const list = deepFindNewsletters(raw) || [];
     if (!list.length) {
       return await m.reply.info(
-        `I'm not following any channels yet. Follow one from your WhatsApp Channels tab, then react to posts with \`${p}chanreact <post link> <emoji>\`.`,
-        'MY CHANNELS'
+        fill(TEXT.iNotFollowingAny, { prefix: (p) }),
+        TEXT.titleMyChannels
       );
     }
 
@@ -64,10 +78,10 @@ export default {
     ]);
 
     return await richTableCard(sock, m.from, {
-      title: `📢 MY CHANNELS (${list.length})`,
-      headers: ['Channel', 'ID', 'Subs'],
+      title: fill(TEXT.titleMyChannelsCount, { count: (list.length) }),
+      headers: [TEXT.headerChannel, TEXT.headerId, TEXT.headerSubs],
       rows,
-      footer: `React to a post: ${p}chanreact <post link> <emoji>`,
+      footer: fill(TEXT.footerReactPostPrefixChanreact, { prefix: (p) }),
     }, { quoted: m });
   },
 };

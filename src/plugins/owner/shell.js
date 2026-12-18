@@ -1,25 +1,10 @@
-/**
- * shell.js — .shell <cmd> / .$ <cmd> — run a shell command (owner only).
- *
- * Ported from LUNA MD plugins/owner-exec2.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; owner gating via
- *     `permissions: { owner: true }` instead of handler.owner.
- *   - The LUNA original ran on a bare `$ ` custom prefix with no bot
- *     prefix and edited its own "Executing..." message in place
- *     (m.edit). NexoraFlex has no customPrefix hook or m.edit, so this
- *     runs as a normal command: `.shell <cmd>` (alias `.$ <cmd>`).
- *     The bare `$ <cmd>` trigger from LUNA does NOT work here.
- *   - 30 s timeout, 2 MB output cap, stdout/stderr truncated to 4000
- *     chars each so a runaway command can't flood the chat.
- *   - The `global.conn.user.jid != conn.user.jid` sub-bot guard is gone:
- *     NexoraFlex runs a single socket.
- *
- * Kept deliberately: owner-only shell exec is the point of this command.
- */
 import cp, { exec as _exec } from 'child_process';
 import { promisify } from 'util';
+
+// Edit text here
+const TEXT = {
+  description: "Run a shell command on the host (owner only). Usage: .shell <command>",
+};
 
 const exec = promisify(_exec).bind(cp);
 const MAX_OUT = 4000;
@@ -33,7 +18,7 @@ export default {
   name: 'shell',
   aliases: ['$'],
   category: 'owner',
-  description: 'Run a shell command on the host (owner only). Usage: .shell <command>',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, args }) => {

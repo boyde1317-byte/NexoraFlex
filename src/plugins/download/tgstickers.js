@@ -1,26 +1,33 @@
-/**
- * tgstickers.js — Download a Telegram sticker pack as WhatsApp stickers.
- *
- * Usage:
- *   .tgs https://t.me/addstickers/PackName      → send the whole pack (capped)
- *   .tgs PackName                                → same, by short name
- *   .tgs PackName 10                             → send only the first 10
- *
- * Requires a Telegram bot token (any @BotFather token; bots can read any
- * public sticker set): set TELEGRAM_BOT_TOKEN or TG_BOT_TOKEN in the
- * service environment.
- *
- * Sticker types:
- *   • static (.webp)   → forwarded as-is (512px webp, WhatsApp-native)
- *   • video (.webm)    → converted to animated webp via ffmpeg
- *   • animated (.tgs)  → Lottie vector, cannot be converted without a
- *     Lottie renderer — skipped and counted in the summary.
- */
-
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import brand from '../../../config/brand.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download a Telegram sticker pack as WhatsApp stickers.',
+  telegramApiReturnedA: 'Telegram API returned a non-JSON response',
+  rateLimitedRetryIn: 'rate limited, retry in {retryAfter}s',
+  filePathMissingFrom: 'file_path missing from getFile',
+  failed: 'file download failed ({status})',
+  telegramStickerDownloadsNeed: '*Telegram sticker downloads need a bot token*\n\nAdd `TELEGRAM_BOT_TOKEN` (or `TG_BOT_TOKEN`) to the service environment — any @BotFather token works, bots can read all public sticker packs.\n\nUsage stays: `{prefix}tgs https://t.me/addstickers/PackName [count]`',
+  telegramStickerDownloaderSend: '📥 *Telegram Sticker Downloader*\n\nSend me a public sticker pack link or name:\n\n• `{prefix}tgs https://t.me/addstickers/PackName`\n• `{prefix}tgs PackName`\n• `{prefix}tgs PackName 10` — limit the count\n\nStatic and video stickers are delivered; Lottie (.tgs) packs are skipped.',
+  telegramStickersFooter: '{botName} • Telegram Stickers',
+  thatDoesnTLook: 'That doesn\'t look like a sticker pack.\n\nUse a link like `https://t.me/addstickers/PackName` or just the pack name.',
+  fetching: 'Fetching sticker pack {setName}',
+  stickerPackDoesnT: 'Sticker pack `{setName}` doesn\'t exist (or isn\'t public).',
+  telegramApiError: 'Telegram API error: {message}',
+  stickerPackIsEmpty: 'Sticker pack `{packTitle}` is empty.',
+  sendingSummary: '🎞️ *{packTitle}* — {count} sticker(s), sending {count2}{count3}',
+  converting: 'Converting sticker {sent}/{count}',
+  couldnTDeliverAny: 'Couldn\'t deliver any stickers from `{packTitle}` ({failed} failed). Check the server logs.',
+  sentSummary: '✅ Sent {sent} sticker(s) from *{packTitle}*',
+  skippedLottie: '⏭️ {count} Lottie (animated vector) sticker(s) skipped — WhatsApp only takes webp',
+  failedMidTransfer: '⚠️ {count} failed mid-transfer',
+  moreInPack: '📦 {count} more in the pack — `{prefix}tgs {setName} {maxCount}` for the rest',
+  useMoreHint: ' (use `{prefix}tgs {setName} <count>` for more)',
+};
 
 const DEFAULT_COUNT = 20;
 const MAX_COUNT = 30;
@@ -46,10 +53,10 @@ async function tgApi(token, method, params = {}) {
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   const json = await res.json().catch(() => null);
-  if (!json) throw new Error('Telegram API returned a non-JSON response');
+  if (!json) throw new Error(TEXT.telegramApiReturnedA);
   if (!json.ok) {
     const desc = json.description || 'unknown Telegram API error';
-    if (json.parameters?.retry_after) throw new Error(`rate limited, retry in ${json.parameters.retry_after}s`);
+    if (json.parameters?.retry_after) throw new Error(fill(TEXT.rateLimitedRetryIn, { retryAfter: json.parameters.retry_after }));
     throw new Error(desc);
   }
   return json.result;
@@ -58,11 +65,11 @@ async function tgApi(token, method, params = {}) {
 /** Download one sticker file bytes via getFile. */
 async function downloadStickerFile(token, fileId) {
   const file = await tgApi(token, 'getFile', { file_id: fileId });
-  if (!file?.file_path) throw new Error('file_path missing from getFile');
+  if (!file?.file_path) throw new Error(TEXT.filePathMissingFrom);
   const res = await fetch(`https://api.telegram.org/file/bot${token}/${file.file_path}`, {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`file download failed (${res.status})`);
+  if (!res.ok) throw new Error(fill(TEXT.failed, { status: res.status }));
   return { buffer: Buffer.from(await res.arrayBuffer()), filePath: file.file_path };
 }
 
@@ -82,7 +89,7 @@ export default {
   name: 'tgstickers',
   aliases: ['tgs', 'tgsticker', 'stickerpack'],
   category: 'download',
-  description: 'Download a Telegram sticker pack as WhatsApp stickers. Usage: .tgs <t.me/addstickers link or name> [count]',
+  description: TEXT.description,
   cooldown: 10000,
 
   execute: async ({ sock, m, args, prefix }) => {
@@ -91,17 +98,15 @@ export default {
 
     if (!token) {
       return await m.reply.error(
-        `🚫 *Telegram sticker downloads need a bot token*\n\n` +
-        `Add \`TELEGRAM_BOT_TOKEN\` (or \`TG_BOT_TOKEN\`) to the service environment — any @BotFather token works, bots can read all public sticker packs.\n\n` +
-        `Usage stays: \`${p}tgs https://t.me/addstickers/PackName [count]\``
+        fill(TEXT.telegramStickerDownloadsNeed, { prefix: p })
       );
     }
 
     const raw = args.join(' ').trim();
     if (!raw) {
       return await mixedCard(sock, m.from, {
-        text: `📥 *Telegram Sticker Downloader*\n\nSend me a public sticker pack link or name:\n\n• \`${p}tgs https://t.me/addstickers/PackName\`\n• \`${p}tgs PackName\`\n• \`${p}tgs PackName 10\` — limit the count\n\nStatic and video stickers are delivered; Lottie (.tgs) packs are skipped.`,
-        footer: brand.name + ' • Telegram Stickers',
+        text: fill(TEXT.telegramStickerDownloaderSend, { prefix: p }),
+        footer: fill(TEXT.telegramStickersFooter, { botName: brand.name }),
       }, [], { quoted: m });
     }
 
@@ -117,12 +122,12 @@ export default {
     const setName = extractSetName(nameInput);
     if (!setName) {
       return await m.reply.error(
-        `❌ That doesn't look like a sticker pack.\n\nUse a link like \`https://t.me/addstickers/PackName\` or just the pack name.`,
+        TEXT.thatDoesnTLook,
       );
     }
 
     const progress = new DownloadProgress(sock, m.from, m, { intervalMs: 4000 });
-    await progress.start(`Fetching sticker pack ${setName}`);
+    await progress.start(fill(TEXT.fetching, { setName: setName }));
 
     let pack;
     try {
@@ -130,14 +135,14 @@ export default {
     } catch (err) {
       const msg = String(err.message || err);
       if (/STICKERSET_INVALID|not found/i.test(msg)) {
-        return await m.reply.error(`❌ Sticker pack \`${setName}\` doesn't exist (or isn't public).`);
+        return await m.reply.error(fill(TEXT.stickerPackDoesnT, { setName: setName }));
       }
-      return await m.reply.error(`Telegram API error: ${msg}`);
+      return await m.reply.error(fill(TEXT.telegramApiError, { message: msg }));
     }
 
     const stickers = pack.stickers || [];
     if (!stickers.length) {
-      return await m.reply.error(`❌ Sticker pack \`${pack.title || setName}\` is empty.`);
+      return await m.reply.error(fill(TEXT.stickerPackIsEmpty, { packTitle: pack.title || setName }));
     }
 
     const toSend = stickers.slice(0, count);
@@ -146,7 +151,7 @@ export default {
     let failed = 0;
 
     await m.reply.info(
-      `🎞️ *${pack.title || setName}* — ${stickers.length} sticker(s), sending ${toSend.length}${stickers.length > toSend.length ? ` (use \`${p}tgs ${setName} <count>\` for more)` : ''}`
+      fill(TEXT.sendingSummary, { packTitle: pack.title || setName, count: stickers.length, count2: toSend.length, count3: stickers.length > toSend.length ? fill(TEXT.useMoreHint, { prefix: p, setName }) : '' })
     );
 
     for (const sticker of toSend) {
@@ -156,7 +161,7 @@ export default {
         continue;
       }
       try {
-        await progress.start(`Converting sticker ${sent + 1}/${toSend.length}`);
+        await progress.start(fill(TEXT.converting, { sent: sent + 1, count: toSend.length }));
         const { buffer } = await downloadStickerFile(token, sticker.file_id);
         const stickerBuffer = await toWhatsappSticker(buffer, sticker.emoji);
         await sock.sendMessage(m.from, { sticker: stickerBuffer }, { quoted: m });
@@ -170,13 +175,13 @@ export default {
     }
 
     if (sent === 0 && failed > 0) {
-      return await m.reply.error(`❌ Couldn't deliver any stickers from \`${pack.title || setName}\` (${failed} failed). Check the server logs.`);
+      return await m.reply.error(fill(TEXT.couldnTDeliverAny, { packTitle: pack.title || setName, failed: failed }));
     }
 
-    const parts = [`✅ Sent ${sent} sticker(s) from *${pack.title || setName}*`];
-    if (skippedLottie) parts.push(`⏭️ ${skippedLottie} Lottie (animated vector) sticker(s) skipped — WhatsApp only takes webp`);
-    if (failed) parts.push(`⚠️ ${failed} failed mid-transfer`);
-    if (stickers.length > toSend.length) parts.push(`📦 ${stickers.length - toSend.length} more in the pack — \`${p}tgs ${setName} ${MAX_COUNT}\` for the rest`);
+    const parts = [fill(TEXT.sentSummary, { sent, packTitle: pack.title || setName })];
+    if (skippedLottie) parts.push(fill(TEXT.skippedLottie, { count: skippedLottie }));
+    if (failed) parts.push(fill(TEXT.failedMidTransfer, { count: failed }));
+    if (stickers.length > toSend.length) parts.push(fill(TEXT.moreInPack, { count: stickers.length - toSend.length, prefix: p, setName, maxCount: MAX_COUNT }));
     return await m.reply.success(parts.join('\n'));
   },
 };

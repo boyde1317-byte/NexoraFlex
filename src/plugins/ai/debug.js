@@ -3,17 +3,32 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Analyzes code for bugs and provides a fix. Usage: .debug <code> or reply to code.",
+  usagePrefixDebugCode: "Usage: `{prefix}debug <code>` or reply to a message containing code.",
+  titleNexoraDebug: "NEXORA • Debug",
+  failedDebugCodeError: "Failed to debug code: {error}",
+  markdownCodeDebuggerReply: "*🐛 CODE DEBUGGER*\n\n{reply}",
+  footerNexoraBugHunter: "NEXORA • Bug Hunter",
+  codeDebuggerReply: "🐛 *CODE DEBUGGER*\n\n{reply}",
+  labelCopyResponse: "📋 Copy Response",
+  labelGenerateCode: "✏️ Generate Code",
+  labelProofreadText: "📝 Proofread Text",
+};
 
 export default {
   name: 'debug',
   aliases: ['fixcode'],
   category: 'ai',
-  description: 'Analyzes code for bugs and provides a fix. Usage: .debug <code> or reply to code.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     if (!aiTextGenerator.isEnabled()) {
-      return await m.reply.error('AI is not configured. Set GROQ_API_KEY (free, console.groq.com) in .env.');
+      return await m.reply.error(strings.common.notConfigured);
     }
     
     let code = args.join(' ').trim();
@@ -22,7 +37,7 @@ export default {
     }
     
     if (!code) {
-      return await m.reply.info(`Usage: \`${p}debug <code>\` or reply to a message containing code.`, 'NEXORA • Debug');
+      return await m.reply.info(fill(TEXT.usagePrefixDebugCode, { prefix: (p) }), TEXT.titleNexoraDebug);
     }
 
     await withReactionStatus(m, async () => {
@@ -32,25 +47,24 @@ export default {
         const reply = await aiTextGenerator.debugCode(code);
         await progress.done();
 
-        // ── Rich tier: issues as bullets, corrected code as a native card ──
         const richSent = await sendAIRichReply(sock, m.from, m, {
-          markdown: `*🐛 CODE DEBUGGER*\n\n${reply}`,
-          tips:    ['NEXORA • Bug Hunter'],
+          markdown: fill(TEXT.markdownCodeDebuggerReply, { reply }),
+          tips:    [TEXT.footerNexoraBugHunter],
           suggest: [`${p}code`, `${p}proofread`, '.menu'],
-          footer:  'NEXORA • Bug Hunter',
+          footer:  TEXT.footerNexoraBugHunter,
         });
         if (richSent) return;
 
         await mixedCard(sock, m.from, {
-          text: `🐛 *CODE DEBUGGER*\n\n${reply}`,
-          footer: 'NEXORA • Bug Hunter',
+          text: fill(TEXT.codeDebuggerReply, { reply }),
+          footer: TEXT.footerNexoraBugHunter,
         }, [
-          { kind: 'copy',   label: '📋 Copy Response',    value: reply },
-          { kind: 'action', label: '✏️ Generate Code',    cmd: `${p}code` },
-          { kind: 'action', label: '📝 Proofread Text',   cmd: `${p}proofread` },
+          { kind: 'copy',   label: TEXT.labelCopyResponse,    value: reply },
+          { kind: 'action', label: TEXT.labelGenerateCode,    cmd: `${p}code` },
+          { kind: 'action', label: TEXT.labelProofreadText,   cmd: `${p}proofread` },
         ], { quoted: m });
       } catch (err) {
-        await m.reply.error(`Failed to debug code: ${err.message}`);
+        await m.reply.error(fill(TEXT.failedDebugCodeError, { error: (err.message) }));
         throw err;
       }
     });

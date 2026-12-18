@@ -1,23 +1,23 @@
-/**
- * listprem.js — .listprem / .listpremium — list premium users + remaining time.
- *
- * Ported from LUNA MD plugins/info-listprem.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract (export default { name, aliases, ... }).
- *   - `global.db.data.users` -> ctx `db.data.users`; user display names
- *     come from getDisplayName(sock, jid) — NexoraFlex user records carry
- *     no `name` field.
- *   - Owner-only (the LUNA original was open to anyone; premium roster
- *     is owner-only here).
- *   - `premiumTime` is read with a safe fallback (0 = no expiry recorded).
- *     A null premiumTime means permanent premium.
- *
- * DB FIELD NEEDED (central edit, not done here): `premiumTime` on the user
- * record — epoch ms when premium expires, or null for permanent. Default 0.
- * `premium` (boolean) already exists in src/database/db.js.
- */
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  daysHoursMinutes: "{days} Days {hours} Hours {minutes} Minutes",
+  description: "List premium users and their remaining premium time (owner only).",
+  premiumSubscription: `• *PREMIUM SUBSCRIPTION*
+
+`,
+  numberNameActivePeriod: `∝───────•••───────
+◦  *{number}*
+•  {name}
+*Active period*: {premiumTime}
+∝───────•••───────
+`,
+  totalPremiumTotalPremium: `┌  ◦  Total Premium : *{totalPremium}*
+`,
+  upgradePremiumOwner: "└  ◦  Upgrade Premium: *.owner*",
+};
 
 function formatRemaining(ms) {
   if (ms === null || ms === undefined) return 'Permanent';
@@ -26,20 +26,20 @@ function formatRemaining(ms) {
   const days = Math.floor(diff / (24 * 60 * 60 * 1000));
   const hours = Math.floor(diff / (60 * 60 * 1000)) % 24;
   const minutes = Math.floor(diff / (60 * 1000)) % 60;
-  return `${days} Days ${hours} Hours ${minutes} Minutes`;
+  return fill(TEXT.daysHoursMinutes, { days: days, hours: hours, minutes: minutes });
 }
 
 export default {
   name: 'listprem',
   aliases: ['listpremium'],
   category: 'owner',
-  description: 'List premium users and their remaining premium time (owner only).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock, db }) => {
     const users = db?.data?.users || {};
     const premiumJids = Object.keys(users).filter((jid) => users[jid]?.premium);
-    let response = '• *PREMIUM SUBSCRIPTION*\n\n';
+    let response = TEXT.premiumSubscription;
     let totalPremium = 0;
 
     for (const jid of premiumJids) {
@@ -47,12 +47,12 @@ export default {
       const number = jid.split('@')[0];
       const name = await getDisplayName(sock, jid);
       const premiumTime = user.premiumTime ?? 0;
-      response += `∝───────•••───────\n◦  *${number}*\n•  ${name}\n*Active period*: ${formatRemaining(premiumTime === 0 ? Date.now() : premiumTime)}\n∝───────•••───────\n`;
+      response += fill(TEXT.numberNameActivePeriod, { number: number, name: name, premiumTime: formatRemaining(premiumTime === 0 ? Date.now() : premiumTime) });
       totalPremium++;
     }
 
-    response += `┌  ◦  Total Premium : *${totalPremium}*\n`;
-    response += '└  ◦  Upgrade Premium: *.owner*';
+    response += fill(TEXT.totalPremiumTotalPremium, { totalPremium: totalPremium });
+    response += TEXT.upgradePremiumOwner;
 
     return await m.reply(response, { mentions: premiumJids });
   },

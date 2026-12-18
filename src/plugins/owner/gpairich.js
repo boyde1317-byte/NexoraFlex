@@ -1,17 +1,9 @@
-/**
- * gpairich.js — .gpairich — fixed AIRich demo card for the owner.
- *
- * Ported from luna-md/plugins/gpairich.js. The hardcoded old-owner
- * number is replaced with moonson's 233554213856.
- * AIRich comes from the shared NX lib (../../lib/NIXCODE.js); that
- * class has no addMetadata, so the footer line is set with setFooter
- * instead. The LUNA original was explicitly NOT owner-gated
- * (handler.owner = false) — it is a demo card showing the owner's
- * contact — so no permissions gate is added here either.
- * The relay fallback is kept, rebranded to NEXORA MD.
- */
-
 import { AIRich } from '../../lib/NIXCODE.js';
+
+// Edit text here
+const TEXT = {
+  description: "Show the fixed AIRich demo card for the NEXORA MD owner.",
+};
 
 const OWNER_NUMBER = '233554213856';
 
@@ -19,7 +11,7 @@ export default {
   name: 'gpairich',
   aliases: [],
   category: 'owner',
-  description: 'Show the fixed AIRich demo card for the NEXORA MD owner.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock }) => {
     try {

@@ -1,25 +1,15 @@
-/**
- * expose.js — .expose / .فضح / .mirar — reveal a view-once message.
- *
- * The "expose" variant of the view-once reader: same proven core as
- * media/viewonce.js (.vv) and media/readviewonce.js (.rvo) — the classic
- * `viewOnce` flag check on the media itself (not the envelope key, which
- * WhatsApp strips from the quoted copy) plus the archive fallback
- * (downloadFromArchive) when the quoted copy has no media URL — but with
- * the teasing caption the original pasted handler adds on image/video:
- * "لا يسمح لك بإخفاء شيء هنا! هااا 🤫" (you can't hide anything here!).
- *
- * The pasted handler checked `m.quoted.viewOnce`, which NexoraFlex's
- * serializer does not expose, so that check is replaced here by
- * findViewOnceMedia (the flag on the media itself). Its `readviewonce`
- * command is already taken by media/readviewonce.js, so this ships under
- * the new commands .expose / .فضح / .mirar.
- *
- * No owner/admin gate: in DMs anyone can use it; the audience is the
- * chat itself.
- */
 import { loadMessage } from '../../lib/crmStore.js';
 import { downloadMediaMessage } from 'baileys';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Expose a view-once photo or video by replying to it.',
+  replyToThe: 'Reply to the image/video you want to view.',
+  thisIsNotA: 'This is not a view-once message.',
+  failed: 'Failed to download the media — it may have expired from WhatsApp servers.',
+  couldNotRevealThe: 'Could not reveal the media: {error}',
+};
 
 const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage', 'stickerMessage', 'documentMessage'];
 
@@ -80,15 +70,15 @@ export default {
   name: 'expose',
   aliases: ['فضح', 'mirar'],
   category: 'media',
-  description: 'Expose a view-once photo/video: reply to it with .expose, .فضح or .mirar.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock }) => {
     if (!m.quoted) {
-      return await m.reply('Reply to the image/video you want to view.');
+      return await m.reply(TEXT.replyToThe);
     }
     const found = findViewOnceMedia(m.quoted.message || {});
     if (!found || !found.isViewOnce) {
-      return await m.reply('This is not a view-once message.');
+      return await m.reply(TEXT.thisIsNotA);
     }
     await m.react('⏳');
     try {
@@ -106,7 +96,7 @@ export default {
       }
       if (!media || !media.length) {
         await m.react('❌');
-        return await m.reply.error('Failed to download the media — it may have expired from WhatsApp servers.');
+        return await m.reply.error(TEXT.failed);
       }
       let caption = found.msg?.caption || '';
       if (found.type === 'imageMessage' || found.type === 'videoMessage') {
@@ -122,7 +112,7 @@ export default {
       await m.react('👁️');
     } catch (err) {
       await m.react('❌');
-      await m.reply.error(`Could not reveal the media: ${err.message}`);
+      await m.reply.error(fill(TEXT.couldNotRevealThe, { error: err.message }));
     }
   },
 };

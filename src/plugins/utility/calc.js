@@ -1,15 +1,22 @@
-/**
- * calc.js — Quick calculator.
- *
- * Evaluates math expressions safely (no eval). Supports +, -, *, /, %,
- * parentheses, and common functions (sqrt, pow, round, floor, ceil, abs).
- *
- * Usage: .calc <expression>
- * Example: .calc 2 + 2 * 3
- *          .calc sqrt(144)
- *          .calc (50 * 0.15) + 20
- */
 import { copyResultCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Quick calculator. Usage: .calc <expression> — supports +, -, *, /, %, sqrt, pow, parentheses',
+  invalid: 'Invalid characters in expression.',
+  invalid2: 'Invalid expression.',
+  error: 'Unbalanced parentheses.',
+  error2: 'Expression did not evaluate to a valid number.',
+  usage: 'Usage: `{prefix}calc <expression>`\n\nExamples:\n• `{prefix}calc 2 + 2 * 3` → 8\n• `{prefix}calc sqrt(144)` → 12\n• `{prefix}calc (50 * 0.15) + 20` → 27.5\n• `{prefix}calc pow(2, 10)` → 1024',
+  message: 'CALCULATOR',
+  message2: '\n💡 Rounded to 4 decimal places.',
+  text: '🧮 *CALCULATOR*\n\nExpression: `{expr}`\nResult: *{formatted}*{commentary}',
+  footer: '{botName} • Calculator',
+  label: '📋 Copy Result',
+  error3: 'Calculation error: {error}',
+};
 
 // Safe expression evaluator — no eval()
 function safeEval(expr) {
@@ -18,7 +25,7 @@ function safeEval(expr) {
 
   // Validate: only allowed characters
   if (!/^[0-9+\-*/%().\s,a-z]+$/i.test(cleaned)) {
-    throw new Error('Invalid characters in expression.');
+    throw new Error(TEXT.invalid);
   }
 
   // Replace function names and constants
@@ -34,7 +41,7 @@ function safeEval(expr) {
 
   // Re-validate after substitution to prevent injection
   if (!/^[0-9+\-*/%().\s,Math.a-z]+$/i.test(jsExpr)) {
-    throw new Error('Invalid expression.');
+    throw new Error(TEXT.invalid2);
   }
 
   // Check for balanced parentheses
@@ -42,14 +49,14 @@ function safeEval(expr) {
   for (const ch of jsExpr) {
     if (ch === '(') depth++;
     if (ch === ')') depth--;
-    if (depth < 0) throw new Error('Unbalanced parentheses.');
+    if (depth < 0) throw new Error(TEXT.error);
   }
-  if (depth !== 0) throw new Error('Unbalanced parentheses.');
+  if (depth !== 0) throw new Error(TEXT.error);
 
   // Use Function constructor (safer than eval, isolated scope)
   const result = Function(`"use strict"; return (${jsExpr});`)();
   if (typeof result !== 'number' || !isFinite(result)) {
-    throw new Error('Expression did not evaluate to a valid number.');
+    throw new Error(TEXT.error2);
   }
   return result;
 }
@@ -58,7 +65,7 @@ export default {
   name: 'calc',
   aliases: ['calculate'],
   category: 'utility',
-  description: 'Quick calculator. Usage: .calc <expression> — supports +, -, *, /, %, sqrt, pow, parentheses',
+  description: TEXT.description,
   cooldown: 1000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -66,8 +73,8 @@ export default {
 
     if (!expr) {
       return await m.reply.info(
-        `Usage: \`${p}calc <expression>\`\n\nExamples:\n• \`${p}calc 2 + 2 * 3\` → 8\n• \`${p}calc sqrt(144)\` → 12\n• \`${p}calc (50 * 0.15) + 20\` → 27.5\n• \`${p}calc pow(2, 10)\` → 1024`,
-        'CALCULATOR'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.message
       );
     }
 
@@ -78,16 +85,16 @@ export default {
       const isInteger = Number.isInteger(result);
       const commentary = isInteger
         ? ''
-        : '\n💡 Rounded to 4 decimal places.';
+        : TEXT.message2;
 
       await copyResultCard(sock, m.from, {
-        text: `🧮 *CALCULATOR*\n\nExpression: \`${expr}\`\nResult: *${formatted}*${commentary}`,
-        footer: 'NEXORA • Calculator',
-        copyLabel: '📋 Copy Result',
+        text: fill(TEXT.text, { expr, formatted, commentary }),
+        footer: fill(TEXT.footer, { botName: brand.name }),
+        copyLabel: TEXT.label,
         copyValue: formatted,
       }, { quoted: m });
     } catch (err) {
-      await m.reply.error(`Calculation error: ${err.message}`);
+      await m.reply.error(fill(TEXT.error3, { error: err.message }));
     }
   }
 };

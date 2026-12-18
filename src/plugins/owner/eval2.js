@@ -1,36 +1,12 @@
-/**
- * eval2.js — owner-only JavaScript eval (second variant).
- *
- *   .eval2 <js code>   run JS with the socket, message and helpers in scope
- *
- * Ported from the LUNA MD owner-exec.js plugin. NexoraFlex already ships
- * .eval (src/plugins/owner/eval.js, vm-sandboxed), so this variant is
- * .eval2 and never shadows it. It keeps the LUNA behaviour: a raw
- * AsyncFunction eval with a `deepFix` wrapper that strips dead WhatsApp
- * media URLs and bottom-sheet params from relayed messages, plus the
- * `print` helper that replies with formatted output.
- *
- * Differences from the LUNA MD original (luna-md/plugins/owner-exec.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, owner gating via
- *     `permissions: { owner: true }` instead of a handler.owner flag.
- *   - The LUNA custom prefix (`> ` / `=> `) cannot exist in NexoraFlex:
- *     the dispatcher matches by command name/alias only, so this is a
- *     normal command — `.eval2 <code>`. A leading `>` / `=>` in the code
- *     is still stripped, as the original did.
- *   - `noPrefix` (the raw message text minus prefix) is gone; the code
- *     is `args.join(' ')`.
- *   - The `syntax-error` package is not installed in NexoraFlex, so the
- *     annotated-syntax-error block is dropped; caught errors are replied
- *     as plain formatted text.
- *   - `m.exp` preservation is dropped (NexoraFlex users carry `xp` on
- *     the db record, not on the message object).
- *   - `groupMetadata` comes from `sock.groupMetadata(m.from)` when in a
- *     group, instead of the LUNA handler context.
- */
 import { format } from 'node:util';
 import { createRequire } from 'node:module';
 import * as baileys from 'baileys';
 import { generateWAMessageFromContent, generateWAMessage } from 'baileys';
+
+// Edit text here
+const TEXT = {
+  description: "Run JavaScript with the socket in scope (raw eval with deepFix relay wrapper). Owner only.",
+};
 
 const require = createRequire(import.meta.url);
 
@@ -64,7 +40,7 @@ export default {
   name: 'eval2',
   aliases: [],
   category: 'owner',
-  description: 'Run JavaScript with the socket in scope (raw eval with deepFix relay wrapper). Owner only.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args }) => {

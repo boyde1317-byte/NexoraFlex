@@ -1,14 +1,25 @@
-/**
- * Search images by keyword and send one native WhatsApp sticker pack.
- *
- * Images are downloaded first, converted to WhatsApp-ready WebP stickers,
- * then sent as one stickerPackMessage. This keeps bulk searches useful
- * without flooding the chat with individual sticker messages.
- */
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import brand from '../../../config/brand.js';
 import config from '../../../config/index.js';
 import { pinterestSearch } from '../../lib/downloader.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search images by keyword, convert them to stickers, and send one WhatsApp sticker pack.',
+  imageReturned: 'image returned {status}',
+  imageIsTooLarge: 'image is too large',
+  imageIsEmptyOr: 'image is empty or too large',
+  stickerSearchUseStickers: '*STICKER SEARCH*\n\nUse {prefix}stickers <keyword> [count]\nExample: {prefix}stickers anime 10\nAlias: {prefix}stickersearch',
+  noImagesFoundFor: 'No images found for “{query}”. The image search service may be unavailable; try again later.',
+  noImagesFoundFor2: 'No images found for “{query}”. Try another keyword.',
+  keywordDownloadingImageS: '> Keyword: *{query}*\n> Downloading {count} image(s), converting to stickers, and preparing one pack…',
+  couldNotDownloadOr: 'Could not download or convert any images. The image host may be unavailable.',
+  packDescription: 'Keyword: {query} • {count} sticker{plural}',
+  imageSCouldNot: '{failed} image(s) could not be converted.',
+  downloadedAndConvertedImage: 'Downloaded and converted {count} image{plural} into one sticker pack.{suffix}',
+  failed: 'Failed to send the sticker pack: {error}',
+};
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 const MAX_PACK_SIZE = 60; // WhatsApp hard limit
@@ -21,11 +32,11 @@ async function downloadImage(url) {
     headers: { 'User-Agent': UA, Referer: 'https://www.pinterest.com/' },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`image returned ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.imageReturned, { status: res.status }));
   const declaredLength = Number(res.headers.get('content-length') || 0);
-  if (declaredLength > MAX_IMAGE_BYTES) throw new Error('image is too large');
+  if (declaredLength > MAX_IMAGE_BYTES) throw new Error(TEXT.imageIsTooLarge);
   const buffer = Buffer.from(await res.arrayBuffer());
-  if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new Error('image is empty or too large');
+  if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) throw new Error(TEXT.imageIsEmptyOr);
   return buffer;
 }
 
@@ -71,13 +82,13 @@ export default {
   name: 'stickersearch',
   aliases: ['stickers'],
   category: 'download',
-  description: 'Search images by keyword, convert them to stickers, and send one WhatsApp sticker pack. Usage: .stickers <keyword> [count].',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const { query, count } = parseRequest(args);
     if (!query) {
-      return m.reply(`*STICKER SEARCH*\n\nUse ${p}stickers <keyword> [count]\nExample: ${p}stickers anime 10\nAlias: ${p}stickersearch`);
+      return m.reply(fill(TEXT.stickerSearchUseStickers, { prefix: p }));
     }
 
     await sock.sendMessage(m.from, { react: { text: '⏳', key: m.key } });
@@ -86,20 +97,20 @@ export default {
       images = await pinterestSearch(query);
     } catch {
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      return m.reply(`No images found for “${query}”. The image search service may be unavailable; try again later.`);
+      return m.reply(fill(TEXT.noImagesFoundFor, { query: query }));
     }
 
     const imageUrls = images.map((item) => item.image).filter(Boolean).slice(0, count);
     if (!imageUrls.length) {
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      return m.reply(`No images found for “${query}”. Try another keyword.`);
+      return m.reply(fill(TEXT.noImagesFoundFor2, { query: query }));
     }
 
-    await m.reply(`> Keyword: *${query}*\n> Downloading ${imageUrls.length} image(s), converting to stickers, and preparing one pack…`);
+    await m.reply(fill(TEXT.keywordDownloadingImageS, { query: query, count: imageUrls.length }));
     const buffers = await downloadStickerPack(imageUrls, count);
     if (!buffers.length) {
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      return m.reply('Could not download or convert any images. The image host may be unavailable.');
+      return m.reply(TEXT.couldNotDownloadOr);
     }
 
     try {
@@ -108,16 +119,16 @@ export default {
         cover: buffers[0],
         name: packName(query),
         publisher: brand.name,
-        description: `Keyword: ${query} • ${buffers.length} sticker${buffers.length === 1 ? '' : 's'}`,
+        description: fill(TEXT.packDescription, { query: query, count: buffers.length, plural: buffers.length === 1 ? '' : 's' }),
       }, { quoted: m });
       await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
       const failed = imageUrls.length - buffers.length;
-      const suffix = failed > 0 ? `\n⚠️ ${failed} image(s) could not be converted.` : '';
-      return m.reply(`✅ Downloaded and converted ${buffers.length} image${buffers.length === 1 ? '' : 's'} into one sticker pack.${suffix}`);
+      const suffix = failed > 0 ? fill(TEXT.imageSCouldNot, { failed: failed }) : '';
+      return m.reply(fill(TEXT.downloadedAndConvertedImage, { count: buffers.length, plural: buffers.length === 1 ? '' : 's', suffix: suffix }));
     } catch (error) {
       console.error('[STICKERSEARCH] Pack send error:', error);
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      return m.reply(`Failed to send the sticker pack: ${error.message}`);
+      return m.reply(fill(TEXT.failed, { error: error.message }));
     }
   },
 };

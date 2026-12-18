@@ -1,25 +1,25 @@
-/**
- * cekjarak.js — .distance (aliases .route, .maps),
- * .route) — route + distance between two places, with a hand-rendered
- * OpenStreetMap image (Nominatim geocoding + OSRM routing, keyless).
- *
- * Ported from the LUNA MD plugins/cekjarak.js. The map is rendered
- * pixel-by-pixel in pure JS (OSM tiles fetched, decoded, composited,
- * route line drawn, re-encoded as PNG) — no image library needed.
- *
- * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; axios replaced by global fetch
- *     (axios is not a direct NexoraFlex dependency).
- *   - The top4top.io upload is DROPPED: the rendered PNG buffer is
- *     sent directly as an image message instead of uploading it to a
- *     third-party host and linking it. Faster, and no throwaway host
- *     in the path.
- *   - The author's personal credits in the caption are dropped.
- *   - `conn.sendMessage` -> `sock.sendMessage` / `m.reply`;
- *     `m.chat` -> `m.from`.
- *   - Branding: NEXORA MD. No owner numbers, keys, or channel links.
- */
 import zlib from 'node:zlib';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Route and distance between two places, with a rendered map. Usage: .distance <origin> | <destination>',
+  error: 'Interlaced tile PNG not supported',
+  message: '⚠️ Wrong format!\nExample: *{prefix}distance Accra | Kumasi*',
+  message2: '⚠️ Enter the origin and destination locations correctly!',
+  message3: '⏳ _Drawing the map and calculating the route, please wait a moment (manual rendering takes a little time)..._',
+  notFound: 'City not found: {q}',
+  message4: '🚗 *Road (OSRM Routing)*',
+  message5: '✈️ *Air (Straight Line)*',
+  message6: '{jam} hours {menit} minutes',
+  message7: '{menit} minutes',
+  caption: '📍 *ROUTE & DISTANCE INFO* 📍\n\n🏢 *Origin:* {nama}\n🏁 *Destination:* {nama2}\n🛣️ *Route:* {modeStr}\n📏 *Distance:* {value} KM\n⏳ *Estimated Time:* {waktuStr}\n\n',
+  message8: '_Note: Air cruising speed estimate is 800 km/h, not a real flight route._\n\n',
+  message9: '• {botName}',
+  caption2: '⚠️ *Failed to render the map image:* {petaError}\n\n{caption}',
+  failed: '❌ *Failed:* {error}',
+};
 
 const UA = 'NexoraMD/1.0 (WhatsApp bot; OSM tile usage policy compliant)';
 
@@ -84,7 +84,7 @@ const decodePng = (buf) => {
     else if (name === 'IEND') break;
     pos += 12 + len;
   }
-  if (interlace) throw new Error('Interlaced tile PNG not supported');
+  if (interlace) throw new Error(TEXT.error);
   const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type];
   const bits = channels * depth;
   const bpp = Math.max(1, bits >> 3);
@@ -267,21 +267,21 @@ export default {
   name: 'distance',
   aliases: ['route', 'maps'],
   category: 'utility',
-  description: 'Route and distance between two places, with a rendered map. Usage: .distance <origin> | <destination>',
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ m, sock, args, prefix }) => {
     const input = args.join(' ');
 
     if (!input.includes('|')) {
-      return await m.reply(`⚠️ Wrong format!\nExample: *${prefix}distance Accra | Kumasi*`);
+      return await m.reply(fill(TEXT.message, { prefix }));
     }
 
     const [asalInput, tujuanInput] = input.split('|').map((s) => s.trim());
     if (!asalInput || !tujuanInput) {
-      return await m.reply('⚠️ Enter the origin and destination locations correctly!');
+      return await m.reply(TEXT.message2);
     }
 
-    await m.reply('⏳ _Drawing the map and calculating the route, please wait a moment (manual rendering takes a little time)..._');
+    await m.reply(TEXT.message3);
 
     const headers = { 'User-Agent': UA };
     const asal = asalInput;
@@ -292,7 +292,7 @@ export default {
         const params = new URLSearchParams({ q, format: 'json', limit: '1' });
         const r = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers, signal: AbortSignal.timeout(20000) });
         const data = await r.json();
-        if (!data.length) throw new Error(`City not found: ${q}`);
+        if (!data.length) throw new Error(fill(TEXT.notFound, { q }));
         return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), nama: data[0].display_name };
       };
       const a = await geo(asal);
@@ -322,24 +322,19 @@ export default {
       try {
         petaBuffer = await buatPeta(a, b, koordinat, darat ? [30, 136, 229] : [251, 140, 0]);
       } catch (e) { petaError = e.message; }
-      const modeStr = darat ? '🚗 *Road (OSRM Routing)*' : '✈️ *Air (Straight Line)*';
-      const waktuStr = jam ? `${jam} hours ${menit} minutes` : `${menit} minutes`;
-      let caption = '📍 *ROUTE & DISTANCE INFO* 📍\n\n' +
-        `🏢 *Origin:* ${a.nama}\n` +
-        `🏁 *Destination:* ${b.nama}\n` +
-        `🛣️ *Route:* ${modeStr}\n` +
-        `📏 *Distance:* ${jarakKm.toFixed(1)} KM\n` +
-        `⏳ *Estimated Time:* ${waktuStr}\n\n`;
-      if (!darat) caption += '_Note: Air cruising speed estimate is 800 km/h, not a real flight route._\n\n';
-      caption += '• NEXORA MD';
+      const modeStr = darat ? TEXT.message4 : TEXT.message5;
+      const waktuStr = jam ? fill(TEXT.message6, { jam, menit }) : fill(TEXT.message7, { menit });
+      let caption = fill(TEXT.caption, { nama: a.nama, nama2: b.nama, modeStr, value: jarakKm.toFixed(1), waktuStr });
+      if (!darat) caption += TEXT.message8;
+      caption += fill(TEXT.message9, { botName: brand.name });
       if (petaBuffer) {
         await sock.sendMessage(m.from, { image: petaBuffer, caption }, { quoted: m });
       } else {
-        caption = `⚠️ *Failed to render the map image:* ${petaError}\n\n${caption}`;
+        caption = fill(TEXT.caption2, { petaError, caption });
         await m.reply(caption);
       }
     } catch (e) {
-      await m.reply(`❌ *Failed:* ${e.message}`);
+      await m.reply(fill(TEXT.failed, { error: e.message }));
     }
   },
 };

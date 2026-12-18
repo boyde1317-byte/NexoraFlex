@@ -1,38 +1,28 @@
 /**
  * akinator.js — .akinator (aliases .tebakkarakter, .tebak, .karakter,
  * .mardbiru, .mard, .mared, .guesscharacter) — Akinator guessing game.
- *
  * Ported from the LUNA MD plugins/akinator.js ("MARD BIRU INDONESIA").
- * Think of a famous character; the bot asks yes/no questions via the
- * keyless mr-obito-api Akinator endpoints until it guesses who it is.
  * State lives in a module-level sessions map, keyed by chat+sender.
- *
- * Usage:
- *   .akinator            intro card (tap START)
- *   .akinator start      start a game
- *   .akinator yes | no | don't know | maybe | probably not
- *   .akinator back       go back one question
  *   .akinator delete     drop the session
- *
  * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; axios replaced by global fetch.
- *   - Rebranded: "MARD BIRU INDONESIA" -> "AKINATOR", "LUNA MD &
- *     MOONSON" -> "NEXORA MD • MOONSON". The wa.me answer links now
- *     use the primary command `.akinator` instead of `.tebakkarakter`.
- *   - HTML scene follows the ping3.js INLINE pattern exactly: the
  *     shared VERIFICATION_SIGNATURE + certificate chain from
  *     src/assets/htmlgames/certificate.json, a fresh
- *     crypto.randomBytes(32) messageSecret and a fresh
- *     crypto.randomUUID() botResponseId per send, trusted_sources
- *     nexora.dev. The original shipped no messageSecret and no
- *     verification proofs at all. On relay failure it falls back to
- *     plain text instead of throwing.
  *   - No owner numbers, keys, or channel links.
  */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Akinator — think of a famous character and I will guess it. Usage: .akinator start, then answer yes / no / don't know / maybe / probably not.",
+  noSessionTypePrefix: "⚠️ No session. Type *{prefix}akinator start*",
+  sessionDeletedTypePrefix: "✅ Session deleted. Type *{prefix}akinator start* to play again",
+  errorError: "❌ Error: {error}",
+  apiRequestFailedStatus: "API request failed ({status})",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -64,7 +54,7 @@ async function postJson(url, body) {
     body: JSON.stringify(body || {}),
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error(`API request failed (${res.status})`);
+  if (!res.ok) throw new Error(fill(TEXT.apiRequestFailedStatus, { status: (res.status) }));
   return await res.json();
 }
 
@@ -181,7 +171,7 @@ export default {
   name: 'akinator',
   aliases: ['guesscharacter'],
   category: 'games',
-  description: 'Akinator — think of a famous character and I will guess it. Usage: .akinator start, then answer yes / no / don\'t know / maybe / probably not.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -196,10 +186,10 @@ export default {
           sessions[key] = { session: data.session, signature: data.signature, step: data.step, progression: data.progression };
           return await sendHtml(sock, m.from, m, data.question, data.akitude_url, data.step, data.progression, false);
         }
-        if (!s) return await m.reply(`⚠️ No session. Type *${p}akinator start*`);
+        if (!s) return await m.reply(fill(TEXT.noSessionTypePrefix, { prefix: (p) }));
         if (input === 'delete') {
           delete sessions[key];
-          return await m.reply(`✅ Session deleted. Type *${p}akinator start* to play again`);
+          return await m.reply(fill(TEXT.sessionDeletedTypePrefix, { prefix: (p) }));
         }
         if (input === 'back') {
           const data = await postJson(`${API}/akinator_back`, {
@@ -228,7 +218,7 @@ export default {
         sessions[key].progression = data.progression;
         return await sendHtml(sock, m.from, m, data.question, data.akitude_url, data.step, data.progression, false);
       } catch (e) {
-        return await m.reply(`❌ Error: ${e.message}`);
+        return await m.reply(fill(TEXT.errorError, { error: (e.message) }));
       }
     }
     return await sendHtml(sock, m.from, m, 'Think of a famous character in your mind... I will guess it!', null, 0, 0, false, null, null, true);

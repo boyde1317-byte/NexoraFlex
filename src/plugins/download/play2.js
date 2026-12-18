@@ -1,41 +1,32 @@
-/**
- * play2.js — .play2 / .ytm / .ytmusic — YouTube audio + synced lyrics
- * in an interactive HTML music player.
- *
- * Ported from LUNA MD plugins/play2.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - Search uses NexoraFlex's existing path — `youtubeSearch` from
- *     src/lib/downloader.js (the same search .play uses) — instead of
- *     `ytmusic-api` + `yt-search`, which are not NexoraFlex dependencies.
- *     The YouTube Music lyrics fallback (`ytm.getLyrics`) is gone with
- *     them; lyrics come from LRCLIB only now.
- *   - ffmpeg re-encode is DROPPED: the savetube audio is sent as-is.
- *     The HTML player embeds the audio as a data URI, which only works
- *     up to ~8 MB — if the audio is bigger, the player is skipped and
- *     the audio goes out as a plain WhatsApp audio message with the
- *     plain lyrics as text instead.
- *   - sharp thumbnail resize is DROPPED (the player just uses the
- *     YouTube thumbnail URL directly as the poster image).
- *   - The savetube + LRCLIB helpers (savetube, getLRCLyrics,
- *     parseSyncedLyrics, createMusicPlayer) are kept verbatim — savetube
- *     is keyless, LRCLIB is keyless. The savetube metadata decryption
- *     key below is the service's public client key from the original,
- *     not a moonson credential.
- *   - The HTML player send uses the ping3 inline envelope (shared
- *     VERIFICATION_SIGNATURE + certificate loader, fresh
- *     crypto.randomBytes(32) messageSecret + crypto.randomUUID()
- *     botResponseId per send, trusted_sources nexora.dev) with a
- *     plain-text fallback on relay failure. The original sent the
- *     player with no verification block at all.
- */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { createDecipheriv, randomUUID } from 'crypto';
 import { fileURLToPath } from 'url';
 import { youtubeSearch } from '../../lib/downloader.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'YouTube audio with synced lyrics in a music player.',
+  invalidYouTubeLink: 'Invalid YouTube link',
+  downloadServerUnavailable: 'Download server unavailable',
+  failed: 'Failed to fetch video info',
+  failed2: 'Failed to decrypt data from the source',
+  downloadKeyUnavailable: 'Download key unavailable',
+  failed3: 'Failed to get download link',
+  failed4: 'Failed to download audio ({status})',
+  audioSizeTooLarge: 'Audio size too large (Max 25MB)',
+  musicPlayer: 'Music Player',
+  enterASongTitle: '*Enter a song title or YouTube link!*\n\n*Example:* {prefix}play2 chase atlantic - swim',
+  searching: '⏳ *Searching and preparing audio...*',
+  unknown: 'Unknown',
+  notFound: 'Song not found on YouTube',
+  audioDownloadLinkUnavailable: 'Audio download link unavailable',
+  anUnexpectedErrorOccurred: 'An unexpected error occurred',
+  failed5: 'Failed to process the song.\n\n> {errorMessage}',
+  unknownArtist: 'Unknown Artist',
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -158,37 +149,37 @@ function formatDuration(seconds = 0) {
 
 async function savetube(url, { downloadType = 'audio', quality = '128kbps' } = {}) {
     const idMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([a-zA-Z0-9_-]{11})/);
-    if (!idMatch) throw new Error('Invalid YouTube link');
+    if (!idMatch) throw new Error(TEXT.invalidYouTubeLink);
     const videoId = idMatch[1];
     const cdnRes = await fetch('https://media.savetube.vip/api/random-cdn', { headers: HEADERS }).then(v => v.json()).catch(() => null);
-    if (!cdnRes?.cdn) throw new Error('Download server unavailable');
+    if (!cdnRes?.cdn) throw new Error(TEXT.downloadServerUnavailable);
     const cdn = cdnRes.cdn;
     const info = await fetch(`https://${cdn}/v2/info`, {
         method: 'POST', headers: HEADERS,
         body: JSON.stringify({ url: `https://www.youtube.com/watch?v=${videoId}` })
     }).then(v => v.json()).catch(() => null);
-    if (!info?.data) throw new Error('Failed to fetch video info');
+    if (!info?.data) throw new Error(TEXT.failed);
     let metadata;
     try {
         const encrypted = Buffer.from(info.data, 'base64');
         const decipher = createDecipheriv('aes-128-cbc', METADATA_DECRYPTION_KEY, encrypted.subarray(0, 16));
         const decrypted = Buffer.concat([decipher.update(encrypted.subarray(16)), decipher.final()]);
         metadata = JSON.parse(decrypted.toString('utf8'));
-    } catch { throw new Error('Failed to decrypt data from the source'); }
-    if (!metadata?.key) throw new Error('Download key unavailable');
+    } catch { throw new Error(TEXT.failed2); }
+    if (!metadata?.key) throw new Error(TEXT.downloadKeyUnavailable);
     const dl = await fetch(`https://${cdn}/download`, {
         method: 'POST', headers: HEADERS,
         body: JSON.stringify({ id: videoId, downloadType, quality, key: metadata.key })
     }).then(v => v.json()).catch(() => null);
-    if (!dl?.data?.downloadUrl) throw new Error(dl?.message || 'Failed to get download link');
+    if (!dl?.data?.downloadUrl) throw new Error(dl?.message || TEXT.failed3);
     return { title: metadata.title, duration: metadata.durationLabel, thumbnail: metadata.thumbnail, url: dl.data.downloadUrl };
 }
 
 async function downloadAudioBuffer(url) {
     const res = await fetch(url, { headers: { 'User-Agent': HEADERS['User-Agent'] } });
-    if (!res.ok) throw new Error(`Failed to download audio (${res.status})`);
+    if (!res.ok) throw new Error(fill(TEXT.failed4, { status: res.status }));
     const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length > MAX_ORIGINAL_AUDIO_SIZE) throw new Error('Audio size too large (Max 25MB)');
+    if (buffer.length > MAX_ORIGINAL_AUDIO_SIZE) throw new Error(TEXT.audioSizeTooLarge);
     return buffer;
 }
 
@@ -304,7 +295,7 @@ async function sendMusicPlayer(sock, m, html) {
       deviceListMetadataVersion: 2,
       messageSecret: crypto.randomBytes(32),
       botMetadata: {
-        messageDisclaimerText: 'Music Player',
+        messageDisclaimerText: TEXT.musicPlayer,
         botResponseId: responseId,
         ...(certificateChain.length
           ? {
@@ -324,7 +315,7 @@ async function sendMusicPlayer(sock, m, html) {
       message: {
         richResponseMessage: {
           messageType: 1,
-          submessages: [{ messageType: 2, messageText: 'Music Player' }],
+          submessages: [{ messageType: 2, messageText: TEXT.musicPlayer }],
           unifiedResponse: {
             data: Buffer.from(JSON.stringify({
               response_id: responseId,
@@ -352,17 +343,17 @@ export default {
   name: 'play2',
   aliases: ['ytm', 'ytmusic'],
   category: 'download',
-  description: 'YouTube audio with synced lyrics in a music player. Usage: .play2 <song name or YouTube URL>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const query = args.join(' ').trim();
-    if (!query) return await m.reply.error(`*Enter a song title or YouTube link!*\n\n*Example:* ${prefix || '.'}play2 chase atlantic - swim`);
+    if (!query) return await m.reply.error(fill(TEXT.enterASongTitle, { prefix: prefix || '.' }));
     await sock.sendMessage(m.from, { react: { text: '🎧', key: m.key } });
-    await m.reply('⏳ *Searching and preparing audio...*');
+    await m.reply(TEXT.searching);
     try {
       let ytUrl = query;
-      let title = 'Unknown';
-      let artist = 'Unknown Artist';
+      let title = TEXT.unknown;
+      let artist = TEXT.unknownArtist;
       let duration = '0:00';
       let durationSec = 0;
       let thumbUrl = '';
@@ -371,10 +362,10 @@ export default {
         // NexoraFlex search path (same as .play): youtubeSearch.
         const results = await youtubeSearch(query);
         const track = results[0];
-        if (!track?.url) throw new Error('Song not found on YouTube');
+        if (!track?.url) throw new Error(TEXT.notFound);
         ytUrl = track.url;
         title = track.title || 'Unknown';
-        artist = track.author || 'Unknown Artist';
+        artist = track.author || TEXT.unknownArtist;
         duration = typeof track.duration === 'string' ? track.duration : '0:00';
         durationSec = secondsFromTimestamp(duration);
         thumbUrl = track.thumbnail || '';
@@ -382,7 +373,7 @@ export default {
         const match = query.match(/(?:v=|shorts\/|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
         const results = await youtubeSearch(query);
         const vid = results[0];
-        if (!vid) throw new Error('Video not found');
+        if (!vid) throw new Error(fill(strings.common.notFoundThing, { thing: 'Video' }));
         ytUrl = vid.url;
         title = vid.title || 'Unknown';
         artist = vid.author || 'YouTube';
@@ -396,7 +387,7 @@ export default {
       if (lrclib?.syncedLyrics) syncedLyrics = parseSyncedLyrics(lrclib.syncedLyrics);
       if (!syncedLyrics.length && lrclib?.plainLyrics) syncedLyrics = plainLyricsToSynced(lrclib.plainLyrics);
       const audioData = await savetube(ytUrl, { downloadType: 'audio', quality: '128kbps' });
-      if (!audioData?.url) throw new Error('Audio download link unavailable');
+      if (!audioData?.url) throw new Error(TEXT.audioDownloadLinkUnavailable);
       // Savetube audio as-is — no ffmpeg re-encode.
       const audioBuffer = await downloadAudioBuffer(audioData.url);
       await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
@@ -418,7 +409,7 @@ export default {
     } catch (error) {
       console.error('[play2]', error);
       await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-      await m.reply(`❌ Failed to process the song.\n\n> ${error?.message || 'An unexpected error occurred'}`);
+      await m.reply(fill(TEXT.failed5, { errorMessage: error?.message || TEXT.anUnexpectedErrorOccurred }));
     }
   },
 };

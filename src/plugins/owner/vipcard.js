@@ -1,17 +1,8 @@
-/**
- * vipcard.js — owner-only showcase of the r18 VIP unified-response envelope.
- *
- * Wires the orphaned vipRichKit builders (sendUnifiedRich, productItemCard,
- * markdownText, extWidget, followUpPills) into a real command — the
- * .testrich "vipcard" pattern as a brandable flex card:
- *
- *   product card + markdown + 3PExt widget CTAs + follow-up pills
- *   + hScroll gallery, one GenAI unified-response envelope with
- *   messageSecret + forwardedAiBotMessageInfo (r18 / Omegatech parity).
- *
- * CTA taps inside the 3PExt widget show a toast (toast-only theater by
- * design — WhatsApp has no server-side handler for them).
- */
+// Edit text here
+const TEXT = {
+  description: "👑 Sends the VIP unified-response rich card (r18 envelope showcase).",
+};
+
 import {
   sendUnifiedRich, productItemCard, markdownText, extWidget,
   followUpPills, singleSection, hScrollSection,
@@ -21,7 +12,7 @@ export default {
   name: 'vipcard',
   aliases: ['viprich'],
   category: 'owner',
-  description: '👑 Sends the VIP unified-response rich card (r18 envelope showcase).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 8000,
 

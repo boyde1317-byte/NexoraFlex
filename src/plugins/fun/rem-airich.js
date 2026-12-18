@@ -6,6 +6,14 @@
  * inline HTML strings. The user-facing command surface stays compatible.
  */
 import { sendHtmlGame } from '../../lib/htmlGames.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Compatibility aliases for Rem Airich HTML games.",
+  unknownRemAirichGame: "Unknown Rem Airich game alias.",
+  theCommandGameUnavailable: "The {command} game is unavailable: {value}",
+};
 
 const GAME_BY_COMMAND = {
   chess: 'chess',
@@ -38,13 +46,13 @@ export default {
   name: 'remairich',
   aliases: Object.keys(GAME_BY_COMMAND),
   category: 'games',
-  description: 'Compatibility aliases for Rem Airich HTML games.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m, commandName }) => {
     const command = String(commandName || '').toLowerCase();
     const game = GAME_BY_COMMAND[command];
-    if (!game) return m.reply('Unknown Rem Airich game alias.');
+    if (!game) return m.reply(TEXT.unknownRemAirichGame);
     const result = await sendHtmlGame(sock, m.from, { game, quoted: m });
-    if (!result?.ok) return m.reply(`The ${command} game is unavailable: ${result?.reason || 'unknown error'}`);
+    if (!result?.ok) return m.reply(fill(TEXT.theCommandGameUnavailable, { command, value: (result?.reason || 'unknown error') }));
   },
 };

@@ -1,22 +1,25 @@
-/**
- * levelup.js — toggle the level-up announcement card.
- *
- * .levelup            → status (this group + global default)
- * .levelup on/off     → enable/disable (per-group in a group, global
- *                       default in DM)
- *
- * Only the ANNOUNCEMENT is suppressed — the user still levels up and
- * keeps earning the celebratory coin bonus either way.
- * Precedence: group flag > global flag > XP_ANNOUNCE env default.
- */
 import { db } from '../../database/db.js';
 import { config } from '../../../config/index.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Toggle the level-up announcement card (per-group or global). Usage: .levelup on|off",
+  levelUpAnnouncementGlobal: "*Level-up Announcement — Global:* {global}",
+  groupStateGlobalDefault: `*This Group:* {state}
+
+*Global Default:* {global}`,
+  infoUsagePrefixLevelup: "{info}\n\nUsage:\n• `{prefix}levelup on` — Enable {scope}\n• `{prefix}levelup off` — Disable {scope}\n\nIn a group, toggles per-group. In DM, toggles the global default.",
+  levelUpControls: "LEVEL-UP CONTROLS",
+  levelUpAnnouncementsAre: "🎉 Level-up announcements are now *{state}* in *this group*! Users still level up — just quietly.",
+  levelUpAnnouncementsAre2: "🎉 Level-up announcements are now *{state}* *globally* (groups can still override with `{prefix}levelup`)!",
+};
 
 export default {
   name: 'levelup',
   aliases: ['levelannounce', 'lvlup'],
   category: 'owner',
-  description: 'Toggle the level-up announcement card (per-group or global). Usage: .levelup on|off',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, args, prefix }) => {
@@ -27,18 +30,17 @@ export default {
       const envDefault = config.xp.levelUpAnnounce ? 'ON' : 'OFF';
       const globalFlag = db.getSettings().levelUpAnnounce;
       const global = globalFlag === undefined ? `${envDefault} (default)` : globalFlag ? 'ON' : 'OFF';
-      let info = `*Level-up Announcement — Global:* ${global}`;
+      let info = fill(TEXT.levelUpAnnouncementGlobal, { global: global });
 
       if (m.isGroup) {
         const groupFlag = db.getGroup(m.from).levelUp;
         info =
-          `*This Group:* ${groupFlag === undefined ? `${envDefault} (default)` : groupFlag ? 'ON' : 'OFF'}\n\n` +
-          `*Global Default:* ${global}`;
+          fill(TEXT.groupStateGlobalDefault, { state: groupFlag === undefined ? `${envDefault} (default)` : groupFlag ? 'ON' : 'OFF', global: global });
       }
 
       return await m.reply.info(
-        `${info}\n\nUsage:\n• \`${p}levelup on\` — Enable ${m.isGroup ? 'in this group' : 'globally'}\n• \`${p}levelup off\` — Disable ${m.isGroup ? 'in this group' : 'globally'}\n\nIn a group, toggles per-group. In DM, toggles the global default.`,
-        'LEVEL-UP CONTROLS'
+        fill(TEXT.infoUsagePrefixLevelup, { info: info, prefix: p, scope: m.isGroup ? 'in this group' : 'globally' }),
+        TEXT.levelUpControls
       );
     }
 
@@ -47,12 +49,12 @@ export default {
     if (m.isGroup) {
       db.setGroup(m.from, { levelUp: enabled });
       await m.reply.success(
-        `🎉 Level-up announcements are now *${enabled ? 'ENABLED' : 'DISABLED'}* in *this group*! Users still level up — just quietly.`
+        fill(TEXT.levelUpAnnouncementsAre, { state: enabled ? 'ENABLED' : 'DISABLED' })
       );
     } else {
       db.setSettings({ levelUpAnnounce: enabled });
       await m.reply.success(
-        `🎉 Level-up announcements are now *${enabled ? 'ENABLED' : 'DISABLED'}* *globally* (groups can still override with \`${p}levelup\`)!`
+        fill(TEXT.levelUpAnnouncementsAre2, { state: enabled ? 'ENABLED' : 'DISABLED', prefix: p })
       );
     }
   },

@@ -1,41 +1,45 @@
-/**
- * gp2.js — owner-only plugin browser with the full source sent in-chat.
- *
- * Usage:
- *   .gp2              list every plugin file below src/plugins in an Airich table
- *   .gp2 <name>       info card + table, then the FULL source in a second
- *                     message with a copy-to-clipboard button on top
- *
- * Why gp2 and not gp: NexoraFlex already ships src/plugins/owner/gp.js
- * (same command names .gp / .getplugin). That one shows a 2000-char preview
- * and attaches the rest as a document. This one is the LUNA MD variant —
- * the whole file arrives in chat, copyable. Separate name, no shadowing:
- * the loader warns and lets the last registration win on duplicate names.
- *
- * Differences from the LUNA MD original (plugins/gp.js):
- *   - Plugin list comes from an fs walk of src/plugins (same helper shape
- *     as the house gp.js), not a `global.plugins` object — NexoraFlex has
- *     no such global; its registry is client.commands (name -> plugin,
- *     no file paths), which cannot answer "show me the file".
- *   - The `cat plugins/<name>.js` shell call is gone. Files are read with
- *     fs.readFileSync behind the same traversal guard the house gp.js uses
- *     (rejects ".." and absolute paths). That also closes the shell-injection
- *     hole the original had when the plugin name came from chat input.
- *     Owner-only, but there is no reason to keep a shell in the path.
- *   - AIRich comes from the shared lib (../../lib/NIXCODE.js). That class
- *     has no addCodeFull, so this file adds it as a tiny subclass using the
- *     lib's own public addSection()/addCode(): the COPY_TO_CLIPBOARD widget
- *     section is pushed first, then the tokenized code section.
- *   - addSource uses the house signature (array of [image, url, text]).
- *   - `m.chat` -> `m.from`, `conn` -> `sock`, `usedPrefix` -> `prefix`
- *     from the execute context; user-facing strings say NEXORA MD.
- */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { AIRich } from '../../lib/NIXCODE.js';
 import brand from '../../../config/brand.js';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  code: "`{code}`",
+  description: "Browse plugins, or send a plugin’s full source in-chat with a copy button (owner only).",
+  pluginListCountFiles: "PLUGIN LIST - {count} FILES",
+  botNameDeveloperMoonson: "{botName} - Developer @moonson3 - {count} plugins",
+  countPluginsAvailable: "{count} Plugins Available",
+  ownerBotName: "Owner of {botName}",
+  moonsonVerified: "@moonson3 • Verified",
+  fullPluginListTotal: `FULL PLUGIN LIST
+Total: {count} files
+Developer: @moonson3
+Bot: {botName}`,
+  typePrefixCommandPlugin: "Type {prefix}{command} plugin_name to view the code - {botName}",
+  notFound: "NOT FOUND",
+  botNameMoonson: "{botName} - @moonson3",
+  requestedNotFound: "{requested} - Not Found",
+  pluginDoesNotExist: "Plugin does not exist",
+  pluginRequestedNotFound: `Plugin {requested} not found
+Check the list with {prefix}{command}`,
+  multipleMatches: "MULTIPLE MATCHES",
+  requestedCountMatches: "{requested} - {count} matches",
+  useFullPath: "Use the full path",
+  pluginRequestedMatchesCount: `Plugin {requested} matches {count} files
+Use the full path:`,
+  pluginRelative: "PLUGIN: {relative}",
+  botNameMoonsonSize: "{botName} - @moonson3 - {size} chars",
+  sizeCharsLines: "{size} chars - {lines} lines",
+  developerMoonson: "Developer @moonson3",
+  fullCodeSentNext: "The full code is sent in the next message with the copy button on top.",
+  codeRelative: "CODE: {relative}",
+  botNameRelativeSize: "{botName} - {relative} - {size} chars",
+  error: "Error: {error}",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_ROOT = path.resolve(__dirname, '..');
@@ -62,7 +66,7 @@ class AIRichFull extends AIRich {
         addon_action_alignment: 'END',
         primitives: [{
           __typename: 'GenAIMarkdownTextUXPrimitive',
-          text: `\`${code}\``,
+          text: fill(TEXT.code, { code: code }),
           inline_entities: [],
         }],
       },
@@ -121,7 +125,7 @@ export default {
   name: 'gp2',
   aliases: ['getplugin2'],
   category: 'owner',
-  description: 'Browse plugins, or send a plugin\u2019s full source in-chat with a copy button (owner only).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ sock, m, args, prefix }) => {
@@ -136,39 +140,39 @@ export default {
 
     if (!requested) {
       const card = new AIRichFull(sock)
-        .setTitle(`PLUGIN LIST - ${files.length} FILES`)
-        .setFooter(`${botName} - Developer @moonson3 - ${files.length} plugins`)
+        .setTitle(fill(TEXT.pluginListCountFiles, { count: files.length }))
+        .setFooter(fill(TEXT.botNameDeveloperMoonson, { botName: botName, count: files.length }))
         .addEntity({
-          title: `${files.length} Plugins Available`,
-          subtitle: `Owner of ${botName}`,
-          secondary: `@moonson3 • Verified`,
+          title: fill(TEXT.countPluginsAvailable, { count: files.length }),
+          subtitle: fill(TEXT.ownerBotName, { botName: botName }),
+          secondary: TEXT.moonsonVerified,
           id: OWNER_NUMBER,
           imageUrl: devPp,
         })
-        .addText(`FULL PLUGIN LIST\nTotal: ${files.length} files\nDeveloper: @moonson3\nBot: ${botName}`)
+        .addText(fill(TEXT.fullPluginListTotal, { count: files.length, botName: botName }))
         .addTable([
           ['No', 'Plugin Name', 'Category', 'Access'],
           ...tableRows(files),
         ])
         .addSource([[devPp, 'https://github.com/boyde1317-byte/nexoraflex', `Developer @moonson3`]])
         .addSuggest(files.slice(0, 5).map((file) => `${p}${command} ${file.replace(/\.js$/, '')}`))
-        .addTip(`Type ${p}${command} plugin_name to view the code - ${botName}`);
+        .addTip(fill(TEXT.typePrefixCommandPlugin, { prefix: p, command: command, botName: botName }));
       return card.send(m.from, { quoted: m });
     }
 
     const found = pluginPath(requested);
     if (!found) {
       const card = new AIRichFull(sock)
-        .setTitle('NOT FOUND')
-        .setFooter(`${botName} - @moonson3`)
+        .setTitle(TEXT.notFound)
+        .setFooter(fill(TEXT.botNameMoonson, { botName: botName }))
         .addEntity({
-          title: `${requested} - Not Found`,
-          subtitle: 'Plugin does not exist',
+          title: fill(TEXT.requestedNotFound, { requested: requested }),
+          subtitle: TEXT.pluginDoesNotExist,
           secondary: '@moonson3',
           id: OWNER_NUMBER,
           imageUrl: devPp,
         })
-        .addText(`Plugin ${requested} not found\nCheck the list with ${p}${command}`)
+        .addText(fill(TEXT.pluginRequestedNotFound, { requested: requested, prefix: p, command: command }))
         .addTable([
           ['No', 'Plugin Name', 'Status'],
           ...files.slice(0, 30).map((file, i) => [String(i + 1), file.replace(/\.js$/, ''), 'OK']),
@@ -178,16 +182,16 @@ export default {
 
     if (found.ambiguous) {
       const card = new AIRichFull(sock)
-        .setTitle('MULTIPLE MATCHES')
-        .setFooter(`${botName} - @moonson3`)
+        .setTitle(TEXT.multipleMatches)
+        .setFooter(fill(TEXT.botNameMoonson, { botName: botName }))
         .addEntity({
-          title: `${requested} - ${found.matches.length} matches`,
-          subtitle: 'Use the full path',
+          title: fill(TEXT.requestedCountMatches, { requested: requested, count: found.matches.length }),
+          subtitle: TEXT.useFullPath,
           secondary: '@moonson3',
           id: OWNER_NUMBER,
           imageUrl: devPp,
         })
-        .addText(`Plugin ${requested} matches ${found.matches.length} files\nUse the full path:`)
+        .addText(fill(TEXT.pluginRequestedMatchesCount, { requested: requested, count: found.matches.length }))
         .addTable([
           ['No', 'Plugin Name', 'Status'],
           ...found.matches.map((file, i) => [String(i + 1), file.replace(/\.js$/, ''), 'OK']),
@@ -201,14 +205,13 @@ export default {
       const lines = content.split('\n').length;
       const size = content.length;
 
-      // ===== Message 1 - just the info + the table =====
       const rfile = new AIRichFull(sock)
-        .setTitle(`PLUGIN: ${found.relative}`)
-        .setFooter(`${botName} - @moonson3 - ${size} chars`)
+        .setTitle(fill(TEXT.pluginRelative, { relative: found.relative }))
+        .setFooter(fill(TEXT.botNameMoonsonSize, { botName: botName, size: size }))
         .addEntity({
           title: found.relative,
-          subtitle: `${size} chars - ${lines} lines`,
-          secondary: `Developer @moonson3`,
+          subtitle: fill(TEXT.sizeCharsLines, { size: size, lines: lines }),
+          secondary: TEXT.developerMoonson,
           id: OWNER_NUMBER,
           imageUrl: devPp,
         })
@@ -221,21 +224,20 @@ export default {
           ['Bot', botName],
           ['Status', 'Active'],
         ])
-        .addText('The full code is sent in the next message with the copy button on top.')
+        .addText(TEXT.fullCodeSentNext)
         .addSource([[devPp, 'https://github.com/boyde1317-byte/nexoraflex', `Developer @moonson3`]])
         .addSuggest([`${p}${command} ${found.relative.replace(/\.js$/, '')}`]);
 
       await rfile.send(m.from, { quoted: m });
 
-      // ===== Message 2 - just the full code alone + copy button on top =====
       const rcode = new AIRichFull(sock)
-        .setTitle(`CODE: ${found.relative}`)
-        .setFooter(`${botName} - ${found.relative} - ${size} chars`)
+        .setTitle(fill(TEXT.codeRelative, { relative: found.relative }))
+        .setFooter(fill(TEXT.botNameRelativeSize, { botName: botName, relative: found.relative, size: size }))
         .addCodeFull(content); // full - not truncated
 
       await rcode.send(m.from, { quoted: m });
     } catch (e) {
-      await m.reply.error(`Error: ${e.message}`);
+      await m.reply.error(fill(TEXT.error, { error: e.message }));
     }
   },
 };

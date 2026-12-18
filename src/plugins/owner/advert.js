@@ -1,33 +1,21 @@
-/**
- * advert.js — .advert — announcement via the automated-greeting spoof.
- *
- * Ported from LUNA MD plugins/iklan.js (commands advert/ad/broadcast),
- * rebranded. Sends the text as an automated greeting message body inside
- * an externalAdReply, then a follow-up message with a Contact Developer
- * button.
- *
- * Differences from the original:
- *   - `conn` -> `sock`, `m.chat` -> `m.from`.
- *   - GATING CHANGE: the original had NO owner gate at all (no
- *     handler.owner) — anyone could broadcast. This port is filed under
- *     owner/ and carries `permissions: { owner: true }`, so only the
- *     owner can run it. That is a deliberate tightening, not the
- *     original's behaviour.
- *   - The original also claimed the `ad` and `broadcast` aliases; only
- *     `advert` is kept — `broadcast` is the house owner/broadcast.js
- *     command and must not be shadowed.
- *   - The senderKeyDistributionMessage groupId was a hardcoded LUNA group
- *     id; it is now the current chat. The axolotl blob was hardcoded
- *     base64; it is now a fresh crypto.randomBytes(32) per send.
- *   - The externalAdReply sourceUrl was a WhatsApp channel link; channel
- *     links are not carried into NexoraFlex ports, so it now points at
- *     https://nexora.dev. The thumbnailUrl (athars.space) is kept as-is.
- *   - The Contact Developer button was the old dev's wa.me link;
- *     now wa.me/moonson3 (moonson).
- *   - Unused imports dropped (axios, FormData, downloadContentFromMessage
- *     were imported but never used). No new deps.
- */
+// No broadcast alias here: owner/broadcast.js owns that command.
 import crypto from 'crypto';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Send an announcement as an automated greeting card (owner only). Usage: .advert <text>",
+  success: "SUCCESS ✅",
+  advertSentSuccessfullyBy: `✅ *Advert sent successfully by NEXORA MD*
+
+If you have any problems, contact the Developer below.`,
+  nexoraMd: "© NEXORA MD",
+  contactDeveloper: "👑 Contact Developer",
+  newAdvert: "📢 New Advert",
+  failedSendAdvertDetails: `❌ Failed to send advert
+
+*Details:* {error}`,
+};
 
 const OWNER_NUMBER = '233554213856';
 
@@ -35,7 +23,7 @@ export default {
   name: 'advert',
   aliases: [],
   category: 'owner',
-  description: 'Send an announcement as an automated greeting card (owner only). Usage: .advert <text>',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
@@ -60,7 +48,7 @@ export default {
           axolotlSenderKeyDistributionMessage: crypto.randomBytes(32).toString('base64'),
         },
         extendedTextMessage: {
-          text: 'SUCCESS ✅',
+          text: TEXT.success,
           contextInfo: {
             externalAdReply: {
               thumbnailUrl: 'https://athars.space/uploads/fee2fff3.jpg',
@@ -78,20 +66,20 @@ export default {
 
       // Button to the NEXORA MD Developer
       await sock.sendMessage(m.from, {
-        text: '✅ *Advert sent successfully by NEXORA MD*\n\nIf you have any problems, contact the Developer below.',
-        footer: '© NEXORA MD',
+        text: TEXT.advertSentSuccessfullyBy,
+        footer: TEXT.nexoraMd,
         templateButtons: [
           {
             index: 1,
             urlButton: {
-              displayText: '👑 Contact Developer',
+              displayText: TEXT.contactDeveloper,
               url: 'https://wa.me/moonson3',
             },
           },
           {
             index: 2,
             quickReplyButton: {
-              displayText: '📢 New Advert',
+              displayText: TEXT.newAdvert,
               id: `${p}advert`,
             },
           },
@@ -102,7 +90,7 @@ export default {
     } catch (error) {
       console.error('🚫 Error in the advert command:', error);
       await m.react('❌');
-      return await sock.sendMessage(m.from, { text: `❌ Failed to send advert\n\n*Details:* ${error.message}` }, { quoted: m });
+      return await sock.sendMessage(m.from, { text: fill(TEXT.failedSendAdvertDetails, { error: error.message }) }, { quoted: m });
     }
   },
 };

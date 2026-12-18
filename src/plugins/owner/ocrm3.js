@@ -1,33 +1,13 @@
-/**
- * ocrm3.js — .ocrm3 (reply to a message) — owner message inspector.
- *
- * Ported from the LUNA MD ocrm plugin (luna-md/plugins/ocrm.js),
- * simplified the same way the original was: it exports the replied
- * message as a ready-to-use relay file, raw JSON, or message-only JSON,
- * and can re-send it. Differences from the LUNA original:
- *
- *   - `conn` -> `sock`, `m.chat` -> `m.from`; the quoted message is
- *     rebuilt from m.quoted the way the house src/plugins/owner/crm.js
- *     does it (m.quoted.message / m.quoted.fakeObj), instead of the
- *     LUNA-only m.getQuotedObj() helper.
- *   - The unused `proto` import from 'baileys' is dropped.
- *   - "by luna" / "_by_alya" file names -> "by NEXORA MD" / "_by_nexora".
- *   - No aliases: the house .crm command already owns ocrm, ocrm2,
- *     oinsp, oadn, orelay and olastchat as aliases, so this plugin
- *     answers only to .ocrm3. Its usage text points at the house .crm
- *     for the inspect / additional-nodes / relay variants, and the
- *     lastchat lookup lives there too (the LUNA stub only said the
- *     crmstore SQLite was needed).
- *   - Owner-only via permissions: { owner: true }.
- *
- * Flags: -raw (full payload JSON), -message (message only),
- * -relay (relay code), -file (send as document), -snip (code snippet).
- */
+// Edit text here
+const TEXT = {
+  description: "Inspect a replied message and export it as relay code or raw JSON (owner only).",
+};
+
 export default {
   name: 'ocrm3',
   aliases: [],
   category: 'owner',
-  description: 'Inspect a replied message and export it as relay code or raw JSON (owner only).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, prefix, command }) => {

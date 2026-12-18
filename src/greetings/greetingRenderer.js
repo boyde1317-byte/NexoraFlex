@@ -9,8 +9,11 @@ import { welcome4 } from './greetingStyles/welcome4.js';
 import { welcome5 } from './greetingStyles/welcome5.js';
 import { db } from '../database/db.js';
 import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
+import { strings, fill } from '../../config/strings.js';
 
-// Simple in-memory caches to prevent rate limiting & disk bottleneck
+// Edit text here
+const TEXT = { thisGroup: 'this group' };
+
 const profilePicCache = new Map();
 const queue = [];
 let processingQueue = false;
@@ -23,14 +26,10 @@ const STYLES = {
   5: welcome5
 };
 
-// Anti-spam: rapid joins in one group are collapsed into a SINGLE combined
-// greeting instead of one message per joiner (join raids were flooding chats).
+// Rapid joins collapse into one combined greeting (join-raid anti-spam).
 const JOIN_BATCH_WINDOW_MS = 15000;
 const pendingBatches = new Map(); // `${jid}:${in|out}` -> { users:Set, isWelcome, timer }
 
-/**
- * Sequential execution queue to prevent race conditions during rapid joins
- */
 const enqueueTask = (task) => {
   queue.push(task);
   triggerQueue();
@@ -51,9 +50,6 @@ const triggerQueue = async () => {
 };
 
 export const greetingRenderer = {
-  /**
-   * Fetches user profile picture with fallback cache
-   */
   async getUserProfilePic(sock, userJid) {
     if (profilePicCache.has(userJid)) {
       return profilePicCache.get(userJid);
@@ -64,54 +60,29 @@ export const greetingRenderer = {
         profilePicCache.set(userJid, url);
         return url;
       }
-    } catch (err) {
-      // Benign error if user has privacy settings blocking PP
-    }
+    } catch (err) { /* profile pic privacy — benign */ }
     return null;
   },
 
-  /**
-   * Checks whether greetings should fire for a given group.
-   *
-   * Resolution order:
-   *   1. Per-group DB flag (db.getGroup(jid).welcome / .goodbye)
-   *      — set via `.welcome on/off` run inside that group
-   *   2. Global greetingConfig flag (greeting.json)
-   *      — set via `.welcome on/off` run in DM (no group context)
-   *
-   * If the per-group flag is explicitly true or false, it wins.
-   * If the per-group flag was never set (undefined), we fall back to
-   * the global default.
-   */
+  // Per-group flag wins when set; otherwise the global greeting.json flag.
   _isGreetingEnabled(jid, isWelcome) {
     const groupData = db.getGroup(jid);
 
     if (isWelcome) {
-      // Per-group flag takes priority if explicitly set
       if (typeof groupData.welcome === 'boolean') {
         return groupData.welcome;
       }
-      // Fall back to global
       return greetingConfig.getEnabled();
     } else {
-      // Goodbye
       if (typeof groupData.goodbye === 'boolean') {
         return groupData.goodbye;
       }
-      // Fall back to global
       return greetingConfig.getGoodbyeEnabled();
     }
   },
 
-  /**
-   * Entry point — normalizes the participant JID, checks the group's
-   * greeting flags, and batches rapid joins so a join raid produces ONE
-   * message instead of one per joiner.
-   */
   async renderAndSend({ sock, jid, userJid, isWelcome }) {
-    // group-participants.update can hand over participant entries that are
-    // objects ({ jid, ... }) or undefined on some event shapes — normalize
-    // here instead of letting userJid.split() crash mid-render.
+    // Participant entries can be objects ({ jid, ... }) — normalize first.
     if (userJid && typeof userJid === 'object') {
       userJid = userJid.jid || userJid.id || userJid.lid || null;
     }
@@ -142,25 +113,20 @@ export const greetingRenderer = {
     }, JOIN_BATCH_WINDOW_MS);
   },
 
-  /**
-   * Sends either the styled greeting (single user) or one combined
-   * multi-mention greeting (2+ users in the same batch window).
-   */
   async _flushBatch({ sock, jid, users, isWelcome }) {
     try {
-      // ── combined greeting for multiple users in one window ──────────────
+      // Combined greeting: mention text and mentions array stay together.
       if (users.length > 1) {
         let metadata;
         try {
           metadata = await sock.groupMetadata(jid);
         } catch { /* fall through without metadata */ }
-        const groupName = metadata?.subject || 'this group';
+        const groupName = metadata?.subject || TEXT.thisGroup;
         const memberCount = metadata?.participants?.length || 0;
         const resolvedUsers = await Promise.all(users.map(u => resolveMentionJid(sock, u, jid)));
         const nameList = resolvedUsers.map(mentionLabel).join(', ');
-        const text = isWelcome
-          ? `👋 Welcome ${nameList} to *${groupName}*.`
-          : `👋 ${nameList} left *${groupName}*.`;
+        const text = fill(isWelcome ? strings.greetings.welcomeBatch : strings.greetings.goodbyeBatch,
+          { names: nameList, group: groupName });
         await sock.sendMessage(jid, { text, mentions: resolvedUsers });
         console.log(`[GREETING RENDERER] Batched ${users.length} users into one greeting for ${jid}`);
         return;
@@ -168,7 +134,6 @@ export const greetingRenderer = {
 
       const userJid = users[0];
 
-      // 2. Fetch Group metadata
       let metadata;
       try {
         metadata = await sock.groupMetadata(jid);
@@ -177,12 +142,11 @@ export const greetingRenderer = {
         return;
       }
 
-      const groupName = metadata.subject || 'this Group';
+      const groupName = metadata.subject || TEXT.thisGroup;
       const memberCount = metadata.participants ? metadata.participants.length : 1;
       const userMention = mentionLabel(userJid);
       const userNumber = userMention.slice(1);
 
-      // 3. Fetch user profile pic
       const profilePicUrl = await this.getUserProfilePic(sock, userJid);
 
       const variables = {
@@ -194,7 +158,6 @@ export const greetingRenderer = {
         mentionJid: userJid
       };
 
-      // 4. Select style based on active style ID
       const activeStyleId = greetingConfig.getStyle();
       const style = STYLES[activeStyleId] || welcome1;
 
@@ -203,27 +166,24 @@ export const greetingRenderer = {
         payload = await style.render({ sock, jid, userJid, variables, isWelcome });
       } catch (err) {
         console.error(`[GREETING RENDERER] Error rendering style ${activeStyleId}:`, err);
-        // Fallback to Style 4 (Minimal) — text-only, safe on every client
+        // Fallback to style 4 (minimal text, safe on every client).
         payload = await welcome4.render({ sock, jid, userJid, variables, isWelcome });
       }
 
-      // 5. Message Capability Safeguards & Fallbacks
       const messageType = Object.keys(payload).find(key => ['product', 'image', 'document', 'text'].includes(key));
       const capability = messageCapability[`${messageType}Message`] || {};
 
-      // If the selected message type is unsupported, fall back to simple text layout
       if (messageType && !capability) {
         console.log(`[GREETING RENDERER] Fallback triggered. Unsupported message type: ${messageType}`);
         payload = {
-          text: payload.caption || payload.text || payload.body || 'Welcome!',
+          text: payload.caption || payload.text || payload.body || fill(strings.greetings.welcomeUser, { user: mentionLabel(userJid) }),
           mentions: [userJid]
         };
       }
 
-      // 6. Deliver the primary card
       await sock.sendMessage(jid, payload);
 
-      // 7. Separate audio follow-up if custom welcome audio exists on disk
+      // Optional audio follow-up from media/greetings/.
       const audioSubdir = isWelcome ? 'welcome' : 'goodbye';
       const audioDir = path.join(process.cwd(), 'media', 'greetings', audioSubdir);
 
@@ -235,11 +195,10 @@ export const greetingRenderer = {
           const absoluteAudioPath = path.join(audioDir, audioFile);
           console.log(`[GREETING RENDERER] Broadcasting secondary audio file: ${absoluteAudioPath}`);
 
-          // Deliver separate audio attachment
           await sock.sendMessage(jid, {
             audio: { url: absoluteAudioPath },
             mimetype: 'audio/mp4',
-            ptt: true // Push to Talk audio message format
+            ptt: true
           });
         }
       }

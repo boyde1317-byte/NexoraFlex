@@ -1,14 +1,25 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download media from a replied message, including view-once media.',
+  pleaseReplyToA: 'Please reply to a media message (image, video, audio, sticker, document, or view once) to extract it.',
+  theRepliedMessageDoes: 'The replied message does not contain extractable media.',
+  failed: 'Media download failed. The file may no longer exist on WhatsApp servers.',
+  viewOnceBypassedSuccessfully: '*View Once Bypassed successfully!*',
+  failed2: 'Failed to extract media: {error}',
+};
 
 export default {
   name: 'save',
   aliases: [],
   category: 'media',
-  description: 'Downloads and returns media from a replied message, effectively bypassing View Once limits.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m }) => {
     if (!m.quoted) {
-      return await m.reply.error('Please reply to a media message (image, video, audio, sticker, document, or view once) to extract it.');
+      return await m.reply.error(TEXT.pleaseReplyToA);
     }
 
     const qType = m.quoted.type;
@@ -21,14 +32,14 @@ export default {
     ].includes(qType) || isViewOnce;
 
     if (!isMedia) {
-      return await m.reply.error('The replied message does not contain extractable media.');
+      return await m.reply.error(TEXT.theRepliedMessageDoes);
     }
 
     await withReactionStatus(m, async () => {
       // Download the media using the helper
       const buffer = await m.quoted.download();
       if (!buffer) {
-        return await m.reply.error('Media download failed. The file may no longer exist on WhatsApp servers.');
+        return await m.reply.error(TEXT.failed);
       }
 
       let payload = {};
@@ -51,9 +62,9 @@ export default {
       }
 
       if (actualType === 'imageMessage') {
-        payload = { image: buffer, caption: '✅ *View Once Bypassed successfully!*' };
+        payload = { image: buffer, caption: TEXT.viewOnceBypassedSuccessfully };
       } else if (actualType === 'videoMessage') {
-        payload = { video: buffer, caption: '✅ *View Once Bypassed successfully!*' };
+        payload = { video: buffer, caption: TEXT.viewOnceBypassedSuccessfully };
       } else if (actualType === 'audioMessage') {
         payload = { audio: buffer, mimetype: actualMsg?.mimetype || 'audio/mp4', ptt: actualMsg?.ptt || false };
       } else if (actualType === 'stickerMessage') {
@@ -69,7 +80,7 @@ export default {
       await sock.sendMessage(m.from, payload, { quoted: m });
     }).catch(async (err) => {
       console.error('Download command failed:', err);
-      await m.reply.error(`Failed to extract media: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed2, { error: err.message }));
     });
   }
 };

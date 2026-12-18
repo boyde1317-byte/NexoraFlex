@@ -1,15 +1,16 @@
 /**
  * horrorfact.js — short, sourced U.S. horror and mystery facts.
  *
- * Usage:
- *   .horrorfact       random fact
- *   .horrorfact 2     choose a fact by number
- *   .horrorfact list  show the available topics
- *
- * Facts are kept non-graphic and distinguish documented reporting from
- * speculation. Each response includes its source for readers who want the
- * full case history.
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a sourced, non-graphic U.S. horror fact. Usage: .horrorfact [number]",
+  horrorFacts: "🕯️ *HORROR FACTS*",
+  usePrefixHorrorfactRandom: "Use *{prefix}horrorfact* for a random fact or *{prefix}horrorfact 2* for a specific one.",
+};
 
 const FACTS = [
   {
@@ -68,18 +69,18 @@ export default {
   name: 'horrorfact',
   aliases: ['horrorfacts', 'scaryfact', 'truehorror'],
   category: 'fun',
-  description: 'Get a sourced, non-graphic U.S. horror fact. Usage: .horrorfact [number]',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, args, prefix }) => {
     const p = prefix || '.';
     const input = (args[0] || '').toLowerCase();
     if (input === 'list' || input === 'help') {
       return m.reply([
-        '🕯️ *HORROR FACTS*',
+        TEXT.horrorFacts,
         '',
         ...FACTS.map((item, index) => `${index + 1}. ${item.title}`),
         '',
-        `Use *${p}horrorfact* for a random fact or *${p}horrorfact 2* for a specific one.`,
+        fill(TEXT.usePrefixHorrorfactRandom, { prefix: (p) }),
       ].join('\n'));
     }
 

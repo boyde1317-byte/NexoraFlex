@@ -8,6 +8,14 @@
  * because NexoraFlex already ships .truth (fun/truth.js).
  */
 
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a random truth question (BochilTeam truth list).",
+  truthTruth: "🤔 *TRUTH*\n\n{truth}",
+};
+
 const TRUTH_URL = 'https://raw.githubusercontent.com/BochilTeam/database/master/kata-kata/truth.json';
 
 const FALLBACK_TRUTHS = [
@@ -26,7 +34,7 @@ export default {
   name: 'truth2',
   aliases: [],
   category: 'fun',
-  description: 'Get a random truth question (BochilTeam truth list).',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m }) => {
     let truth = null;
@@ -39,6 +47,6 @@ export default {
       console.warn('[truth2] truth list fetch failed, using fallback:', err.message);
     }
     if (!truth) truth = pickRandom(FALLBACK_TRUTHS);
-    await m.reply(`🤔 *TRUTH*\n\n${truth}`);
+    await m.reply(fill(TEXT.truthTruth, { truth }));
   },
 };

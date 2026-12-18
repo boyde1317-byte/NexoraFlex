@@ -1,16 +1,31 @@
 import { webClient } from '../../lib/webClient.js';
 import { copyResultCard, mixedCard } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search for an artist on iTunes.',
+  usage: 'Usage: `{prefix}artist <name>`',
+  artistLookupTitle: 'ARTIST LOOKUP',
+  artistGenreAppleMusic: '🎤 *ARTIST: {artistName}*\n\n*Genre:* {primaryGenreName}\n*Apple Music:* {artistLinkUrl}',
+  foundOnAppleMusic: '🎤 Found *{artistName}* on Apple Music. ✦',
+  artistLookupFooter: 'NEXORA • Artist Lookup',
+  playSongs: '🎵 Play Songs',
+  getLyrics: '📝 Get Lyrics',
+  anotherArtist: '🎤 Another Artist',
+  failed: 'Failed to find artist: {error}',
+};
 
 export default {
   name: 'artist',
   aliases: ['singer', 'band'],
   category: 'media',
-  description: 'Search for an artist on iTunes.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const query = args.join(' ').trim();
     if (!query) {
-      return await m.reply.info(`Usage: \`${prefix}artist <name>\``, 'ARTIST LOOKUP');
+      return await m.reply.info(fill(TEXT.usage, { prefix: prefix }), TEXT.artistLookupTitle);
     }
 
     try {
@@ -18,14 +33,12 @@ export default {
       const { data } = await webClient.fetch(url, { useCache: true });
 
       if (!data.results || data.results.length === 0) {
-        throw new Error('Artist not found.');
+        throw new Error(fill(strings.common.notFoundThing, { thing: 'Artist' }));
       }
 
       const artist = data.results[0];
 
-      const text = `🎤 *ARTIST: ${artist.artistName}*\n\n` +
-        `*Genre:* ${artist.primaryGenreName}\n` +
-        `*Apple Music:* ${artist.artistLinkUrl}`;
+      const text = fill(TEXT.artistGenreAppleMusic, { artistName: artist.artistName, primaryGenreName: artist.primaryGenreName, artistLinkUrl: artist.artistLinkUrl });
 
       let msgOptions = { text };
       if (artist.artworkUrl100) {
@@ -38,16 +51,16 @@ export default {
 
       try {
         await mixedCard(sock, m.from, {
-          text: `🎤 Found *${artist.artistName}* on Apple Music. ✦`,
-          footer: 'NEXORA • Artist Lookup',
+          text: fill(TEXT.foundOnAppleMusic, { artistName: artist.artistName }),
+          footer: TEXT.artistLookupFooter,
         }, [
-          { kind: 'action', label: '🎵 Play Songs',   cmd: `${prefix}play ${artist.artistName}` },
-          { kind: 'action', label: '📝 Get Lyrics',   cmd: `${prefix}lyrics` },
-          { kind: 'action', label: '🎤 Another Artist', cmd: `${prefix}artist` },
+          { kind: 'action', label: TEXT.playSongs,   cmd: `${prefix}play ${artist.artistName}` },
+          { kind: 'action', label: TEXT.getLyrics,   cmd: `${prefix}lyrics` },
+          { kind: 'action', label: TEXT.anotherArtist, cmd: `${prefix}artist` },
         ], { quoted: m });
       } catch (_) {}
     } catch (err) {
-      await m.reply.error(`Failed to find artist: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
   }
 };

@@ -1,17 +1,22 @@
-/**
- * news.js — Latest news articles.
- *
- * Upgraded from copyResultCard → carousel (one card per article with source
- * URL button) with copyResultCard fallback for all article links.
- */
 import { Providers } from '../../lib/webClient.js';
 import { copyResultCard, actionCardWithAd } from '../../lib/interactiveKit.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Get the latest news articles.',
+  noNewsArticlesFound: 'No news articles found for that topic.',
+  newsTitle: 'NEWS',
+  newsAPIFooter: 'NEXORA • NewsAPI',
+  copyAllLinks: '📋 Copy All Links',
+  failed: 'Failed to fetch news: {error}',
+};
 
 export default {
   name: 'news',
   category: 'web',
-  description: 'Get the latest news articles.',
+  description: TEXT.description,
   cooldown: 10000,
   execute: async ({ m, sock, args, prefix }) => {
     const p     = prefix || '.';
@@ -22,7 +27,7 @@ export default {
       // No key? Use free Hacker News fallback (no key required)
       const result = await Providers.news(query, apiKey);
       if (!result.articles?.length) {
-        return await m.reply.info('No news articles found for that topic.', 'NEWS');
+        return await m.reply.info(TEXT.noNewsArticlesFound, TEXT.newsTitle);
       }
 
       const articles = result.articles.slice(0, 8);
@@ -40,12 +45,12 @@ export default {
 
       await copyResultCard(sock, m.from, {
         text:       text.trim(),
-        footer:     'NEXORA • NewsAPI',
-        copyLabel:  '📋 Copy All Links',
+        footer:     TEXT.newsAPIFooter,
+        copyLabel:  TEXT.copyAllLinks,
         copyValue:  articles.map(a => a.url).join('\n'),
       }, { quoted: m });
     } catch (err) {
-      await m.reply.error(`Failed to fetch news: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
   }
 };

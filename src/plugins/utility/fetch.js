@@ -1,22 +1,15 @@
-/**
- * fetch.js — .fetch <url> — general URL file downloader (max 200 MB).
- *
- * Ported from LUNA MD plugins/internet-fetch.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn.sendFile` /
- *     `conn.sendMessage` -> `sock.sendMessage(m.from, ...)`.
- *   - No `get` alias: NexoraFlex already ships src/plugins/utility/get.js
- *     as `.get`, so this stays `.fetch` only.
- *   - URL is taken from args (or a quoted message's text) instead of the
- *     raw message text, so a bare URL pasted after the command works and
- *     stray text around it is ignored.
- *   - Download is capped after the body arrives too, not just by the
- *     content-length header (a lying header can't blow past 200 MB).
- *   - Errors reply instead of throwing, so the dispatcher doesn't print
- *     a stack trace into the chat.
- */
 import path from 'path';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download a file from a URL (max 200 MB). Usage: .fetch <url>',
+  usage: 'Usage: `{prefix}fetch <url>` — give me a link to download.',
+  failed: 'Failed to fetch URL: {error}',
+  error: 'HTTP Error {status}',
+  tooBig: 'File too large ({max} MB max).',
+  error2: 'Broken JSON.',
+};
 
 const MAX_BYTES = 200 * 1024 * 1024;
 const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
@@ -25,12 +18,13 @@ export default {
   name: 'fetch',
   aliases: [],
   category: 'utility',
-  description: 'Download a file from a URL (max 200 MB). Usage: .fetch <url>',
+  description: TEXT.description,
   cooldown: 5000,
-  execute: async ({ m, sock, args }) => {
+  execute: async ({ m, sock, args , prefix }) => {
+    const p = prefix || '.';
     let text = args.join(' ').trim() || m.quoted?.text || '';
     if (!/^https?:\/\//i.test(text)) text = text.match(/https?:\/\/\S+/i)?.[0] || '';
-    if (!text) return await m.reply.error('Usage: `.fetch <url>` — give me a link to download.');
+    if (!text) return await m.reply.error(fill(TEXT.usage, { prefix: p }));
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
@@ -40,18 +34,18 @@ export default {
       res = await fetch(text, { redirect: 'follow', headers: { 'user-agent': UA }, signal: controller.signal });
     } catch (e) {
       clearTimeout(timeout);
-      return await m.reply.error(`Failed to fetch URL: ${e.message}`);
+      return await m.reply.error(fill(TEXT.failed, { error: e.message }));
     }
     clearTimeout(timeout);
 
-    if (!res.ok) return await m.reply.error(`HTTP Error ${res.status}`);
+    if (!res.ok) return await m.reply.error(fill(TEXT.error, { status: res.status }));
 
     const type = (res.headers.get('content-type') || '').split(';')[0];
     const size = Number(res.headers.get('content-length') || 0);
-    if (size > MAX_BYTES) return await m.reply.error('File too large (200 MB max).');
+    if (size > MAX_BYTES) return await m.reply.error(fill(TEXT.tooBig, { max: MAX_BYTES / 1024 / 1024 }));
 
     const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length > MAX_BYTES) return await m.reply.error('File too large (200 MB max).');
+    if (buffer.length > MAX_BYTES) return await m.reply.error(fill(TEXT.tooBig, { max: MAX_BYTES / 1024 / 1024 }));
 
     const finalUrl = res.url || text;
     let filename = 'file';
@@ -72,7 +66,7 @@ export default {
           mimetype: 'application/json',
         }, { quoted: m });
       } catch (_) {
-        return await m.reply.error('Broken JSON.');
+        return await m.reply.error(TEXT.error2);
       }
     }
 

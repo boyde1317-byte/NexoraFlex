@@ -1,33 +1,13 @@
-/**
- * sfp2.js — owner-only plugin saver (second variant).
- *
- *   .sfp2 <category/name.js>   reply to a message holding plugin code
- *                               and save it into src/plugins
- *
- * Ported from the LUNA MD owner-sfp.js plugin. NexoraFlex already ships
- * .sfp (src/plugins/owner/sfp.js), so this variant is .sfp2 and never
- * shadows it.
- *
- * Differences from the LUNA MD original (luna-md/plugins/owner-sfp.js):
- *   - The LUNA version wrote `./plugins/<text>.js` relative to the
- *     process working directory with no traversal guard. The target is
- *     now resolved against src/plugins and must stay inside it.
- *   - The `syntax-error` package is not installed in NexoraFlex, so the
- *     syntax check runs `node --check` on a temp .mjs copy (the same
- *     technique the house sfp.js uses), so a paste WhatsApp mangled
- *     never reaches the tree — and `import` statements still parse,
- *     which a plain vm.Script check would reject.
- *   - `m.quoted?.text` is read through the NexoraFlex serializer shape,
- *     with ``` fences stripped, as the house sfp.js does.
- *   - String throws are replaced with `m.reply.error` replies; the saved
- *     file is confirmed with its line count, and the owner is pointed at
- *     `.reload <name>` to apply it (matching house sfp.js behaviour).
- */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
+// Edit text here
+const TEXT = {
+  description: "Save plugin code from a replied message. Usage: .sfp2 <category/name.js>. Owner only.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_DIR = path.resolve(__dirname, '..');
@@ -82,7 +62,7 @@ export default {
   name: 'sfp2',
   aliases: [],
   category: 'owner',
-  description: 'Save plugin code from a replied message. Usage: .sfp2 <category/name.js>. Owner only.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, args, prefix }) => {

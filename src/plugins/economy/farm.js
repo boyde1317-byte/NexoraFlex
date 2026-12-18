@@ -2,24 +2,6 @@
  * farm.js — NEXORA Farm: the OURIN DELUXE garden game, NEXORA-styled.
  *
  * Ported from OURIN DELUXE V3.4.1 (plugins/rpg/garden.js + berladang.js):
- * buy seeds with coins, plant them in plots, wait for them to grow,
- * harvest for crops + XP, sell crops for coins. Growth is timestamp-based,
- * so plots keep growing while the bot is offline.
- *
- * The status dashboard is delivered through the VIP unified-response
- * envelope (vipRichKit — the .vipcard pattern, finally doing real work):
- * product-card header, plot table, seed inventory and a market gallery
- * in one card. Falls back to plain text on non-rich devices.
- *
- * Usage:
- *   .farm                  → VIP-card farm dashboard
- *   .farm status           → same dashboard
- *   .farm buy <crop> [qty] → buy seeds with coins
- *   .farm plant <crop>     → plant a seed in a free plot
- *   .farm harvest          → harvest every ready plot (+XP)
- *   .farm sell [crop|all]  → sell harvested crops for coins
- *   .farm market           → crop catalog table
- *   .farm upgrade          → buy one more plot (250 × current capacity)
  */
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import capabilities from '../../core/capabilities.js';
@@ -35,12 +17,50 @@ import {
   FARM_CROPS, getFarm, plotCapacity, plotStatus, plantSeed,
   harvestPlots, sellCrops, upgradeCost, formatGrowTime,
 } from '../../lib/farm.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "🌾 Grow crops, harvest and sell them for coins. Usage: .farm [status/buy/plant/harvest/sell/market/upgrade]",
+  nexoraFarmFarmerBadge: "🌾 *NEXORA FARM* — Farmer {badge}\n\n🌱 *Plots* ({count}/{capacity})\n{plotsTxt}\n\n🎒 *Seeds:* {seedsTxt}\n🧺 *Silo:* {siloTxt}\n\n🛒 `{prefix}farm buy <crop>` · `{prefix}farm plant <crop>` · `{prefix}farm harvest` · `{prefix}farm sell all` · `{prefix}farm market`",
+  farmMarketLines: "🌾 *FARM MARKET*\n\n{lines}",
+  unknownCropSeePrefix: "Unknown crop. See `{prefix}farm market` for the catalog.",
+  boughtQtyNameSeed: "🛒 Bought *{qty}× {name} seed{plural}* for *{cost}c*.\nPlant now: `{prefix}farm plant {cropKey}` 🌱",
+  plantedNamePlotCount: "🌱 Planted *{name}* in plot {count}.\nReady in *{time}* — check with `{prefix}farm`.",
+  nothingReadyYetNext: "Nothing ready yet — next harvest: *{name}* in ⏳ {time}.",
+  nothingPlantedPrefixFarm: "Nothing planted. `{prefix}farm buy carrot` → `{prefix}farm plant carrot` 🌱",
+  harvestCollectedLinesTotalxp: "🚜 *HARVEST COLLECTED!*\n\n{lines}\n\n📈 *+{totalXp} XP*\nSell it all: `{prefix}farm sell all` 💰",
+  yourSiloEmptyHarvest: "Your silo is empty — harvest something first (`{prefix}farm harvest`).",
+  noKeySiloCheck: "No {key} in your silo. Check `{prefix}farm`.",
+  soldLinesTotalCoins: "💰 *SOLD!*\n\n{lines}\n\n🪙 *+{total} coins*\n\nKeep the cycle going: `{prefix}farm buy <crop>` 🌱",
+  yourFarmFullyExpanded: "Your farm is fully expanded — 9/9 plots. 🏆",
+  nextPlotCostsCost: "Next plot costs *{cost}c* — you have {value}c.",
+  farmExpandedValuePlots: "🏗️ Farm expanded! *{value}/9 plots* now.\nCost: *{cost}c* — plant something new: `{prefix}farm plant <crop>` 🌱",
+  usagePrefixFarmStatus: "Usage: `{prefix}farm [status|market|buy|plant|harvest|sell|upgrade]`\nExample: `{prefix}farm buy carrot`, `{prefix}farm harvest`",
+  titleNexoraFarm: "NEXORA FARM",
+  titleNexoraFarmBadge: "🌾 NEXORA Farm • {badge}",
+  titleFarmActions: "⚡ Farm Actions",
+  labelHarvest: "Harvest",
+  labelMarket: "Market",
+  labelSellAll: "Sell all",
+  titleNexoraFarmMarket: "🌾 NEXORA Farm Market",
+  footerBuyPrefixFarmBuy: "Buy: {prefix}farm buy <key> [qty] • Sell: {prefix}farm sell <key>",
+  titleHarvestCollected: "🚜 Harvest Collected!",
+  footerTotalxpXpSellPrefix: "📈 +{totalXp} XP • sell with {prefix}farm sell all",
+  headerCrop: "Crop",
+  headerYield: "Yield",
+  labelGrowTime: "Grow Time",
+  labelSeed: "Seed",
+  labelSells: "Sells For",
+  labelKey: "Key",
+  couldNotPlant: "Could not plant.",
+};
 
 export default {
   name: 'farm',
   aliases: ['garden'],
   category: 'economy',
-  description: '🌾 Grow crops, harvest and sell them for coins. Usage: .farm [status/buy/plant/harvest/sell/market/upgrade]',
+  description: TEXT.description,
   cooldown: 5000,
 
   execute: async ({ m, sock, db, args, prefix }) => {
@@ -52,7 +72,6 @@ export default {
       const user = db.getUser(m.sender);
       const farm = getFarm(user);
 
-      // ── Dashboard (.farm / .farm status) — VIP envelope rich tier ──────
       if (!action || action === 'status') {
         const plots = plotStatus(farm);
         const level = xpToLevel(user.xp ?? 0);
@@ -75,7 +94,6 @@ export default {
           ? cropKeys.map(k => `${FARM_CROPS[k].name} ×${farm.crops[k]}`).join(' · ')
           : '_empty silo — harvest first_';
 
-        // ── Rich tier: VIP unified-response envelope (.vipcard pattern) ──
         if (capabilities.richResponse) {
           try {
             const farmOwnerPhone = (await resolveDisplayIdentity(sock, m.sender, m.from)).number;
@@ -84,7 +102,7 @@ export default {
               submessages: [{ messageType: 2, messageText: `🌾 NEXORA Farm — Farmer ${badge}` }],
               sections: [
                 singleSection(productItemCard({
-                  title: `🌾 NEXORA Farm • ${badge}`,
+                  title: fill(TEXT.titleNexoraFarmBadge, { badge }),
                   brand: 'NEXORA',
                   price: `${coins.toLocaleString()} coins`,
                   productUrl: farmOwnerPhone ? `https://wa.me/${farmOwnerPhone}` : 'https://github.com/boyde1317-byte',
@@ -96,11 +114,11 @@ export default {
                 )),
                 hScrollSection([
                   extWidget({
-                    title: '⚡ Farm Actions',
+                    title: TEXT.titleFarmActions,
                     ctas: [
-                      { label: 'Harvest', toast: `.farm harvest`, toolCallId: '00' },
-                      { label: 'Market', toast: `.farm market`, toolCallId: '01' },
-                      { label: 'Sell all', toast: `.farm sell all`, toolCallId: '02' },
+                      { label: TEXT.labelHarvest, toast: `.farm harvest`, toolCallId: '00' },
+                      { label: TEXT.labelMarket, toast: `.farm market`, toolCallId: '01' },
+                      { label: TEXT.labelSellAll, toast: `.farm sell all`, toolCallId: '02' },
                     ],
                   }),
                   ...followUpPills(['F', 'A', 'R', 'M']),
@@ -124,40 +142,33 @@ export default {
           }
         }
 
-        // ── Plain-text fallback ────────────────────────────────────────────
         return await m.reply(
-          `🌾 *NEXORA FARM* — Farmer ${badge}\n\n` +
-          `🌱 *Plots* (${plots.length}/${capacity})\n${plotsTxt}\n\n` +
-          `🎒 *Seeds:* ${seedsTxt}\n🧺 *Silo:* ${siloTxt}\n\n` +
-          `🛒 \`${p}farm buy <crop>\` · \`${p}farm plant <crop>\` · \`${p}farm harvest\` · \`${p}farm sell all\` · \`${p}farm market\``
+          fill(TEXT.nexoraFarmFarmerBadge, { badge, count: (plots.length), capacity, plotsTxt, seedsTxt, siloTxt, prefix: (p) })
         );
       }
 
-      // ── Market — crop catalog table ─────────────────────────────────────
       if (action === 'market') {
         const rows = Object.entries(FARM_CROPS).map(([key, c]) =>
           [c.name, formatGrowTime(c.growMs), `${c.seedPrice}c`, `${c.sellPrice}c`, key]);
-        const headers = ['Crop', 'Grow Time', 'Seed', 'Sells For', 'Key'];
+        const headers = [TEXT.headerCrop, TEXT.labelGrowTime, TEXT.labelSeed, TEXT.labelSells, TEXT.labelKey];
 
         if (capabilities.richResponse) {
           try {
             return await baileysBridge.sendRichTable(sock, m.from, {
-              title: '🌾 NEXORA Farm Market',
+              title: TEXT.titleNexoraFarmMarket,
               headers,
               rows,
-              footer: `Buy: ${p}farm buy <key> [qty] • Sell: ${p}farm sell <key>`,
+              footer: fill(TEXT.footerBuyPrefixFarmBuy, { prefix: (p) }),
             }, { quoted: m });
           } catch (err) {
             console.warn('[farm] market table failed, text fallback:', err.message);
           }
         }
         return await m.reply(
-          `🌾 *FARM MARKET*\n\n` +
-          rows.map(r => `${r[0]} — grow ${r[1]} · seed ${r[2]} · sells ${r[3]} _(key: ${r[4]})_`).join('\n')
+          fill(TEXT.farmMarketLines, { lines: (rows.map(r => `${r[0]} — grow ${r[1]} · seed ${r[2]} · sells ${r[3]} _(key: ${r[4]})_`).join('\n')) })
         );
       }
 
-      // ── Mutating actions — run under the user lock ──────────────────────
       return await withUserLock(m.sender, async () => {
         const fresh = db.getUser(m.sender);
         const f = getFarm(fresh);
@@ -166,21 +177,20 @@ export default {
         if (action === 'buy') {
           const crop = FARM_CROPS[cropKey];
           if (!crop) {
-            return await m.reply.error(`Unknown crop. See \`${p}farm market\` for the catalog.`);
+            return await m.reply.error(fill(TEXT.unknownCropSeePrefix, { prefix: (p) }));
           }
           const qty = Math.max(1, parseInt(args[2], 10) || 1);
           const cost = crop.seedPrice * qty;
           if ((fresh.coins ?? 0) < cost) {
             return await m.reply.warn(
-              `Not enough coins — ${crop.name} seeds cost *${cost}c* (you have ${(fresh.coins ?? 0).toLocaleString()}c).`
+              fill(strings.economy.notEnoughCoins, { amount: (cost) })
             );
           }
           fresh.coins = (fresh.coins ?? 0) - cost;
           f.seeds[cropKey] = (f.seeds[cropKey] || 0) + qty;
           db.save();
           return await m.reply(
-            `🛒 Bought *${qty}× ${crop.name} seed${qty > 1 ? 's' : ''}* for *${cost}c*.\n` +
-            `Plant now: \`${p}farm plant ${cropKey}\` 🌱`
+            fill(TEXT.boughtQtyNameSeed, { qty, name: (crop.name), plural: (qty > 1 ? 's' : ''), cost, prefix: (p), cropKey })
           );
         }
 
@@ -192,13 +202,12 @@ export default {
               'unknown-crop': `Unknown crop. See \`${p}farm market\`.`,
               'no-seed': `You have no ${FARM_CROPS[cropKey]?.name ?? cropKey} seeds — buy some: \`${p}farm buy ${cropKey}\`.`,
               'plots-full': `All plots are in use (${f.plots.length}/${plotCapacity(f)}). Harvest first or \`${p}farm upgrade\`.`,
-            }[result.reason] || 'Could not plant.';
+            }[result.reason] || TEXT.couldNotPlant;
             return await m.reply.warn(msg);
           }
           db.save();
           return await m.reply(
-            `🌱 Planted *${result.crop.name}* in plot ${f.plots.length}.\n` +
-            `Ready in *${formatGrowTime(result.crop.growMs)}* — check with \`${p}farm\`.`
+            fill(TEXT.plantedNamePlotCount, { name: (result.crop.name), count: (f.plots.length), time: (formatGrowTime(result.crop.growMs)), prefix: (p) })
           );
         }
 
@@ -208,9 +217,7 @@ export default {
           if (harvested.length === 0) {
             const next = plotStatus(f).filter(pl => !pl.ready).sort((a, b) => a.remaining - b.remaining)[0];
             return await m.reply.warn(
-              next
-                ? `Nothing ready yet — next harvest: *${next.name}* in ⏳ ${formatGrowTime(next.remaining)}.`
-                : `Nothing planted. \`${p}farm buy carrot\` → \`${p}farm plant carrot\` 🌱`
+              next ? fill(TEXT.nothingReadyYetNext, { name: (next.name), time: (formatGrowTime(next.remaining)) }) : fill(TEXT.nothingPlantedPrefixFarm, { prefix: (p) })
             );
           }
           grantXp(db, m.sender, { xp });
@@ -221,17 +228,17 @@ export default {
           if (capabilities.richResponse) {
             try {
               return await baileysBridge.sendRichTable(sock, m.from, {
-                title: '🚜 Harvest Collected!',
-                headers: ['Crop', 'Yield'],
+                title: TEXT.titleHarvestCollected,
+                headers: [TEXT.headerCrop, TEXT.headerYield],
                 rows: harvested.map(h => [h.name, `×${h.qty}`]),
-                footer: `📈 +${totalXp} XP • sell with ${p}farm sell all`,
+                footer: fill(TEXT.footerTotalxpXpSellPrefix, { totalXp, prefix: (p) }),
               }, { quoted: m });
             } catch (err) {
               console.warn('[farm] harvest table failed, text fallback:', err.message);
             }
           }
           return await m.reply(
-            `🚜 *HARVEST COLLECTED!*\n\n${lines}\n\n📈 *+${totalXp} XP*\nSell it all: \`${p}farm sell all\` 💰`
+            fill(TEXT.harvestCollectedLinesTotalxp, { lines, totalXp, prefix: (p) })
           );
         }
 
@@ -241,40 +248,37 @@ export default {
           const { ok, items, total } = sellCrops(f, key);
           if (!ok) {
             return await m.reply.warn(
-              key === 'all'
-                ? `Your silo is empty — harvest something first (\`${p}farm harvest\`).`
-                : `No ${key} in your silo. Check \`${p}farm\`.`
+              key === 'all' ? fill(TEXT.yourSiloEmptyHarvest, { prefix: (p) }) : fill(TEXT.noKeySiloCheck, { key, prefix: (p) })
             );
           }
           grantXp(db, m.sender, { coins: total, xp: Math.floor(total / 10) });
           db.save();
           const lines = items.map(i => `• ${i.name} ×${i.qty} → *+${i.coins}c*`).join('\n');
           return await m.reply(
-            `💰 *SOLD!*\n\n${lines}\n\n🪙 *+${total.toLocaleString()} coins*\n\n` +
-            `Keep the cycle going: \`${p}farm buy <crop>\` 🌱`
+            fill(TEXT.soldLinesTotalCoins, { lines, total: (total.toLocaleString()), prefix: (p) })
           );
         }
 
         // Upgrade plot capacity
         if (action === 'upgrade') {
           if (plotCapacity(f) >= 9) {
-            return await m.reply.warn('Your farm is fully expanded — 9/9 plots. 🏆');
+            return await m.reply.warn(TEXT.yourFarmFullyExpanded);
           }
           const cost = upgradeCost(f);
           if ((fresh.coins ?? 0) < cost) {
-            return await m.reply.warn(`Next plot costs *${cost}c* — you have ${(fresh.coins ?? 0).toLocaleString()}c.`);
+            return await m.reply.warn(fill(TEXT.nextPlotCostsCost, { cost, value: ((fresh.coins ?? 0).toLocaleString()) }));
           }
           fresh.coins = (fresh.coins ?? 0) - cost;
           f.upgrades = (f.upgrades || 0) + 1;
           db.save();
           return await m.reply(
-            `🏗️ Farm expanded! *${plotCapacity(f)}/9 plots* now.\nCost: *${cost}c* — plant something new: \`${p}farm plant <crop>\` 🌱`
+            fill(TEXT.farmExpandedValuePlots, { value: (plotCapacity(f)), cost, prefix: (p) })
           );
         }
 
         return await m.reply.info(
-          `Usage: \`${p}farm [status|market|buy|plant|harvest|sell|upgrade]\`\nExample: \`${p}farm buy carrot\`, \`${p}farm harvest\``,
-          'NEXORA FARM'
+          fill(TEXT.usagePrefixFarmStatus, { prefix: (p) }),
+          TEXT.titleNexoraFarm
         );
       });
     });

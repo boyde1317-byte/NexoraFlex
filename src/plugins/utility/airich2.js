@@ -1,36 +1,12 @@
-/**
- * airich2.js — .airich2 — live AIRich (MessageBuilder) demo.
- *
- * Ported from the LUNA MD plugins/airich.js (commands `rich` / `airich`).
- * NexoraFlex already ships src/plugins/utility/rich.js, so this demo is
- * `airich2`. It builds one rich message live, editing it step by step:
- * text -> loading image -> image -> loading video -> video -> code ->
- * table -> mixed cards from a second instance -> sources -> reels ->
- * widget -> footer action -> cleanup.
- *
- * WHY THE CLASS LIVES IN THIS FILE: the demo exercises features the
- * shared house lib (src/lib/NIXCODE.js) does NOT have — sendEdit(),
- * insertAt/replace section placement, addMetadata(), addWidget() and
- * addFooterAction(). Porting the demo onto the shared lib would gut
- * it, so the LUNA AIRich class is carried over self-contained here,
- * rebranded. The house gp2 plugin already proved the shared lib works
- * for normal cards; this file is the feature tour, not a second lib.
- *
- * REBRANDED: "Nixel" / "Fiora" / nixel.dev -> NEXORA MD / nexora.dev
- * in visible text. The demo media URLs (cdn.ornzora.eu.cc) and the
- * MessageBuilder gist link are kept as-is — they are the demo's sample
- * assets / upstream attribution, not bot branding. The old owner's
- * WhatsApp channel link in the footer action is replaced by
- * https://nexora.dev (no hardcoded channel links).
- *
- * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; `conn` -> `sock`,
- *     `m.chat` -> `m.from`. `delay` is a local helper (not imported
- *     from baileys).
- *   - Branding: NEXORA MD (see above).
- */
+// The AIRich class lives here on purpose: the demo exercises features the
+// shared lib does not have. It is a feature tour, not a second lib.
 import { generateWAMessageFromContent, generateMessageIDV2 } from 'baileys';
 import crypto from 'crypto';
+
+// Edit text here
+const TEXT = {
+  description: 'Live tour of the AIRich rich-message builder — builds and edits one message step by step.',
+};
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -305,12 +281,11 @@ class AIRich {
   }
 }
 
-// ─── Handler ────────────────────────────────────────────────────────────────
 export default {
   name: 'airich2',
   aliases: [],
   category: 'utility',
-  description: 'Live tour of the AIRich rich-message builder — builds and edits one message step by step.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock }) => {
     const rich = new AIRich(sock)

@@ -1,31 +1,16 @@
-/**
- * testrich.js — owner-only test party for OURIN-baileys rich message generators.
- *
- * This is NOT attached to any real command or menu. It's a sandbox for
- * testing the V1 (submessage-based) and V2 (base64 unifiedResponse) rich
- * message generators ported from OURIN-baileys into the fork.
- *
- * Usage:
- *   .testrich              → native select picker with all tests
- *   .testrich v1table       → run V1 table generator
- *   .testrich v2code        → run V2 code block generator
- *   .testrich v2reel <url>  → download TikTok and send V2 Reel Carousel
- *   .testrich v2reelstats <url> → download TikTok and send V2 Reel + Stats
- *   .testrich all           → run every test in sequence
- *   .testrich list          → text list of all available tests
- *
- * All tests relay via sock.relayMessage (raw proto) — bypassing the fork's
- * sendMessage content processing — so the exact botForwardedMessage
- * structure reaches WA servers untouched for accurate testing.
- */
 import { selectMenu } from '../../lib/interactiveKit.js';
 import { RICH_TESTS, runRichTest, runAllRichTests } from '../../lib/richTestKit.js';
+
+// Edit text here
+const TEXT = {
+  description: "🧪 Test party for OURIN-baileys rich message generators (V1 + V2).",
+};
 
 export default {
   name: 'testrich',
   aliases: ['testrichmsg', 'richdebug'],
   category: 'owner',
-  description: '🧪 Test party for OURIN-baileys rich message generators (V1 + V2).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 
@@ -33,7 +18,6 @@ export default {
     const p    = prefix || '.';
     const type = args[0]?.toLowerCase();
 
-    // ── No arg — show a select picker with all tests ──────────────────────
     if (!type) {
       const groups = {};
       for (const t of RICH_TESTS) {
@@ -66,7 +50,6 @@ export default {
       }, '⚙️ Choose Test', sections, [], { quoted: m });
     }
 
-    // ── List all tests ────────────────────────────────────────────────────
     if (type === 'list') {
       const lines = ['🧪 *Available Rich Message Tests*\n'];
       const groups = {};
@@ -85,7 +68,6 @@ export default {
       return await m.reply(lines.join('\n'));
     }
 
-    // ── Run all tests ──────────────────────────────────────────────────────
     if (type === 'all') {
       await m.reply('🧪 Running all ' + RICH_TESTS.length + ' rich message tests...\n_This will take ~' + (RICH_TESTS.length * 0.5 + 2) + 's_');
 
@@ -103,7 +85,6 @@ export default {
       return await m.reply(lines.join('\n'));
     }
 
-    // ── Run specific test ──────────────────────────────────────────────────
     const validIds = RICH_TESTS.map(t => t.id);
     if (!validIds.includes(type)) {
       return await m.reply.error(

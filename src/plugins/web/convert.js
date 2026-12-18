@@ -1,23 +1,31 @@
-/**
- * convert.js — Quick unit and currency conversions.
- *
- * .convert 100 usd to ghs   — Currency conversion
- * .convert 1 km to mi        — Length
- * .convert 1 kg to lb        — Weight
- * .convert 100 C to F        — Temperature
- * .convert 1 gb to mb        — Data
- *
- * Currency rates use the free exchangerate.host API (no key needed).
- * Unit conversions are done locally (no API call).
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard, copyResultCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Convert units and currencies.',
+  failed: 'Failed to fetch exchange rates.',
+  usage: 'Usage: `{prefix}convert <amount> <from> to <to>`\n\nExamples:\n• `{prefix}convert 100 usd to ghs` — Currency\n• `{prefix}convert 1 km to mi` — Length\n• `{prefix}convert 1 kg to lb` — Weight\n• `{prefix}convert 100 C to F` — Temperature\n• `{prefix}convert 1 gb to mb` — Data',
+  converterTitle: 'CONVERTER',
+  temperatureConversion: '🌡️ *TEMPERATURE CONVERSION*\n\n{value}{fromLabel} = *{resultStr}{toLabel}*',
+  converterFooter: 'NEXORA • Converter',
+  conversion: '📐 *{fromCat} CONVERSION*\n\n{value} {from} = *{resultStr} {to}*',
+  unknownUnitOrCurrency: 'Unknown unit or currency: *{fromUpper}* or *{toUpper}*.\n\nSupported currencies: USD, EUR, GBP, GHS, NGN, KES, ZAR, INR, JPY, CNY, and more.\n\nType `{prefix}currency` to see full currency list.',
+  currencyConversionTitle: '💱 CURRENCY CONVERSION',
+  field: 'Field',
+  value: 'Value',
+  amount: 'Amount',
+  converted: 'Converted',
+  rate: 'Rate',
+  currencyFooter: 'NEXORA • Currency',
+  currencyResult: '💱 *{value} {fromUpper} = {resultStr} {toUpper}*\n\nRate: 1 {fromUpper} = {rate} {toUpper}',
+};
 
 const CURRENCY_CACHE = { rates: null, timestamp: 0 };
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-// ── Unit conversion factors (to base unit) ──────────────────────────────
 const UNITS = {
   // Length (base: meter)
   length: {
@@ -76,7 +84,7 @@ async function getExchangeRates() {
     signal: AbortSignal.timeout(10000),
   });
   const data = await res.json();
-  if (!data.rates) throw new Error('Failed to fetch exchange rates.');
+  if (!data.rates) throw new Error(TEXT.failed);
 
   CURRENCY_CACHE.rates = data.rates;
   CURRENCY_CACHE.timestamp = now;
@@ -87,7 +95,7 @@ export default {
   name: 'convert',
   aliases: ['conv', 'unit', 'convertor'],
   category: 'web',
-  description: 'Convert units and currencies. Usage: .convert <amount> <from> to <to>',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -99,8 +107,8 @@ export default {
     const match = input.match(/^([\d.]+)\s+(\w+)\s+to\s+(\w+)$/i);
     if (!match) {
       return await m.reply.info(
-        `Usage: \`${p}convert <amount> <from> to <to>\`\n\nExamples:\n• \`${p}convert 100 usd to ghs\` — Currency\n• \`${p}convert 1 km to mi\` — Length\n• \`${p}convert 1 kg to lb\` — Weight\n• \`${p}convert 100 C to F\` — Temperature\n• \`${p}convert 1 gb to mb\` — Data`,
-        'CONVERTER'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.converterTitle
       );
     }
 
@@ -118,8 +126,8 @@ export default {
 
         try {
           return await copyResultCard(sock, m.from, {
-            text: `🌡️ *TEMPERATURE CONVERSION*\n\n${value}${fromLabel} = *${resultStr}${toLabel}*`,
-            footer: 'NEXORA • Converter',
+            text: fill(TEXT.temperatureConversion, { value: value, fromLabel: fromLabel, resultStr: resultStr, toLabel: toLabel }),
+            footer: TEXT.converterFooter,
             copyValue: `${value}${fromLabel} = ${resultStr}${toLabel}`,
           }, { quoted: m });
         } catch (_) {
@@ -141,8 +149,8 @@ export default {
 
       try {
         return await copyResultCard(sock, m.from, {
-          text: `📐 *${fromCat.toUpperCase()} CONVERSION*\n\n${value} ${from} = *${resultStr} ${to}*`,
-          footer: 'NEXORA • Converter',
+          text: fill(TEXT.conversion, { fromCat: fromCat.toUpperCase(), value: value, from: from, resultStr: resultStr, to: to }),
+          footer: TEXT.converterFooter,
           copyValue: `${value} ${from} = ${resultStr} ${to}`,
         }, { quoted: m });
       } catch (_) {
@@ -159,7 +167,7 @@ export default {
 
         if (!rates[fromUpper] || !rates[toUpper]) {
           return await m.reply.error(
-            `Unknown unit or currency: *${fromUpper}* or *${toUpper}*.\n\nSupported currencies: USD, EUR, GBP, GHS, NGN, KES, ZAR, INR, JPY, CNY, and more.\n\nType \`${p}currency\` to see full currency list.`
+            fill(TEXT.unknownUnitOrCurrency, { fromUpper: fromUpper, toUpper: toUpper, prefix: p })
           );
         }
 
@@ -170,22 +178,22 @@ export default {
 
         try {
           return await richTableCard(sock, m.from, {
-            title: `💱 CURRENCY CONVERSION`,
-            headers: ['Field', 'Value'],
+            title: TEXT.currencyConversionTitle,
+            headers: [TEXT.field, TEXT.value],
             rows: [
-              ['Amount',     `${value.toLocaleString()} ${fromUpper}`],
-              ['Converted',  `${resultStr} ${toUpper}`],
-              ['Rate',       `1 ${fromUpper} = ${(rates[toUpper] / rates[fromUpper]).toFixed(4)} ${toUpper}`],
+              [TEXT.amount,     `${value.toLocaleString()} ${fromUpper}`],
+              [TEXT.converted,  `${resultStr} ${toUpper}`],
+              [TEXT.rate,       `1 ${fromUpper} = ${(rates[toUpper] / rates[fromUpper]).toFixed(4)} ${toUpper}`],
             ],
-            footer: 'NEXORA • Currency',
+            footer: TEXT.currencyFooter,
           }, { quoted: m });
         } catch (_) {
           return await m.reply(
-            `💱 *${value.toLocaleString()} ${fromUpper} = ${resultStr} ${toUpper}*\n\nRate: 1 ${fromUpper} = ${(rates[toUpper] / rates[fromUpper]).toFixed(4)} ${toUpper}`
+            fill(TEXT.currencyResult, { value: value.toLocaleString(), fromUpper: fromUpper, resultStr: resultStr, toUpper: toUpper, rate: (rates[toUpper] / rates[fromUpper]).toFixed(4) })
           );
         }
       } catch (err) {
-        return await m.reply.error(`Conversion failed: ${err.message}`);
+        return await m.reply.error(fill(strings.common.failedAction, { action: 'Conversion', error: err.message }));
       }
     });
   }

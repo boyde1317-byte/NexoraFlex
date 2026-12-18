@@ -1,30 +1,23 @@
-/**
- * @file src/plugins/media/remix.js
- *
- * .remix — reply to a voice note, get it back rewritten in a style of
- * your choosing, AS A VOICE NOTE.
- *
- * Pipeline:
- *   quoted voice note → Groq whisper-large-v3 (STT, one key, free tier)
- *                     → gpt-oss-120b style rewrite (via aiClient's
- *                       proven provider walk)
- *                     → Google Translate TTS (keyless neural voice,
- *                       sentence-chunked + mp3-concatenated)
- *                     → native ptt voice note back into the chat
- *
- * TTS history: Groq decommissioned playai-tts (2026) — every TTS model
- * on their roster is gone, so the synthesis moved to the keyless
- * translate_tts endpoint (sentence chunks ≤200 chars, concatenated —
- * mp3 frames join cleanly).
- *
- * Graceful degradation at every stage: no Groq key → explains how to
- * get one; STT fails → error; TTS fails → the remixed TEXT is still
- * delivered as a reply (the rewrite is the fun part, the voice is the
- * cherry). Styles are kept short so even a long rant stays under the
- * TTS input limits.
- */
 import { getAiClient } from '../../assets/aiClient.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Reply to a voice note to get it back rewritten in a style, as a new voice note.',
+  failed: 'Transcription failed ({status}). Please try again.',
+  theVoiceNoteWas: 'The voice note was silent — nothing to remix.',
+  failed2: 'Voice generation failed ({status}).',
+  remixAVoiceNote: '🎤 *REMIX A VOICE NOTE*\n\nReply to a voice note with `{prefix}remix <style>`:\n\n{keys}\n\nExample: reply to a rambling voice note with `{prefix}remix corporate` 😌',
+  remixTitle: 'REMIX',
+  remixNeedsGroqApi: '*Remix needs GROQ_API_KEY set* — grab a free key at console.groq.com and add it to the bot\'s environment.',
+  pickAStyleExample: 'Pick a style: {keys}\n\nExample: `{prefix}remix {keys2}` (reply to a voice note).',
+  couldNotDownloadThat: 'Could not download that voice note — it may have expired. Ask them to send it again.',
+  theRewriteCameBack: 'The rewrite came back empty — try again.',
+  voiceNote: 'voice note',
+  remixed: '🎤 *REMIXED — {styleName}*\n\n"{rewritten}"\n\n_{target} · voice synthesis unavailable, text mode_',
+  failed3: 'Remix failed: {errorMessage}',
+};
 
 const STYLES = {
   shakespeare: 'Rewrite this as if William Shakespeare dictated it to a friend. Early Modern English, dramatic flourish, thee/thou/thy. Keep it roughly the same length.',
@@ -51,10 +44,10 @@ async function groqTranscribe(buffer, key) {
   });
   if (!res.ok) {
     const t = await res.text().catch(() => '');
-    throw new Error(`Transcription failed (${res.status}): ${t.slice(0, 200)}`);
+    throw new Error(fill(TEXT.failed, { status: res.status }));
   }
   const data = await res.json();
-  if (!data.text || !data.text.trim()) throw new Error('The voice note was silent — nothing to remix.');
+  if (!data.text || !data.text.trim()) throw new Error(TEXT.theVoiceNoteWas);
   return data.text.trim();
 }
 
@@ -85,7 +78,7 @@ async function synthSpeech(text) {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
       signal: AbortSignal.timeout(15000), // TTS chunk guard
     });
-    if (!res.ok) throw new Error(`TTS chunk failed (${res.status})`);
+    if (!res.ok) throw new Error(fill(TEXT.failed2, { status: res.status }));
     parts.push(Buffer.from(await res.arrayBuffer()));
   }
   const out = Buffer.concat(parts);
@@ -96,31 +89,29 @@ export default {
   name: 'remix',
   aliases: ['style', 'redub'],
   category: 'media',
-  description: 'Reply to a voice note to get it back rewritten in a style, as a new voice note. Usage: .remix <style> — styles: shakespeare, corporate, genz, pirate, yoda, gordon',
+  description: TEXT.description,
   cooldown: 30000,
   async execute({ m, sock, args, prefix }) {
     const p = prefix || '.';
     const groqKey = process.env.GROQ_API_KEY;
 
-    // ── Validate shape before doing anything expensive ──────────────────
+    
     const target = m.quoted?.type === 'audioMessage' ? m.quoted : (m.type === 'audioMessage' ? m : null);
     if (!target) {
       return await m.reply.info(
-        `🎤 *REMIX A VOICE NOTE*\n\nReply to a voice note with \`${p}remix <style>\`:\n\n` +
-        Object.keys(STYLES).map(s => `• \`${s}\``).join('\n') +
-        `\n\nExample: reply to a rambling voice note with \`${p}remix corporate\` 😌`,
-        'REMIX'
+        fill(TEXT.remixAVoiceNote, { prefix: p, keys: Object.keys(STYLES).map(s => `• \`${s}\``).join('\n') }),
+        TEXT.remixTitle
       );
     }
     if (!groqKey) {
-      return await m.reply.error(`*Remix needs GROQ_API_KEY set* — grab a free key at console.groq.com and add it to the bot's environment.`);
+      return await m.reply.error(TEXT.remixNeedsGroqApi);
     }
 
     const styleName = (args[0] || '').toLowerCase();
     if (!styleName || !STYLES[styleName]) {
       return await m.reply.info(
-        `Pick a style: ${Object.keys(STYLES).map(s => `\`${s}\``).join(' · ')}\n\nExample: \`${p}remix ${Object.keys(STYLES)[0]}\` (reply to a voice note).`,
-        'REMIX'
+        fill(TEXT.pickAStyleExample, { keys: Object.keys(STYLES).map(s => `\`${s}\``).join(' · '), prefix: p, keys2: Object.keys(STYLES)[0] }),
+        TEXT.remixTitle
       );
     }
 
@@ -128,7 +119,7 @@ export default {
     try {
       // 1. Download the voice note
       const buffer = await target.download().catch(() => null);
-      if (!buffer || !buffer.length) throw new Error('Could not download that voice note — it may have expired. Ask them to send it again.');
+      if (!buffer || !buffer.length) throw new Error(TEXT.couldNotDownloadThat);
 
       // 2. Transcribe
       const transcript = await groqTranscribe(buffer, groqKey);
@@ -143,7 +134,7 @@ export default {
       // actually picks the working model).
       const res = await ai.models.generateContent({ model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b', contents: prompt });
       const rewritten = (res.text || '').trim();
-      if (!rewritten) throw new Error('The rewrite came back empty — try again.');
+      if (!rewritten) throw new Error(TEXT.theRewriteCameBack);
 
       // 4. TTS — fall back to text if the voice fails
       let voiceBuffer = null;
@@ -162,12 +153,12 @@ export default {
         }, { quoted: m });
       } else {
         await m.reply(
-          `🎤 *REMIXED — ${styleName.toUpperCase()}*\n\n"${rewritten}"\n\n_{target: ${target.key?.id ? 'voice note' : 'voice note'} · voice synthesis unavailable, text mode_`
+          fill(TEXT.remixed, { styleName: styleName.toUpperCase(), rewritten: rewritten, target: TEXT.voiceNote })
         );
       }
     } catch (err) {
       console.error('[remix] error:', err.message || err);
-      return await m.reply.error(`Remix failed: ${err.message || err}`);
+      return await m.reply.error(fill(TEXT.failed3, { errorMessage: err.message || err }));
     }
   },
 };

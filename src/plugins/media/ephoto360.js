@@ -1,17 +1,22 @@
-/**
- * ephoto360.js — ephoto360 effect browser & renderer via api.jaky.dev.
- *
- * UX (all through the 22-category /v1/ephoto360 API):
- *   .ephoto                          → list categories
- *   .ephoto <category>               → list effects in that category (paged)
- *   .ephoto <category> <index> <text> → render that effect with your text
- *   .ephoto <category> <index> <text> (reply to a photo)
- *                                    → render with your photo filled in
- *
- * Renders cost API credits — a healthy cooldown keeps a group from
- * draining the key. Requires JAKY_API_KEY in .env.
- */
 import { jaky } from '../../lib/jakyApi.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Browse & render ephoto360 text/photo effects.',
+  couldNotFetchThe: 'Could not fetch the ephoto360 category list.',
+  ephoto360CategoriesEphotoCategory: '*EPHOTO360 CATEGORIES*\n\n{lines}\n\n`{prefix}ephoto <category>` — list effects\n`{prefix}ephoto <category> <index> <text>` — render',
+  ephoto360Title: 'EPHOTO360',
+  notFound: 'Category not found. `{prefix}ephoto` shows all categories.',
+  noEffectsFoundUnder: 'No effects found under *{catName}*.',
+  andMoreRenderAny: '\n… and {style} more — render any by id: `{prefix}ephoto {slug} id:<effect-id> <text>`',
+  effectsEphotoIndexText: '*{catName}* — {total} effects\n\n{lines}{more}\n\n`{prefix}ephoto {slug} <index> <text>` — render',
+  notFound2: 'Effect not found in *{catName}*. `{prefix}ephoto {slug}` lists valid indexes.',
+  usage: 'Usage: `{prefix}ephoto {slug} <index> <text>`',
+  failed: 'The effect render failed.',
+  renderSucceededButThe: 'Render succeeded but the download failed — try again.',
+  styleTitleResult: '✨ *{styleTitle}*\n_{catName}_',
+};
 
 const CACHE = new Map(); // path -> { data, ts }
 const CACHE_TTL = 10 * 60 * 1000; // category/effect lists are static — 10 min
@@ -37,54 +42,54 @@ export default {
   name: 'ephoto360',
   aliases: ['ephoto'],
   category: 'media',
-  description: 'Browse & render ephoto360 text/photo effects. Usage: .ephoto [category [index <text>]]',
+  description: TEXT.description,
   cooldown: 15000,
 
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
 
     if (!jaky.hasKey()) {
-      return await m.reply.error('ephoto360 API key is not configured — set `JAKY_API_KEY` in .env.');
+      return await m.reply.error(strings.common.notConfigured);
     }
 
-    // ── level 1: no args → category list ─────────────────────────────────
+    
     if (!args.length) {
       const list = await cachedGet('/v1/ephoto360');
-      if (!list?.categories?.length) return await m.reply.error('Could not fetch the ephoto360 category list.');
+      if (!list?.categories?.length) return await m.reply.error(TEXT.couldNotFetchThe);
       const lines = list.categories.map((c, i) => `${String(i + 1).padStart(2, ' ')}. ${c.name}`);
       return await m.reply.info(
-        `*EPHOTO360 CATEGORIES*\n\n${lines.join('\n')}\n\n\`${p}ephoto <category>\` — list effects\n\`${p}ephoto <category> <index> <text>\` — render`,
-        'EPHOTO360'
+        fill(TEXT.ephoto360CategoriesEphotoCategory, { lines: lines.join('\n'), prefix: p }),
+        TEXT.ephoto360Title
       );
     }
 
     // resolve the category from arg 0 (accepts slug, name, or list number)
     const list = await cachedGet('/v1/ephoto360');
-    if (!list?.categories) return await m.reply.error('Could not fetch the ephoto360 category list.');
+    if (!list?.categories) return await m.reply.error(TEXT.couldNotFetchThe);
     const catArg = args[0];
     let cat = findCategory(list.categories, catArg);
     if (!cat && /^\d+$/.test(catArg)) {
       const idx = parseInt(catArg, 10) - 1;
       cat = list.categories[idx] || null;
     }
-    if (!cat) return await m.reply.error(`Category not found. \`${p}ephoto\` shows all categories.`);
+    if (!cat) return await m.reply.error(fill(TEXT.notFound, { prefix: p }));
 
     // fetch the effect list for the category
     const styles = await cachedGet(`/v1/ephoto360/${cat.slug}`);
-    if (!styles?.styles?.length) return await m.reply.error(`No effects found under *${cat.name}*.`);
+    if (!styles?.styles?.length) return await m.reply.error(fill(TEXT.noEffectsFoundUnder, { catName: cat.name }));
 
-    // ── level 2: category only → paged effect list ────────────────────────
+    
     if (args.length === 1) {
       const page = Math.min(PAGE, styles.styles.length);
       const lines = styles.styles.slice(0, page).map((s, i) => `${String(i + 1).padStart(2, ' ')}. ${s.title}`);
-      const more = styles.styles.length > page ? `\n… and ${styles.styles.length - page} more — render any by id: \`${p}ephoto ${cat.slug} id:<effect-id> <text>\`` : '';
+      const more = styles.styles.length > page ? fill(TEXT.andMoreRenderAny, { style: styles.styles.length - page, prefix: p, slug: cat.slug }) : '';
       return await m.reply.info(
-        `*${cat.name.toUpperCase()}* — ${styles.total} effects\n\n${lines.join('\n')}${more}\n\n\`${p}ephoto ${cat.slug} <index> <text>\` — render`,
-        'EPHOTO360'
+        fill(TEXT.effectsEphotoIndexText, { catName: cat.name.toUpperCase(), total: styles.total, lines: lines.join('\n'), more: more, prefix: p, slug: cat.slug }),
+        TEXT.ephoto360Title
       );
     }
 
-    // ── level 3: render ────────────────────────────────────────────────────
+    
     // arg 1: index, `id:<n>`, or a bare effect id
     const ref = args[1];
     let style = null;
@@ -96,10 +101,10 @@ export default {
     } else {
       style = styles.styles.find((s) => s.id === ref || s.slug === ref) || null;
     }
-    if (!style) return await m.reply.error(`Effect not found in *${cat.name}*. \`${p}ephoto ${cat.slug}\` lists valid indexes.`);
+    if (!style) return await m.reply.error(fill(TEXT.notFound2, { catName: cat.name, prefix: p, slug: cat.slug }));
 
     const text = args.slice(2).join(' ').trim();
-    if (!text) return await m.reply.error(`Usage: \`${p}ephoto ${cat.slug} <index> <text>\``);
+    if (!text) return await m.reply.error(fill(TEXT.usage, { prefix: p, slug: cat.slug }));
 
     // optional photo fill — reply to a photo
     let imageUrl = null;
@@ -125,15 +130,15 @@ export default {
 
     const url = res.data?.url || res.data?.result?.url || res.data?.data?.url;
     if (!res.ok || !url) {
-      return await m.reply.error(res.data?.msg || 'The effect render failed.');
+      return await m.reply.error(res.data?.msg || TEXT.failed);
     }
 
     const buffer = await jaky.download(url);
-    if (!buffer) return await m.reply.error('Render succeeded but the download failed — try again.');
+    if (!buffer) return await m.reply.error(TEXT.renderSucceededButThe);
 
     return await sock.sendMessage(m.from, {
       image: buffer,
-      caption: `✨ *${style.title}*\n_${cat.name}_`,
+      caption: fill(TEXT.styleTitleResult, { styleTitle: style.title, catName: cat.name }),
     }, { quoted: m });
   },
 };

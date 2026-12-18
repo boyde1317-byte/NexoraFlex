@@ -3,18 +3,25 @@
  *
  * Ported from LUNA MD plugins/rpg-merampok.js (command rob). Named rob2
  * because NEXORA MD already ships .rob (src/plugins/economy/rob.js) with
- * its own odds/jail system — this is the separate LUNA flat-amount rob.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users -> ctx db.getUser(jid) for both sides; money
- *     (Rp) -> coins, rescaled to the NEXORA economy (haul up to 1,000,
- *     target needs 100+ coins instead of 100,000 / 10,000).
- *   - m.mentionedJid -> m.msg?.contextInfo?.mentionedJid?.[0] (with
  *     m.mentionedJid as fallback, per house convention in rob.js).
  *   - Throws in the original became plain warning replies (the NEXORA
  *     dispatcher would otherwise answer with a raw error).
- *   - m.chat -> m.from (not needed here — plain m.reply).
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Rob a tagged user for coins. Cooldown: 1 hour.",
+  tagPersonWantRob: "Tag the person you want to rob.",
+  youCannotRobYourself: "You cannot rob yourself.",
+  thatUserNotDatabase: "That user is not in the database yet.",
+  youAlreadyRobbedSomeone: "You already robbed someone and successfully hid — wait {value} to rob again.",
+  thePersonTaggedDoes: "The person you tagged does not have any coins.\nDo you not feel sorry for them?",
+  successfullyRobbedThemGot: "Successfully robbed them — you got {stolen} coins.",
+};
+
 const COOLDOWN_MS = 3600000; // 1 hour
 const MIN_TARGET_COINS = 100;
 
@@ -22,25 +29,25 @@ export default {
   name: 'rob2',
   aliases: [],
   category: 'economy',
-  description: 'Rob a tagged user for coins. Cooldown: 1 hour.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true },
   execute: async ({ m, db }) => {
     const who = m.msg?.contextInfo?.mentionedJid?.[0] || m.mentionedJid?.[0];
-    if (!who) return await m.reply.warn('Tag the person you want to rob.');
-    if (who === m.sender) return await m.reply.warn('You cannot rob yourself.');
+    if (!who) return await m.reply.warn(TEXT.tagPersonWantRob);
+    if (who === m.sender) return await m.reply.warn(TEXT.youCannotRobYourself);
 
     const users = db.data?.users ?? {};
-    if (!users[who]) return await m.reply.warn('That user is not in the database yet.');
+    if (!users[who]) return await m.reply.warn(TEXT.thatUserNotDatabase);
     const target = db.getUser(who);
     const user = db.getUser(m.sender);
 
     const now = Date.now();
     if (now - (user.lastrampok ?? 0) < COOLDOWN_MS) {
-      return await m.reply(`You already robbed someone and successfully hid — wait ${clockString(COOLDOWN_MS - (now - (user.lastrampok ?? 0)))} to rob again.`);
+      return await m.reply(fill(TEXT.youAlreadyRobbedSomeone, { value: (clockString(COOLDOWN_MS - (now - (user.lastrampok ?? 0)))) }));
     }
     if ((target.coins ?? 0) < MIN_TARGET_COINS) {
-      return await m.reply('The person you tagged does not have any coins.\nDo you not feel sorry for them?');
+      return await m.reply(TEXT.thePersonTaggedDoes);
     }
 
     const haul = Math.floor(Math.random() * 1000);
@@ -50,7 +57,7 @@ export default {
     user.lastrampok = now;
     db.save();
 
-    await m.reply(`Successfully robbed them — you got ${stolen} coins.`);
+    await m.reply(fill(TEXT.successfullyRobbedThemGot, { stolen }));
   },
 };
 

@@ -3,41 +3,26 @@
  *
  * A Telegram front-end for the NEXORA-MD multi-session engine: the same
  * sessionManager that powers the WhatsApp .pair flow, driven from Telegram
- * instead. Every NEXORA WhatsApp feature stays untouched — this layer only
- * adds a second, richer control surface:
- *
  *   • /pair    — admins pair directly, the pairing code lands in this chat
  *   • non-admins file a request → inline Approve/Deny keyboard for admins
  *   • /sessions /pairrequests /unpair /logoutall /reload — full lifecycle
  *   • /status /restart — per-user connection health + session restart,
  *     scoped to sessions the user linked themselves (pairedBy binding)
- *
  * Security posture (2026-10 hardening):
  *   • Private-chat-only: pairing codes, session lists and fleet controls
  *     are refused in group chats — one warning per chat, then silence.
  *   • Rate limits: 6 pair attempts / 60s per Telegram user, plus a 60s
- *     per-number cooldown so one number can't be hammered via many
  *     accounts or fresh sessions spammed into fleet slots.
  *   • Ownership: every paired session records the Telegram id that
  *     requested it; non-admin /status & /restart see and touch only
  *     their own numbers. The full fleet roster stays admin-only.
  *   • session lifecycle alerts mirror to the owner's Telegram DM
- *
- * Design notes (lessons from the Yuzuki v1 port):
  *   • NO folder-scanning session database — sessionManager is the single
- *     source of truth (live registry + statuses, not auth folders).
- *   • Reconnect/backoff behaviour is NEXORA's (exponential, capped), not
- *     Yuzuki's flat 3s infinite retry loop.
  *   • Community-gated self-pairing is the normal path; admin approval is the
  *     fallback when community verification is temporarily unavailable.
- *   • Polling errors are logged and the library self-heals; switch to a
- *     webhook (bot.setWebhook) only if update drops ever show up in logs.
- *
  * Env (all optional — when TELEGRAM_BOT_TOKEN is unset this layer is inert):
- *   TELEGRAM_BOT_TOKEN   — from @BotFather
  *   TELEGRAM_OWNER_ID    — owner's Telegram user id (full control)
  *   TELEGRAM_ADMIN_IDS   — comma-separated extra admin ids (optional)
- *
  * Extra admins can also be granted at runtime with /addadmin (owner only),
  * stored in database/telegram_admins.json.
  */
@@ -76,6 +61,131 @@ import {
   telegramJid,
   sendToTelegramChat,
 } from './bridge.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  error: "❌ {error}",
+  checkingPhoneAgainstSupport: "⏳ Checking *+{phone}* against the support group and channel…",
+  restartingCountSession: "🔁 Restarting {count} session(s)…",
+  restartingPhone: "🔁 Restarting +{phone}…",
+  openingPairingChannelPhone: "⏳ Opening a pairing channel for *+{phone}*…",
+  approvingPhone: "⏳ Approving +{phone}…",
+  botnameControlMainMenu: "⚡ *{botName} Control* — main menu",
+  pairNumberSendPair: "🔑 *Pair a number*\n\nSend: `/pair <number>` — e.g. `/pair 233XXXXXXXXX`\nThe pairing code will land right here in this chat.",
+  pairNumberSendPair2: "🔑 *Pair a number*\n\nSend: `/pair <number>` — e.g. `/pair 233XXXXXXXXX`\nNo admin approval needed — just join the group and follow the channel first (buttons below).",
+  reconnectingAllSavedSessions: "🔄 Reconnecting all saved sessions…",
+  noPendingPairingRequests: "No pending pairing requests.",
+  pendingPairingRequestsCount: "📋 *Pending Pairing Requests ({count})*\n\n{lines}\n\nApprove: `/pairapprove <number>` · Deny: `/pairdeny <number>`",
+  loggingOutEveryPaired: "⏳ Logging out every paired session…",
+  broadcastingCountSession: "📢 Broadcasting to {count} session(s)…",
+  phoneReconnectingFromIts: "🔄 *+{phone} is reconnecting* from its saved credentials — I'll confirm here once it's back online.",
+  restartFailedError: "❌ Restart failed: {error}",
+  pairingChannelOpenPhone: "🔌 *Pairing channel open for +{phone}.*\n\nThe code arrives in the next message — enter it on that phone within a couple of minutes:\nWhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*.",
+  pairingFailedError: "❌ *Pairing failed:* {error}",
+  approvedPairingChannelOpen: "✅ *Approved — pairing channel open for +{phone}.* The code is being delivered to the requester.",
+  pairingFailedAfterApproval: "❌ *Pairing failed after approval:* {error}\n\nThe request was kept — retry or /pairdeny {phone}.",
+  savedSessionsReconnectingCheck: "✅ Saved sessions reconnecting — check Sessions in a minute.",
+  errorNobodyActedTime: "~~{error}~~\n\n(nobody acted on this in time)",
+  pairingRequestPhoneDenied: "📶 Pairing request for +{phone} — *DENIED* ✅",
+  pairingRequestPhoneApproved: "📶 Pairing request for +{phone} — *APPROVED* ✅ — code delivering to the requester.",
+  fleetWipedOkSession: "🧹 *Fleet wiped:* {ok} session(s) logged out.\n\n{value}",
+  savedSessionsReconnectingCheck2: "✅ Saved sessions reconnecting — check /sessions in a minute.",
+  broadcastCompleteTotalsentGroup: "✅ Broadcast complete — *{totalSent}* group(s) reached.{failBlock}",
+  noLinkedSessionsYet: "No linked sessions yet — tap *Pair a number* below.",
+  noSessionsLinkedFrom: "No sessions linked from your account yet.\nSelf-pair one with /pair <number> — the number just has to be in the support group and following the channel.",
+  youHaveCountLinked: "You have {count} linked sessions — pick one:\n{value}",
+  noSessionLinkedFrom: "No session linked from your account yet — pair one with /pair <number>.",
+  phoneIsnLinkedFrom: "🔒 +{phone} isn't linked from your account — you can only restart your own sessions.",
+  noOnlineSessionsRestart: "No online sessions to restart — check /sessions.",
+  thatDoesnLookLike: "❌ That doesn't look like a valid number — 7-15 digits with country code, e.g. `/pair 2335XXXXXXXX`.",
+  dropLeadingUseCountry: "❌ Drop the leading 0 — use the country code instead (e.g. 233…).",
+  slowDownMomentToo: "⏳ Slow down a moment — too many pairing attempts in the last minute.",
+  aPairingAttemptPhone: "⏳ A pairing attempt for *+{phone}* was made less than a minute ago — give it a moment, then try again.",
+  fleetFullMaxextrasessionsMaxextrasessions: "⚠️ *Fleet full ({maxExtraSessions}/{maxExtraSessions})* — remove one first with /unpair <number>.",
+  adminOnly: "🔒 Admin only.",
+  noPendingRequestNumber: "❌ No pending request for that number — see /pairrequests.",
+  severalRequestsPendingPick: "Several requests pending — pick one: {value}",
+  deniedRequestPhone: "🚫 Denied the request for +{phone}.",
+  pairingApprovalPhoneAlready: "⏳ Pairing approval for +{phone} is already being processed.",
+  usageUnpairNumber: "Usage: `/unpair <number>`",
+  phoneUnpairedLoggedOut: "✅ *+{phone}* unpaired and logged out.",
+  ownerOnly: "🔒 Owner only.",
+  usageBroadcastMessageSends: "Usage: `/broadcast <message>` — sends to every group of every linked session.",
+  noOnlineSessionsBroadcast: "⚠️ No online sessions to broadcast through.",
+  usageAddadminTelegramUser: "Usage: `/addadmin <telegram_user_id>`",
+  adminAddedId: "✅ Admin added: {id}",
+  phoneIsnThroughCommunity: "🔒 *+{phone} isn't through the community gate yet.*\n\nYou must join *both* first — still missing: {missing}.\nTap the buttons below, then press *check again*.",
+  couldnVerifyCommunityGate: "⚠️ Couldn't verify the community gate right now ({value}). Your request for *+{phone}* went to the admin queue instead — you'll be approved shortly.",
+  requestRejectedError: "❌ *Request rejected:* {error}",
+  pairingChannelOpenPhone2: "🔌 *Pairing channel open for +{phone}.*\n\n{value}The code arrives in the next message — enter it on that phone within a couple of minutes:\nWhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*.",
+  titlePrivateChatOnly: "🔒 Private chat only",
+  pairingCodesSessionLists: "Pairing codes, session lists and fleet controls are sensitive — they only run in a <b>private chat</b> with me.\nTap me → <code>/start</code> → run the command there.",
+  menu: "⬅️ Menu",
+  joinSupportGroup: "👥 Join Support Group",
+  followChannel: "📣 Follow Channel",
+  iJoinedBothCheck: "✅ I’ve joined both — check again",
+  approve: "✅ Approve",
+  deny: "❌ Deny",
+  sessions: "⚡ Sessions",
+  pairNumber: "🔑 Pair a number",
+  help: "❓ Help",
+  reloadFleet: "🔁 Reload fleet",
+  pairRequests: "📥 Pair requests",
+  contactDev: "👤 Contact Dev",
+  refresh: "🔄 Refresh",
+  titleLinkedSessionsCountMaxextrasessions: "📋 Linked Sessions ({count}/{maxExtraSessions})",
+  titleYourSessionsCount: "📋 Your Sessions ({count})",
+  titleBotnameTelegramCommandGuide: "📚 {botName} Telegram Command Guide",
+  blockquoteLinesBlockquote: "<blockquote>{lines}</blockquote>",
+  bSafetyBPairing: "🔐 <b>Safety</b> — pairing and fleet commands run in our <b>private chat only</b> (pairing codes never land in a group), pairing is rate-limited per user and per number, and every session is bound to the account that linked it — /status and /restart only ever touch your own numbers.",
+  bCommunityGateB: "🔐 <b>Community gate</b> — self-pairing requires the number to be in the support group and following the channel:\n👥 {value}\n📣 {value2}\nAdmins keep the direct-pair bypass; approval commands still cover fallback cases.",
+  bMajorWhatsappCommands: "⚡ <b>Major WhatsApp commands</b> — <code>.menu</code> · <code>.rank</code> · <code>.profile</code> · <code>.balance</code> · <code>.daily</code> · <code>.play</code> · <code>.wiki</code> · <code>.ai</code> · <code>.gacha</code> — all work unchanged on every linked number. Full list: <code>.menu</code> on WhatsApp.",
+  titleAdminsOnly: "🔒 Admins only",
+  engineCommandsRunAs: "Engine commands run as the owner’s linked number — economy, XP, and cooldowns all hit the real account. They are reserved for admins.\nYou can still self-pair: /pair <number> after joining the group and following the channel.",
+  titleRunAnyEngineCommand: "🧩 Run any engine command",
+  usageCodeCmdLt: "Usage: <code>/cmd &lt;command&gt; [args]</code> — e.g. <code>/cmd wiki Jupiter</code>\nRuns the real WhatsApp-side plugin as your linked number.\nMajors also have direct shortcuts: <code>/rank</code>, <code>/balance</code>, <code>/daily</code>, <code>/ai</code>…",
+  whatsappCommands: "⚡ WhatsApp Commands",
+  titleWelcomeBotnameControlName: "⚡ Welcome to {botName} Control, {name}!",
+  telegramCommandDeckNexora: "Telegram command deck for your NEXORA WhatsApp multi-session fleet — up to <b>{maxExtraSessions} linked numbers</b>, each running the full NEXORA engine.",
+  anyoneCanSelfPair: "Anyone can self-pair a number — it just has to be in the <b>support group</b> and following the <b>channel</b> first.",
+  youBAdminB: "You are an <b>admin</b> here. Core commands:",
+  coreCommands: "Core commands:",
+  codePairLtNumber: "<code>/pair &lt;number&gt;</code> — link a WhatsApp number\n<code>/sessions</code> — fleet status\n<code>/help</code> — full command guide",
+  bMajorWhatsappCommands2: "⚡ <b>Major WhatsApp commands</b> — admins run them right here: <code>/rank</code> · <code>/balance</code> · <code>/daily</code> · <code>/shop</code> · <code>/wiki &lt;topic&gt;</code> · <code>/play &lt;song&gt;</code> · <code>/ai &lt;prompt&gt;</code> · <code>/gacha</code> — same engine, same account",
+  titleLinkWhatsappNumber: "📱 Link a WhatsApp number",
+  usageCodePairXxxxxxxxx: "Usage: <code>/pair 233XXXXXXXXX</code> — include the country code, no + or spaces.",
+  anyoneCanSelfPair2: "Anyone can self-pair — no admin approval. But the number must join <b>both</b> first:",
+  adminsOnly: "Admins only.",
+  running: "Running…",
+  runningName: "Running .{name}…",
+  privateChatOnlyTap: "🔒 Private chat only — tap this in our DM.",
+  checkingBothAgain: "Checking both again…",
+  loading: "Loading…",
+  titleMajorWhatsappCommands: "⚡ Major WhatsApp Commands",
+  everyLinkedNumberRuns: "Every linked number runs the full NEXORA engine — these are the headliners. Send them from the WhatsApp side as shown:",
+  bCoreBCode: "<b>Core</b>\n<code>.menu</code> — the full 227-plugin command menu\n<code>.ping</code> — latency check\n<code>.alive</code> — heartbeat + uptime\n<code>.profile</code> — your NEXORA profile card",
+  bEconomyAmpRpg: "<b>Economy &amp; RPG</b>\n<code>.balance</code> — coins &amp; bank\n<code>.daily</code> — daily reward claim\n<code>.work</code> — earn coins\n<code>.shop</code> — spend them\n<code>.slots</code> · <code>.duel</code> · <code>.gacha</code> — gamble &amp; PvP\n<code>.leaderboard</code> — global rankings",
+  bMediaAmpInfo: "<b>Media &amp; Info</b>\n<code>.play &lt;song&gt;</code> — music download\n<code>.wiki &lt;topic&gt;</code> — rich Wikipedia cards\n<code>.sticker</code> — make stickers\n<code>.ai &lt;prompt&gt;</code> — the AI suite",
+  footerAdminsTapRunType: "⚡ Admins: tap to run, or type /rank, /balance, /wiki &lt;topic&gt;, /ai &lt;prompt&gt;, /cmd &lt;any engine command&gt;. Full list: .menu on WhatsApp.",
+  runRank: "⚡ Run .rank",
+  runBalance: "💰 Run .balance",
+  runDaily: "🎁 Run .daily",
+  runLeaderboard: "🏆 Run .leaderboard",
+  runMenu: "🧩 Run .menu",
+  runProfile: "👤 Run .profile",
+  privateChatOnlyOpen: "🔒 Private chat only — open me in a DM.",
+  privateChatOnly: "🔒 Private chat only.",
+  thatRequestNoLonger: "That request no longer exists.",
+  approvalAlreadyBeingProcessed: "Approval is already being processed.",
+  denied: "Denied.",
+  approving: "Approving…",
+  failedError: "Failed: {error}",
+  headerNumber: "Number",
+  headerName: "Name",
+  headerStatus: "Status",
+  headerSinceUtc: "Since UTC",
+};
 
 /** Persisted Telegram admin ids (beyond owner + env list). */
 const ADMINS_FILE = path.resolve('database', 'telegram_admins.json');
@@ -172,29 +282,27 @@ async function refusePublic(chatId) {
   publicChatWarned.add(chatId);
   publicChatWarnedGuard();
   await sendRich(bot, chatId, {
-    title: '🔒 Private chat only',
+    title: TEXT.titlePrivateChatOnly,
     sections: [
-      { text: 'Pairing codes, session lists and fleet controls are sensitive — they only run in a <b>private chat</b> with me.\nTap me → <code>/start</code> → run the command there.' },
+      { text: TEXT.pairingCodesSessionLists },
     ],
-    keyboard: { inline_keyboard: [[{ text: '⬅️ Menu', callback_data: 'nav:menu' }]] },
+    keyboard: { inline_keyboard: [[{ text: TEXT.menu, callback_data: 'nav:menu' }]] },
   }).catch(() => {});
 }
 function publicChatWarnedGuard() {
   if (publicChatWarned.size > 200) publicChatWarned.clear();
 }
 
-
-  // ── Community-gate UI — join/follow buttons used across the panel ──
   const gateButtons = (phone) => ({
     inline_keyboard: [
-      [{ text: '👥 Join Support Group', url: SUPPORT_GROUP_LINK }],
-      [{ text: '📣 Follow Channel', url: CHANNEL_LINK }],
-      [{ text: '✅ I’ve joined both — check again', callback_data: `recheck:${phone}` }],
+      [{ text: TEXT.joinSupportGroup, url: SUPPORT_GROUP_LINK }],
+      [{ text: TEXT.followChannel, url: CHANNEL_LINK }],
+      [{ text: TEXT.iJoinedBothCheck, callback_data: `recheck:${phone}` }],
     ],
   });
   const joinFollowRow = [
-    { text: '👥 Join Support Group', url: SUPPORT_GROUP_LINK },
-    { text: '📣 Follow Channel', url: CHANNEL_LINK },
+    { text: TEXT.joinSupportGroup, url: SUPPORT_GROUP_LINK },
+    { text: TEXT.followChannel, url: CHANNEL_LINK },
   ];
 
   /**
@@ -210,7 +318,7 @@ function publicChatWarnedGuard() {
 
     let status = editMessage;
     if (!status) {
-      status = await bot.sendMessage(chatId, `⏳ Checking *+${phone}* against the support group and channel…`, { parse_mode: 'Markdown' });
+      status = await bot.sendMessage(chatId, fill(TEXT.checkingPhoneAgainstSupport, { phone }), { parse_mode: 'Markdown' });
     }
 
     let gate;
@@ -226,9 +334,7 @@ function publicChatWarnedGuard() {
       if (!gate.groupOk) missing.push('the support group');
       if (!gate.channelOk) missing.push('the channel');
       return edit(
-        `🔒 *+${phone} isn't through the community gate yet.*\n\n` +
-        `You must join *both* first — still missing: ${missing.join(' and ')}.\n` +
-        `Tap the buttons below, then press *check again*.`,
+        fill(TEXT.phoneIsnThroughCommunity, { phone, missing: (missing.join(' and ')) }),
         { reply_markup: gateButtons(phone) });
     }
 
@@ -242,11 +348,10 @@ function publicChatWarnedGuard() {
           requesterId: String(from?.id ?? ''),
         });
         await edit(
-          `⚠️ Couldn't verify the community gate right now (${gate.note || 'verification unavailable'}). ` +
-          `Your request for *+${req.phone}* went to the admin queue instead — you'll be approved shortly.`);
+          fill(TEXT.couldnVerifyCommunityGate, { value: (gate.note || 'verification unavailable'), phone: (req.phone) }));
         await notifyAdminsOfRequest(req, from);
       } catch (err) {
-        await edit(`❌ *Request rejected:* ${err.message || err}`);
+        await edit(fill(TEXT.requestRejectedError, { error: (err.message || err) }));
       }
       return;
     }
@@ -255,12 +360,9 @@ function publicChatWarnedGuard() {
     try {
       await pairSession(phone, { notifyJid: telegramJid(chatId), pairedBy: String(from?.id ?? '') });
       await edit(
-        `🔌 *Pairing channel open for +${phone}.*\n\n` +
-        `${gate.advisory ? '(Channel follow could not be confirmed — counted on trust.)\n\n' : ''}` +
-        `The code arrives in the next message — enter it on that phone within a couple of minutes:\n` +
-        `WhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*.`);
+        fill(TEXT.pairingChannelOpenPhone2, { phone, value: (gate.advisory ? '(Channel follow could not be confirmed — counted on trust.)\n\n' : '') }));
     } catch (err) {
-      await edit(`❌ *Pairing failed:* ${err.message || err}`);
+      await edit(fill(TEXT.pairingFailedError, { error: (err.message || err) }));
     }
   }
 
@@ -275,8 +377,8 @@ async function notifyAdminsOfRequest(req, from) {
   const card = `📶 *PAIRING REQUEST*\n\nNumber: +${req.phone}\nRequested by: ${from?.first_name || from?.username || 'unknown'}\n\nApproving sends the pairing code to the requester's chat. Requests expire after ~15 minutes.`;
   const keyboard = {
     inline_keyboard: [[
-      { text: '✅ Approve', callback_data: `papprove:${req.phone}` },
-      { text: '❌ Deny', callback_data: `pdeny:${req.phone}` },
+      { text: TEXT.approve, callback_data: `papprove:${req.phone}` },
+      { text: TEXT.deny, callback_data: `pdeny:${req.phone}` },
     ]],
   };
   for (const adminId of adminIds) {
@@ -328,21 +430,20 @@ export async function startTelegramBot() {
       ...(opts.keyboard ? { reply_markup: opts.keyboard } : {}),
     });
 
-  // ── Inline button UI ───────────────────────────────────────────────
   const mainMenuKeyboard = (admin) => ({
     inline_keyboard: [
-      [{ text: '⚡ Sessions', callback_data: 'nav:sessions' }, { text: '🔑 Pair a number', callback_data: 'nav:pair' }],
-      [{ text: '❓ Help', callback_data: 'nav:help' }, { text: '🔁 Reload fleet', callback_data: 'nav:reload' }],
-      ...(admin ? [[{ text: '📥 Pair requests', callback_data: 'nav:requests' }]] : []),
-      [{ text: '👤 Contact Dev', url: DEV_CONTACT.url }],
+      [{ text: TEXT.sessions, callback_data: 'nav:sessions' }, { text: TEXT.pairNumber, callback_data: 'nav:pair' }],
+      [{ text: TEXT.help, callback_data: 'nav:help' }, { text: TEXT.reloadFleet, callback_data: 'nav:reload' }],
+      ...(admin ? [[{ text: TEXT.pairRequests, callback_data: 'nav:requests' }]] : []),
+      [{ text: TEXT.contactDev, url: DEV_CONTACT.url }],
     ],
   });
   const backKeyboard = () => ({
-    inline_keyboard: [[{ text: '⬅️ Menu', callback_data: 'nav:menu' }]],
+    inline_keyboard: [[{ text: TEXT.menu, callback_data: 'nav:menu' }]],
   });
   const sessionsKeyboard = () => ({
     inline_keyboard: [
-      [{ text: '🔄 Refresh', callback_data: 'nav:sessions' }, { text: '⬅️ Menu', callback_data: 'nav:menu' }],
+      [{ text: TEXT.refresh, callback_data: 'nav:sessions' }, { text: TEXT.menu, callback_data: 'nav:menu' }],
     ],
   });
 
@@ -353,9 +454,7 @@ export async function startTelegramBot() {
     // the full fleet roster (every phone number) is admin-only data.
     const all = admin ? every : every.filter((sn) => sn.pairedBy === String(from?.id ?? ''));
     if (!all.length) {
-      return reply(chatId, admin
-        ? `No linked sessions yet — tap *Pair a number* below.`
-        : `No sessions linked from your account yet.\nSelf-pair one with /pair <number> — the number just has to be in the support group and following the channel.`, { keyboard: mainMenuKeyboard(false) });
+      return reply(chatId, admin ? TEXT.noLinkedSessionsYet : TEXT.noSessionsLinkedFrom, { keyboard: mainMenuKeyboard(false) });
     }
     const icon = (st) =>
       st === 'online' ? '🟢' :
@@ -374,11 +473,9 @@ export async function startTelegramBot() {
       .filter((sn) => sn.lastError && sn.status !== 'online')
       .map((sn) => `⚠️ +${sn.phone}: ${esc(sn.lastError)}`);
     await sendRich(bot, chatId, {
-      title: admin
-        ? `📋 Linked Sessions (${all.length}/${MAX_EXTRA_SESSIONS})`
-        : `📋 Your Sessions (${all.length})`,
+      title: admin ? fill(TEXT.titleLinkedSessionsCountMaxextrasessions, { count: (all.length), maxExtraSessions: (MAX_EXTRA_SESSIONS) }) : fill(TEXT.titleYourSessionsCount, { count: (all.length) }),
       sections: [
-        { table: { headers: ['#', 'Number', 'Name', 'Status', 'Since UTC'], rows } },
+        { table: { headers: ['#', TEXT.headerNumber, TEXT.headerName, TEXT.headerStatus, TEXT.headerSinceUtc], rows } },
         ...(notes.length ? [{ text: notes.join('\n') }] : []),
       ],
       keyboard: sessionsKeyboard(),
@@ -388,47 +485,46 @@ export async function startTelegramBot() {
   async function sendHelpGuide(chatId, admin) {
     const cmd = (syntax, desc) => `<code>${esc(syntax)}</code> — ${esc(desc)}`;
     return sendRich(bot, chatId, {
-      title: `📚 ${config.botName} Telegram Command Guide`,
+      title: fill(TEXT.titleBotnameTelegramCommandGuide, { botName: (config.botName) }),
       sections: [
         { heading: '🔑 Pairing', text:
-          '<blockquote>' + [
+          fill(TEXT.blockquoteLinesBlockquote, { lines: ([
             cmd('/pair 233XXXXXXXXX', 'link a number — self-service for everyone, no admin approval needed'),
             cmd('/pairapprove [number]', 'approve a pending request (admin)'),
             cmd('/pairdeny [number]', 'deny a pending request (admin)'),
             cmd('/pairrequests', 'request queue (admin)'),
             cmd('/unpair <number>', 'remove a linked session (admin)'),
-          ].join('\n') + '</blockquote>' },
+          ].join('\n')) }) },
         { heading: '🚀 Fleet', text:
-          '<blockquote>' + [
+          fill(TEXT.blockquoteLinesBlockquote, { lines: ([
             cmd('/status', 'connection health of your linked sessions'),
             cmd('/restart [number]', 'reconnect your session (admins: any / all)'),
             cmd('/sessions', 'session list (admins see the fleet, you see yours)'),
             cmd('/reload', 'reconnect all saved sessions (admin)'),
             cmd('/logoutall', 'wipe the whole fleet (owner)'),
             cmd('/broadcast <text>', 'send to all groups of all sessions (owner)'),
-          ].join('\n') + '</blockquote>' },
-        { text: '🔐 <b>Safety</b> — pairing and fleet commands run in our <b>private chat only</b> (pairing codes never land in a group), pairing is rate-limited per user and per number, and every session is bound to the account that linked it — /status and /restart only ever touch your own numbers.' },
+          ].join('\n')) }) },
+        { text: TEXT.bSafetyBPairing },
         { heading: '🛡 Admin', text:
-          '<blockquote>' + [
+          fill(TEXT.blockquoteLinesBlockquote, { lines: ([
             cmd('/addadmin <id>', 'grant admin (owner)'),
             cmd('/ping', 'latency check'),
-          ].join('\n') + '</blockquote>' },
-        { text: '🔐 <b>Community gate</b> — self-pairing requires the number to be in the support group and following the channel:\n👥 ' + esc(SUPPORT_GROUP_LINK) + '\n📣 ' + esc(CHANNEL_LINK) + '\nAdmins keep the direct-pair bypass; approval commands still cover fallback cases.' },
-        { text: '⚡ <b>Major WhatsApp commands</b> — <code>.menu</code> · <code>.rank</code> · <code>.profile</code> · <code>.balance</code> · <code>.daily</code> · <code>.play</code> · <code>.wiki</code> · <code>.ai</code> · <code>.gacha</code> — all work unchanged on every linked number. Full list: <code>.menu</code> on WhatsApp.' },
+          ].join('\n')) }) },
+        { text: fill(TEXT.bCommunityGateB, { value: (esc(SUPPORT_GROUP_LINK)), value2: (esc(CHANNEL_LINK)) }) },
+        { text: TEXT.bMajorWhatsappCommands },
       ],
       keyboard: mainMenuKeyboard(admin),
     });
   }
 
-  // ── Functional WhatsApp-side commands (admin-gated) ────────────────
   // Dedicated slash commands for the majors + a generic /cmd runner.
   // They execute the REAL engine plugins as the main session's account,
   // with output routed natively to this chat. Non-admins are refused.
   const refuseNonAdmin = async (chatId) => {
     await sendRich(bot, chatId, {
-      title: '🔒 Admins only',
+      title: TEXT.titleAdminsOnly,
       sections: [
-        { text: 'Engine commands run as the owner\u2019s linked number — economy, XP, and cooldowns all hit the real account. They are reserved for admins.\nYou can still self-pair: /pair <number> after joining the group and following the channel.' },
+        { text: TEXT.engineCommandsRunAs },
       ],
       keyboard: { inline_keyboard: [joinFollowRow] },
     });
@@ -447,11 +543,11 @@ export async function startTelegramBot() {
       const target = argList.shift();
       if (!target) {
         return sendRich(bot, chatId, {
-          title: '🧩 Run any engine command',
+          title: TEXT.titleRunAnyEngineCommand,
           sections: [
-            { text: 'Usage: <code>/cmd &lt;command&gt; [args]</code> — e.g. <code>/cmd wiki Jupiter</code>\nRuns the real WhatsApp-side plugin as your linked number.\nMajors also have direct shortcuts: <code>/rank</code>, <code>/balance</code>, <code>/daily</code>, <code>/ai</code>…' },
+            { text: TEXT.usageCodeCmdLt },
           ],
-          keyboard: { inline_keyboard: [joinFollowRow, [{ text: '⚡ WhatsApp Commands', callback_data: 'nav:cmds' }]] },
+          keyboard: { inline_keyboard: [joinFollowRow, [{ text: TEXT.whatsappCommands, callback_data: 'nav:cmds' }]] },
         });
       }
       const res = await runWhatsAppCommand(chatId, target, argList);
@@ -463,7 +559,6 @@ export async function startTelegramBot() {
     if (res.message) return reply(chatId, res.message);
   });
 
-  // ── /maincode — fresh main-session pairing code (owner only) ─────────────
   // The main bot number pairs ON DEMAND: no auto-looping code requests (which
   // WhatsApp flags as spam), just one code per command. The code arrives as
   // a direct delivery from the connection layer, seconds after this ack.
@@ -479,49 +574,44 @@ export async function startTelegramBot() {
     bot._wcHandler = true;
   }
 
-  // ── /start ──────────────────────────────────────────────────────────
   bot.onText(/\/start/, async (msg) => {
     const name = msg.from?.first_name || 'there';
     const admin = isAdmin(msg.from);
     // One native photo card: banner + caption + inline menu, single message
     await sendRich(bot, msg.chat.id, {
       image: BANNER_PATH,
-      title: `⚡ Welcome to ${config.botName} Control, ${name}!`,
+      title: fill(TEXT.titleWelcomeBotnameControlName, { botName: (config.botName), name }),
       sections: [
-        { text: `Telegram command deck for your NEXORA WhatsApp multi-session fleet — up to <b>${MAX_EXTRA_SESSIONS} linked numbers</b>, each running the full NEXORA engine.` },
-        { text: 'Anyone can self-pair a number — it just has to be in the <b>support group</b> and following the <b>channel</b> first.' },
-        { text: admin ? 'You are an <b>admin</b> here. Core commands:' : 'Core commands:' },
-        { text: '<code>/pair &lt;number&gt;</code> — link a WhatsApp number\n<code>/sessions</code> — fleet status\n<code>/help</code> — full command guide' },
-        { text: '⚡ <b>Major WhatsApp commands</b> — admins run them right here: <code>/rank</code> · <code>/balance</code> · <code>/daily</code> · <code>/shop</code> · <code>/wiki &lt;topic&gt;</code> · <code>/play &lt;song&gt;</code> · <code>/ai &lt;prompt&gt;</code> · <code>/gacha</code> — same engine, same account' },
+        { text: fill(TEXT.telegramCommandDeckNexora, { maxExtraSessions: (MAX_EXTRA_SESSIONS) }) },
+        { text: TEXT.anyoneCanSelfPair },
+        { text: admin ? TEXT.youBAdminB : TEXT.coreCommands },
+        { text: TEXT.codePairLtNumber },
+        { text: TEXT.bMajorWhatsappCommands2 },
       ],
       keyboard: {
         inline_keyboard: [
           joinFollowRow,
-          [{ text: '⚡ WhatsApp Commands', callback_data: 'nav:cmds' }],
+          [{ text: TEXT.whatsappCommands, callback_data: 'nav:cmds' }],
           ...mainMenuKeyboard(admin).inline_keyboard,
         ],
       },
     });
   });
 
-  // ── /help ───────────────────────────────────────────────────────────
   bot.onText(/\/help/, async (msg) => {
     await sendHelpGuide(msg.chat.id, isAdmin(msg.from));
   });
 
-  // ── /sessions ───────────────────────────────────────────────────────
   bot.onText(/\/sessions|\/listpairs/, async (msg) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
     await sendSessionsList(msg.chat.id, msg.from);
   });
 
-  // ── /status — your sessions' connection health (alias of /sessions) ──
   bot.onText(/\/status/, async (msg) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
     await sendSessionsList(msg.chat.id, msg.from);
   });
 
-  // ── /restart [number] — reconnect one linked session ────────────────
   bot.onText(/\/restart(?:\s+(\S+))?/, async (msg, match) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
     const chatId = msg.chat.id;
@@ -533,18 +623,18 @@ export async function startTelegramBot() {
       if (!phone) {
         if (mine.length === 1) phone = mine[0].phone;
         else if (mine.length > 1) {
-          return reply(chatId, `You have ${mine.length} linked sessions — pick one:\n${mine.map((sn) => `• \`/restart ${sn.phone}\` — ${sn.status}`).join('\n')}`);
+          return reply(chatId, fill(TEXT.youHaveCountLinked, { count: (mine.length), value: (mine.map((sn) => `• \`/restart ${sn.phone}\` — ${sn.status}`).join('\n')) }));
         } else {
-          return reply(chatId, `No session linked from your account yet — pair one with /pair <number>.`);
+          return reply(chatId, TEXT.noSessionLinkedFrom);
         }
       } else if (!mine.some((sn) => sn.phone === phone)) {
-        return reply(chatId, `🔒 +${phone} isn't linked from your account — you can only restart your own sessions.`);
+        return reply(chatId, fill(TEXT.phoneIsnLinkedFrom, { phone }));
       }
     } else if (!phone) {
       const up = listSessions().filter((sn) => sn.status === 'online' || sn.status === 'reconnecting');
-      if (!up.length) return reply(chatId, `No online sessions to restart — check /sessions.`);
+      if (!up.length) return reply(chatId, TEXT.noOnlineSessionsRestart);
       phone = null; // restart all below
-      const status = await bot.sendMessage(chatId, `🔁 Restarting ${up.length} session(s)…`);
+      const status = await bot.sendMessage(chatId, fill(TEXT.restartingCountSession, { count: (up.length) }));
       const results = [];
       for (const sn of up) {
         try { await restartSession(sn.phone, { notifyJid: telegramJid(chatId) }); results.push(`✅ +${sn.phone}`); }
@@ -553,16 +643,15 @@ export async function startTelegramBot() {
       return bot.editMessageText(clip(results.join('\n')), { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
     }
 
-    const status = await bot.sendMessage(chatId, `🔁 Restarting +${phone}…`);
+    const status = await bot.sendMessage(chatId, fill(TEXT.restartingPhone, { phone }));
     try {
       await restartSession(phone, { notifyJid: telegramJid(chatId) });
-      await bot.editMessageText(`🔄 *+${phone} is reconnecting* from its saved credentials — I'll confirm here once it's back online.`, { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
+      await bot.editMessageText(fill(TEXT.phoneReconnectingFromIts, { phone }), { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
     } catch (err) {
-      await bot.editMessageText(`❌ Restart failed: ${err.message || err}`, { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
+      await bot.editMessageText(fill(TEXT.restartFailedError, { error: (err.message || err) }), { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
     }
   });
 
-  // ── /pair <number> ──────────────────────────────────────────────────
   bot.onText(/\/pair(?:\s+(\S+))?/, async (msg, match) => {
     const chatId = msg.chat.id;
     // The pairing CODE lands in this chat — groups would expose it to
@@ -572,109 +661,105 @@ export async function startTelegramBot() {
 
     if (!raw) {
       return sendRich(bot, chatId, {
-        title: '📱 Link a WhatsApp number',
+        title: TEXT.titleLinkWhatsappNumber,
         sections: [
-          { text: 'Usage: <code>/pair 233XXXXXXXXX</code> — include the country code, no + or spaces.' },
-          { text: 'Anyone can self-pair — no admin approval. But the number must join <b>both</b> first:' },
+          { text: TEXT.usageCodePairXxxxxxxxx },
+          { text: TEXT.anyoneCanSelfPair2 },
         ],
-        keyboard: { inline_keyboard: [joinFollowRow, [{ text: '❓ Help', callback_data: 'nav:help' }]] },
+        keyboard: { inline_keyboard: [joinFollowRow, [{ text: TEXT.help, callback_data: 'nav:help' }]] },
       });
     }
 
     const phone = normalizePhone(raw);
     if (phone.length < 7 || phone.length > 15) {
-      return reply(chatId, `❌ That doesn't look like a valid number — 7-15 digits with country code, e.g. \`/pair 2335XXXXXXXX\`.`);
+      return reply(chatId, TEXT.thatDoesnLookLike);
     }
     if (phone.startsWith('0')) {
-      return reply(chatId, `❌ Drop the leading 0 — use the country code instead (e.g. 233…).`);
+      return reply(chatId, TEXT.dropLeadingUseCountry);
     }
     if (!floodOk(msg.from.id)) {
-      return reply(chatId, `⏳ Slow down a moment — too many pairing attempts in the last minute.`);
+      return reply(chatId, TEXT.slowDownMomentToo);
     }
     if (!phoneCooldownOk(phone)) {
-      return reply(chatId, `⏳ A pairing attempt for *+${phone}* was made less than a minute ago — give it a moment, then try again.`);
+      return reply(chatId, fill(TEXT.aPairingAttemptPhone, { phone }));
     }
     markPhonePair(phone);
 
     const activeCount = listSessions().filter((s) => s.active || s.status === 'awaiting_code').length;
     if (activeCount >= MAX_EXTRA_SESSIONS) {
-      return reply(chatId, `⚠️ *Fleet full (${MAX_EXTRA_SESSIONS}/${MAX_EXTRA_SESSIONS})* — remove one first with /unpair <number>.`);
+      return reply(chatId, fill(TEXT.fleetFullMaxextrasessionsMaxextrasessions, { maxExtraSessions: (MAX_EXTRA_SESSIONS) }));
     }
 
-    // ── Admin: pair directly, code delivered to THIS chat ──
     if (isAdmin(msg.from)) {
-      const status = await bot.sendMessage(chatId, `⏳ Opening a pairing channel for *+${phone}*…`, { parse_mode: 'Markdown' });
+      const status = await bot.sendMessage(chatId, fill(TEXT.openingPairingChannelPhone, { phone }), { parse_mode: 'Markdown' });
       try {
         await pairSession(phone, { notifyJid: telegramJid(chatId), pairedBy: String(msg.from.id) });
         await bot.editMessageText(
-          `🔌 *Pairing channel open for +${phone}.*\n\nThe code arrives in the next message — enter it on that phone within a couple of minutes:\nWhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*.`,
+          fill(TEXT.pairingChannelOpenPhone, { phone }),
           { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' }
         );
       } catch (err) {
-        await bot.editMessageText(`❌ *Pairing failed:* ${err.message || err}`,
+        await bot.editMessageText(fill(TEXT.pairingFailedError, { error: (err.message || err) }),
           { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
       }
       return;
     }
 
-    // ── Everyone else: self-service pairing behind the community gate ──
     // No admin approval needed — the WhatsApp number must be in the support
     // group AND following the channel first. Admin approval queue is only
     // the fallback when verification is technically impossible.
     await runCommunityGate(chatId, phone, { from: msg.from });
   });
 
-  // ── /pairrequests ───────────────────────────────────────────────────
   bot.onText(/\/pairrequests/, async (msg) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isAdmin(msg.from)) return reply(msg.chat.id, `🔒 Admin only.`);
+    if (!isAdmin(msg.from)) return reply(msg.chat.id, TEXT.adminOnly);
     const all = getPairRequests();
-    if (!all.length) return reply(msg.chat.id, `No pending pairing requests.`);
+    if (!all.length) return reply(msg.chat.id, TEXT.noPendingPairingRequests);
     const lines = all.map((r, i) => `${i + 1}. +${r.phone} — ${r.name || 'unknown'} • filed ${new Date(r.ts).toISOString().slice(11, 16)} UTC`);
     await reply(msg.chat.id,
-      `📋 *Pending Pairing Requests (${all.length})*\n\n${lines.join('\n')}\n\nApprove: \`/pairapprove <number>\` · Deny: \`/pairdeny <number>\``);
+      fill(TEXT.pendingPairingRequestsCount, { count: (all.length), lines: (lines.join('\n')) }));
   });
 
-  // ── /pairapprove / /pairdeny (commands mirror the inline buttons) ───
   bot.onText(/\/pairapprove(?:\s+(\S+))?/, (msg, match) => handleApproval(msg, match, true));
   bot.onText(/\/pairdeny(?:\s+(\S+))?/, (msg, match) => handleApproval(msg, match, false));
 
   async function handleApproval(msg, match, approve) {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isAdmin(msg.from)) return reply(msg.chat.id, `🔒 Admin only.`);
+    if (!isAdmin(msg.from)) return reply(msg.chat.id, TEXT.adminOnly);
     const chatId = msg.chat.id;
 
     let req = null;
     if (match?.[1]) {
       req = peekPairRequest(normalizePhone(match[1]));
-      if (!req) return reply(chatId, `❌ No pending request for that number — see /pairrequests.`);
+      if (!req) return reply(chatId, TEXT.noPendingRequestNumber);
     } else {
       const all = getPairRequests();
       if (all.length === 1) req = all[0];
-      else if (all.length === 0) return reply(chatId, `No pending pairing requests.`);
-      else return reply(chatId, `Several requests pending — pick one: ${all.map((r) => `\n/pair${approve ? 'approve' : 'deny'} ${r.phone}`).join('')}`);
+      else if (all.length === 0) return reply(chatId, TEXT.noPendingPairingRequests);
+      else return reply(chatId, fill(TEXT.severalRequestsPendingPick, { value: (all.map((r) => `\n/pair${approve ? 'approve' : 'deny'} ${r.phone}`).join('')) }));
     }
 
     if (!approve) {
       removePairRequest(req.phone);
       await notifyRequester(req.dmJid, `🚫 Your pairing request for *+${req.phone}* was denied.`);
-      return reply(chatId, `🚫 Denied the request for +${req.phone}.`);
+      return reply(chatId, fill(TEXT.deniedRequestPhone, { phone: (req.phone) }));
     }
 
     if (approvalInFlight.has(req.phone)) {
-      return reply(chatId, `⏳ Pairing approval for +${req.phone} is already being processed.`);
+      return reply(chatId, fill(TEXT.pairingApprovalPhoneAlready, { phone: (req.phone) }));
     }
 
-    const status = await bot.sendMessage(chatId, `⏳ Approving +${req.phone}…`);
+    const status = await bot.sendMessage(chatId, fill(TEXT.approvingPhone, { phone: (req.phone) }));
     approvalInFlight.add(req.phone);
     try {
       await pairSession(req.phone, { notifyJid: req.dmJid, pairedBy: req.requesterId || null });
       removePairRequest(req.phone);
-      await bot.editMessageText(`✅ *Approved — pairing channel open for +${req.phone}.* The code is being delivered to the requester.`,
+      await bot.editMessageText(fill(TEXT.approvedPairingChannelOpen, { phone: (req.phone) }),
         { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
       await notifyRequester(req.dmJid, `✅ *Your pairing request for +${req.phone} was APPROVED!* The code arrives next — enter it within a couple of minutes.`);
     } catch (err) {
-      await bot.editMessageText(`❌ *Pairing failed after approval:* ${err.message || err}\n\nThe request was kept — retry or /pairdeny ${req.phone}.`,
+      await bot.editMessageText(fill(TEXT.pairingFailedAfterApproval, { error: (err.message || err), phone: (req.phone) }),
         { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
     } finally {
       approvalInFlight.delete(req.phone);
@@ -691,11 +776,9 @@ export async function startTelegramBot() {
     }
   }
 
-  // ── Inline keyboard callbacks (Approve / Deny) ───────────────────────
   bot.on('callback_query', async (query) => {
     const data = query.data || '';
 
-    // ── Picker-row tap-run buttons (admin-gated) ──────────────────────
     // Rows of interactive cards translated by the commander proxy carry a
     // pending-action id instead of the full command (callback_data is capped
     // at 64 bytes). Run the parked engine command with its arguments.
@@ -703,105 +786,99 @@ export async function startTelegramBot() {
       const chatId = query.message?.chat?.id;
       const id = data.slice(4);
       if (!chatId) return bot.answerCallbackQuery(query.id);
-      if (!isAdmin(query.from)) return bot.answerCallbackQuery(query.id, { text: 'Admins only.' });
-      await bot.answerCallbackQuery(query.id, { text: 'Running…' });
+      if (!isAdmin(query.from)) return bot.answerCallbackQuery(query.id, { text: TEXT.adminsOnly });
+      await bot.answerCallbackQuery(query.id, { text: TEXT.running });
       const res = await runPendingAction(chatId, id);
       if (res.message) return bot.sendMessage(chatId, res.message, { parse_mode: 'Markdown' });
       return;
     }
 
-    // ── Engine command tap-run buttons (admin-gated) ──────────────────
     if (data.startsWith('wc:')) {
       const chatId = query.message?.chat?.id;
       const name = data.slice(3);
       if (!chatId) return bot.answerCallbackQuery(query.id);
-      if (!isAdmin(query.from)) return bot.answerCallbackQuery(query.id, { text: 'Admins only.' });
-      await bot.answerCallbackQuery(query.id, { text: `Running .${name}…` });
+      if (!isAdmin(query.from)) return bot.answerCallbackQuery(query.id, { text: TEXT.adminsOnly });
+      await bot.answerCallbackQuery(query.id, { text: fill(TEXT.runningName, { name }) });
       const res = await runWhatsAppCommand(chatId, name, []);
       if (res.message) return bot.sendMessage(chatId, res.message, { parse_mode: 'Markdown' });
       return;
     }
 
-    // ── Community-gate recheck button ─────────────────────────────────
     if (data.startsWith('recheck:')) {
       const phone = normalizePhone(data.slice(8));
       const chatId = query.message?.chat?.id;
       if (!chatId || !phone) return bot.answerCallbackQuery(query.id);
-      if (query.message?.chat?.type !== 'private') return bot.answerCallbackQuery(query.id, { text: '🔒 Private chat only — tap this in our DM.' });
-      await bot.answerCallbackQuery(query.id, { text: 'Checking both again…' });
+      if (query.message?.chat?.type !== 'private') return bot.answerCallbackQuery(query.id, { text: TEXT.privateChatOnlyTap });
+      await bot.answerCallbackQuery(query.id, { text: TEXT.checkingBothAgain });
       return runCommunityGate(chatId, phone, { from: query.from, editMessage: query.message });
     }
 
-    // ── Navigation buttons (open to everyone; admin-only ones gated) ──
     if (data.startsWith('nav:')) {
       const chatId = query.message?.chat?.id;
       const admin = isAdmin(query.from);
       const nav = data.slice(4);
       if (!chatId) return bot.answerCallbackQuery(query.id);
-      await bot.answerCallbackQuery(query.id, { text: 'Loading…' });
+      await bot.answerCallbackQuery(query.id, { text: TEXT.loading });
       if (nav === 'cmds') {
         await sendRich(bot, chatId, {
-          title: '⚡ Major WhatsApp Commands',
+          title: TEXT.titleMajorWhatsappCommands,
           sections: [
-            { text: 'Every linked number runs the full NEXORA engine — these are the headliners. Send them from the WhatsApp side as shown:' },
-            { text: '<b>Core</b>\n<code>.menu</code> — the full 227-plugin command menu\n<code>.ping</code> — latency check\n<code>.alive</code> — heartbeat + uptime\n<code>.profile</code> — your NEXORA profile card' },
-            { text: '<b>Economy &amp; RPG</b>\n<code>.balance</code> — coins &amp; bank\n<code>.daily</code> — daily reward claim\n<code>.work</code> — earn coins\n<code>.shop</code> — spend them\n<code>.slots</code> · <code>.duel</code> · <code>.gacha</code> — gamble &amp; PvP\n<code>.leaderboard</code> — global rankings' },
-            { text: '<b>Media &amp; Info</b>\n<code>.play &lt;song&gt;</code> — music download\n<code>.wiki &lt;topic&gt;</code> — rich Wikipedia cards\n<code>.sticker</code> — make stickers\n<code>.ai &lt;prompt&gt;</code> — the AI suite' },
+            { text: TEXT.everyLinkedNumberRuns },
+            { text: TEXT.bCoreBCode },
+            { text: TEXT.bEconomyAmpRpg },
+            { text: TEXT.bMediaAmpInfo },
           ],
-          footer: '⚡ Admins: tap to run, or type /rank, /balance, /wiki &lt;topic&gt;, /ai &lt;prompt&gt;, /cmd &lt;any engine command&gt;. Full list: .menu on WhatsApp.',
+          footer: TEXT.footerAdminsTapRunType,
           keyboard: { inline_keyboard: [
             joinFollowRow,
-            [{ text: '⚡ Run .rank', callback_data: 'wc:rank' }, { text: '💰 Run .balance', callback_data: 'wc:balance' }],
-            [{ text: '🎁 Run .daily', callback_data: 'wc:daily' }, { text: '🏆 Run .leaderboard', callback_data: 'wc:leaderboard' }],
-            [{ text: '🧩 Run .menu', callback_data: 'wc:menu' }, { text: '👤 Run .profile', callback_data: 'wc:profile' }],
-            [{ text: '⬅️ Menu', callback_data: 'nav:menu' }],
+            [{ text: TEXT.runRank, callback_data: 'wc:rank' }, { text: TEXT.runBalance, callback_data: 'wc:balance' }],
+            [{ text: TEXT.runDaily, callback_data: 'wc:daily' }, { text: TEXT.runLeaderboard, callback_data: 'wc:leaderboard' }],
+            [{ text: TEXT.runMenu, callback_data: 'wc:menu' }, { text: TEXT.runProfile, callback_data: 'wc:profile' }],
+            [{ text: TEXT.menu, callback_data: 'nav:menu' }],
           ] },
         });
         return;
       }
       if (nav === 'sessions') {
         if (query.message?.chat?.type !== 'private') {
-          return bot.answerCallbackQuery(query.id, { text: '🔒 Private chat only — open me in a DM.' });
+          return bot.answerCallbackQuery(query.id, { text: TEXT.privateChatOnlyOpen });
         }
         return sendSessionsList(chatId, query.from);
       }
       if (nav === 'help') return sendHelpGuide(chatId, admin);
       if (nav === 'menu') {
         return bot.sendMessage(chatId,
-          `⚡ *${config.botName} Control* — main menu`,
+          fill(TEXT.botnameControlMainMenu, { botName: (config.botName) }),
           { parse_mode: 'Markdown', reply_markup: mainMenuKeyboard(admin) });
       }
       if (nav === 'pair') {
         return bot.sendMessage(chatId,
-          admin
-            ? `🔑 *Pair a number*\n\nSend: \`/pair <number>\` — e.g. \`/pair 233XXXXXXXXX\`\nThe pairing code will land right here in this chat.`
-            : `🔑 *Pair a number*\n\nSend: \`/pair <number>\` — e.g. \`/pair 233XXXXXXXXX\`\nNo admin approval needed — just join the group and follow the channel first (buttons below).`,
-          { parse_mode: 'Markdown', reply_markup: { inline_keyboard: [joinFollowRow, [{ text: '⬅️ Menu', callback_data: 'nav:menu' }]] } });
+          admin ? TEXT.pairNumberSendPair : TEXT.pairNumberSendPair2,
+          { parse_mode: 'Markdown', reply_markup: { inline_keyboard: [joinFollowRow, [{ text: TEXT.menu, callback_data: 'nav:menu' }]] } });
       }
       if (nav === 'reload' || nav === 'requests') {
-        if (!admin) return bot.answerCallbackQuery(query.id, { text: 'Admins only.' });
+        if (!admin) return bot.answerCallbackQuery(query.id, { text: TEXT.adminsOnly });
         if (nav === 'reload') {
-          const status = await bot.sendMessage(chatId, `🔄 Reconnecting all saved sessions…`);
+          const status = await bot.sendMessage(chatId, TEXT.reconnectingAllSavedSessions);
           await resumeExtraSessions();
-          return bot.editMessageText(`✅ Saved sessions reconnecting — check Sessions in a minute.`,
+          return bot.editMessageText(TEXT.savedSessionsReconnectingCheck,
             { chat_id: chatId, message_id: status.message_id, parse_mode: 'Markdown' });
         }
         const all = getPairRequests();
-        if (!all.length) return bot.sendMessage(chatId, `No pending pairing requests.`, { reply_markup: backKeyboard() });
+        if (!all.length) return bot.sendMessage(chatId, TEXT.noPendingPairingRequests, { reply_markup: backKeyboard() });
         const lines = all.map((r, i) => `${i + 1}. +${r.phone} — ${r.name || 'unknown'} • filed ${new Date(r.ts).toISOString().slice(11, 16)} UTC`);
         return bot.sendMessage(chatId,
-          `📋 *Pending Pairing Requests (${all.length})*\n\n${lines.join('\n')}\n\nApprove: \`/pairapprove <number>\` · Deny: \`/pairdeny <number>\``,
+          fill(TEXT.pendingPairingRequestsCount, { count: (all.length), lines: (lines.join('\n')) }),
           { parse_mode: 'Markdown', reply_markup: backKeyboard() });
       }
       return bot.answerCallbackQuery(query.id);
     }
 
-    // ── Pairing approval buttons (admins only, private chat only) ────
     if (!isAdmin(query.from)) {
-      return bot.answerCallbackQuery(query.id, { text: 'Admins only.' });
+      return bot.answerCallbackQuery(query.id, { text: TEXT.adminsOnly });
     }
     if (query.message?.chat?.type !== 'private') {
-      return bot.answerCallbackQuery(query.id, { text: '🔒 Private chat only.' });
+      return bot.answerCallbackQuery(query.id, { text: TEXT.privateChatOnly });
     }
     const approve = data.startsWith('papprove:');
     const deny = data.startsWith('pdeny:');
@@ -809,8 +886,8 @@ export async function startTelegramBot() {
     const phone = normalizePhone(data.split(':')[1]);
     const req = peekPairRequest(phone);
     if (!req) {
-      await bot.answerCallbackQuery(query.id, { text: 'That request no longer exists.' });
-      return bot.editMessageText(`~~${query.message?.text || 'Request'}~~\n\n(nobody acted on this in time)`, {
+      await bot.answerCallbackQuery(query.id, { text: TEXT.thatRequestNoLonger });
+      return bot.editMessageText(fill(TEXT.errorNobodyActedTime, { error: (query.message?.text || 'Request') }), {
         chat_id: query.message?.chat?.id,
         message_id: query.message?.message_id,
         parse_mode: 'Markdown',
@@ -819,13 +896,13 @@ export async function startTelegramBot() {
 
     if (deny) {
       if (approvalInFlight.has(req.phone)) {
-        await bot.answerCallbackQuery(query.id, { text: 'Approval is already being processed.' });
+        await bot.answerCallbackQuery(query.id, { text: TEXT.approvalAlreadyBeingProcessed });
         return;
       }
       removePairRequest(req.phone);
       await notifyRequester(req.dmJid, `🚫 Your pairing request for *+${req.phone}* was denied.`);
-      await bot.answerCallbackQuery(query.id, { text: 'Denied.' });
-      return bot.editMessageText(`📶 Pairing request for +${req.phone} — *DENIED* ✅`, {
+      await bot.answerCallbackQuery(query.id, { text: TEXT.denied });
+      return bot.editMessageText(fill(TEXT.pairingRequestPhoneDenied, { phone: (req.phone) }), {
         chat_id: query.message.chat.id,
         message_id: query.message.message_id,
         parse_mode: 'Markdown',
@@ -833,74 +910,70 @@ export async function startTelegramBot() {
     }
 
     if (approvalInFlight.has(req.phone)) {
-      return bot.answerCallbackQuery(query.id, { text: 'Approval is already being processed.' });
+      return bot.answerCallbackQuery(query.id, { text: TEXT.approvalAlreadyBeingProcessed });
     }
 
-    await bot.answerCallbackQuery(query.id, { text: 'Approving…' });
+    await bot.answerCallbackQuery(query.id, { text: TEXT.approving });
     approvalInFlight.add(req.phone);
     try {
       await pairSession(req.phone, { notifyJid: req.dmJid, pairedBy: req.requesterId || null });
       removePairRequest(req.phone);
       await notifyRequester(req.dmJid, `✅ *Your pairing request for +${req.phone} was APPROVED!* The code arrives next — enter it within a couple of minutes.`);
-      await bot.editMessageText(`📶 Pairing request for +${req.phone} — *APPROVED* ✅ — code delivering to the requester.`, {
+      await bot.editMessageText(fill(TEXT.pairingRequestPhoneApproved, { phone: (req.phone) }), {
         chat_id: query.message.chat.id,
         message_id: query.message.message_id,
         parse_mode: 'Markdown',
       }).catch(() => {});
     } catch (err) {
-      await bot.answerCallbackQuery(query.id, { text: `Failed: ${err.message || err}` });
+      await bot.answerCallbackQuery(query.id, { text: fill(TEXT.failedError, { error: (err.message || err) }) });
     } finally {
       approvalInFlight.delete(req.phone);
     }
   });
 
-  // ── /unpair <number> ────────────────────────────────────────────────
   bot.onText(/\/unpair(?:\s+(\S+))?/, async (msg, match) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isAdmin(msg.from)) return reply(msg.chat.id, `🔒 Admin only.`);
-    if (!match?.[1]) return reply(msg.chat.id, `Usage: \`/unpair <number>\``);
+    if (!isAdmin(msg.from)) return reply(msg.chat.id, TEXT.adminOnly);
+    if (!match?.[1]) return reply(msg.chat.id, TEXT.usageUnpairNumber);
     try {
       const res = await removeSession(match[1]);
-      await reply(msg.chat.id, `✅ *+${res.phone}* unpaired and logged out.`);
+      await reply(msg.chat.id, fill(TEXT.phoneUnpairedLoggedOut, { phone: (res.phone) }));
     } catch (err) {
-      await reply(msg.chat.id, `❌ ${err.message || err}`);
+      await reply(msg.chat.id, fill(TEXT.error, { error: (err.message || err) }));
     }
   });
 
-  // ── /logoutall (owner) ───────────────────────────────────────────────
   bot.onText(/\/logoutall/, async (msg) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isOwner(msg.from)) return reply(msg.chat.id, `🔒 Owner only.`);
-    const status = await bot.sendMessage(msg.chat.id, `⏳ Logging out every paired session…`);
+    if (!isOwner(msg.from)) return reply(msg.chat.id, TEXT.ownerOnly);
+    const status = await bot.sendMessage(msg.chat.id, TEXT.loggingOutEveryPaired);
     const results = await removeAllSessions();
     const ok = results.filter((r) => r.ok).length;
     const failed = results.filter((r) => !r.ok)
       .map((r) => `+${r.phone}: ${r.error}`).join('\n') || 'none';
     await bot.editMessageText(
-      `🧹 *Fleet wiped:* ${ok} session(s) logged out.\n\n${failed !== 'none' ? `⚠️ Failures:\n${failed}` : ''}`,
+      fill(TEXT.fleetWipedOkSession, { ok, value: (failed !== 'none' ? `⚠️ Failures:\n${failed}` : '') }),
       { chat_id: msg.chat.id, message_id: status.message_id, parse_mode: 'Markdown' });
   });
 
-  // ── /reload (admin) ──────────────────────────────────────────────────
   bot.onText(/\/reload/, async (msg) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isAdmin(msg.from)) return reply(msg.chat.id, `🔒 Admin only.`);
-    const status = await bot.sendMessage(msg.chat.id, `🔄 Reconnecting all saved sessions…`);
+    if (!isAdmin(msg.from)) return reply(msg.chat.id, TEXT.adminOnly);
+    const status = await bot.sendMessage(msg.chat.id, TEXT.reconnectingAllSavedSessions);
     await resumeExtraSessions();
-    await bot.editMessageText(`✅ Saved sessions reconnecting — check /sessions in a minute.`,
+    await bot.editMessageText(TEXT.savedSessionsReconnectingCheck2,
       { chat_id: msg.chat.id, message_id: status.message_id, parse_mode: 'Markdown' });
   });
 
-  // ── /broadcast <text> (owner) ───────────────────────────────────────
   bot.onText(/\/broadcast(?:\s+([\s\S]+))?/, async (msg, match) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isOwner(msg.from)) return reply(msg.chat.id, `🔒 Owner only.`);
+    if (!isOwner(msg.from)) return reply(msg.chat.id, TEXT.ownerOnly);
     const text = match?.[1]?.trim();
-    if (!text) return reply(msg.chat.id, `Usage: \`/broadcast <message>\` — sends to every group of every linked session.`);
+    if (!text) return reply(msg.chat.id, TEXT.usageBroadcastMessageSends);
     const sockets = activeSessionSockets();
-    if (!sockets.length) return reply(msg.chat.id, `⚠️ No online sessions to broadcast through.`);
+    if (!sockets.length) return reply(msg.chat.id, TEXT.noOnlineSessionsBroadcast);
 
-    const status = await bot.sendMessage(msg.chat.id, `📢 Broadcasting to ${sockets.length} session(s)…`);
+    const status = await bot.sendMessage(msg.chat.id, fill(TEXT.broadcastingCountSession, { count: (sockets.length) }));
     let totalSent = 0;
     const failures = [];
     for (const { phone, sock } of sockets) {
@@ -920,22 +993,21 @@ export async function startTelegramBot() {
       }
     }
     const failBlock = failures.length ? `\n\n⚠️ *${failures.length} failure(s):*\n${failures.slice(0, 10).join('\n')}${failures.length > 10 ? `\n…+${failures.length - 10} more` : ''}` : '';
-    await bot.editMessageText(clip(`✅ Broadcast complete — *${totalSent}* group(s) reached.${failBlock}`),
+    await bot.editMessageText(clip(fill(TEXT.broadcastCompleteTotalsentGroup, { totalSent, failBlock })),
       { chat_id: msg.chat.id, message_id: status.message_id, parse_mode: 'Markdown' });
   });
 
-  // ── /addadmin <id> (owner) ───────────────────────────────────────────
   bot.onText(/\/addadmin(?:\s+(\S+))?/, async (msg, match) => {
     if (!isPrivateChat(msg)) return refusePublic(msg.chat.id);
-    if (!isOwner(msg.from)) return reply(msg.chat.id, `🔒 Owner only.`);
+    if (!isOwner(msg.from)) return reply(msg.chat.id, TEXT.ownerOnly);
     const id = match?.[1]?.replace(/[^0-9]/g, '');
-    if (!id) return reply(msg.chat.id, `Usage: \`/addadmin <telegram_user_id>\``);
+    if (!id) return reply(msg.chat.id, TEXT.usageAddadminTelegramUser);
     const admins = readAdmins();
     if (!admins.includes(id)) {
       admins.push(id);
       writeAdmins(admins);
     }
-    await reply(msg.chat.id, `✅ Admin added: ${id}`);
+    await reply(msg.chat.id, fill(TEXT.adminAddedId, { id }));
   });
 
   console.log(`[TG] Telegram control panel started (NEXORA fleet up to ${MAX_EXTRA_SESSIONS} sessions).`);

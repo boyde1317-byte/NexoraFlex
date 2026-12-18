@@ -1,21 +1,10 @@
 /**
  * piano.js — .piano / .composer / .pianogame — playable HTML piano:
  * memorise the sequence, repeat it, and the song keeps growing.
- *
  * Ported from LUNA MD plugins/piano.js. The game HTML is kept verbatim
- * (only the relay envelope changed); "BY MOONSON" stays — Moonson is
- * the developer, not a LUNA brand string.
- *
  * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - The STRIPPED verification proofs are replaced with the house scene
  *     blob from src/plugins/general/ping3.js (same signature constant +
  *     src/assets/htmlgames/certificate.json). messageSecret was a
- *     base64 string in the original; it is now crypto.randomBytes(32)
- *     per send, and botResponseId is a fresh crypto.randomUUID().
- *   - trusted_sources nexora.dev (was absent); response_id rebranded to
- *     piano-composer-nexora-2026.
- *   - On relay failure the plugin falls back to plain text instead of
  *     throwing (the dispatcher would auto-reply an error otherwise).
  */
 import fs from 'fs';
@@ -23,8 +12,13 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Edit text here
+const TEXT = {
+  description: "Playable piano composer game — memorise the notes and grow your song.",
+  pianoComposerInteractivePiano: "🎹 *PIANO COMPOSER*\n\nThe interactive piano could not be delivered — try again in a moment.",
+};
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Scene verification blob, shared with src/lib/htmlGames.js (same value
 // every scene bot ships). Copied from src/plugins/general/ping3.js.
@@ -314,14 +308,14 @@ export default {
   name: 'piano2',
   aliases: ['composer2', 'pianogame2'],
   category: 'games',
-  description: 'Playable piano composer game — memorise the notes and grow your song.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     try {
       await sendHtmlScene(sock, m, PIANO_HTML, 'piano-composer-nexora-2026', 'PIANO COMPOSER ∞ - AWESOME SONG');
     } catch (err) {
       console.warn('[piano] relay failed, plain fallback:', err.message);
-      await m.reply('🎹 *PIANO COMPOSER*\n\nThe interactive piano could not be delivered — try again in a moment.');
+      await m.reply(TEXT.pianoComposerInteractivePiano);
     }
   },
 };

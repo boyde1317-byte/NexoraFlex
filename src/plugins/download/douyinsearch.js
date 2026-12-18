@@ -1,25 +1,16 @@
-/**
- * douyinsearch.js — .douyinsearch / .douyin / .searchdouyin <query> —
- * search Douyin (Chinese TikTok) and send the top video.
- *
- * Ported from LUNA MD plugins/douyinsearch.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - No axios / cheerio (NexoraFlex has neither): plain `fetch` with
- *     a small cookie jar built from `getSetCookie()`, and the search
- *     page is scanned with a regex for `<script>` blocks instead of a
- *     DOM parser.
- *   - The original ran the scraped page script with `new Function()`
- *     (executing remote code from the page). That is gone: the embedded
- *     `let data = {...}` object is extracted with a brace-matching scan
- *     and parsed with `JSON.parse` (falling back to just the
- *     `business_data` array). If neither parses, the search fails
- *     cleanly instead of executing anything.
- *   - `handler.limit` is dropped (NexoraFlex has no limit system).
- *   - The video is fetched to a Buffer and sent with
- *     `sock.sendMessage({ video: buf })` (house download pattern).
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search Douyin videos.',
+  usage: 'Example: {prefix}{command} keyword\nExample: {prefix}{command} anime dance',
+  notFound: 'Not found.',
+  noDescription: 'No description',
+  httpsWwwDouyinCom: '{description}\nhttps://www.douyin.com/video/{awemeId}\n\n👤 @{nickname}',
+  videoNotAvailable: 'Video not available.',
+  failed: 'Failed to get data:\n{error}',
+};
+
 function extractBalanced(text, start) {
   let depth = 0;
   let inString = false;
@@ -74,13 +65,13 @@ export default {
   name: 'douyinsearch',
   aliases: ['douyin', 'searchdouyin'],
   category: 'download',
-  description: 'Search Douyin videos. Usage: .douyinsearch <keyword>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'douyinsearch';
     const query = (args || []).join(' ').trim();
     if (!query) {
-      return m.reply(`Example: ${prefix}${cmd} keyword\nExample: ${prefix}${cmd} anime dance`);
+      return m.reply(fill(TEXT.usage, { prefix: prefix, command: cmd }));
     }
     await sock.sendMessage(m.from, { react: { text: '⏳', key: m.key } });
     try {
@@ -129,14 +120,14 @@ export default {
       const results = fullData?.business_data?.map((entry) => entry?.data?.aweme_info).filter(Boolean) || [];
       if (!results.length) {
         await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-        return m.reply('Not found.');
+        return m.reply(TEXT.notFound);
       }
       const first = results[0];
       const videoUrl = first.video?.play_addr?.url_list?.[0];
-      const caption = `${first.desc || 'No description'}\nhttps://www.douyin.com/video/${first.aweme_id}\n\n👤 @${first.author?.nickname || ''}`;
+      const caption = fill(TEXT.httpsWwwDouyinCom, { description: first.desc || TEXT.noDescription, awemeId: first.aweme_id, nickname: first.author?.nickname || '' });
       if (!videoUrl) {
         await sock.sendMessage(m.from, { react: { text: '⚠️', key: m.key } });
-        return m.reply('Video not available.');
+        return m.reply(TEXT.videoNotAvailable);
       }
       await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
       const buf = Buffer.from(await (await fetch(videoUrl, {
@@ -147,7 +138,7 @@ export default {
     } catch (err) {
       console.error('[douyinsearch] Douyin Error:', err);
       await sock.sendMessage(m.from, { react: { text: '⚠️', key: m.key } });
-      return m.reply(`Failed to get data:\n${err.message}`);
+      return m.reply(fill(TEXT.failed, { error: err.message }));
     }
   },
 };

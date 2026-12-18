@@ -1,20 +1,3 @@
-/**
- * alpha.js — .alpha — moonson's portfolio and live system status as one
- * GenAI HTML sheet.
- *
- * The page content is the portfolio plugin's own HTML: buildProfileHTML() and
- * buildProjectsHTML() are imported from ./portfolio.js rather than copied, so
- * .alpha and .portfolio can never drift apart. The third tab (System) is the
- * part the portfolio does not cover — uptime, memory, latency and database
- * counts read live off the host.
- *
- * Ported from the ALPHA 3D plugin (plugins/alpha-3d.js, "الحقوق لـ ALPHA
- * والمطور يوسف السلطان"). The original hand-rolled the botForwardedMessage
- * envelope and used Math.random() for its ping; this build goes through
- * src/lib/genaiRich.js so the envelope, proof and text fallback are shared,
- * and the latency is a real w:p round trip (shown as "—" when the host does
- * not answer it).
- */
 import os from 'node:os';
 import {
   sendGenAICard,
@@ -28,10 +11,23 @@ import {
   buildProfileHTML,
   buildProjectsHTML,
 } from './portfolio.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Portfolio and live system status as one rich HTML sheet.',
+  intro: '> ◈ moonson · portfolio & runtime',
+  cardTitle: '◈ nexora',
+  fallback: '◈ moonson — Software Developer\nPortfolio: {portfolioUrl}\nUptime: {uptime} · Users: {users}',
+  labels: {
+    processor: 'Processor', memory: 'Memory', uptime: 'Uptime', latency: 'Latency',
+    users: 'Users', chats: 'Chats', node: 'Node',
+  },
+  tabs: { portfolio: 'Portfolio', projects: 'Projects', system: 'System' },
+};
 
 const TRUSTED_SOURCES = ['moonson-portfolio.fly.dev', 'github.com', 't.me'];
 
-/** Round trip of a WhatsApp w:p ping, or null when the server does not reply. */
 async function measureLatency(sock) {
   const started = Date.now();
   try {
@@ -53,14 +49,15 @@ function formatUptime(seconds) {
 }
 
 function buildSystemHTML({ uptime, ramUsedMb, ramTotalMb, ramPercent, latency, users, chats, cpu, node }) {
+  const L = TEXT.labels;
   const rows = [
-    ['Processor', cpu],
-    ['Memory', `${ramUsedMb} / ${ramTotalMb} MB`],
-    ['Uptime', uptime],
-    ['Latency', latency == null ? '—' : `${latency} ms`],
-    ['Users', String(users)],
-    ['Chats', String(chats)],
-    ['Node', node],
+    [L.processor, cpu],
+    [L.memory, `${ramUsedMb} / ${ramTotalMb} MB`],
+    [L.uptime, uptime],
+    [L.latency, latency == null ? '—' : `${latency} ms`],
+    [L.users, String(users)],
+    [L.chats, String(chats)],
+    [L.node, node],
   ];
 
   const rowHTML = rows
@@ -76,7 +73,7 @@ export default {
   name: 'alpha',
   aliases: ['alpha3d', 'portfolio3d'],
   category: 'general',
-  description: 'Portfolio and live system status as one rich HTML sheet.',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, db }) => {
     const latency = await measureLatency(sock);
@@ -106,22 +103,22 @@ export default {
 
     const result = await sendGenAICard(sock, m.chat, {
       sections: [
-        section(primitives.markdown('> ◈ moonson · portfolio & runtime')),
+        section(primitives.markdown(TEXT.intro)),
       ],
       screens: [
         buttonSheetScreen({
-          title: '◈ nexora',
+          title: TEXT.cardTitle,
           tabs: [
-            htmlTab('portfolio', 'Portfolio', buildProfileHTML()),
-            htmlTab('projects', 'Projects', buildProjectsHTML()),
-            htmlTab('system', 'System', systemHTML),
+            htmlTab('portfolio', TEXT.tabs.portfolio, buildProfileHTML()),
+            htmlTab('projects', TEXT.tabs.projects, buildProjectsHTML()),
+            htmlTab('system', TEXT.tabs.system, systemHTML),
           ],
         }),
       ],
-      fallbackText:
-        `◈ moonson — Software Developer\n` +
-        `Portfolio: ${PORTFOLIO_URL}\n` +
-        `Uptime: ${formatUptime(process.uptime())} · Users: ${Object.keys(db?.data?.users || {}).length}`,
+      fallbackText: fill(TEXT.fallback, {
+        portfolioUrl: PORTFOLIO_URL, uptime: formatUptime(process.uptime()),
+        users: Object.keys(db?.data?.users || {}).length,
+      }),
     });
 
     if (!result.ok) {

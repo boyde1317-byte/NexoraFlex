@@ -1,36 +1,27 @@
-/**
- * pinterest2.js — Pinterest search with an inline HTML image navigator.
- *
- *   .pinterest2 <keyword>   search, browse results in an HTML card
- *   .pindl2 <number>        download one result as a full image
- *
- * Ported from the LUNA MD pinterest.js plugin. NexoraFlex already ships
- * .pinterest (src/plugins/download/pinterest.js, aliases pin/pindl/unduh),
- * so this variant is .pinterest2 / .pin2 / .pindl2 and never shadows it.
- *
- * Differences from the LUNA MD original (luna-md/plugins/pinterest.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from`; the search/download
- *     routing uses the ctx `commandName` (`.pindl2` downloads) instead of
- *     the LUNA command regex.
- *   - The HTML scene now uses the house verification envelope from
- *     src/plugins/general/ping3.js: the shared VERIFICATION_SIGNATURE
- *     constant + certificate chain from
- *     src/assets/htmlgames/certificate.json, a fresh
- *     crypto.randomBytes(32) messageSecret and a fresh
- *     crypto.randomUUID() botResponseId per send. The LUNA original sent
- *     no messageSecret / botResponseId / proofs at all.
- *   - On relay failure the plugin falls back to plain text (top results
- *     listed) instead of throwing.
- *   - Branding 'LUNA MD by MOONSON' -> 'NEXORA MD by MOONSON'; the
- *     download hint points at `.pindl2` (the LUNA text said
- *     `.download number`, an alias this port does not take).
- *   - The per-chat cache key uses `m.from` (was `m.chat`).
- */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search Pinterest with an inline HTML image navigator.',
+  pinterestTitle: 'Pinterest',
+  img: 'img {rStatus}',
+  searchFirstWithPinterest2: 'Search first with {prefix}pinterest2 <keyword>, then type the image number.\nExample: {prefix}pinterest2 anime',
+  enterANumberFrom: 'Enter a number from 1 to {count}.\nExample: {prefix}pindl2 2',
+  mdByMoonson: '*{itTitle}*\n\n乂 _NEXORA MD • by MOONSON_',
+  failed: 'Failed to download the image, try another number.',
+  pinterestMdWriteA: '*乂 Pinterest - NEXORA MD*\n\nWrite a search keyword.\n\nExample:\n{prefix}pinterest2 anime aesthetic\n{prefix}pinterest2 cute cat\n\n> Developer: MOONSON',
+  noResultsForThis: 'No results for this search. Try another keyword.',
+  md: 'NEXORA MD',
+  pinterestMdByMoonson: 'Pinterest • NEXORA MD by MOONSON',
+  prefixResult: '{prefix}{command} {query}',
+  pinterestResultsForHtml: '📌 Pinterest results for "{query}" (HTML card failed to send):\n\n{list}\n\nDownload one with {prefix}pindl2 <number>',
+  anErrorOccurredTry: 'An error occurred, try again later.\n_NEXORA MD - by MOONSON_',
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -81,7 +72,7 @@ async function searchPinterest(query) {
       const thumb = r.images?.['236x']?.url || r.images?.['474x']?.url || r.images?.orig?.url;
       if (!thumb || seen.has(thumb)) continue;
       seen.add(thumb);
-      all.push({ thumb, full: r.images?.orig?.url || r.images?.['736x']?.url || r.images?.['474x']?.url || thumb, pin: `https://pinterest.com/pin/${r.id}`, title: r.grid_title || r.title || 'Pinterest' });
+      all.push({ thumb, full: r.images?.orig?.url || r.images?.['736x']?.url || r.images?.['474x']?.url || thumb, pin: `https://pinterest.com/pin/${r.id}`, title: r.grid_title || r.title || TEXT.pinterestTitle });
     }
     bookmark = rr?.bookmark || json?.resource?.options?.bookmarks?.[0];
     if (!results.length || !bookmark || bookmark === '-end-') break;
@@ -91,7 +82,7 @@ async function searchPinterest(query) {
 
 async function toDataUri(url) {
   const r = await fetch(url, { headers: { 'User-Agent': UA, 'Referer': 'https://www.pinterest.com/' }, signal: AbortSignal.timeout(10000) });
-  if (!r.ok) throw new Error('img ' + r.status);
+  if (!r.ok) throw new Error(fill(TEXT.img, { rStatus: r.status }));
   const buf = Buffer.from(await r.arrayBuffer());
   const mime = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
   return { uri: `data:${mime};base64,${buf.toString('base64')}`, size: buf.length };
@@ -134,21 +125,21 @@ async function downloadPin(m, sock, text, prefix) {
   const n = parseInt((text || '').trim(), 10);
   const entry = cache.get(keyOf(m));
   if (!entry || Date.now() - entry.at > TTL) {
-    return sock.sendMessage(m.from, { text: `❌ Search first with ${prefix}pinterest2 <keyword>, then type the image number.\nExample: ${prefix}pinterest2 anime` }, { quoted: m });
+    return sock.sendMessage(m.from, { text: fill(TEXT.searchFirstWithPinterest2, { prefix: prefix }) }, { quoted: m });
   }
   if (!n || n < 1 || n > entry.items.length) {
-    return sock.sendMessage(m.from, { text: `❌ Enter a number from 1 to ${entry.items.length}.\nExample: ${prefix}pindl2 2` }, { quoted: m });
+    return sock.sendMessage(m.from, { text: fill(TEXT.enterANumberFrom, { count: entry.items.length, prefix: prefix }) }, { quoted: m });
   }
   const it = entry.items[n - 1];
   await sock.sendMessage(m.from, { react: { text: '⌛', key: m.key } });
   try {
     const r = await fetch(it.full, { headers: { 'User-Agent': UA, 'Referer': 'https://www.pinterest.com/' }, signal: AbortSignal.timeout(20000) });
-    if (!r.ok) throw new Error('img ' + r.status);
+    if (!r.ok) throw new Error(fill(TEXT.img, { rStatus: r.status }));
     const buf = Buffer.from(await r.arrayBuffer());
-    await sock.sendMessage(m.from, { image: buf, caption: `*${it.title}*\n\n乂 _NEXORA MD • by MOONSON_` }, { quoted: m });
+    await sock.sendMessage(m.from, { image: buf, caption: fill(TEXT.mdByMoonson, { itTitle: it.title }) }, { quoted: m });
     await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
   } catch (e) {
-    await sock.sendMessage(m.from, { text: '❌ Failed to download the image, try another number.' }, { quoted: m });
+    await sock.sendMessage(m.from, { text: TEXT.failed }, { quoted: m });
   }
 }
 
@@ -181,7 +172,7 @@ export default {
   name: 'pinterest2',
   aliases: ['pin2', 'pindl2'],
   category: 'download',
-  description: 'Search Pinterest with an inline HTML image navigator. Usage: .pinterest2 <keyword>, then .pindl2 <number>.',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const p = prefix || '.';
@@ -190,7 +181,7 @@ export default {
 
     const query = args.join(' ').trim();
     if (!query) {
-      return sock.sendMessage(m.from, { text: `*乂 Pinterest - NEXORA MD*\n\nWrite a search keyword.\n\nExample:\n${p}pinterest2 anime aesthetic\n${p}pinterest2 cute cat\n\n> Developer: MOONSON` }, { quoted: m });
+      return sock.sendMessage(m.from, { text: fill(TEXT.pinterestMdWriteA, { prefix: p }) }, { quoted: m });
     }
 
     await sock.sendMessage(m.from, { react: { text: '⌛', key: m.key } });
@@ -199,7 +190,7 @@ export default {
       const items = found.length ? await collectImages(found) : [];
       if (!items.length) {
         await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } });
-        return sock.sendMessage(m.from, { text: '❌ No results for this search. Try another keyword.' }, { quoted: m });
+        return sock.sendMessage(m.from, { text: TEXT.noResultsForThis }, { quoted: m });
       }
       saveCache(m, items);
       const html = buildHtml(query, items.map((x) => ({ img: x.uri })), `Type: ${p}pindl2 number | NEXORA by MOONSON`);
@@ -207,7 +198,7 @@ export default {
         response_id: randomUUID(),
         sections: [
           { __typename: 'GenAIUnifiedResponseSection', view_model: { primitives: [`Query: ${query}`, `Results: ${found.length}`, `Shown: ${items.length}`, 'Bot: NEXORA by MOONSON'].map((t) => ({ prompt_text: t, prompt_type: 'SUGGESTED_PROMPT', __typename: 'GenAIFollowUpSuggestionPillPrimitive' })), __typename: 'GenAIHScrollLayoutViewModel' } },
-          { view_model: { primitive: { sources: items.map((x, i) => ({ source_type: 'THIRD_PARTY', source_display_name: `${i + 1} • ${x.title}`.slice(0, 90), source_subtitle: 'NEXORA MD', source_url: x.pin, favicon: { url: 'https://www.pinterest.com/favicon.ico', mime_type: 'image/jpeg', width: 16, height: 16 } })), __typename: 'GenAISearchResultPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } },
+          { view_model: { primitive: { sources: items.map((x, i) => ({ source_type: 'THIRD_PARTY', source_display_name: `${i + 1} • ${x.title}`.slice(0, 90), source_subtitle: TEXT.md, source_url: x.pin, favicon: { url: 'https://www.pinterest.com/favicon.ico', mime_type: 'image/jpeg', width: 16, height: 16 } })), __typename: 'GenAISearchResultPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } },
           { view_model: { primitive: { payload: html, url: 'https://www.pinterest.com', trusted_sources: ['pinterest.com'], __typename: 'GenAIaeacdsnwHtmlPrimitive' }, __typename: 'GenAISingleLayoutViewModel' } },
         ],
       };
@@ -220,7 +211,7 @@ export default {
             deviceListMetadataVersion: 2,
             messageSecret: crypto.randomBytes(32),
             botMetadata: {
-              messageDisclaimerText: 'Pinterest • NEXORA MD by MOONSON',
+              messageDisclaimerText: TEXT.pinterestMdByMoonson,
               botResponseId: responseId,
               richResponseSourcesMetadata: {},
               ...(certificateChain.length
@@ -237,17 +228,17 @@ export default {
                 : {}),
             },
           },
-          botForwardedMessage: { message: { richResponseMessage: { messageType: 1, submessages: [{ messageType: 2, messageText: '[ CANNOT_LOAD_HTML ]' }], contextInfo: { forwardingScore: 1, isForwarded: true, forwardedAiBotMessageInfo: { botJid: '0@bot' }, forwardOrigin: 4, stanzaId: m.key.id, participant: m.sender, quotedType: 0, quotedMessage: { extendedTextMessage: { text: `${p}${command} ${query}`, previewType: 0 } } }, unifiedResponse: { data: Buffer.from(JSON.stringify(data), 'utf8').toString('base64') } } } },
+          botForwardedMessage: { message: { richResponseMessage: { messageType: 1, submessages: [{ messageType: 2, messageText: '[ CANNOT_LOAD_HTML ]' }], contextInfo: { forwardingScore: 1, isForwarded: true, forwardedAiBotMessageInfo: { botJid: '0@bot' }, forwardOrigin: 4, stanzaId: m.key.id, participant: m.sender, quotedType: 0, quotedMessage: { extendedTextMessage: { text: fill(TEXT.prefixResult, { prefix: p, command: command, query: query }), previewType: 0 } } }, unifiedResponse: { data: Buffer.from(JSON.stringify(data), 'utf8').toString('base64') } } } },
         }, {});
         await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
       } catch (relayErr) {
         console.warn('[pinterest2] HTML relay failed, plain fallback:', relayErr.message);
         const list = items.slice(0, 5).map((x, i) => `${i + 1}. ${x.title}`).join('\n');
-        await m.reply(`📌 Pinterest results for "${query}" (HTML card failed to send):\n\n${list}\n\nDownload one with ${p}pindl2 <number>`);
+        await m.reply(fill(TEXT.pinterestResultsForHtml, { query: query, list: list, prefix: p }));
       }
     } catch (e) {
       console.log('[pinterest2]', e);
-      await sock.sendMessage(m.from, { text: '❌ An error occurred, try again later.\n_NEXORA MD - by MOONSON_' }, { quoted: m });
+      await sock.sendMessage(m.from, { text: TEXT.anErrorOccurredTry }, { quoted: m });
     }
   },
 };

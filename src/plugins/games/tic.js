@@ -1,33 +1,26 @@
 /**
  * tic.js — .tic / .tictactoe / .ttt — Tic Tac Toe game (solo vs bot, or
  * duo vs a mentioned friend) as an in-chat HTML surface with music.
- *
  * Ported from LUNA MD plugins/tic.js.
- *
  * Differences from the original:
- *   - Rebrand: "MOONSON x LUNA" / "LUNA MD • DEV MOONSON" -> "NEXORA MD".
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, `m.pushName` -> the house
- *     `getDisplayName(sock, m.sender)`; the friend's name comes from
- *     `getDisplayName(sock, mention)` instead of `conn.getName`.
- *   - The relay now follows the house HTML-game pattern from ping3.js:
- *     the STRIPPED-style hardcoded secret is replaced by a fresh
- *     `crypto.randomBytes(32)` messageSecret and a fresh
- *     `crypto.randomUUID()` botResponseId per send, the shared scene
  *     verification blob (same signature constant + certificate chain from
  *     src/assets/htmlgames/certificate.json) is attached, and
- *     trusted_sources / url point at nexora.dev. response_id rebranded to
- *     `nexora-tic-<ts>`. On relay failure it falls back to a plain-text
- *     reply instead of failing silently.
- *   - The game HTML/JS itself is unchanged (menu, 3x3/4x4/8x8 boards,
- *     easy/medium/hard bot, sounds, scores).
  *   - Note: the bot JID in forwardedAiBotMessageInfo is kept as the
- *     house port kept it in ping3.js ('867051314767696@bot').
  */
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Tic Tac Toe — solo vs the bot, or duo vs a mentioned friend. Usage: .tic @friend",
+  ticDuoReadyMention: "🎮 *TIC DUO READY*\n\n@{mention} 🆚 @{mention2}\n\nThe game board could not be shown on this chat. Try again in a bit.",
+  ticTacToeGame: "🎮 *TIC TAC TOE*\n\nThe game board could not be shown on this chat. Try again in a bit.",
+  ticDuoReadyMention2: "🎮 *TIC DUO READY*\n\n@{mention} 🆚 @{mention2}\n\nNow both of you can play in the same game above, each on their own turn\nThe game has music ♫ and a win sound\n\nby NEXORA MD",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -247,7 +240,7 @@ export default {
   name: 'tic2',
   aliases: ['tictactoe2', 'ttt2'],
   category: 'games',
-  description: 'Tic Tac Toe — solo vs the bot, or duo vs a mentioned friend. Usage: .tic @friend',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     const mention = m.mentionedJid?.[0];
@@ -317,16 +310,14 @@ export default {
     } catch (err) {
       console.warn('[tic] game relay failed, plain fallback:', err?.message);
       await m.reply(
-        isDuo
-          ? `🎮 *TIC DUO READY*\n\n@${m.sender.split('@')[0]} 🆚 @${mention.split('@')[0]}\n\nThe game board could not be shown on this chat. Try again in a bit.`
-          : '🎮 *TIC TAC TOE*\n\nThe game board could not be shown on this chat. Try again in a bit.'
+        isDuo ? fill(TEXT.ticDuoReadyMention, { mention: (m.sender.split('@')[0]), mention2: (mention.split('@')[0]) }) : TEXT.ticTacToeGame
       );
       return;
     }
 
     if (isDuo) {
       await sock.sendMessage(m.from, {
-        text: `🎮 *TIC DUO READY*\n\n@${m.sender.split('@')[0]} 🆚 @${mention.split('@')[0]}\n\nNow both of you can play in the same game above, each on their own turn\nThe game has music ♫ and a win sound\n\nby NEXORA MD`,
+        text: fill(TEXT.ticDuoReadyMention2, { mention: (m.sender.split('@')[0]), mention2: (mention.split('@')[0]) }),
         mentions: [m.sender, mention],
       }, { quoted: m });
     }

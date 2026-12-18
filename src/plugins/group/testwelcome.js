@@ -1,37 +1,20 @@
-/**
- * testwelcome.js — .testwelcome / .one — render a test welcome card for a
- * member (profile picture on a background + number + "WELCOME TO GROUP").
- *
- * Ported from LUNA MD plugins/welcome.js (its only live command was
- * `.one`; `.welcome` was claimed but returned early).
- *
- * Differences from the original:
- *   - Jimp is NOT a NexoraFlex dependency, so the image is composed with
- *     `sharp` (a house dependency): background resized to 1080x1080,
- *     profile picture cropped to a 350px circle, text drawn as an SVG
- *     overlay. Same layout as the original (picture centred at y=270,
- *     number at y=680, "WELCOME TO GROUP" at y=760, credit at the foot).
- *   - No external background image: the original composited over the old
- *     owner's catbox picture (litter.catbox.moe/4evj2u.jpg). This version
- *     draws a solid dark background with a ring, so the card is fully
- *     self-contained. If the profile picture cannot be fetched, a plain
- *     dark circle is used instead of the old fallback catbox picture.
- *   - The old owner's dev number in the footer is replaced with moonson's
- *     owner number 233554213856.
- *   - `conn.profilePictureUrl` -> `sock.profilePictureUrl`;
- *     `conn.sendMessage(m.chat, ...)` -> `sock.sendMessage(m.from, ...)`;
- *     reactions go through `m.react` (house pattern); group-only is
- *     enforced with `m.isGroup` (house pattern).
- *   - Name is `testwelcome` with alias `one` — `.welcome` is left free
- *     (NexoraFlex's greeting system owns the word "welcome").
- */
 import sharp from 'sharp';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Render a test welcome card for a member. Usage: .one @user (group only)',
+  error: 'fetch {status} for {url}',
+  caption: '🚀 *WELCOME - {botName}*\n\n> 👋 Welcome @{number}!\n> 📞 Number: +{number}\n> 🎉 Hope you enjoy your stay in the group!\n\n© {botName} - @moonson3',
+  message: '❌ Error: {error}',
+};
 
 const OWNER_NUMBER = '233554213856';
 
 async function getBuffer(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`fetch ${res.status} for ${url}`);
+  if (!res.ok) throw new Error(fill(TEXT.error, { status: res.status, url }));
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -81,10 +64,10 @@ export default {
   name: 'testwelcome',
   aliases: ['one'],
   category: 'group',
-  description: 'Render a test welcome card for a member. Usage: .one @user (group only)',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock }) => {
-    if (!m.isGroup) return m.reply('This command only works in groups.');
+    if (!m.isGroup) return m.reply(strings.permissions.groupOnly);
 
     try { await m.react('🔥'); } catch (_) {}
 
@@ -104,7 +87,7 @@ export default {
 
       await sock.sendMessage(m.from, {
         image: welcomeImg,
-        caption: `🚀 *WELCOME - NEXORA MD*\n\n> 👋 Welcome @${number}!\n> 📞 Number: +${number}\n> 🎉 Hope you enjoy your stay in the group!\n\n© NEXORA MD - @moonson3`,
+        caption: fill(TEXT.caption, { number, botName: brand.name }),
         mentions: [who],
       }, { quoted: m });
 
@@ -112,7 +95,7 @@ export default {
     } catch (e) {
       console.error('[testwelcome]', e);
       try { await m.react('❌'); } catch (_) {}
-      return m.reply(`❌ Error: ${e.message}`);
+      return m.reply(fill(TEXT.message, { error: e.message }));
     }
   },
 };

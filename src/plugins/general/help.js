@@ -1,17 +1,3 @@
-/**
- * help.js — .help — the native command directory drill-down.
- *
- * Three views, all on device-proven primitives (selectMenu single_select +
- * mixedCard), all with plain-text fallbacks:
- *   .help                 → category picker (tap → .help <category>)
- *   .help <category>      → that category's commands (tap → .help <command>)
- *   .help <command>       → command detail card (description, aliases,
- *                           category, cooldown, copy-command button)
- *
- * The .menu commandDirectory style links here as its first hop, so the
- * whole menu → categories → commands → details chain is native and tappable.
- */
-
 import { selectMenu, mixedCard } from '../../lib/interactiveKit.js';
 import { sendListCard } from '../../lib/richContent.js';
 import { toSmallcaps } from '../../lib/smallcaps.js';
@@ -19,12 +5,65 @@ import {
   buildCategoryIndex, matchCategory, resolveCommand,
   categoryEmoji, titleize,
 } from '../../lib/commandDirectory.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Browse command categories.',
+  noCommands: 'No commands are loaded. Use {prefix}menu to check the bot state.',
+  commandsWord: 'commands',
+  commandsTitle: 'Commands',
+  categoryHint: 'Tap a command for its full detail page (usage, aliases, cooldown, copy button).',
+  categoryText: '{emoji} *{category}* — *{count}* {commands}\n\n{hint}',
+  categoryTitle: '✦ {category} ✦',
+  categorySubtitle: '{count} {commands}',
+  back: 'back',
+  menuWord: 'menu',
+  categoryFooter: '{back}: {prefix}help • {menu}: {prefix}menu',
+  commandsButton: '📂 {label}',
+  sectionTitle: '{emoji} {category} ({count})',
+  allCategories: 'All Categories',
+  allCategoriesButton: '⬅️ {label}',
+  fullMenu: 'Full Menu',
+  fullMenuButton: '📜 {label}',
+  commandRow: '▸ *{name}*{description}',
+  infoTitle: '{botName} • {name}',
+  none: 'none',
+  other: 'other',
+  categoryLabel: 'Category',
+  aliasesLabel: 'Aliases',
+  cooldownLabel: 'Cooldown',
+  usageLabel: 'Usage',
+  detailText: '⚡ *{name}*\n\n{description}\n\n📂 {categoryLabel}: *{category}*\n🏷️ {aliasesLabel}: *{aliases}*\n⏳ {cooldownLabel}: *{cooldown}*\n🔖 {usageLabel}: *{prefix}{name}*',
+  detailFooter: 'copy the command, paste it in chat and add your arguments',
+  copyCommand: 'Copy Command',
+  copyButton: '📋 {label}',
+  categoryButton: '📂 {label}',
+  detailPlain: '⚡ *{name}*\n{description}\n\n📂 Category: {category}\n🏷️ Aliases: {aliases}\n⏳ Cooldown: {cooldown}\n🔖 Usage: {prefix}{name}',
+  notFound: 'No category or command called *{token}*. Try `{prefix}help` for the full directory.',
+  categoriesTitle: 'Command Categories',
+  categoriesTitleWord: 'Categories',
+  pickerHint: 'Every command is one tap away: category → command → detail page.',
+  pickerText: '✦ *{title}* ✦\n\n{hint}',
+  pickerTitle: '✦ {botName} ✦',
+  categoriesWord: 'categories',
+  pickerSubtitle: '{categories} {categoriesWord} • {total} {commands}',
+  fullMenuLower: 'full menu',
+  chain: 'categories → commands → details',
+  pickerFooter: '{fullMenu}: {prefix}menu • {chain}',
+  browseCategories: 'Browse Categories',
+  browseButton: '📂 {label}',
+  listHeader: '❖ {botName} Command Categories',
+  listFooter: 'Use {prefix}help for the full list • © {botName} by {creator}',
+  plainRow: '▸ {emoji} {category} ({count})\n   {preview}{more}',
+};
 
 export default {
   name: 'help',
   aliases: ['categories', 'modules'],
   category: 'general',
-  description: 'Browse command categories. Usage: .help [category|command]',
+  description: TEXT.description,
   cooldown: 3000,
 
   execute: async ({ m, sock, args, prefix }) => {
@@ -33,26 +72,25 @@ export default {
     const byCat = buildCategoryIndex();
 
     if (!byCat.size) {
-      return await m.reply.error('No commands are loaded. Use .menu to check the bot state.');
+      return await m.reply.error(fill(TEXT.noCommands, { prefix: p }));
     }
 
-    // ── View 2: .help <category> → that category's command picker ──────
     const cat = matchCategory(token, byCat);
     if (cat) {
       const cmds = byCat.get(cat);
       try {
         const sent = await selectMenu(sock, m.from, {
-          text: [
-            `${categoryEmoji(cat)} *${toSmallcaps(titleize(cat))}* — *${cmds.length}* ${toSmallcaps('commands')}`,
-            ``,
-            `${toSmallcaps('Tap a command for its full detail page (usage, aliases, cooldown, copy button).')}`,
-          ].join('\n'),
-          title:    `✦ ${toSmallcaps(titleize(cat))} ✦`,
-          subtitle: `${cmds.length} ${toSmallcaps('commands')}`,
-          footer:   `${toSmallcaps('back')}: ${p}help • ${toSmallcaps('menu')}: ${p}menu`,
-        }, `📂 ${toSmallcaps('Commands')}`, [
+          text: fill(TEXT.categoryText, {
+            emoji: categoryEmoji(cat), category: toSmallcaps(titleize(cat)),
+            count: cmds.length, commands: toSmallcaps(TEXT.commandsWord),
+            hint: toSmallcaps(TEXT.categoryHint),
+          }),
+          title: fill(TEXT.categoryTitle, { category: toSmallcaps(titleize(cat)) }),
+          subtitle: fill(TEXT.categorySubtitle, { count: cmds.length, commands: toSmallcaps(TEXT.commandsWord) }),
+          footer: fill(TEXT.categoryFooter, { back: toSmallcaps(TEXT.back), menu: toSmallcaps(TEXT.menuWord), prefix: p }),
+        }, fill(TEXT.commandsButton, { label: toSmallcaps(TEXT.commandsTitle) }), [
           {
-            title: `${categoryEmoji(cat)} ${titleize(cat)} (${cmds.length})`,
+            title: fill(TEXT.sectionTitle, { emoji: categoryEmoji(cat), category: titleize(cat), count: cmds.length }),
             rows: cmds.slice(0, 25).map(c => ({
               id:    `${p}help ${c.name}`,
               title: c.name,
@@ -60,111 +98,111 @@ export default {
             })),
           },
         ], [
-          { label: `⬅️ ${toSmallcaps('All Categories')}`, cmd: `${p}help` },
-          { label: `📜 ${toSmallcaps('Full Menu')}`,      cmd: `${p}menu` },
+          { label: fill(TEXT.allCategoriesButton, { label: toSmallcaps(TEXT.allCategories) }), cmd: `${p}help` },
+          { label: fill(TEXT.fullMenuButton, { label: toSmallcaps(TEXT.fullMenu) }), cmd: `${p}menu` },
         ], { quoted: m });
         if (sent) return;
       } catch (err) {
         console.warn('[help] category picker failed, text fallback:', err.message);
       }
-      // Plain fallback
       return await m.reply.info(
-        cmds.map(c => `▸ *${c.name}*${c.description ? `\n   ${c.description}` : ''}`).join('\n'),
-        `NEXORA • ${titleize(cat)}`
+        cmds.map(c => fill(TEXT.commandRow, { name: c.name, description: c.description ? `\n   ${c.description}` : '' })).join('\n'),
+        fill(TEXT.infoTitle, { botName: brand.name, name: titleize(cat) })
       );
     }
 
-    // ── View 3: .help <command> → detail card ──────────────────────────
     const cmd = token ? resolveCommand(token) : null;
     if (cmd) {
       const aliases = (cmd.aliases || []).length
         ? cmd.aliases.join(', ')
-        : 'none';
+        : TEXT.none;
       const cooldown = cmd.cooldown
         ? `${Math.round(cmd.cooldown / 1000)}s`
-        : 'none';
+        : TEXT.none;
       try {
         const sent = await mixedCard(sock, m.from, {
-          text: [
-            `⚡ *${cmd.name}*`,
-            ``,
-            cmd.description || 'No description provided.',
-            ``,
-            `📂 ${toSmallcaps('Category')}: *${cmd.category || 'other'}*`,
-            `🏷️ ${toSmallcaps('Aliases')}: *${aliases}*`,
-            `⏳ ${toSmallcaps('Cooldown')}: *${cooldown}*`,
-            `🔖 ${toSmallcaps('Usage')}: *${p}${cmd.name}*`,
-          ].join('\n'),
-          footer: `${toSmallcaps('copy the command, paste it in chat and add your arguments')}`,
+          text: fill(TEXT.detailText, {
+            name: cmd.name, description: cmd.description || strings.menu.noDescription,
+            categoryLabel: toSmallcaps(TEXT.categoryLabel), category: cmd.category || TEXT.other,
+            aliasesLabel: toSmallcaps(TEXT.aliasesLabel), aliases,
+            cooldownLabel: toSmallcaps(TEXT.cooldownLabel), cooldown,
+            usageLabel: toSmallcaps(TEXT.usageLabel), prefix: p,
+          }),
+          footer: toSmallcaps(TEXT.detailFooter),
         }, [
-          { kind: 'copy',   label: `📋 ${toSmallcaps('Copy Command')}`, value: `${p}${cmd.name} ` },
-          { kind: 'action', label: `📂 ${toSmallcaps(cmd.category ? titleize(cmd.category) : 'Category')}`, cmd: `${p}help ${cmd.category || 'other'}` },
-          { kind: 'action', label: `⬅️ ${toSmallcaps('All Categories')}`, cmd: `${p}help` },
+          { kind: 'copy', label: fill(TEXT.copyButton, { label: toSmallcaps(TEXT.copyCommand) }), value: `${p}${cmd.name} ` },
+          { kind: 'action', label: fill(TEXT.categoryButton, { label: toSmallcaps(cmd.category ? titleize(cmd.category) : TEXT.categoryLabel) }), cmd: `${p}help ${cmd.category || TEXT.other}` },
+          { kind: 'action', label: fill(TEXT.allCategoriesButton, { label: toSmallcaps(TEXT.allCategories) }), cmd: `${p}help` },
         ], { quoted: m });
         if (sent) return;
       } catch (err) {
         console.warn('[help] detail card failed, text fallback:', err.message);
       }
-      // Plain fallback
       return await m.reply.info(
-        `⚡ *${cmd.name}*\n${cmd.description || ''}\n\n📂 Category: ${cmd.category || 'other'}\n🏷️ Aliases: ${aliases}\n⏳ Cooldown: ${cooldown}\n🔖 Usage: ${p}${cmd.name}`,
-        `NEXORA • ${cmd.name}`
+        fill(TEXT.detailPlain, {
+          name: cmd.name, description: cmd.description || '', category: cmd.category || TEXT.other,
+          aliases, cooldown, prefix: p,
+        }),
+        fill(TEXT.infoTitle, { botName: brand.name, name: cmd.name })
       );
     }
 
     if (token) {
-      // Token matched neither a category nor a command
       return await m.reply.error(
-        `No category or command called *${token}*. Try \`${p}help\` for the full directory.`
+        fill(TEXT.notFound, { token, prefix: p })
       );
     }
 
-    // ── View 1: .help → category picker (rich) or list card (fallback) ─
     const rows = [...byCat.entries()].map(([c, cmds]) => ({
       id:    `${p}help ${c}`,
-      title: `${categoryEmoji(c)} ${titleize(c)} (${cmds.length})`,
+      title: fill(TEXT.sectionTitle, { emoji: categoryEmoji(c), category: titleize(c), count: cmds.length }),
       description: cmds.slice(0, 4).map(x => x.name).join(', ') + (cmds.length > 4 ? ` … +${cmds.length - 4}` : ''),
     }));
 
     const totalCmds = [...byCat.values()].reduce((n, list) => n + list.length, 0);
     try {
       const sent = await selectMenu(sock, m.from, {
-        text: [
-          `✦ *${toSmallcaps('Command Categories')}* ✦`,
-          ``,
-          `${toSmallcaps('Every command is one tap away: category → command → detail page.')}`,
-        ].join('\n'),
-        title:    `✦ ${toSmallcaps('NEXORA MD')} ✦`,
-        subtitle: `${byCat.size} ${toSmallcaps('categories')} • ${totalCmds} ${toSmallcaps('commands')}`,
-        footer:   `${toSmallcaps('full menu')}: ${p}menu • ${toSmallcaps('categories → commands → details')}`,
-      }, `📂 ${toSmallcaps('Browse Categories')}`, [
-        { title: toSmallcaps('Categories'), rows },
+        text: fill(TEXT.pickerText, {
+          title: toSmallcaps(TEXT.categoriesTitle), hint: toSmallcaps(TEXT.pickerHint),
+        }),
+        title: fill(TEXT.pickerTitle, { botName: toSmallcaps(brand.name) }),
+        subtitle: fill(TEXT.pickerSubtitle, {
+          categories: byCat.size, categoriesWord: toSmallcaps(TEXT.categoriesWord),
+          total: totalCmds, commands: toSmallcaps(TEXT.commandsWord),
+        }),
+        footer: fill(TEXT.pickerFooter, {
+          fullMenu: toSmallcaps(TEXT.fullMenuLower), prefix: p, chain: toSmallcaps(TEXT.chain),
+        }),
+      }, fill(TEXT.browseButton, { label: toSmallcaps(TEXT.browseCategories) }), [
+        { title: toSmallcaps(TEXT.categoriesTitleWord), rows },
       ], [
-        { label: `📜 ${toSmallcaps('Full Menu')}`, cmd: `${p}menu` },
+        { label: fill(TEXT.fullMenuButton, { label: toSmallcaps(TEXT.fullMenu) }), cmd: `${p}menu` },
       ], { quoted: m });
       if (sent) return;
     } catch (err) {
       console.warn('[help] category picker failed, list-card fallback:', err.message);
     }
 
-    // Legacy fallback: the original native list card shape
     const listSent = await sendListCard(sock, m.from, m, {
-      title: 'Command Categories',
+      title: TEXT.categoriesTitle,
       rows: [...byCat.entries()].slice(0, 10).map(([c, cmds]) => {
         const shown = cmds.slice(0, 4).map(x => x.name).join(', ') + (cmds.length > 4 ? `, +${cmds.length - 4}` : '');
-        return [`${categoryEmoji(c)} ${titleize(c)} (${cmds.length})`, shown];
+        return [fill(TEXT.sectionTitle, { emoji: categoryEmoji(c), category: titleize(c), count: cmds.length }), shown];
       }),
-      headerText: '❖ NEXORA MD Command Categories',
-      footer: `Use ${p}help for the full list • © NEXORA MD by Aizen`,
+      headerText: fill(TEXT.listHeader, { botName: brand.name }),
+      footer: fill(TEXT.listFooter, { prefix: p, botName: brand.name, creator: brand.creator }),
     });
     if (listSent) return;
 
-    // Plain text (guaranteed)
     await m.reply.info(
       [...byCat.entries()].map(([c, cmds]) =>
-        `▸ ${categoryEmoji(c)} ${titleize(c)} (${cmds.length})\n   ${cmds.slice(0, 4).map(x => x.name).join(', ')}${cmds.length > 4 ? `, +${cmds.length - 4}` : ''}`
+        fill(TEXT.plainRow, {
+          emoji: categoryEmoji(c), category: titleize(c), count: cmds.length,
+          preview: cmds.slice(0, 4).map(x => x.name).join(', '),
+          more: cmds.length > 4 ? `, +${cmds.length - 4}` : '',
+        })
       ).join('\n\n'),
-      'NEXORA • Categories'
+      fill(TEXT.infoTitle, { botName: brand.name, name: TEXT.categoriesTitleWord })
     );
   },
 };

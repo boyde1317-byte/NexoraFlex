@@ -1,30 +1,23 @@
 /**
  * chess.js — .chess (aliases .chess3d, .neonchess) — full 3D chess in
  * chat (vs bot + vs friend, 3D/2D view, sound).
- *
  * Ported from the LUNA MD plugins/chess.js ("Neon Chess 3D").
  * The whole game runs client-side in the HTML scene: legal move
- * generation, castling/en-passant/promotion, check/checkmate/stalemate
- * detection, and a depth-2 minimax bot.
- *
  * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; `conn` -> `sock`,
- *     `m.chat` -> `m.from`.
- *   - HTML scene follows the ping3.js INLINE pattern exactly: the
  *     shared VERIFICATION_SIGNATURE + certificate chain from
  *     src/assets/htmlgames/certificate.json, a fresh
- *     crypto.randomBytes(32) messageSecret and a fresh
- *     crypto.randomUUID() botResponseId per send, trusted_sources
- *     nexora.dev. The original shipped a hardcoded base64
- *     messageSecret and no verification proofs. On relay failure it
- *     falls back to plain text instead of throwing.
- *   - Rebranded: "LUNA MD" / "moonson x luna" -> "NEXORA MD".
  *   - No owner numbers, keys, or channel links.
  */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+
+// Edit text here
+const TEXT = {
+  description: "Full 3D chess in chat — play vs the bot or vs a friend, 3D/2D view, sound.",
+  neonChessDNexora: "♚ *NEON CHESS 3D — NEXORA MD*\n\nThe 3D board could not be delivered as an interactive card on this chat.\nTry again, or play with a friend on a real board while the bot is fixed.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -266,7 +259,7 @@ export default {
   name: 'chess2',
   aliases: ['chess3d2', 'neonchess2'],
   category: 'games',
-  description: 'Full 3D chess in chat — play vs the bot or vs a friend, 3D/2D view, sound.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     const rid = `nexora-chess3d-${Date.now()}`;
@@ -330,9 +323,7 @@ export default {
     } catch (err) {
       console.warn('[chess] HTML relay failed, plain fallback:', err.message);
       await m.reply(
-        '♚ *NEON CHESS 3D — NEXORA MD*\n\n' +
-        'The 3D board could not be delivered as an interactive card on this chat.\n' +
-        'Try again, or play with a friend on a real board while the bot is fixed.',
+        TEXT.neonChessDNexora,
       );
     }
   },

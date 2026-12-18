@@ -1,26 +1,3 @@
-/**
- * testmessage.js — owner-only interactive UI debug console.
- *
- * Rewritten to use the fork's full button API via interactiveKit:
- *   • selectMenu → pick which test to run from a native WA list
- *   • actionCard, mixedCard, copyResultCard, bottomSheetCard, offerCard
- *   • richTableCard, richCodeCard
- *   • Single specific test when args[0] is given (backward-compatible)
- *
- * DEVICE AUDIT 2026-09-13 (.testmessage all, real device, ~moonson4 chat):
- * Only device-PROVEN tests remain in this suite. Removed as proven
- * non-working (all rendered plain text, no native button):
- *   flow (needs a real Meta-registered flow token to render),
- *   subscribe, reminder, schedule, openchat, payment, reviewpay,
- *   location, address, signin, signup, amazon, custom, newsletter,
- *   phone (requestPhoneNumberMessage — renders only an inert 'requested
- *   phone number' system line; no tappable action, not shipped by
- *   Moonson/NIXCODE/itsliaaa either).
- * Proven working: quickreply, url, copy, select, bottomsheet, offer,
- *   table, code, codetable, maptable (experimental: caption-only), and
- *   the media combos (textimage/multiimages/gridtable/dynamictable —
- *   nixcode primitives).
- */
 import capabilities from '../../core/capabilities.js';
 import baileysBridge from '../../core/baileysBridge.js';
 import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
@@ -31,8 +8,6 @@ import {
   codeTableCard, mapTableCard, textImageCard,
   multiImageCard, gridTableCard, dynamicTableCard,
 } from '../../lib/interactiveKit.js';
-
-// ─── Test runners ─────────────────────────────────────────────────────────────
 
 async function runQuickReply(sock, m, prefix) {
   const p = prefix || '.';
@@ -209,6 +184,11 @@ async function runRichCode(sock, m) {
 import { baileysBridge } from './src/core/baileysBridge.js';
 import { mixedCard } from './src/lib/interactiveKit.js';
 
+// Edit text here
+const TEXT = {
+  description: "Test all interactive message types via a native WA list picker.",
+};
+
 await mixedCard(sock, m.from, { text: 'Hello!', footer: 'NEXORA' }, [
   { kind: 'url',  label: '💬 Contact', url: 'https://wa.me/moonson3' },
   { kind: 'copy', label: '📋 Prefix',  value: '.' },
@@ -222,9 +202,6 @@ await mixedCard(sock, m.from, { text: 'Hello!', footer: 'NEXORA' }, [
   }, { quoted: m });
   return 'rich_code ✓';
 }
-
-
-// ─── New combo test runners (v0.3.18-r3) ─────────────────────────────────────
 
 async function runCodeTable(sock, m) {
   await codeTableCard(sock, m.from, {
@@ -307,16 +284,11 @@ async function runDynamicTable(sock, m) {
   return 'dynamic+table ✓';
 }
 
-// ─── New button type test runners (v0.3.18-r4) ──────────────────────────────
-
-
-// ─── Main handler ─────────────────────────────────────────────────────────────
-
 export default {
   name: 'testmessage',
   aliases: ['testmsg', 'msgdebug', 'testbtn', 'btnnoxm'],
   category: 'owner',
-  description: 'Test all interactive message types via a native WA list picker.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
 
@@ -331,7 +303,6 @@ export default {
       'all',
     ];
 
-    // ── No arg — show a single_select test type picker ────────────────────
     if (!type) {
       return await selectMenu(sock, m.from, {
         text:   '🧪 *✦ NEXORA ✦*\n\nSelect a test to run:',
@@ -368,7 +339,6 @@ export default {
       return await m.reply.error(`Unknown test: *"${type}"*\n\nValid: ${ALL_TYPES.join(', ')}`);
     }
 
-    // ── Run specific test or all ───────────────────────────────────────────
     const results = [];
     const run = async (fn) => { try { results.push(await fn()); } catch (e) { results.push(`✗ ${e.message}`); } };
 

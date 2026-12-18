@@ -1,16 +1,23 @@
-/**
- * ytmp3gg.js — .ytmp3gg — YouTube → MP3 via the convert1s hub.
- *
- * Ported from the LUNA MD commands/downloader/ytmp3gg.js. Logic kept
- * as-is: create a conversion job, poll the status URL (up to ~2 min),
- * then download the MP3 with a 15 MB cap and send it as audio.
- *
- * Differences from the LUNA original:
- *   - ESM + NexoraFlex plugin contract; axios replaced by global fetch
- *     (axios is not a direct NexoraFlex dependency).
- *   - `ctx.id` / `ctx.sock` -> `m.from` / `sock` from the execute context.
- *   - Branding: NEXORA MD.
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download MP3 audio from YouTube (15 MB cap).',
+  theServerDidNot: 'The server did not return a statusUrl.',
+  failed: 'Failed to create the conversion job.',
+  failed2: 'Conversion failed on the server.',
+  timedOutWaitingFor: 'Timed out waiting for conversion (2 minutes).',
+  failed3: 'Download failed (HTTP {status}).',
+  audioFileIsEmpty: 'Audio file is empty.',
+  audioIsOverThe: 'Audio is over the {maxMb} MB cap ({sizeMb} MB).',
+  sendTheYouTubeLink: 'Send the YouTube link!\nExample: *{prefix}ytmp3gg https://youtu.be/xxx*',
+  invalidYouTubeLink: 'Invalid YouTube link!',
+  downloading: '⏳ _Downloading the audio, please wait a moment..._',
+  failed4: 'Failed to process: {why}',
+  downloadSuccessfulTitle: '🎵 *Download successful!*\nTitle: {title}',
+  anErrorOccurredWhile: 'An error occurred while downloading: {error}',
+};
+
 const HUB = 'https://hub.convert1s.com';
 const TIMEOUT_MS = 30000;
 const POLL_MS = 3000;
@@ -62,11 +69,11 @@ async function createJob(videoId, bitrate = '128k') {
         }),
       });
       if (data && data.statusUrl && data.title) return data;
-      last = new Error(data?.message || data?.error || 'The server did not return a statusUrl.');
+      last = new Error(data?.message || data?.error || TEXT.theServerDidNot);
     } catch (e) { last = e; }
     if (attempt < MAX_RETRY) await sleep(1500 * attempt);
   }
-  throw last || new Error('Failed to create the conversion job.');
+  throw last || new Error(TEXT.failed);
 }
 
 async function pollJob(statusUrl) {
@@ -78,10 +85,10 @@ async function pollJob(statusUrl) {
       });
     } catch (_) {}
     if (data?.downloadUrl) return data;
-    if (data?.status === 'error') throw new Error(data.jobError || data.error || 'Conversion failed on the server.');
+    if (data?.status === 'error') throw new Error(data.jobError || data.error || TEXT.failed2);
     await sleep(POLL_MS);
   }
-  throw new Error('Timed out waiting for conversion (2 minutes).');
+  throw new Error(TEXT.timedOutWaitingFor);
 }
 
 async function requestMp3(videoId, bitrate = '128k') {
@@ -97,10 +104,10 @@ async function downloadMp3(link, maxBytes = MAX_BYTES) {
     headers: { 'User-Agent': UA, Referer: REFERER },
     signal: AbortSignal.timeout(90000),
   });
-  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status}).`);
+  if (!res.ok) throw new Error(fill(TEXT.failed3, { status: res.status }));
   const buf = Buffer.from(await res.arrayBuffer());
-  if (!buf.length) throw new Error('Audio file is empty.');
-  if (buf.length > maxBytes) throw new Error(`Audio is over the 15 MB cap (${(buf.length / 1024 / 1024).toFixed(1)} MB).`);
+  if (!buf.length) throw new Error(TEXT.audioFileIsEmpty);
+  if (buf.length > maxBytes) throw new Error(fill(TEXT.audioIsOverThe, { maxMb: maxBytes / 1024 / 1024, sizeMb: (buf.length / 1024 / 1024).toFixed(1) }));
   return buf;
 }
 
@@ -108,24 +115,24 @@ export default {
   name: 'ytmp3gg',
   aliases: [],
   category: 'download',
-  description: 'Download MP3 audio from YouTube (15 MB cap). Usage: .ytmp3gg <YouTube link>',
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const url = args[0];
-    if (!url) return await m.reply(`⚠️ Send the YouTube link!\nExample: *${p}ytmp3gg https://youtu.be/xxx*`);
+    if (!url) return await m.reply(fill(TEXT.sendTheYouTubeLink, { prefix: p }));
     const videoId = extractVideoId(url);
-    if (!videoId) return await m.reply('❌ Invalid YouTube link!');
-    await m.reply('⏳ _Downloading the audio, please wait a moment..._');
+    if (!videoId) return await m.reply(TEXT.invalidYouTubeLink);
+    await m.reply(TEXT.downloading);
     try {
       const result = await requestMp3(videoId);
-      if (!result.ok) return await m.reply(`❌ Failed to process: ${result.why}`);
+      if (!result.ok) return await m.reply(fill(TEXT.failed4, { why: result.why }));
       const audioBuffer = await downloadMp3(result.link);
       await sock.sendMessage(m.from, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
-      await m.reply(`🎵 *Download successful!*\nTitle: ${result.title}`);
+      await m.reply(fill(TEXT.downloadSuccessfulTitle, { title: result.title }));
     } catch (error) {
       console.error('[YTMP3GG Error]:', error);
-      await m.reply(`⚠️ An error occurred while downloading: ${error.message}`);
+      await m.reply(fill(TEXT.anErrorOccurredWhile, { error: error.message }));
     }
   },
 };

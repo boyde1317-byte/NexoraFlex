@@ -1,35 +1,33 @@
-/**
- * Visual styling and typography formatting helpers for WhatsApp menus.
- */
-
 import { menuTemplate } from '../ui/templates/menu.js';
 import { asciiBuilder } from '../ui/asciiBuilder.js';
+import { strings } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  lateNight: 'Still up?',
+  greeting: 'Greeting',
+  compactMenu: 'Compact menu',
+};
 
 export const getGreeting = () => {
   const hour = new Date().getHours();
-  if (hour < 5)  return 'Burning the midnight oil? 🌙';
-  if (hour < 12) return 'Good Morning 🌅';
-  if (hour < 17) return 'Good Afternoon ☀️';
-  if (hour < 21) return 'Good Evening 🌃';
-  return "Late night, huh? I'm here. 🌙";
+  if (hour < 5)  return `${TEXT.lateNight} 🌙`;
+  if (hour < 12) return `${strings.menu.greetingMorning} 🌅`;
+  if (hour < 17) return `${strings.menu.greetingAfternoon} ☀️`;
+  if (hour < 21) return `${strings.menu.greetingEvening} 🌃`;
+  return `${strings.menu.greetingNight} 🌙`;
 };
 
 export const divider = '──────────────────';
 
-/**
- * Formats a clean standard listing of all commands, grouped by category using layout modernization
- */
 export const buildTextMenu = (menuData) => {
   return menuTemplate(menuData);
 };
 
-/**
- * Builds a minimalist, reaction-friendly summary command list using active layout borders
- */
 export const buildCompactMenu = (menuData) => {
   const lines = [];
-  lines.push(`Greeting: ${getGreeting()}`);
-  lines.push(`Commands: ${menuData.totalCommands} | Users: ${menuData.users}`);
+  lines.push(`${TEXT.greeting}: ${getGreeting()}`);
+  lines.push(`${strings.menu.commands}: ${menuData.totalCommands} | ${strings.menu.users}: ${menuData.users}`);
   
   const categories = Object.keys(menuData.categories).sort();
   for (const cat of categories) {
@@ -37,7 +35,7 @@ export const buildCompactMenu = (menuData) => {
     lines.push(`• ${cat.toUpperCase()}: ${list}`);
   }
 
-  return asciiBuilder.box(menuData.botName || 'COMPACT MENU', lines);
+  return asciiBuilder.box(menuData.botName || TEXT.compactMenu.toUpperCase(), lines);
 };
 
 export default {

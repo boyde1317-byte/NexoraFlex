@@ -1,20 +1,48 @@
 /**
  * wordchain.js — Multiplayer word chain game for group chats.
  *
- * Players take turns saying a word that starts with the last letter of
- * the previous word. No repeats. 30s per turn. Uses the bot's economy
- * system to reward the winner.
- *
- * Usage:
- *   .wordchain start       — Start a new game in the current group
- *   .wordchain join        — Join an active game
  *   .wordchain stop        — Stop the current game (owner/admin only)
- *   .wordchain <word>      — Submit your word when it's your turn
  */
 import { resolveDisplayIdentity, resolveManyIdentities, mentionChip } from '../../lib/identity.js';
 import { mixedCard, richTableCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { grantXp } from '../../economy/leveling.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Word chain game for groups. Start with .wordchain start, join with .wordchain join.",
+  noActiveGameScores: "No active game — scores appear once a chain is running. Start with `{prefix}wordchain start`.",
+  theGameStillLobby: "The game is still in the lobby — `{prefix}wordchain go` to begin.",
+  noWordsPlayedYet: "No words played yet — the table fills as the chain grows.",
+  aWordChainGame: "A word chain game is already in progress. Join with `.wordchain join`.",
+  aGameWaitingPlayers: "A game is waiting for players. Join with `.wordchain join`.",
+  noActiveGameStart: "No active game. Start one with `{prefix}wordchain start`.",
+  thisGameHasAlready: "This game has already started. Wait for the next one!",
+  youAlreadyJoined: "You already joined!",
+  theGameFull: "The game is full!",
+  playerJoinedCountMaxplayers: "🔗 Player joined! ({count}/{maxPlayers})\nPlayers: {playerNums}\n\nType `{prefix}wordchain go` when everyone's ready!",
+  theGameHasAlready: "The game has already started!",
+  needAtLeastMinplayers: "Need at least {minPlayers} players to start. Currently {count}.",
+  noActiveGameStop: "No active game to stop.",
+  wordChainStoppedAll: "🛑 Word chain stopped. All that brainpower, wasted. 😏",
+  itNotTurnCurrent: "It's not your turn! Current turn: {value}",
+  wordAcceptedStreaknoteNext: "✅ *{word}* accepted!{streakNote}\n\n👤 Next: {accNextLabel} — word starts with *{value}*",
+  titleWordChainScoresCount: "🏆 WORD CHAIN — SCORES ({count} word{plural})",
+  footerChainLengthCountCurrent: "Chain length: {count} • Current streak letter: {value}",
+  wordChainGameStarted: "🔗 *WORD CHAIN*\n\nGame started! Who's got the vocabulary for this?\n\nPlayers: 1/{maxPlayers}\n\nType `{prefix}wordchain join` to play! ✦",
+  footerNexoraWordChain: "NEXORA • Word Chain",
+  labelJoinGame: "🔗 Join Game",
+  labelStartNow: "🚀 Start Now",
+  wordChainGoStarting: "🔗 *WORD CHAIN — GO!*\n\nStarting letter: *{startLetter}*\n\n👤 Current turn: +{playerNum}\n\nType a word starting with *{startLetter}* — use `{prefix}wordchain <word>`\n⏱️ 30s per turn. Don't blank out. ✦",
+  footerCountPlayersLastOne: "{count} players • Last one standing wins {winCoins} 🪙",
+  labelStopGame: "🛑 Stop Game",
+  wordChainGameOver: "🏆 *WORD CHAIN — GAME OVER!*\n\n👤 +{playerNum} is out: {reason}\n\n🎉 *Winner: +{winnerNum}!* 🧠\nWordsmith extraordinaire.\n🪙 +{winCoins} coins\n✨ +{winXp} XP\n\nType `{prefix}wordchain start` to play again!",
+  playernumOutReasonCount: "❌ {playerNum} is out: {reason}\n\n{count} players remaining.\n\n👤 Next: {value}{value2}",
+  headerPlayer: "Player",
+  headerWords: "Words",
+  headerLastWord: "Last word",
+};
 
 const TURN_TIMEOUT_MS = 30000;
 const WIN_COINS = 100;
@@ -49,45 +77,43 @@ export default {
   name: 'wordchain',
   aliases: ['wc', 'chain', 'shiritori'],
   category: 'games',
-  description: 'Word chain game for groups. Start with .wordchain start, join with .wordchain join.',
+  description: TEXT.description,
   cooldown: 2000,
   groupOnly: true,
   execute: async ({ m, sock, db, args, prefix, isGroupMsg }) => {
     const p = prefix || '.';
     const subCmd = args[0]?.toLowerCase();
 
-    // ── Scores ──────────────────────────────────────────────────────────
     if (subCmd === 'scores' || subCmd === 'score' || subCmd === 'top') {
       const game = getGame(m.from);
-      if (!game) return await m.reply.info(`No active game — scores appear once a chain is running. Start with \`${p}wordchain start\`.`);
-      if (game.phase !== 'playing') return await m.reply.info(`The game is still in the lobby — \`${p}wordchain go\` to begin.`);
+      if (!game) return await m.reply.info(fill(TEXT.noActiveGameScores, { prefix: (p) }));
+      if (game.phase !== 'playing') return await m.reply.info(fill(TEXT.theGameStillLobby, { prefix: (p) }));
       const log = game.log || [];
       const rows = game.players.map(jid => ({ jid, n: log.filter(e => e.sender === jid).length }));
-      if (!log.length) return await m.reply.info('No words played yet — the table fills as the chain grows.');
+      if (!log.length) return await m.reply.info(TEXT.noWordsPlayedYet);
       await m.react('🏆');
       const wcIds = await resolveManyIdentities(sock, game.players, m.from);
       const wcLabel = (jid) => { const id = wcIds.get(jid); return id?.number ? '+' + id.number : (id?.label || 'player'); };
       return await richTableCard(sock, m.from, {
-        title: `🏆 WORD CHAIN — SCORES (${log.length} word${log.length !== 1 ? 's' : ''})`,
-        headers: ['#', 'Player', 'Words', 'Last word'],
+        title: fill(TEXT.titleWordChainScoresCount, { count: (log.length), plural: (log.length !== 1 ? 's' : '') }),
+        headers: ['#', TEXT.headerPlayer, TEXT.headerWords, TEXT.headerLastWord],
         rows: rows.sort((a, b) => b.n - a.n).map((r, i) => [
           String(i + 1),
           wcLabel(r.jid),
           String(r.n),
           (log.filter(e => e.sender === r.jid).slice(-1)[0]?.word || '—'),
         ]),
-        footer: `Chain length: ${game.words.length} • Current streak letter: ${(game.lastWord?.slice(-1) || '?').toUpperCase()}`,
+        footer: fill(TEXT.footerChainLengthCountCurrent, { count: (game.words.length), value: ((game.lastWord?.slice(-1) || '?').toUpperCase()) }),
       }, { quoted: m });
     }
 
-    // ── Start ──────────────────────────────────────────────────────────
     if (subCmd === 'start') {
       const existing = getGame(m.from);
       if (existing && existing.phase === 'playing') {
-        return await m.reply.warn('A word chain game is already in progress. Join with `.wordchain join`.');
+        return await m.reply.warn(TEXT.aWordChainGame);
       }
       if (existing && existing.phase === 'lobby') {
-        return await m.reply.info('A game is waiting for players. Join with `.wordchain join`.');
+        return await m.reply.info(TEXT.aGameWaitingPlayers);
       }
 
       setGame(m.from, {
@@ -102,47 +128,45 @@ export default {
       });
 
       return await mixedCard(sock, m.from, {
-        text: `🔗 *WORD CHAIN*\n\nGame started! Who's got the vocabulary for this?\n\nPlayers: 1/${MAX_PLAYERS}\n\nType \`${p}wordchain join\` to play! ✦`,
-        footer: 'NEXORA • Word Chain',
+        text: fill(TEXT.wordChainGameStarted, { maxPlayers: (MAX_PLAYERS), prefix: (p) }),
+        footer: TEXT.footerNexoraWordChain,
       }, [
-        { kind: 'action', label: '🔗 Join Game',  cmd: `${p}wordchain join` },
-        { kind: 'action', label: '🚀 Start Now',  cmd: `${p}wordchain go` },
+        { kind: 'action', label: TEXT.labelJoinGame,  cmd: `${p}wordchain join` },
+        { kind: 'action', label: TEXT.labelStartNow,  cmd: `${p}wordchain go` },
       ], { quoted: m });
     }
 
-    // ── Join ───────────────────────────────────────────────────────────
     if (subCmd === 'join') {
       const game = getGame(m.from);
       if (!game) {
-        return await m.reply.info(`No active game. Start one with \`${p}wordchain start\`.`);
+        return await m.reply.info(fill(TEXT.noActiveGameStart, { prefix: (p) }));
       }
       if (game.phase !== 'lobby') {
-        return await m.reply.warn('This game has already started. Wait for the next one!');
+        return await m.reply.warn(TEXT.thisGameHasAlready);
       }
       if (game.players.includes(m.sender)) {
-        return await m.reply.warn('You already joined!');
+        return await m.reply.warn(TEXT.youAlreadyJoined);
       }
       if (game.players.length >= MAX_PLAYERS) {
-        return await m.reply.error('The game is full!');
+        return await m.reply.error(TEXT.theGameFull);
       }
 
       game.players.push(m.sender);
 
       const playerNums = (await Promise.all(game.players.map(j => resolveDisplayIdentity(sock, j, m.from)))).map(id => id.number ? '+' + id.number : id.label).join(', ');
-      await m.reply(`🔗 Player joined! (${game.players.length}/${MAX_PLAYERS})\nPlayers: ${playerNums}\n\nType \`${p}wordchain go\` when everyone's ready!`);
+      await m.reply(fill(TEXT.playerJoinedCountMaxplayers, { count: (game.players.length), maxPlayers: (MAX_PLAYERS), playerNums, prefix: (p) }));
     }
 
-    // ── Go (start playing) ──────────────────────────────────────────────
     if (subCmd === 'go') {
       const game = getGame(m.from);
       if (!game) {
-        return await m.reply.info(`No active game. Start one with \`${p}wordchain start\`.`);
+        return await m.reply.info(fill(TEXT.noActiveGameStart, { prefix: (p) }));
       }
       if (game.phase !== 'lobby') {
-        return await m.reply.warn('The game has already started!');
+        return await m.reply.warn(TEXT.theGameHasAlready);
       }
       if (game.players.length < MIN_PLAYERS) {
-        return await m.reply.error(`Need at least ${MIN_PLAYERS} players to start. Currently ${game.players.length}.`);
+        return await m.reply.error(fill(TEXT.needAtLeastMinplayers, { minPlayers: (MIN_PLAYERS), count: (game.players.length) }));
       }
 
       game.phase = 'playing';
@@ -159,28 +183,26 @@ export default {
       setTurnTimeout(m.from, sock, db, p);
 
       return await mixedCard(sock, m.from, {
-        text: `🔗 *WORD CHAIN — GO!*\n\nStarting letter: *${startLetter.toUpperCase()}*\n\n👤 Current turn: +${playerNum}\n\nType a word starting with *${startLetter.toUpperCase()}* — use \`${p}wordchain <word>\`\n⏱️ 30s per turn. Don't blank out. ✦`,
-        footer: `${game.players.length} players • Last one standing wins ${WIN_COINS} 🪙`,
+        text: fill(TEXT.wordChainGoStarting, { startLetter: (startLetter.toUpperCase()), playerNum, prefix: (p) }),
+        footer: fill(TEXT.footerCountPlayersLastOne, { count: (game.players.length), winCoins: (WIN_COINS) }),
       }, [
-        { kind: 'action', label: '🛑 Stop Game', cmd: `${p}wordchain stop` },
+        { kind: 'action', label: TEXT.labelStopGame, cmd: `${p}wordchain stop` },
       ], { quoted: m });
     }
 
-    // ── Stop ────────────────────────────────────────────────────────────
     if (subCmd === 'stop') {
       const game = getGame(m.from);
       if (!game) {
-        return await m.reply.info('No active game to stop.');
+        return await m.reply.info(TEXT.noActiveGameStop);
       }
       deleteGame(m.from);
-      return await m.reply.success('🛑 Word chain stopped. All that brainpower, wasted. 😏');
+      return await m.reply.success(TEXT.wordChainStoppedAll);
     }
 
-    // ── Submit a word ───────────────────────────────────────────────────
     if (subCmd && subCmd !== 'start' && subCmd !== 'join' && subCmd !== 'go' && subCmd !== 'stop') {
       const game = getGame(m.from);
       if (!game || game.phase !== 'playing') {
-        return await m.reply.info(`No active game. Start one with \`${p}wordchain start\`.`);
+        return await m.reply.info(fill(TEXT.noActiveGameStart, { prefix: (p) }));
       }
 
       const word = args.join(' ').toLowerCase().trim();
@@ -189,7 +211,7 @@ export default {
       if (game.players[game.currentTurn] !== m.sender) {
         const currentPlayer = game.players[game.currentTurn];
         const turnId = await resolveDisplayIdentity(sock, currentPlayer, m.from);
-        return await m.reply.warn(`It's not your turn! Current turn: ${turnId.number ? '+' + turnId.number : turnId.label}`);
+        return await m.reply.warn(fill(TEXT.itNotTurnCurrent, { value: (turnId.number ? '+' + turnId.number : turnId.label) }));
       }
 
       // Check first letter matches
@@ -224,7 +246,7 @@ export default {
       const streakNote = wordCount >= 10 ? ' 🔥 This chain is getting long!' : wordCount >= 5 ? ' ✦ Nice chain!' : '';
       const accNextId = await resolveDisplayIdentity(sock, nextPlayer, m.isGroup ? m.from : null);
       const accNextLabel = accNextId.number ? '+' + accNextId.number : accNextId.label;
-      await m.reply(`✅ *${word}* accepted!${streakNote}\n\n👤 Next: ${accNextLabel} — word starts with *${nextLetter?.toUpperCase()}*`);
+      await m.reply(fill(TEXT.wordAcceptedStreaknoteNext, { word, streakNote, accNextLabel, value: (nextLetter?.toUpperCase()) }));
     }
   }
 };
@@ -262,7 +284,7 @@ async function eliminatePlayer(jid, sock, db, prefix, game, playerJid, reason) {
       grantXp(db, winner, { xp: WIN_XP, coins: WIN_COINS });
 
       sock.sendMessage(jid, {
-        text: `🏆 *WORD CHAIN — GAME OVER!*\n\n👤 +${playerNum} is out: ${reason}\n\n🎉 *Winner: +${winnerNum}!* 🧠\nWordsmith extraordinaire.\n🪙 +${WIN_COINS} coins\n✨ +${WIN_XP} XP\n\nType \`${prefix}wordchain start\` to play again!`,
+        text: fill(TEXT.wordChainGameOver, { playerNum, reason, winnerNum, winCoins: (WIN_COINS), winXp: (WIN_XP), prefix }),
       });
     }
     return;
@@ -275,7 +297,7 @@ async function eliminatePlayer(jid, sock, db, prefix, game, playerJid, reason) {
 
   const nextId = await resolveDisplayIdentity(sock, nextPlayer, jid.endsWith('@g.us') ? jid : null);
   sock.sendMessage(jid, {
-    text: `❌ ${playerNum} is out: ${reason}\n\n${game.players.length} players remaining.\n\n👤 Next: ${nextId.number ? '+' + nextId.number : nextId.label}${nextLetter ? ` — word starts with *${nextLetter.toUpperCase()}*` : ''}`,
+    text: fill(TEXT.playernumOutReasonCount, { playerNum, reason, count: (game.players.length), value: (nextId.number ? '+' + nextId.number : nextId.label), value2: (nextLetter ? ` — word starts with *${nextLetter.toUpperCase()}*` : '') }),
   });
 
   setTurnTimeout(jid, sock, db, prefix);

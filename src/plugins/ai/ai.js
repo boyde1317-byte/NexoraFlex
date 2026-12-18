@@ -1,10 +1,6 @@
 /**
  * ai.js — Nexora AI chat (Ai).
  *
- * Improvements:
- *  - Handles `.ai reset` / `.ai clear` to clear conversation context
- *  - DownloadProgress feedback during Ai API call
- *  - Follow-up card with context info and action buttons
  */
 import { aiTextGenerator, clearConversation } from '../../assets/aiTextGenerator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
@@ -29,6 +25,46 @@ import {
   getActiveAiSession,
 } from '../../lib/aiConversationSession.js';
 import { disableAiForChat } from '../../lib/aiChatControl.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Nexora AI assistant: chat, owner-only WhatsApp controls, and read-only live-runtime diagnostics. Usage: .ai <message> | .ai off | .ai reset",
+  onlyConfiguredOwnerCan: "Only the configured owner can create or change AI group automations.",
+  replyMessageWantPin: "Reply to the message you want to pin or unpin, then ask me again.",
+  messageValue: "✅ Message {value}.",
+  couldNotActionMessage: "Could not {action} that message: {error}",
+  groupAutomationsMustBe: "Group automations must be configured from inside the target group.",
+  aiGroupAutomationsValue: "🤖 *AI group automations*\n\n{value}",
+  allAiGroupAutomations: "🧹 All AI group automations were cleared for this group.",
+  doneResult: "✅ Done — {result}.",
+  couldNotCompleteGroup: "Could not complete that group action: {error}",
+  couldNotCreateAutomation: "Could not create the automation: {error}",
+  emergencyBotMessageClear: "✅ Emergency bot-message clear rule armed. On clear flooding or an oversized suspicious payload, I will delete only my recent messages in this chat (up to 200). Member messages are never mass-deleted.",
+  spamBehaviorRuleArmed: "✅ Spam-behavior rule armed. If one participant shows clear flooding (5 messages in 8 seconds or 3 identical messages in 20 seconds), I will leave this group once. This uses fixed safety signals, not arbitrary AI guesses.",
+  aiGroupAutomationArmed: "✅ AI group automation armed. At {threshold} messages, I will {description}.\n\nThis is a one-shot rule; use “show my group automations” to inspect it.",
+  whatsappAssistantCoolingDown: "WhatsApp assistant is cooling down for {seconds}s.",
+  iCanDoReply: "I can do that—reply to a video to make a sound sticker, or send/reply to an image/sticker and audio with “pair sound sticker”.",
+  iCanMakeSound: "I can make a sound sticker from a video, or pair separate image/sticker and audio messages. Reply to the media and ask again.",
+  soundStickerToolCooling: "Sound-sticker tool is cooling down for {seconds}s.",
+  soundStickerActionFailed: "Sound-sticker action failed: {error}",
+  onlyGroupAdminBot: "Only a group admin or the bot owner can turn AI auto-replies off for this group.",
+  aiAutoReplyOff: "AI auto-reply is off for {value}. Use `{prefix}ai <message>` to start it again.",
+  liveRuntimeLogAccess: "Live runtime and log access is restricted to the configured owner.",
+  nexoraTitleLabelFence: "*NEXORA • {title}*\n\n_{label}_\n\n```{fence}\n{output}\n```",
+  codebaseRequestBlockedError: "Codebase request blocked: {error}",
+  fullGroupParticipantMetadata: "Full group and participant metadata is restricted to the configured owner.",
+  askFullMetadataFrom: "Ask for full metadata from inside the group you want me to inspect.",
+  iCouldNotOpen: "I could not open that sticker image. It may have expired—try sending it again.",
+  iCouldNotOpen2: "I could not open that quoted image. It may have expired—try sending it again.",
+  contextWipedFreshStart: "🧹 Context wiped. Fresh start — ask me anything. ✦",
+  usagePrefixAiMessage: "Usage: `{prefix}ai <message>`\n\nExamples:\n• `{prefix}ai explain quantum computing simply`\n• `{prefix}ai write a haiku about coffee`\n• `{prefix}ai list my groups` (owner DM)\n• `{prefix}ai show info for group \"Exact group name\"`\n• `{prefix}ai here announce on` (current group; owner-only and requires the bot to be an admin)\n• `{prefix}ai make a sound sticker` (reply to a video)\n• `{prefix}ai pair this audio with my sticker` (reply to each item in turn)\n\n`{prefix}ai off` — disable auto-replies in this chat\n`{prefix}ai reset` — wipe context and start fresh",
+  titleNexoraAiChat: "NEXORA • AI Chat",
+  aiErrorError: "AI error: {error}",
+  captionValue: "🎬 *{value}*",
+  liveBotRuntime: "LIVE BOT RUNTIME",
+  recentBotLogs: "RECENT BOT LOGS",
+};
 
 // Keep this enrichment small: casual mention/reply prompts already include
 // the visible message text, and rich WhatsApp envelopes can be very large.
@@ -447,18 +483,18 @@ function matchGroupAutomationAction(prompt) {
 }
 
 async function useGroupAutomationTool({ m, sock, action }) {
-  if (!(await m.isOwner)) return m.reply('Only the configured owner can create or change AI group automations.');
+  if (!(await m.isOwner)) return m.reply(TEXT.onlyConfiguredOwnerCan);
   if (action.kind === 'message') {
-    if (!m.quoted?.key?.id) return m.reply('Reply to the message you want to pin or unpin, then ask me again.');
+    if (!m.quoted?.key?.id) return m.reply(TEXT.replyMessageWantPin);
     try {
       await sock.sendMessage(m.from, {
         pin: m.quoted.key,
         type: action.action,
         time: action.action === 'pin' ? 86400 : undefined,
       }, { quoted: m });
-      return m.reply(`✅ Message ${action.action === 'pin' ? 'pinned for 24 hours' : 'unpinned'}.`);
+      return m.reply(fill(TEXT.messageValue, { value: (action.action === 'pin' ? 'pinned for 24 hours' : 'unpinned') }));
     } catch (error) {
-      return m.reply(`Could not ${action.action} that message: ${error.message || error}`);
+      return m.reply(fill(TEXT.couldNotActionMessage, { action: (action.action), error: (error.message || error) }));
     }
   }
   if (action.kind === 'clear-chat') {
@@ -467,30 +503,30 @@ async function useGroupAutomationTool({ m, sock, action }) {
     m._activeCommand = 'delall';
     return delallCommand.execute({ sock, m, args: [] });
   }
-  if (!m.isGroup) return m.reply('Group automations must be configured from inside the target group.');
-  if (action.kind === 'status') return m.reply(`🤖 *AI group automations*\n\n${formatGroupRules(db, m.from)}`);
+  if (!m.isGroup) return m.reply(TEXT.groupAutomationsMustBe);
+  if (action.kind === 'status') return m.reply(fill(TEXT.aiGroupAutomationsValue, { value: (formatGroupRules(db, m.from)) }));
   if (action.kind === 'clear') {
     clearGroupRules(db, m.from);
-    return m.reply('🧹 All AI group automations were cleared for this group.');
+    return m.reply(TEXT.allAiGroupAutomations);
   }
   if (action.kind === 'now') {
     try {
       const result = await applyGroupAction({ db, sock, jid: m.from, action: action.action, value: action.value });
-      return m.reply(`✅ Done — ${result}.`);
+      return m.reply(fill(TEXT.doneResult, { result }));
     } catch (error) {
-      return m.reply(`Could not complete that group action: ${error.message || error}`);
+      return m.reply(fill(TEXT.couldNotCompleteGroup, { error: (error.message || error) }));
     }
   }
   const result = addGroupRule(db, m.from, action);
-  if (!result.ok) return m.reply(`Could not create the automation: ${result.error}`);
+  if (!result.ok) return m.reply(fill(TEXT.couldNotCreateAutomation, { error: (result.error) }));
   if (action.condition === 'spam') {
     if (action.action === 'clear-chat') {
-      return m.reply('✅ Emergency bot-message clear rule armed. On clear flooding or an oversized suspicious payload, I will delete only my recent messages in this chat (up to 200). Member messages are never mass-deleted.');
+      return m.reply(TEXT.emergencyBotMessageClear);
     }
-    return m.reply('✅ Spam-behavior rule armed. If one participant shows clear flooding (5 messages in 8 seconds or 3 identical messages in 20 seconds), I will leave this group once. This uses fixed safety signals, not arbitrary AI guesses.');
+    return m.reply(TEXT.spamBehaviorRuleArmed);
   }
   const description = action.action === 'leave' ? 'leave this group' : `turn auto-read ${action.value ? 'on' : 'off'} for this group`;
-  return m.reply(`✅ AI group automation armed. At ${action.threshold} messages, I will ${description}.\n\nThis is a one-shot rule; use “show my group automations” to inspect it.`);
+  return m.reply(fill(TEXT.aiGroupAutomationArmed, { threshold: (action.threshold), description }));
 }
 
 async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
@@ -499,7 +535,7 @@ async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
-    return m.reply(`WhatsApp assistant is cooling down for ${seconds}s.`);
+    return m.reply(fill(TEXT.whatsappAssistantCoolingDown, { seconds }));
   }
   if (client?.cooldowns?.set) {
     const now = Date.now();
@@ -516,7 +552,7 @@ async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
 async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
   const mediaType = m.quoted?.type || m.type;
   if (!mediaType || mediaType === 'extendedTextMessage' || mediaType === 'conversation') {
-    return m.reply('I can do that—reply to a video to make a sound sticker, or send/reply to an image/sticker and audio with “pair sound sticker”.');
+    return m.reply(TEXT.iCanDoReply);
   }
 
   const extract = ['extract', 'pull', 'download', 'play'].includes(intent.action)
@@ -526,14 +562,14 @@ async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
   else if (mediaType === 'videoMessage') args = [];
   else if (mediaType === 'imageMessage' && intent.action === 'stitch') args = ['stitch'];
   else if (['imageMessage', 'stickerMessage', 'audioMessage', 'pttMessage'].includes(mediaType)) args = ['pair'];
-  else return m.reply('I can make a sound sticker from a video, or pair separate image/sticker and audio messages. Reply to the media and ask again.');
+  else return m.reply(TEXT.iCanMakeSound);
 
   const cooldownMs = saudioCommand.cooldown || 8000;
   const cooldownKey = `${getBotScope(sock)}:${m.sender}_saudio`;
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
-    return m.reply(`Sound-sticker tool is cooling down for ${seconds}s.`);
+    return m.reply(fill(TEXT.soundStickerToolCooling, { seconds }));
   }
   if (client?.cooldowns?.set) {
     const now = Date.now();
@@ -548,7 +584,7 @@ async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
     return await saudioCommand.execute({ sock, m, args, prefix: prefix || '.' });
   } catch (error) {
     console.error('[AI SOUND-STICKER TOOL ERROR]', error);
-    return m.reply.error(`Sound-sticker action failed: ${error.message || error}`);
+    return m.reply.error(fill(TEXT.soundStickerActionFailed, { error: (error.message || error) }));
   }
 }
 
@@ -556,14 +592,14 @@ export default {
   name: 'ai',
   aliases: ['gpt', 'ask', 'chat'],
   category: 'ai',
-  description: 'Nexora AI assistant: chat, owner-only WhatsApp controls, and read-only live-runtime diagnostics. Usage: .ai <message> | .ai off | .ai reset',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
     if (args.length === 1 && args[0]?.toLowerCase() === 'off') {
       if (m.isGroup && !(await m.isOwner) && !(await m.isAdmin())) {
-        return await m.reply.error('Only a group admin or the bot owner can turn AI auto-replies off for this group.');
+        return await m.reply.error(TEXT.onlyGroupAdminBot);
       }
       disableAiForChat({
         m,
@@ -574,24 +610,23 @@ export default {
         clearConversation,
       });
       return await m.reply.success(
-        `AI auto-reply is off for ${m.isGroup ? 'this group' : 'your DM'}. Use \`${p}ai <message>\` to start it again.`
+        fill(TEXT.aiAutoReplyOff, { value: (m.isGroup ? 'this group' : 'your DM'), prefix: (p) })
       );
     }
     if (isRuntimeRequest(requestText)) {
-      if (!(await m.isOwner)) return m.reply('Live runtime and log access is restricted to the configured owner.');
+      if (!(await m.isOwner)) return m.reply(TEXT.liveRuntimeLogAccess);
       try {
         const result = inspectRuntime(requestText, { client });
-        const title = result.kind === 'runtime' ? 'LIVE BOT RUNTIME'
-          : 'RECENT BOT LOGS';
+        const title = result.kind === 'runtime' ? TEXT.liveBotRuntime : TEXT.recentBotLogs;
         const fence = result.kind === 'runtime' ? 'json' : '';
-        return m.reply(`*NEXORA • ${title}*\n\n_${result.label}_\n\n\`\`\`${fence}\n${result.output}\n\`\`\``);
+        return m.reply(fill(TEXT.nexoraTitleLabelFence, { title, label: (result.label), fence, output: (result.output) }));
       } catch (error) {
-        return m.reply(`Codebase request blocked: ${error.message || error}`);
+        return m.reply(fill(TEXT.codebaseRequestBlockedError, { error: (error.message || error) }));
       }
     }
     if (asksForFullGroupMetadata(requestText)) {
-      if (!(await m.isOwner)) return m.reply('Full group and participant metadata is restricted to the configured owner.');
-      if (!m.isGroup) return m.reply('Ask for full metadata from inside the group you want me to inspect.');
+      if (!(await m.isOwner)) return m.reply(TEXT.fullGroupParticipantMetadata);
+      if (!m.isGroup) return m.reply(TEXT.askFullMetadataFrom);
     }
     const groupAutomation = matchGroupAutomationAction(requestText);
     if (groupAutomation) return await useGroupAutomationTool({ m, sock, action: groupAutomation });
@@ -606,7 +641,7 @@ export default {
 
     if (!aiTextGenerator.isEnabled()) {
       return await m.reply.error(
-        'AI is not configured. Set GROQ_API_KEY (free, console.groq.com) in .env to enable this command.'
+        strings.common.notConfigured
       );
     }
 
@@ -616,9 +651,7 @@ export default {
       imageInput = await resolveImageInput(m);
     } catch {
       return await m.reply.error(
-        isStickerInput
-          ? 'I could not open that sticker image. It may have expired—try sending it again.'
-          : 'I could not open that quoted image. It may have expired—try sending it again.'
+        isStickerInput ? TEXT.iCouldNotOpen : TEXT.iCouldNotOpen2
       );
     }
     const typedPrompt = requestText || (imageInput?.kind === 'sticker'
@@ -639,18 +672,17 @@ export default {
     const { conversationKey: defaultConversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
     const conversationKey = m._aiSessionConversationKey || defaultConversationKey;
 
-    // ── Handle reset/clear subcommand ──────────────────────────────────
     const sub = args[0]?.toLowerCase();
     if (sub === 'reset' || sub === 'clear') {
       clearConversation(conversationKey);
       clearAiSession(getBotScope(sock), m.from);
-      return await m.reply.success('🧹 Context wiped. Fresh start — ask me anything. ✦');
+      return await m.reply.success(TEXT.contextWipedFreshStart);
     }
 
     if (!typedPrompt && !m.quoted && !m.mentionedJid?.length && !m.msg?.contextInfo?.mentionedJid?.length) {
       return await m.reply.info(
-        `Usage: \`${p}ai <message>\`\n\nExamples:\n• \`${p}ai explain quantum computing simply\`\n• \`${p}ai write a haiku about coffee\`\n• \`${p}ai list my groups\` (owner DM)\n• \`${p}ai show info for group "Exact group name"\`\n• \`${p}ai here announce on\` (current group; owner-only and requires the bot to be an admin)\n• \`${p}ai make a sound sticker\` (reply to a video)\n• \`${p}ai pair this audio with my sticker\` (reply to each item in turn)\n\n\`${p}ai off\` — disable auto-replies in this chat\n\`${p}ai reset\` — wipe context and start fresh`,
-        'NEXORA • AI Chat'
+        fill(TEXT.usagePrefixAiMessage, { prefix: (p) }),
+        TEXT.titleNexoraAiChat
       );
     }
 
@@ -714,7 +746,7 @@ export default {
           try {
             await sock.sendMessage(m.from, media.mode === 'audio'
               ? { audio: { url: media.file }, mimetype: media.mimetype || 'audio/mpeg', ptt: false }
-              : { video: { url: media.file }, mimetype: media.mimetype || 'video/mp4', caption: `🎬 *${media.title || 'Video'}*` },
+              : { video: { url: media.file }, mimetype: media.mimetype || 'video/mp4', caption: fill(TEXT.captionValue, { value: (media.title || 'Video') }) },
             { quoted: m });
           } catch (err) {
             console.warn('[ai] tool media send failed:', err.message);
@@ -722,7 +754,6 @@ export default {
         }
         await progress.done();
 
-        // ── AI response: use Nexora's requested interactive relay shape ──
         try {
           await baileysBridge.relayMessage(
             sock,
@@ -757,7 +788,7 @@ export default {
           );
         } catch {}
       } catch (err) {
-        await m.reply.error(`AI error: ${err.message}`);
+        await m.reply.error(fill(TEXT.aiErrorError, { error: (err.message) }));
         throw err;
       }
     });

@@ -1,19 +1,19 @@
-/**
- * tovn.js — convert audio/video into a WhatsApp voice note (ported from
- * OURIN DELUXE V3.4.1 tools/tovn.js).
- *
- * Reply to an audio or video (or send one with the caption .tovn) and it
- * comes back as a recordable voice-note bubble. Encoded with libopus,
- * 48kHz mono voip profile — the same profile WhatsApp itself uses.
- *
- *   .tovn            → reply to an audio/video
- *   .tovn <caption>  → send audio/video with .tovn in the caption
- */
 import path from 'path';
 import fs from 'fs';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Convert audio or video into a WhatsApp voice note.',
+  ffmpegProducedNoOutput: 'Conversion produced no output.',
+  convertsAudioOrVideo: 'Converts audio or video into a voice-note bubble.\n\nReply to an audio/video with `{prefix}tovn`, or send one with the caption `{prefix}tovn`.',
+  toVoiceNoteTitle: 'TO VOICE NOTE',
+  couldNotDownloadThe: 'Could not download the media — it may have expired.',
+  failed: 'Conversion failed: {error}.',
+};
 
 const execFileAsync = promisify(execFile);
 
@@ -39,7 +39,7 @@ export async function encodeVoiceNote(inputBuffer, inputExt) {
       '-application', 'voip',
       outputPath,
     ], { timeout: 120_000 });
-    if (!fs.existsSync(outputPath)) throw new Error('ffmpeg produced no output.');
+    if (!fs.existsSync(outputPath)) throw new Error(TEXT.ffmpegProducedNoOutput);
     return fs.readFileSync(outputPath);
   } finally {
     fs.rmSync(inputPath, { force: true });
@@ -51,7 +51,7 @@ export default {
   name: 'tovn',
   aliases: ['voice', 'voice-note'],
   category: 'media',
-  description: '🎙️ Convert audio/video into a WhatsApp voice note. Reply with .tovn',
+  description: TEXT.description,
   cooldown: 8000,
 
   execute: async ({ m, sock, prefix }) => {
@@ -64,9 +64,8 @@ export default {
 
     if (!selfAudio && !selfVideo && !quotedAudio && !quotedVideo) {
       return await m.reply.info(
-        `Converts audio or video into a voice-note bubble.\n\n` +
-        `Reply to an audio/video with \`${p}tovn\`, or send one with the caption \`${p}tovn\`.`,
-        'TO VOICE NOTE'
+        fill(TEXT.convertsAudioOrVideo, { prefix: p }),
+        TEXT.toVoiceNoteTitle
       );
     }
 
@@ -75,7 +74,7 @@ export default {
         const isVideo = selfVideo || quotedVideo;
         const buffer = selfAudio || selfVideo ? await m.download() : await m.quoted.download();
         if (!buffer || buffer.length === 0) {
-          return await m.reply.error('Could not download the media — it may have expired.');
+          return await m.reply.error(TEXT.couldNotDownloadThe);
         }
         const vnBuffer = await encodeVoiceNote(buffer, isVideo ? 'mp4' : 'mp3');
         await sock.sendMessage(m.from, {
@@ -85,7 +84,7 @@ export default {
         }, { quoted: m });
       } catch (err) {
         console.error('[tovn]', err.message);
-        return await m.reply.error(`Conversion failed: ${err.message}. Is ffmpeg installed?`);
+        return await m.reply.error(fill(TEXT.failed, { error: err.message }));
       }
     });
   },

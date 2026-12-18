@@ -1,26 +1,13 @@
-/**
- * sfp.js — save a plugin straight from a chat message.
- *
- * Port of Rem Bot's `.sfp` (YONO DEV): reply to a message holding plugin code
- * with `.sfp <category>/<name>.js` and the code is written into src/plugins.
- *
- * Differences from upstream, all deliberate:
- *  - the code is syntax-checked with `node --check` on a temp .mjs before it is
- *    written, so a paste that WhatsApp mangled never reaches the tree;
- *  - the target must stay inside src/plugins (no ../ escapes);
- *  - an existing file is only replaced with `--force`, so a stray reply cannot
- *    silently clobber a working plugin;
- *  - it does not hot-reload by itself; it points at `.reload <name>`.
- *
- * Usage:
- *   .sfp media/gallery.js            (replying to the code)
- *   .sfp media/gallery.js --force    (replace an existing plugin)
- */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
+
+// Edit text here
+const TEXT = {
+  description: "Saves plugin code from a replied message. Usage: .sfp <category>/<name>.js [--force]",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_DIR = path.resolve(__dirname, '..');
@@ -79,7 +66,7 @@ export default {
   name: 'sfp',
   aliases: ['spf', 'saveplugin'],
   category: 'owner',
-  description: 'Saves plugin code from a replied message. Usage: .sfp <category>/<name>.js [--force]',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, args, prefix }) => {

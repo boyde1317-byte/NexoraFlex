@@ -1,28 +1,46 @@
-/**
- * shinigami.js — .shinigami <title> — search and read manga/manhwa.
- *
- * The old backend (api.shngm.io) started answering 502 on every path, root
- * included, so the command could never recover by retrying. This runs on
- * MangaDex's public API instead: keyless, documented, and it covers manga and
- * manhwa with search, chapter feeds and page images.
- *
- * Sub-commands (unchanged UX):
- *   .shinigami <title>            search (add |<page> to page)
- *   .shinigami detail <id>|<page> title card + chapter picker
- *   .shinigami read <chapterId>   send the chapter pages as images
- *
- * Notes that matter:
- *   - Chapters with `pages: 0` or an `externalUrl` are licensed/external and
- *     carry no images, so they are filtered out of the picker rather than
- *     offered and then failing on read.
- *   - The feed is asked for English first and falls back to every language when
- *     a title has no English release.
- *   - Pages come from the at-home server; data-saver images are used when
- *     present, then downscaled with sharp, because a raw page can be a 5MB
- *     800x9691 strip and 15 of those would be absurd to send.
- */
 import sharp from 'sharp';
 import { selectMenu } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search and read manga/manhwa (MangaDex).',
+  fetchError: 'Fetch error {status} {statusText}',
+  imageFetchError: 'Image fetch error {status} {statusText}',
+  thatTitleIsNo: 'That title is no longer available.',
+  thePageServerRefused: 'The page server refused that chapter.',
+  enterAMangaTitle: 'Enter a manga title.\n\nExample: `{prefix}shinigami solo leveling`',
+  usage: 'Usage: `{prefix}shinigami detail <id>|<page>`',
+  status: '📊 Status: *{detailStatus}*',
+  year: '📅 Year: *{year}*',
+  rating: '🔞 Rating: *{rating}*',
+  author: '👤 Author: *{author}*',
+  artist: '🎨 Artist: *{artist}*',
+  tags: '🏷️ Tags: *{tags}*',
+  synopsis: '📝 *Synopsis*:',
+  noReadableChaptersTitle: 'No readable chapters',
+  tryAnotherTitle: 'Try another title',
+  prevPageTitle: '⬅️ Prev Page',
+  pageLabel: 'Page {page}',
+  nextPageTitle: '➡️ Next Page',
+  chaptersPageSubtitle: '{detailStatus} • {total} chapters • Page {page}/{totalPages}',
+  chapterListTitle: 'Chapter List',
+  usage2: 'Usage: `{prefix}shinigami read <chapterId>`',
+  fetching: '🔁 Fetching chapter pages...',
+  thisChapterIsHosted: '📕 This chapter is hosted by the official publisher, so it cannot be sent as images:\n{externalUrl}',
+  noReadablePagesFound: 'No readable pages found for this chapter.',
+  pages: '📖 Pages 1–{count}{count2} ({quality})',
+  stoppedAtOfPages: 'Stopped at {count} of {count2} pages to keep the chat sane.',
+  thatChapterHasNo: 'That chapter has no hosted pages (it is published elsewhere). Try another chapter from the list.',
+  notFound: '"{query}" not found on MangaDex.',
+  searchResultsFound: '🔎 *Search Results* "{query}"\n{total} found',
+  mangaSearchTitle: 'MANGA SEARCH',
+  pageSubtitle: 'Page {page}/{totalPages}',
+  resultsTitle: 'Results',
+  chooseChapter: TEXT.chooseChapter,
+  chooseManga: TEXT.chooseManga,
+  officialSource: 'Official source • {language}',
+};
 
 const BASE = 'https://api.mangadex.org';
 const UPLOADS = 'https://uploads.mangadex.org';
@@ -39,13 +57,13 @@ async function getJSON(url, { timeoutMs = 20000 } = {}) {
     headers: { 'user-agent': UA, accept: 'application/json' },
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) throw new Error(`Fetch error ${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(fill(TEXT.fetchError, { status: res.status, statusText: res.statusText }));
   return res.json();
 }
 
 async function getBuffer(url, { timeoutMs = 40000 } = {}) {
   const res = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(timeoutMs) });
-  if (!res.ok) throw new Error(`Image fetch error ${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(fill(TEXT.imageFetchError, { status: res.status, statusText: res.statusText }));
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -98,7 +116,7 @@ export async function searchManga(query, page = 1) {
 export async function mangaDetail(id) {
   const data = await getJSON(`${BASE}/manga/${id}?${qs({ 'includes[]': ['cover_art', 'author', 'artist'] })}`);
   const m = data.data;
-  if (!m) throw new Error('That title is no longer available.');
+  if (!m) throw new Error(TEXT.thatTitleIsNo);
   const a = m.attributes || {};
   return {
     id: m.id,
@@ -169,7 +187,7 @@ export async function chapterList(id, page = 1, { limit = CHAPTER_PAGE_SIZE, win
  */
 export async function chapterPages(chapterId) {
   const data = await getJSON(`${BASE}/at-home/server/${chapterId}`);
-  if (data.result !== 'ok') throw new Error('The page server refused that chapter.');
+  if (data.result !== 'ok') throw new Error(TEXT.thePageServerRefused);
   const { baseUrl, chapter } = data;
   const quality = chapter.dataSaver?.length ? 'data-saver' : 'data';
   const files = quality === 'data-saver' ? chapter.dataSaver : chapter.data;
@@ -199,20 +217,20 @@ export default {
   name: 'shinigami',
   aliases: ['mangadex'],
   category: 'download',
-  description: 'Search and read manga/manhwa (MangaDex). Usage: .shinigami <title>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const cmd = `${p}shinigami`;
     const text = args.join(' ').trim();
-    if (!text) return await m.reply.error(`Enter a manga title.\n\nExample: \`${p}shinigami solo leveling\``);
+    if (!text) return await m.reply.error(fill(TEXT.enterAMangaTitle, { prefix: p }));
     const type = args[0]?.toLowerCase();
 
-    // ── Detail view: title card + chapter picker ──
+    
     if (type === 'detail') {
       const [id, pageRaw] = (args[1] || '').split('|');
       const page = Number(pageRaw) || 1;
-      if (!id) return await m.reply.error(`Usage: \`${p}shinigami detail <id>|<page>\``);
+      if (!id) return await m.reply.error(fill(TEXT.usage, { prefix: p }));
 
       try {
         const detail = await mangaDetail(id);
@@ -222,15 +240,15 @@ export default {
           `📘 *${detail.title}*`,
           detail.altTitle && detail.altTitle !== '-' ? `🈶 ${detail.altTitle}` : null,
           '',
-          `📊 Status: *${detail.status}*`,
-          `📅 Year: *${detail.year}*`,
-          `🔞 Rating: *${detail.rating}*`,
+          fill(TEXT.status, { detailStatus: detail.status }),
+          fill(TEXT.year, { year: detail.year }),
+          fill(TEXT.rating, { rating: detail.rating }),
           '',
-          `👤 Author: *${detail.author}*`,
-          `🎨 Artist: *${detail.artist}*`,
-          `🏷️ Tags: *${detail.tags}*`,
+          fill(TEXT.author, { author: detail.author }),
+          fill(TEXT.artist, { artist: detail.artist }),
+          fill(TEXT.tags, { tags: detail.tags }),
           '',
-          '📝 *Synopsis*:',
+          TEXT.synopsis,
           detail.description,
         ].filter((line) => line !== null).join('\n');
 
@@ -238,37 +256,37 @@ export default {
           id: `${cmd} read ${c.id}`,
           title: `Chapter ${c.number}${c.title ? ` — ${c.title}` : ''}`.slice(0, 60),
           description: (c.externalUrl
-            ? `Official source • ${c.language.toUpperCase()}`
+            ? fill(TEXT.officialSource, { language: c.language.toUpperCase() })
             : `${c.pages} pages • ${c.language.toUpperCase()}${c.group ? ` • ${c.group}` : ''}`).slice(0, 72),
         }));
-        if (!rows.length) rows.push({ id: `${cmd} ${detail.title}`, title: 'No readable chapters', description: 'Try another title' });
-        if (page > 1) rows.push({ id: `${cmd} detail ${id}|${page - 1}`, title: '⬅️ Prev Page', description: `Page ${page - 1}` });
-        if (page < list.totalPages) rows.push({ id: `${cmd} detail ${id}|${page + 1}`, title: '➡️ Next Page', description: `Page ${page + 1}` });
+        if (!rows.length) rows.push({ id: `${cmd} ${detail.title}`, title: TEXT.noReadableChaptersTitle, description: TEXT.tryAnotherTitle });
+        if (page > 1) rows.push({ id: `${cmd} detail ${id}|${page - 1}`, title: TEXT.prevPageTitle, description: fill(TEXT.pageLabel, { page: page - 1 }) });
+        if (page < list.totalPages) rows.push({ id: `${cmd} detail ${id}|${page + 1}`, title: TEXT.nextPageTitle, description: fill(TEXT.pageLabel, { page: page + 1 }) });
 
         return await selectMenu(sock, m.from, {
           text: detailText,
           title: detail.title.slice(0, 60),
-          subtitle: `${detail.status} • ${list.total} chapters • Page ${page}/${list.totalPages}`,
+          subtitle: fill(TEXT.chaptersPageSubtitle, { detailStatus: detail.status, total: list.total, page: page, totalPages: list.totalPages }),
           thumbnail: detail.cover || undefined,
-        }, '📖 Choose Chapter', [{ title: 'Chapter List', rows }], [], { quoted: m });
+        }, '📖 Choose Chapter', [{ title: TEXT.chapterListTitle, rows }], [], { quoted: m });
       } catch (e) {
         return await m.reply.error(e.message);
       }
     }
 
-    // ── Read a chapter: pages as images ──
+    
     if (type === 'read') {
       const chapterId = args[1];
-      if (!chapterId) return await m.reply.error(`Usage: \`${p}shinigami read <chapterId>\``);
-      await m.reply('🔁 Fetching chapter pages...');
+      if (!chapterId) return await m.reply.error(fill(TEXT.usage2, { prefix: p }));
+      await m.reply(TEXT.fetching);
       try {
         const meta = await getJSON(`${BASE}/chapter/${chapterId}`);
         const externalUrl = meta?.data?.attributes?.externalUrl;
         if (externalUrl) {
-          return await m.reply(`📕 This chapter is hosted by the official publisher, so it cannot be sent as images:\n${externalUrl}`);
+          return await m.reply(fill(TEXT.thisChapterIsHosted, { externalUrl: externalUrl }));
         }
         const { pages, quality } = await chapterPages(chapterId);
-        if (!pages.length) return await m.reply.error('No readable pages found for this chapter.');
+        if (!pages.length) return await m.reply.error(TEXT.noReadablePagesFound);
         const send = pages.slice(0, MAX_PAGES);
 
         for (let i = 0; i < send.length; i++) {
@@ -277,22 +295,20 @@ export default {
           await sock.sendMessage(m.from, {
             image,
             mimetype: 'image/jpeg',
-            ...(i === 0 ? { caption: `📖 Pages 1–${send.length}${pages.length > send.length ? ` of ${pages.length}` : ''} (${quality})` } : {}),
+            ...(i === 0 ? { caption: fill(TEXT.pages, { count: send.length, count2: pages.length > send.length ? ` of ${pages.length}` : '', quality: quality }) } : {}),
           }, { quoted: m });
         }
         if (pages.length > send.length) {
-          await m.reply(`Stopped at ${send.length} of ${pages.length} pages to keep the chat sane.`);
+          await m.reply(fill(TEXT.stoppedAtOfPages, { count: send.length, count2: pages.length }));
         }
         return;
       } catch (e) {
-        const msg = /404/.test(e.message)
-          ? 'That chapter has no hosted pages (it is published elsewhere). Try another chapter from the list.'
-          : e.message;
+        const msg = /404/.test(e.message) ? TEXT.thatChapterHasNo : e.message;
         return await m.reply.error(msg);
       }
     }
 
-    // ── Search ──
+    
     const [query, pageRaw] = text.split('|');
     const page = Number(pageRaw) || 1;
     let found;
@@ -301,20 +317,20 @@ export default {
     } catch (e) {
       return await m.reply.error(e.message);
     }
-    if (!found.results.length) return await m.reply.error(`"${query.trim()}" not found on MangaDex.`);
+    if (!found.results.length) return await m.reply.error(fill(TEXT.notFound, { query: query.trim() }));
 
     const rows = found.results.map((r) => ({
       id: `${cmd} detail ${r.id}|1`,
       title: r.title.slice(0, 60),
       description: `${r.status || '-'}${r.year ? ` • ${r.year}` : ''}`,
     }));
-    if (page > 1) rows.push({ id: `${cmd} ${query.trim()}|${page - 1}`, title: '⬅️ Prev Page', description: `Page ${page - 1}` });
-    if (page < found.totalPages) rows.push({ id: `${cmd} ${query.trim()}|${page + 1}`, title: '➡️ Next Page', description: `Page ${page + 1}` });
+    if (page > 1) rows.push({ id: `${cmd} ${query.trim()}|${page - 1}`, title: TEXT.prevPageTitle, description: fill(TEXT.pageLabel, { page: page - 1 }) });
+    if (page < found.totalPages) rows.push({ id: `${cmd} ${query.trim()}|${page + 1}`, title: TEXT.nextPageTitle, description: fill(TEXT.pageLabel, { page: page + 1 }) });
 
     return await selectMenu(sock, m.from, {
-      text: `🔎 *Search Results* "${query.trim()}"\n${found.total} found`,
-      title: 'MANGA SEARCH',
-      subtitle: `Page ${page}/${found.totalPages}`,
-    }, '📚 Choose Manga', [{ title: 'Results', rows }], [], { quoted: m });
+      text: fill(TEXT.searchResultsFound, { query: query.trim(), total: found.total }),
+      title: TEXT.mangaSearchTitle,
+      subtitle: fill(TEXT.pageSubtitle, { page: page, totalPages: found.totalPages }),
+    }, '📚 Choose Manga', [{ title: TEXT.resultsTitle, rows }], [], { quoted: m });
   },
 };

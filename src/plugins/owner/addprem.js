@@ -1,29 +1,46 @@
-/**
- * addprem.js — .addprem / .delprem / .+prem / .-prem — grant/remove premium.
- *
- * Ported from LUNA MD plugins/owner-premium.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; owner gating via permissions.
- *   - Target resolution follows the house pattern (see owner/ban.js):
- *     mention > quoted sender > phone number in args. The LUNA original
- *     mixed args[0] (days) and args[1] (target) and read
- *     `db.data.users[who]` directly, which crashes on an unknown user.
- *     Here the target is resolved first, then `db.getUser` creates the
- *     record if needed and `db.setUser` persists the change.
- *   - Usage is `.addprem <days|permanent> @user` (or reply to the user).
- *     The LUNA arg order (days first, target second) is kept.
- *   - Display name via getDisplayName — NexoraFlex user records carry
- *     no `name` field.
- *   - `m.mentionedJid` -> `m.mentioned`; `conn.reply(who, ...)` ->
- *     `sock.sendMessage(who, { text })`.
- *
- * DB FIELD NEEDED (central edit, not done here): `premiumTime` on the
- * user record — epoch ms when premium expires, or null for permanent.
- * Default 0. `premium` (boolean) already exists in src/database/db.js.
- * Used here with a safe fallback (`?? 0`).
- */
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Grant or remove premium. Usage: .addprem <days|permanent> @user | .delprem @user",
+  whosePremiumStatusDo: "Whose premium status do you want to change?\n\nExample: `{prefix}addprem 30 @user` (or reply to their message)",
+  successNamePremiumStatus: `⚠️ *Success*
+
+*Name:* {name}
+Premium status removed on {today}.`,
+  premiumInfoNamePremium: `✨ *Premium Info*
+
+*Name:* {name}
+Premium status removed on {today}.`,
+  howManyDaysExample: "For how many days??\n\nExample: `{prefix}addprem 30 @{user}` or `{prefix}addprem permanent @user`",
+  successNamePremiumStatus2: `✅ *Success*
+
+*Name:* {name}
+*Premium Status:* Permanent
+*Date:* {today}`,
+  premiumInfoNamePremium2: `✨ *Premium Info*
+
+*Name:* {name}
+*Premium Status:* Permanent
+*Date:* {today}`,
+  numbersOnlyExamplePrefix: `⚠️ Numbers only!
+
+Example:
+{prefix}addprem 30 @{user}`,
+  successNameDurationDays: `✅ *Success*
+
+*Name:* {name}
+*Duration:* {days} Days
+*Starts:* {today}
+*Ends:* {ends}`,
+  premiumInfoNameDuration: `✨ *Premium Info*
+
+*Name:* {name}
+*Duration:* {days} Days
+*Starts:* {today}
+*Ends:* {ends}`,
+};
 
 const DAY_MS = 86400000;
 
@@ -39,13 +56,13 @@ export default {
   name: 'addprem',
   aliases: ['delprem', '+prem', '-prem'],
   category: 'owner',
-  description: 'Grant or remove premium. Usage: .addprem <days|permanent> @user | .delprem @user',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, db, prefix, commandName }) => {
     const p = prefix || '.';
     const who = resolveTarget(m, args);
-    if (!who) return await m.reply.error(`Whose premium status do you want to change?\n\nExample: \`${p}addprem 30 @user\` (or reply to their message)`);
+    if (!who) return await m.reply.error(fill(TEXT.whosePremiumStatusDo, { prefix: p }));
     const user = db.getUser(who);
     const name = (await getDisplayName(sock, who)) || who.split('@')[0];
     const today = new Date().toLocaleDateString('en-GH');
@@ -59,27 +76,27 @@ export default {
 
     if (isDel) {
       db.setUser(who, { premium: false, premiumTime: 0 });
-      await m.reply(`⚠️ *Success*\n\n*Name:* ${name}\nPremium status removed on ${today}.`);
+      await m.reply(fill(TEXT.successNamePremiumStatus, { name: name, today: today }));
       try {
-        await sock.sendMessage(who, { text: `✨ *Premium Info*\n\n*Name:* ${name}\nPremium status removed on ${today}.` });
+        await sock.sendMessage(who, { text: fill(TEXT.premiumInfoNamePremium, { name: name, today: today }) });
       } catch (_) {}
       return;
     }
 
     const daysArg = args[0];
-    if (!daysArg) return await m.reply.error(`For how many days??\n\nExample: \`${p}addprem 30 @${m.sender.split('@')[0]}\` or \`${p}addprem permanent @user\``);
+    if (!daysArg) return await m.reply.error(fill(TEXT.howManyDaysExample, { prefix: p, user: m.sender.split('@')[0] }));
 
     if (daysArg.toLowerCase() === 'permanent' || daysArg.toLowerCase() === 'permanen') {
       db.setUser(who, { premium: true, premiumTime: null });
-      await m.reply(`✅ *Success*\n\n*Name:* ${name}\n*Premium Status:* Permanent\n*Date:* ${today}`);
+      await m.reply(fill(TEXT.successNamePremiumStatus2, { name: name, today: today }));
       try {
-        await sock.sendMessage(who, { text: `✨ *Premium Info*\n\n*Name:* ${name}\n*Premium Status:* Permanent\n*Date:* ${today}` });
+        await sock.sendMessage(who, { text: fill(TEXT.premiumInfoNamePremium2, { name: name, today: today }) });
       } catch (_) {}
       return;
     }
 
     if (isNaN(Number(daysArg))) {
-      return await m.reply.error(`⚠️ Numbers only!\n\nExample:\n${p}addprem 30 @${m.sender.split('@')[0]}`);
+      return await m.reply.error(fill(TEXT.numbersOnlyExamplePrefix, { prefix: p, user: m.sender.split('@')[0] }));
     }
     const days = Number(daysArg);
     const now = Date.now();
@@ -87,9 +104,9 @@ export default {
     const newExpiry = now < currentExpiry ? currentExpiry + DAY_MS * days : now + DAY_MS * days;
     db.setUser(who, { premium: true, premiumTime: newExpiry });
     const ends = new Date(newExpiry).toLocaleDateString('en-GH');
-    await m.reply(`✅ *Success*\n\n*Name:* ${name}\n*Duration:* ${days} Days\n*Starts:* ${today}\n*Ends:* ${ends}`);
+    await m.reply(fill(TEXT.successNameDurationDays, { name: name, days: days, today: today, ends: ends }));
     try {
-      await sock.sendMessage(who, { text: `✨ *Premium Info*\n\n*Name:* ${name}\n*Duration:* ${days} Days\n*Starts:* ${today}\n*Ends:* ${ends}` });
+      await sock.sendMessage(who, { text: fill(TEXT.premiumInfoNameDuration, { name: name, days: days, today: today, ends: ends }) });
     } catch (_) {}
   },
 };

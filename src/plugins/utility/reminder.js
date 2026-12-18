@@ -1,24 +1,31 @@
-/**
- * reminder.js — native WhatsApp reminder picker.
- *
- * .reminder opens WhatsApp's own timer selector through the cta_reminder
- * native-flow button. This is intentionally separate from .remind, which
- * creates a bot-delivered, restart-safe reminder in Nexora's database.
- */
 import crypto from 'node:crypto';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Open WhatsApp\'s native reminder timer picker.',
+  message: 'Choose when WhatsApp should remind you about:\n\n*{value}*',
+  message2: 'Choose a timer below to set a reminder on your device.',
+  title: '⏰ Set a Reminder',
+  title2: 'WhatsApp native timer',
+  text: '{botName} • Native Reminder',
+  message3: '⏰ Select timer',
+  message4: '❌ Cancel reminder',
+};
 
 export default {
   name: 'reminder',
   aliases: ['setreminder'],
   category: 'utility',
-  description: "Open WhatsApp's native reminder timer picker.",
+  description: TEXT.description,
   cooldown: 3000,
 
   execute: async ({ m, sock, args }) => {
     const label = args.join(' ').trim();
     const body = label
-      ? `Choose when WhatsApp should remind you about:\n\n*${label.slice(0, 180)}*`
-      : 'Choose a timer below to set a reminder on your device.';
+      ? fill(TEXT.message, { value: label.slice(0, 180) })
+      : TEXT.message2;
 
     await sock.relayMessage(
       m.from,
@@ -27,18 +34,18 @@ export default {
           messageSecret: crypto.randomBytes(32),
         },
         interactiveMessage: {
-          header: { title: '⏰ Set a Reminder', subtitle: 'WhatsApp native timer' },
+          header: { title: TEXT.title, subtitle: TEXT.title2 },
           body: { text: body },
-          footer: { text: 'NEXORA MD • Native Reminder' },
+          footer: { text: fill(TEXT.text, { botName: brand.name }) },
           nativeFlowMessage: {
             buttons: [
               {
                 name: 'cta_reminder',
-                buttonParamsJson: JSON.stringify({ display_text: '⏰ Select timer' }),
+                buttonParamsJson: JSON.stringify({ display_text: TEXT.message3 }),
               },
               {
                 name: 'cta_cancel_reminder',
-                buttonParamsJson: JSON.stringify({ display_text: '❌ Cancel reminder' }),
+                buttonParamsJson: JSON.stringify({ display_text: TEXT.message4 }),
               },
             ],
             messageVersion: 1,

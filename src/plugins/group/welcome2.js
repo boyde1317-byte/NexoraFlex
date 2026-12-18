@@ -1,3 +1,16 @@
+
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Turn the welcome message on or off for this group (admin only). Usage: .welcome2 on / off',
+  message: '✅ *Welcome ON - {botName}*\nNow everyone who joins will be welcomed automatically',
+  message2: '❌ *Welcome OFF - {botName}*',
+  message3: '*How to use:*\n{prefix}welcome2 on = enable\n{prefix}welcome2 off = disable\n\nStatus: {value}',
+  on: 'ON ✅',
+  off: 'OFF ❌',
+};
 /**
  * welcome2.js — .welcome2 — per-group welcome on/off toggle (admin only).
  *
@@ -31,7 +44,7 @@ export default {
   name: 'welcome2',
   aliases: [],
   category: 'group',
-  description: 'Turn the welcome message on or off for this group (admin only). Usage: .welcome2 on / off',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { groupOnly: true, admin: true },
   execute: async ({ m, args, prefix, db }) => {
@@ -43,17 +56,14 @@ export default {
     const action = (args[0] || '').toLowerCase();
     if (action === 'on') {
       db.setGroup(m.from, { welcomeEnabled: true });
-      return await m.reply('✅ *Welcome ON - NEXORA MD*\nNow everyone who joins will be welcomed automatically');
+      return await m.reply(fill(TEXT.message, { botName: brand.name }));
     }
     if (action === 'off') {
       db.setGroup(m.from, { welcomeEnabled: false });
-      return await m.reply('❌ *Welcome OFF - NEXORA MD*');
+      return await m.reply(fill(TEXT.message2, { botName: brand.name }));
     }
     return await m.reply(
-      '*How to use:*\n' +
-      `${p}welcome2 on = enable\n` +
-      `${p}welcome2 off = disable\n\n` +
-      `Status: ${current ? 'ON ✅' : 'OFF ❌'}`,
+      fill(TEXT.message3, { prefix: p, value: current ? TEXT.on : TEXT.off }),
     );
   },
 };

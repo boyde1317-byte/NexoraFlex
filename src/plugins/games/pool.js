@@ -2,31 +2,23 @@
  * pool.js — .pool / .billiard — playable HTML 8-ball pool (wide arena).
  *
  * Ported from LUNA MD plugins/pool.js. The game HTML is kept verbatim
- * (only the relay envelope changed); "BY MOONSON" stays — Moonson is
- * the developer, not a LUNA brand string.
- *
  * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - The STRIPPED verification proofs are replaced with the house scene
  *     blob from src/plugins/general/ping3.js (same signature constant +
  *     src/assets/htmlgames/certificate.json). messageSecret was a
- *     base64 string in the original; it is now crypto.randomBytes(32)
- *     per send, and botResponseId is a fresh crypto.randomUUID().
- *   - trusted_sources nexora.dev (was absent); response_id rebranded to
- *     pool-wide-nexora-2026.
- *   - The LUNA command list included `8ball` and `wide` — `8ball` is
- *     TAKEN by NexoraFlex's own eightball plugin (src/plugins/fun/),
- *     so this ships as `.pool` / `.billiard` only.
- *   - On relay failure the plugin falls back to plain text instead of
- *     throwing.
  */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Playable 8-ball pool — wide arena, drag to aim, pull back to shoot.",
+  ballPoolInteractivePool: "🎱 *8 BALL POOL*\n\nThe interactive pool table could not be delivered — try again in a moment.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 
 // Scene verification blob, shared with src/lib/htmlGames.js (same value
 // every scene bot ships). Copied from src/plugins/general/ping3.js.
@@ -190,7 +182,6 @@ function loop(){
  }
  requestAnimationFrame(loop);
 }
-// === NEW CONTROL: touch anywhere to aim the cue + pull back to shoot ===
 function setAim(x,y){
  let dx=x-cueBall.x, dy=y-cueBall.y;
  aimAng=Math.atan2(dy,dx);
@@ -335,14 +326,14 @@ export default {
   name: 'pool2',
   aliases: ['billiard2'],
   category: 'games',
-  description: 'Playable 8-ball pool — wide arena, drag to aim, pull back to shoot.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     try {
       await sendHtmlScene(sock, m, POOL_HTML, 'pool-wide-nexora-2026', '8 BALL POOL WIDE - EASY STICK');
     } catch (err) {
       console.warn('[pool] relay failed, plain fallback:', err.message);
-      await m.reply('🎱 *8 BALL POOL*\n\nThe interactive pool table could not be delivered — try again in a moment.');
+      await m.reply(TEXT.ballPoolInteractivePool);
     }
   },
 };

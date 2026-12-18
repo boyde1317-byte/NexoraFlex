@@ -1,19 +1,21 @@
 /**
  * simi.js — SimiSimi-style chat.
  *
- * which degraded into returning random garbage ("d", "Ror", unrelated song
- * lyrics, Indonesian slang for "nonsense"). Live-tested 2026-10-26: the
- * endpoint still answers 200 OK but with incoherent output, so it can't
- * be trusted. Now backed by the bot's own shared AI provider chain
- * (Groq-backed persona chat) with a
- * Simi persona prompt — same single-key source of truth as every other
- * AI feature (see src/assets/aiClient.js).
- *
- *   .simi <text>   → sassy AI reply
  */
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { getHistory, pushTurn, forget, geminiContents } from '../../lib/chatMemory.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "💬 SimiSimi-style casual AI chat. Usage: .simi <text>",
+  memoryWipedFreshStart: "🧽 Memory wiped. Fresh start — who are you again? 👀",
+  chatSimiSassyYellow: "Chat with Simi, the sassy yellow bird.\n\nExample: `{prefix}simi how are you?`{plural}",
+  titleSimi: "SIMI",
+  simiHasNoVoice: "Simi has no voice right now — no AI provider is configured on the bot yet.",
+  simiSilentError: "Simi is silent: {error}",
+};
 
 /** Simi's brain: per-user thread key (persona-scoped, LID-safe label). */
 const memKey = (sender) => `simi:${sender}`;
@@ -32,7 +34,7 @@ export default {
   name: 'simi',
   aliases: ['simisimi'],
   category: 'ai',
-  description: '💬 SimiSimi-style casual AI chat. Usage: .simi <text>',
+  description: TEXT.description,
   cooldown: 4000,
 
   execute: async ({ m, args, prefix }) => {
@@ -40,20 +42,18 @@ export default {
     const sub = args[0]?.toLowerCase();
     if (sub === 'reset' || sub === 'clear') {
       forget(memKey(m.sender));
-      return await m.reply.success('🧽 Memory wiped. Fresh start — who are you again? 👀');
+      return await m.reply.success(TEXT.memoryWipedFreshStart);
     }
     const text = args.join(' ').trim();
     if (!text) {
       const turns = getHistory(memKey(m.sender)).length;
       return await m.reply.info(
-        `Chat with Simi, the sassy yellow bird.\n\nExample: \`${p}simi how are you?\`` +
-        (turns ? `\n\n🧠 She remembers your last ${turns} exchange${turns !== 1 ? 's' : ''}. \`${p}simi reset\` to wipe.` : ''),
-        'SIMI');
+        fill(TEXT.chatSimiSassyYellow, { prefix: (p), plural: ((turns ? `\n\n🧠 She remembers your last ${turns} exchange${turns !== 1 ? 's' : ''}. \`${p}simi reset\` to wipe.` : '')) }),
+        TEXT.titleSimi);
     }
     if (!hasApiKey()) {
       return await m.reply.error(
-        'Simi has no voice right now — no AI provider key is configured on the bot.\n\n' +
-        'Set GROQ_API_KEY (free at console.groq.com) to wake her up.'
+        TEXT.simiHasNoVoice
       );
     }
     await withReactionStatus(m, async () => {
@@ -81,7 +81,7 @@ export default {
         await m.reply(reply);
       } catch (err) {
         console.error('[simi]', err.message);
-        await m.reply.error(`Simi is silent: ${err.message}`);
+        await m.reply.error(fill(TEXT.simiSilentError, { error: (err.message) }));
       }
     });
   },

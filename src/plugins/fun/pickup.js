@@ -7,6 +7,16 @@
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { actionCard } from '../../lib/interactiveKit.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Drops a random pickup line. Tag someone to deliver it to them. 100% cheesy, 0% harmful.",
+  footerNexoraPickupLines: "NEXORA • Pickup Lines 💘",
+  labelAnotherOne: "💘 Another One",
+  aDeliveryLineFrom: "💌 *A delivery for you:*\n\n💬 _\"{line}\"_\n\n_From a secret admirer (it's {value}, he wasn't brave enough to say it)_",
+  pickupLineDayLine: "💌 *Pickup line of the day:*\n\n💬 _\"{line}\"_\n\n_Use responsibly. Results not guaranteed._",
+};
 
 const LINES = [
   'Are you a charger? Because I feel 100% around you.',
@@ -35,7 +45,7 @@ export default {
   name: 'pickup',
   aliases: ['pickupline', 'flirt'],
   category: 'fun',
-  description: 'Drops a random pickup line. Tag someone to deliver it to them. 100% cheesy, 0% harmful.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -46,12 +56,10 @@ export default {
       const line = LINES[Math.floor(Math.random() * LINES.length)];
       const deliver = target && target !== m.sender;
 
-      const text = deliver
-        ? `💌 *A delivery for you:*\n\n💬 _"${line}"_\n\n_From a secret admirer (it's ${(await mentionChip(sock, m.sender, m.from)).label}, he wasn't brave enough to say it)_`
-        : `💌 *Pickup line of the day:*\n\n💬 _"${line}"_\n\n_Use responsibly. Results not guaranteed._`;
+      const text = deliver ? fill(TEXT.aDeliveryLineFrom, { line, value: ((await mentionChip(sock, m.sender, m.from)).label) }) : fill(TEXT.pickupLineDayLine, { line });
 
-      await actionCard(sock, m.from, { text, footer: 'NEXORA • Pickup Lines 💘' },
-        [{ kind: 'action', label: '💘 Another One', cmd: `${p}pickup` }],
+      await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraPickupLines },
+        [{ kind: 'action', label: TEXT.labelAnotherOne, cmd: `${p}pickup` }],
         { quoted: m, mentions: deliver ? [target, m.sender] : [] });
 
       await m.react('💘');

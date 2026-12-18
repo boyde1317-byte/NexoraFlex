@@ -1,19 +1,35 @@
 /**
  * bet.js — Gamble coins on a coin flip or dice roll.
  *
- * .bet flip <amount>   — Bet on heads/tails (50/50, 2x payout)
- * .bet dice <amount>   — Roll a die, win on 4+ (60% chance, 1.5x payout)
- * .bet slots <amount>  — Spin a 3-reel slot machine (jackpot = 10x)
- *
- * Economy sink — the house edge keeps the economy balanced:
- *   flip:  0% edge (true 50/50)
- *   dice:  10% edge (60% win rate, 1.5x payout)
- *   slots: ~15% edge (see SLOT_PAYOUTS)
  */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { withUserLock } from '../../economy/leveling.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Gamble coins. Usage: .bet flip <amount> | .bet dice <amount> | .bet slots <amount>",
+  pickPoisonPrefixBet: "Pick your poison:\n• `{prefix}bet flip <amount>` — 50/50, 2x payout\n• `{prefix}bet dice <amount>` — win on 4+, 1.5x payout\n• `{prefix}bet slots <amount>` — 3-reel slots, up to {minBet}x jackpot 💎\n\nMin bet: {minBet} 🪙 • Max bet: {maxBet} 🪙\n_The house always wins... eventually. But not today. Maybe._",
+  titleNexoraBet: "NEXORA • Bet",
+  notEnoughCoinsHave: "Not enough coins! You have {coins} 🪙 but tried to bet {amount}.",
+  coinFlipEmojiResult: "🎰 *COIN FLIP*\n\n{emoji} Result: *{result}*\n\n✅ You won! The casino hates you.\n🪙 Bet: {amount} → Payout: {payout} (+{value} profit)",
+  labelFlipAgain: "🔄 Flip Again",
+  labelTryDice: "🎲 Try Dice",
+  labelTrySlots: "🎰 Try Slots",
+  coinFlipEmojiResult2: "🎰 *COIN FLIP*\n\n{emoji} Result: *{result}*\n\n❌ You lost! The house always wins... eventually.\n🪙 Bet: {amount} → Lost {amount} coins",
+  labelTryAgain: "🔄 Try Again",
+  labelCheckBalance: "💰 Check Balance",
+  labelClaimDaily: "🪙 Claim Daily",
+  diceRollResultRoll: "🎲 *DICE ROLL*\n\nResult: *{roll}* (4+ wins)\n\n✅ You won! Lucky number energy.\n🪙 Bet: {amount} → Payout: {payout} (+{value} profit)",
+  labelRollAgain: "🔄 Roll Again",
+  labelFlipCoin: "🪙 Flip Coin",
+  diceRollResultRoll2: "🎲 *DICE ROLL*\n\nResult: *{roll}* (4+ wins)\n\n❌ You lost! Roll low, lose big. Try again?\n🪙 Bet: {amount} → Lost {amount} coins",
+  slotMachineResulttextBet: "🎰 *SLOT MACHINE*\n\n{resultText}\n🪙 Bet: {amount} → Payout: {payout} (+{value} profit)",
+  labelSpinAgain: "🔄 Spin Again",
+  slotMachineResulttextBet2: "🎰 *SLOT MACHINE*\n\n{resultText}\n🪙 Bet: {amount} → Lost {amount} coins",
+};
 
 const MIN_BET = 10;
 const MAX_BET = 5000;
@@ -33,7 +49,7 @@ export default {
   name: 'bet',
   aliases: ['gamble', 'casino'],
   category: 'games',
-  description: 'Gamble coins. Usage: .bet flip <amount> | .bet dice <amount> | .bet slots <amount>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, db, args, prefix }) => {
     const p = prefix || '.';
@@ -42,16 +58,16 @@ export default {
 
     if (!game || !['flip', 'dice', 'slots'].includes(game)) {
       return await m.reply.info(
-        `Pick your poison:\n• \`${p}bet flip <amount>\` — 50/50, 2x payout\n• \`${p}bet dice <amount>\` — win on 4+, 1.5x payout\n• \`${p}bet slots <amount>\` — 3-reel slots, up to 10x jackpot 💎\n\nMin bet: ${MIN_BET} 🪙 • Max bet: ${MAX_BET} 🪙\n_The house always wins... eventually. But not today. Maybe._`,
-        'NEXORA • Bet'
+        fill(TEXT.pickPoisonPrefixBet, { prefix: (p), minBet: (MIN_BET), maxBet: (MAX_BET) }),
+        TEXT.titleNexoraBet
       );
     }
 
     if (!amount || amount < MIN_BET) {
-      return await m.reply.error(`Minimum bet is ${MIN_BET} 🪙. Usage: \`${p}bet ${game} <amount>\``);
+      return await m.reply.error(fill(strings.economy.minBet, { amount: (MIN_BET) }));
     }
     if (amount > MAX_BET) {
-      return await m.reply.error(`Maximum bet is ${MAX_BET} 🪙. Usage: \`${p}bet ${game} <amount>\``);
+      return await m.reply.error(fill(strings.economy.maxBet, { amount: (MAX_BET) }));
     }
 
     try {
@@ -61,7 +77,7 @@ export default {
 
         if (coins < amount) {
           return await m.reply.error(
-            `Not enough coins! You have ${coins.toLocaleString()} 🪙 but tried to bet ${amount.toLocaleString()}.`
+            fill(TEXT.notEnoughCoinsHave, { coins: (coins.toLocaleString()), amount: (amount.toLocaleString()) })
           );
         }
 
@@ -70,7 +86,6 @@ export default {
           db.setUser(m.sender, { coins: coins - amount });
 
           if (game === 'flip') {
-            // ── Coin Flip: 50/50, 2x payout ─────────────────────────────
             const win = Math.random() < 0.5;
             const result = win ? 'Heads' : 'Tails';
             const emoji = win ? '🪙' : '🪙';
@@ -79,27 +94,26 @@ export default {
               const payout = amount * 2;
               db.setUser(m.sender, { coins: (coins - amount) + payout });
               await mixedCard(sock, m.from, {
-                text: `🎰 *COIN FLIP*\n\n${emoji} Result: *${result}*\n\n✅ You won! The casino hates you.\n🪙 Bet: ${amount} → Payout: ${payout} (+${payout - amount} profit)`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.coinFlipEmojiResult, { emoji, result, amount, payout, value: (payout - amount) }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Flip Again', cmd: `${p}bet flip ${amount}` },
-                { kind: 'action', label: '🎲 Try Dice',   cmd: `${p}bet dice ${amount}` },
-                { kind: 'action', label: '🎰 Try Slots',  cmd: `${p}bet slots ${amount}` },
+                { kind: 'action', label: TEXT.labelFlipAgain, cmd: `${p}bet flip ${amount}` },
+                { kind: 'action', label: TEXT.labelTryDice,   cmd: `${p}bet dice ${amount}` },
+                { kind: 'action', label: TEXT.labelTrySlots,  cmd: `${p}bet slots ${amount}` },
               ], { quoted: m });
             } else {
               await mixedCard(sock, m.from, {
-                text: `🎰 *COIN FLIP*\n\n${emoji} Result: *${result}*\n\n❌ You lost! The house always wins... eventually.\n🪙 Bet: ${amount} → Lost ${amount} coins`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.coinFlipEmojiResult2, { emoji, result, amount }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Try Again',  cmd: `${p}bet flip ${amount}` },
-                { kind: 'action', label: '💰 Check Balance', cmd: `${p}balance` },
-                { kind: 'action', label: '🪙 Claim Daily',   cmd: `${p}daily` },
+                { kind: 'action', label: TEXT.labelTryAgain,  cmd: `${p}bet flip ${amount}` },
+                { kind: 'action', label: TEXT.labelCheckBalance, cmd: `${p}balance` },
+                { kind: 'action', label: TEXT.labelClaimDaily,   cmd: `${p}daily` },
               ], { quoted: m });
             }
           }
 
           else if (game === 'dice') {
-            // ── Dice Roll: win on 4+, 1.5x payout ─────────────────────────
             const roll = Math.floor(Math.random() * 6) + 1;
             const win = roll >= 4;
 
@@ -107,27 +121,26 @@ export default {
               const payout = Math.floor(amount * 1.5);
               db.setUser(m.sender, { coins: (coins - amount) + payout });
               await mixedCard(sock, m.from, {
-                text: `🎲 *DICE ROLL*\n\nResult: *${roll}* (4+ wins)\n\n✅ You won! Lucky number energy.\n🪙 Bet: ${amount} → Payout: ${payout} (+${payout - amount} profit)`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.diceRollResultRoll, { roll, amount, payout, value: (payout - amount) }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Roll Again', cmd: `${p}bet dice ${amount}` },
-                { kind: 'action', label: '🪙 Flip Coin',  cmd: `${p}bet flip ${amount}` },
-                { kind: 'action', label: '🎰 Try Slots', cmd: `${p}bet slots ${amount}` },
+                { kind: 'action', label: TEXT.labelRollAgain, cmd: `${p}bet dice ${amount}` },
+                { kind: 'action', label: TEXT.labelFlipCoin,  cmd: `${p}bet flip ${amount}` },
+                { kind: 'action', label: TEXT.labelTrySlots, cmd: `${p}bet slots ${amount}` },
               ], { quoted: m });
             } else {
               await mixedCard(sock, m.from, {
-                text: `🎲 *DICE ROLL*\n\nResult: *${roll}* (4+ wins)\n\n❌ You lost! Roll low, lose big. Try again?\n🪙 Bet: ${amount} → Lost ${amount} coins`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.diceRollResultRoll2, { roll, amount }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Try Again',      cmd: `${p}bet dice ${amount}` },
-                { kind: 'action', label: '💰 Check Balance', cmd: `${p}balance` },
-                { kind: 'action', label: '🪙 Claim Daily',   cmd: `${p}daily` },
+                { kind: 'action', label: TEXT.labelTryAgain,      cmd: `${p}bet dice ${amount}` },
+                { kind: 'action', label: TEXT.labelCheckBalance, cmd: `${p}balance` },
+                { kind: 'action', label: TEXT.labelClaimDaily,   cmd: `${p}daily` },
               ], { quoted: m });
             }
           }
 
           else if (game === 'slots') {
-            // ── Slot Machine: 3 reels, match all 3 for jackpot ───────────
             const spin = [
               SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)],
               SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)],
@@ -154,21 +167,21 @@ export default {
             if (payout > 0) {
               db.setUser(m.sender, { coins: (coins - amount) + payout });
               await mixedCard(sock, m.from, {
-                text: `🎰 *SLOT MACHINE*\n\n${resultText}\n🪙 Bet: ${amount} → Payout: ${payout} (+${payout - amount} profit)`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.slotMachineResulttextBet, { resultText, amount, payout, value: (payout - amount) }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Spin Again', cmd: `${p}bet slots ${amount}` },
-                { kind: 'action', label: '🪙 Flip Coin',  cmd: `${p}bet flip ${amount}` },
-                { kind: 'action', label: '💰 Check Balance', cmd: `${p}balance` },
+                { kind: 'action', label: TEXT.labelSpinAgain, cmd: `${p}bet slots ${amount}` },
+                { kind: 'action', label: TEXT.labelFlipCoin,  cmd: `${p}bet flip ${amount}` },
+                { kind: 'action', label: TEXT.labelCheckBalance, cmd: `${p}balance` },
               ], { quoted: m });
             } else {
               await mixedCard(sock, m.from, {
-                text: `🎰 *SLOT MACHINE*\n\n${resultText}\n🪙 Bet: ${amount} → Lost ${amount} coins`,
-                footer: 'NEXORA • Bet',
+                text: fill(TEXT.slotMachineResulttextBet2, { resultText, amount }),
+                footer: TEXT.titleNexoraBet,
               }, [
-                { kind: 'action', label: '🔄 Spin Again',  cmd: `${p}bet slots ${amount}` },
-                { kind: 'action', label: '🪙 Claim Daily',  cmd: `${p}daily` },
-                { kind: 'action', label: '💰 Check Balance',cmd: `${p}balance` },
+                { kind: 'action', label: TEXT.labelSpinAgain,  cmd: `${p}bet slots ${amount}` },
+                { kind: 'action', label: TEXT.labelClaimDaily,  cmd: `${p}daily` },
+                { kind: 'action', label: TEXT.labelCheckBalance,cmd: `${p}balance` },
               ], { quoted: m });
             }
           }

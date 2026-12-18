@@ -9,6 +9,32 @@ import { withUserLock } from '../../economy/leveling.js';
 import { commitAction } from '../../economy/actions.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { richTableCard } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Spin the 3 reels. 7️⃣7️⃣7️⃣ pays x25! Pair pays too. Min bet 10.",
+  youStillJailCool: "🚔 You're still in jail. Cool your heels a bit.",
+  titleSlots: "SLOTS",
+  notEnoughCoinsHave: "Not enough coins. You have {value}.",
+  reelstrVerdictValueNet: "{reelStr}\n\n{verdict}\n🪙 {value}{net} coins (now {totalValue}){value2}",
+  slotsErrorError: "Slots error: {error}",
+  footerSpinAgainPrefixSlots: "Spin again: {prefix}slots {amount}",
+  labelSpinAgain: "Spin again",
+  labelBalance: "Balance",
+  labelQuests: "Quests",
+  slotsJackpot: "🎰 SLOTS — JACKPOT!!! 🎉",
+  slotsWin: "🎰 SLOTS — WIN",
+  slots: "🎰 SLOTS",
+  labelReels: "Reels",
+  labelResult: "Result",
+  labelBet: "Bet",
+  labelAmount: "🪙 {amount}",
+  labelPayout: "Payout",
+  labelValueNetNowTotalvalue: "{value}{net} (now {totalValue})",
+  levelUp: "Level up",
+  levelLevel: "🎉 Level {level}!",
+};
 
 const MIN_BET = 10;
 const MAX_BET = 50000;
@@ -50,7 +76,7 @@ export default {
   name: 'slots',
   aliases: ['slot', 'reels'],
   category: 'economy',
-  description: 'Spin the 3 reels. 7️⃣7️⃣7️⃣ pays x25! Pair pays too. Min bet 10.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -60,15 +86,15 @@ export default {
           const u = db.getUser(m.sender);
 
           if (u.jailUntil && Date.now() < u.jailUntil) {
-            return await m.reply.warn('🚔 You\'re still in jail. Cool your heels a bit.', 'SLOTS');
+            return await m.reply.warn(TEXT.youStillJailCool, TEXT.titleSlots);
           }
 
           const bet = Math.floor(Number(m.args?.[0]));
           const amount = Number.isFinite(bet) && bet > 0 ? bet : 50;
-          if (amount < MIN_BET) return await m.reply.warn(`Minimum bet is ${MIN_BET} coins.`, 'SLOTS');
-          if (amount > MAX_BET) return await m.reply.warn(`Maximum bet is ${MAX_BET.toLocaleString()} coins.`, 'SLOTS');
+          if (amount < MIN_BET) return await m.reply.warn(fill(strings.economy.minBet, { amount: (MIN_BET) }), TEXT.titleSlots);
+          if (amount > MAX_BET) return await m.reply.warn(fill(strings.economy.maxBet, { amount: (MAX_BET.toLocaleString()) }), TEXT.titleSlots);
           if ((u.coins ?? 0) < amount) {
-            return await m.reply.warn(`Not enough coins. You have ${(u.coins ?? 0).toLocaleString()}.`, 'SLOTS');
+            return await m.reply.warn(fill(TEXT.notEnoughCoinsHave, { value: ((u.coins ?? 0).toLocaleString()) }), TEXT.titleSlots);
           }
 
           const reels = [spinReel(), spinReel(), spinReel()];
@@ -92,8 +118,7 @@ export default {
           });
 
           const reelStr = `  ${reels.join('  ┃  ')}  `;
-          const title = kind === 'JACKPOT' ? '🎰 SLOTS — JACKPOT!!! 🎉'
-            : net > 0 ? '🎰 SLOTS — WIN' : '🎰 SLOTS';
+          const title = kind === 'JACKPOT' ? TEXT.slotsJackpot : net > 0 ? TEXT.slotsWin : TEXT.slots;
           const verdict =
             kind === 'JACKPOT' ? '7️⃣ TRIPLE SEVENS — x25 PAYOUT 🤑' :
             kind === 'TRIPLE' ? `${reels[0]}×3 — x${multiplier}!` :
@@ -101,32 +126,32 @@ export default {
             'No match. The house smiles.';
 
           const rows = [
-            ['Reels', reelStr],
-            ['Result', verdict],
-            ['Bet', `🪙 ${amount.toLocaleString()}`],
-            ['Payout', `${net >= 0 ? '+' : ''}${net.toLocaleString()} (now ${(result.after.coins ?? 0).toLocaleString()})`],
+            [TEXT.labelReels, reelStr],
+            [TEXT.labelResult, verdict],
+            [TEXT.labelBet, fill(TEXT.labelAmount, { amount: (amount.toLocaleString()) })],
+            [TEXT.labelPayout, fill(TEXT.labelValueNetNowTotalvalue, { value: (net >= 0 ? '+' : ''), net: (net.toLocaleString()), totalValue: ((result.after.coins ?? 0).toLocaleString()) })],
           ];
-          if (result.leveledUp) rows.push(['Level up', `🎉 Level ${result.after.level}!`]);
+          if (result.leveledUp) rows.push([TEXT.levelUp, fill(TEXT.levelLevel, { level: (result.after.level) })]);
 
           try {
             await richTableCard(sock, m.from, {
               title,
               headers: ['', ''],
               rows: rows.map(r => [r[0], r[1]]),
-              footer: lines.length ? lines.join('\n') : `Spin again: ${p}slots ${amount}`,
+              footer: lines.length ? lines.join('\n') : fill(TEXT.footerSpinAgainPrefixSlots, { prefix: (p), amount }),
               buttons: [
-                { label: 'Spin again', cmd: `${p}slots ${amount}` },
-                { label: 'Balance', cmd: `${p}balance` },
-                { label: 'Quests', cmd: `${p}quests` },
+                { label: TEXT.labelSpinAgain, cmd: `${p}slots ${amount}` },
+                { label: TEXT.labelBalance, cmd: `${p}balance` },
+                { label: TEXT.labelQuests, cmd: `${p}quests` },
               ],
             }, { quoted: m });
           } catch (_) {
-            await m.reply(`${reelStr}\n\n${verdict}\n🪙 ${net >= 0 ? '+' : ''}${net.toLocaleString()} coins (now ${(result.after.coins ?? 0).toLocaleString()})${lines.length ? '\n' + lines.join('\n') : ''}`);
+            await m.reply(fill(TEXT.reelstrVerdictValueNet, { reelStr, verdict, value: (net >= 0 ? '+' : ''), net: (net.toLocaleString()), totalValue: ((result.after.coins ?? 0).toLocaleString()), value2: (lines.length ? '\n' + lines.join('\n') : '') }));
           }
         });
       } catch (e) {
-        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), 'SLOTS');
-        await m.reply.error(`Slots error: ${e.message}`);
+        if (String(e?.message).includes('transaction')) return await m.reply.warn(String(e.message), TEXT.titleSlots);
+        await m.reply.error(fill(TEXT.slotsErrorError, { error: (e.message) }));
       }
     });
   },

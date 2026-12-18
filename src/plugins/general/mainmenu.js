@@ -1,24 +1,20 @@
-/**
- * mainmenu.js — .mainmenu [category] — plain-text command list.
- *
- * Ported from the LUNA MD main-menu plugin (luna-md/plugins/main-menu.js)
- * as its own standalone plugin — NOT a NexoraFlex menu type, and it does
- * not touch the .menu style switcher. The LUNA original was a heavy
- * interactive surface: a native-flow document card with a category
- * picker, a channel button, a webview button, and a quoted orderMessage
- * carrying a hardcoded seller JID and order id. None of that is carried
- * over — no channel link, no hardcoded seller/order ids, no fake quoted
- * order. What survives is the shape: a user/bot info header, then the
- * commands grouped by category.
- *
- * Command data comes from the house commandDirectory index
- * (client.commands), not a global.plugins object. Categories are the
- * NexoraFlex ones; `.mainmenu <category>` narrows to one category.
- * `.menu` / `.help` remain the interactive menu and drill-down.
- */
 import brand from '../../../config/brand.js';
 import { getDisplayName } from '../../lib/displayName.js';
 import { buildCategoryIndex, matchCategory, titleize } from '../../lib/commandDirectory.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Plain-text list of all commands grouped by category.',
+  noCommands: 'No commands are loaded right now.',
+  header: '──────────────────\n\n*USER*\n- `Name:` {name}\n- `Status:` {status}\n- `Level:` {level} • `XP:` {xp} • `Coins:` {coins}\n\n──────────────────\n\n*INFORMATION*\n- `Bot Name:` {botName}\n- `Developer:` {developer}\n{versionLine}- `Prefix:` {prefix}\n\n──────────────────',
+  versionLine: '- `Version:` {version}\n',
+  unknownCategory: '{header}\n\nUnknown category: *{category}*\n\nAvailable: {available}\n\nUsage: {prefix}mainmenu [category]',
+  section: '*ᗢ {category}* ({count})\n{commands}{more}',
+  more: '\n...and {count} more — {prefix}help {category}',
+  report: '{header}\n\n{sections}\n\n──────────────────\n*Total:* {total} commands • Type {prefix}help <command> for details',
+  roles: { developer: 'Developer', premium: 'Premium User' },
+};
 
 const MAX_PER_CATEGORY = 20;
 
@@ -26,42 +22,36 @@ export default {
   name: 'mainmenu',
   aliases: ['mainhelp'],
   category: 'general',
-  description: 'Plain-text list of all commands grouped by category. Usage: .mainmenu [category]',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, args, prefix, db, isOwner }) => {
     const p = prefix || '.';
     const byCat = buildCategoryIndex();
     if (!byCat.size) {
-      return m.reply('No commands are loaded right now.');
+      return m.reply(TEXT.noCommands);
     }
 
     const user = db.getUser(m.sender);
     const name = await getDisplayName(sock, m.sender);
     const status = m.sender.split('@')[0] === '233554213856'
-      ? 'Developer'
-      : isOwner ? 'Owner' : user.premium ? 'Premium User' : 'User';
-    const botName = brand.name || 'NEXORA MD';
+      ? TEXT.roles.developer
+      : isOwner ? strings.menu.roleOwner : user.premium ? TEXT.roles.premium : strings.menu.roleMember;
+    const botName = brand.name;
     const version = brand.version || '';
 
-    const header =
-      `──────────────────\n\n` +
-      `*U S E R*\n` +
-      `- \`Name:\` ${name}\n` +
-      `- \`Status:\` ${status}\n` +
-      `- \`Level:\` ${user.level || 0} • \`XP:\` ${(user.xp || 0).toLocaleString()} • \`Coins:\` ${(user.coins || 0).toLocaleString()}\n\n` +
-      `──────────────────\n\n` +
-      `*I N F O R M A T I O N*\n` +
-      `- \`Bot Name:\` ${botName}\n` +
-      `- \`Developer:\` Moonson\n` +
-      (version ? `- \`Version:\` ${version}\n` : '') +
-      `- \`Prefix:\` ${p}\n\n` +
-      `──────────────────`;
+    const header = fill(TEXT.header, {
+      name, status, level: user.level || 0,
+      xp: (user.xp || 0).toLocaleString(), coins: (user.coins || 0).toLocaleString(),
+      botName, developer: brand.creator,
+      versionLine: version ? fill(TEXT.versionLine, { version }) : '',
+      prefix: p,
+    });
 
     const token = (args[0] || '').toLowerCase();
     const singleCat = token ? matchCategory(token, byCat) : null;
     if (token && !singleCat) {
       const cats = [...byCat.keys()].join(', ');
-      return m.reply(`${header}\n\nUnknown category: *${token}*\n\nAvailable: ${cats}\n\nUsage: ${p}mainmenu [category]`);
+      return m.reply(fill(TEXT.unknownCategory, { header, category: token, available: cats, prefix: p }));
     }
 
     const catsToShow = singleCat ? [[singleCat, byCat.get(singleCat)]] : [...byCat.entries()];
@@ -69,17 +59,16 @@ export default {
       const names = cmds.map((c) => c.name);
       const shown = names.slice(0, MAX_PER_CATEGORY);
       const extra = names.length - shown.length;
-      return (
-        `*ᗢ ${titleize(cat)}* (${names.length})\n` +
-        shown.map((n) => `- ${p}${n}`).join('\n') +
-        (extra > 0 ? `\n...and ${extra} more — ${p}help ${cat}` : '')
-      );
+      return fill(TEXT.section, {
+        category: titleize(cat), count: names.length,
+        commands: shown.map((n) => `- ${p}${n}`).join('\n'),
+        more: extra > 0 ? fill(TEXT.more, { count: extra, prefix: p, category: cat }) : '',
+      });
     });
 
-    await m.reply(
-      `${header}\n\n${sections.join('\n\n')}\n\n──────────────────\n` +
-      `*Total:* ${[...byCat.values()].reduce((s, c) => s + c.length, 0)} commands • ` +
-      `Type ${p}help <command> for details`
-    );
+    await m.reply(fill(TEXT.report, {
+      header, sections: sections.join('\n\n'),
+      total: [...byCat.values()].reduce((s, c) => s + c.length, 0), prefix: p,
+    }));
   },
 };

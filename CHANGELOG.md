@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Simplified strings: common bot text now lives in plain English in
+  `config/strings.js` (one string per key, `{placeholder}` values), and each
+  plugin keeps its own wording in a `TEXT` block at the top of the file, so
+  wording can be edited without touching logic. Brand display text is
+  generated from the plain name/creator in `config/brand.js`. Fixed the
+  missing English `private_mode` message (English chats previously got a
+  wrong fallback reply).
+
 ### Added
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and
   `.yts2`) now use the maintained Node-native `youtubei.js` client first,

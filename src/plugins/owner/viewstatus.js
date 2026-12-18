@@ -1,25 +1,33 @@
-/**
- * viewstatus.js — View WhatsApp Status updates from contacts.
- *
- * Usage:
- *   .viewstatus                — List all contacts with recent status updates
- *   .viewstatus @234...        — Fetch status for a specific contact
- *   .viewstatus list           — List contacts with status (compact)
- *
- * Uses sock.fetchStatus() from the baileys fork to retrieve
- * status protocol data for given JIDs.
- *
- * Aliases: .vs, .statuslist, .fetchstatus
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Views WhatsApp Status updates from contacts.",
+  onlyBotOwnerCan: "Only the bot owner can view status updates.",
+  noContactsFoundTry: "No contacts found. Try `.viewstatus @234...` for a specific contact.",
+  statusContacts: `*Status Contacts*
+
+`,
+  nameLid: `• {name}{lid}
+`,
+  usePrefixViewstatusNumber: "\nUse `{prefix}viewstatus @number` to fetch status for a specific contact.",
+  noStatusUpdatesFound: "No status updates found for the given contacts.",
+  statusUpdates: `*Status Updates*
+
+`,
+  usagePrefixViewstatusList: "Usage:\n• `{prefix}viewstatus` — List contacts\n• `{prefix}viewstatus @234...` — Fetch specific status",
+  failedFetchStatusError: "Failed to fetch status: {error}",
+  noStatusSet: "No status set",
+};
 
 export default {
   name: 'viewstatus',
   aliases: ['vs', 'statuslist', 'fetchstatus'],
   category: 'owner',
-  description: 'Views WhatsApp Status updates from contacts.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 
@@ -27,7 +35,7 @@ export default {
     const p = prefix || '.';
 
     if (!isOwner) {
-      return await m.reply.error('Only the bot owner can view status updates.');
+      return await m.reply.error(TEXT.onlyBotOwnerCan);
     }
 
     const input = (args[0] || '').toLowerCase();
@@ -52,38 +60,38 @@ export default {
             .slice(0, 20);
 
           if (contactList.length === 0) {
-            return await m.reply.error('No contacts found. Try `.viewstatus @234...` for a specific contact.');
+            return await m.reply.error(TEXT.noContactsFoundTry);
           }
 
-          let text = '*Status Contacts*\n\n';
+          let text = TEXT.statusContacts;
           for (const [jid, info] of contactList) {
             const name = info?.name || info?.notify || (String(jid).endsWith('@lid') ? 'hidden account' : jid.split('@')[0]);
-            text += `• ${name}${String(jid).endsWith('@lid') ? '' : `\n  ${jid}`}\n`;
+            text += fill(TEXT.nameLid, { name: name, lid: String(jid).endsWith('@lid') ? '' : `\n  ${jid}` });
           }
-          text += `\nUse \`${p}viewstatus @number\` to fetch status for a specific contact.`;
+          text += fill(TEXT.usePrefixViewstatusNumber, { prefix: p });
           await m.reply(text, { contextInfo: buildEnrichedContextInfo() });
         } else if (jids.length > 0) {
           // Fetch status for specific contacts
           const results = await sock.fetchStatus(...jids);
 
           if (!results || results.length === 0) {
-            return await m.reply.error('No status updates found for the given contacts.');
+            return await m.reply.error(TEXT.noStatusUpdatesFound);
           }
 
-          let text = '*Status Updates*\n\n';
+          let text = TEXT.statusUpdates;
           for (const entry of results) {
             const name = entry?.name || (String(entry?.jid || '').endsWith('@lid') ? 'hidden account' : entry?.jid?.split('@')[0]) || 'Unknown';
-            const status = entry?.status || 'No status set';
+            const status = entry?.status || TEXT.noStatusSet;
             text += `*${name}*\n${status}\n\n`;
           }
           await m.reply(text, { contextInfo: buildEnrichedContextInfo() });
         } else {
           return await m.reply.error(
-            `Usage:\n• \`${p}viewstatus\` — List contacts\n• \`${p}viewstatus @234...\` — Fetch specific status`
+            fill(TEXT.usagePrefixViewstatusList, { prefix: p })
           );
         }
       } catch (err) {
-        await m.reply.error(`Failed to fetch status: ${err.message}`);
+        await m.reply.error(fill(TEXT.failedFetchStatusError, { error: err.message }));
       }
     });
   }

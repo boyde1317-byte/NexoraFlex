@@ -1,20 +1,11 @@
-/**
- * aiformat.js — owner audit for the AI rich-format layer.
- *
- * Shows exactly what the model is told to produce, and proves the device can
- * paint it. `test` sends canned AI-shaped replies through the real path
- * (buildAIMarkdownMessage → AIRich → richResponseMessage) so a rendering
- * regression shows up without spending an API call or guessing a prompt.
- *
- * Usage:
- *   .aiformat                 → contract summary + current rich state
- *   .aiformat <prompt>        → which rich shape that prompt maps to
- *   .aiformat test            → send comparison / code / math samples
- *   .aiformat table           → send only the product-comparison sample
- */
 import { capabilities } from '../../core/capabilities.js';
 import { RICH_FORMAT_CONTRACT, detectRichIntent } from '../../lib/aiRichFormat.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
+
+// Edit text here
+const TEXT = {
+  description: "🧪 AI rich-format audit — how AI replies become tables/code cards.",
+};
 
 const SAMPLES = {
   table: {
@@ -54,7 +45,7 @@ export default {
   name: 'aiformat',
   aliases: ['airich', 'aiformattest'],
   category: 'owner',
-  description: '🧪 AI rich-format audit — how AI replies become tables/code cards.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 
@@ -63,7 +54,6 @@ export default {
     const jid = m.from || m.key?.remoteJid || m.chat;
     const input = args.join(' ').trim();
 
-    // ── Sample sends ───────────────────────────────────────────────────────
     if (input === 'test' || input === 'samples') {
       const sent = [];
       for (const [key, sample] of Object.entries(SAMPLES)) {
@@ -89,7 +79,6 @@ export default {
       return;
     }
 
-    // ── Prompt → shape ─────────────────────────────────────────────────────
     if (input) {
       const { shape, directive } = detectRichIntent(input);
       const head = shape
@@ -99,7 +88,6 @@ export default {
       return m.reply.info(`${head}${body}`, 'NEXORA • AI format');
     }
 
-    // ── Summary ────────────────────────────────────────────────────────────
     const shapes = [
       ['comparison', 'iPhone vs Galaxy'],
       ['table', 'give me a table of prices'],

@@ -1,16 +1,15 @@
-/**
- * testptvquote.js — verify the decorative fake ptvMessage quote.
- *
- * Usage: .testptvquote [seconds]
- * Sends text with a fake PTV message as the quoted context; no video is sent.
- */
 import { buildFakePtvQuote } from '../../lib/waUtils.js';
+
+// Edit text here
+const TEXT = {
+  description: "Test the decorative fake PTV quote. Usage: .testptvquote [seconds]",
+};
 
 export default {
   name: 'testptvquote',
   aliases: ['ptvquote'],
   category: 'owner',
-  description: 'Test the decorative fake PTV quote. Usage: .testptvquote [seconds]',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock, args }) => {

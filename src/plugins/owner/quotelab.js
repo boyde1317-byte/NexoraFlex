@@ -1,20 +1,7 @@
-/**
- * quotelab.js — render-test untested quoted-message types.
- *
- * Usage:
- *   .quotelab list        list probe names
- *   .quotelab <name>      send one probe (e.g. .quotelab invoice)
- *   .quotelab all         send every probe in sequence
- *   .quotelab retry       resend the round-1 blanks with richer shapes
- *
- * Each probe relays extendedTextMessage by hand with the type inside
- * contextInfo.quotedMessage. sock.sendMessage({ quoted }) cannot be used:
- * Baileys' getContentType() does not know several of these types and
- * silently replaces the quoted message with {} (see testcallquote.js).
- *
- * Shapes are minimal synthetic bodies — enough for the proto to carry the
- * type on the wire. Whether the client paints a strip is the test.
- */
+// Edit text here
+const TEXT = {
+  description: "Render-test untested quoted-message types. Usage: .quotelab list | all | retry | <name>",
+};
 
 const PARTICIPANT = '0@s.whatsapp.net';
 const REMOTE_JID = 'status@broadcast';
@@ -84,7 +71,7 @@ export default {
   name: 'quotelab',
   aliases: ['qlab'],
   category: 'owner',
-  description: 'Render-test untested quoted-message types. Usage: .quotelab list | all | retry | <name>',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock, args }) => {

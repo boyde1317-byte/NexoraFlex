@@ -1,25 +1,11 @@
-/**
- * genai.js — owner-only test bench for the GenAI rich response envelope.
- *
- * Sends the Meta AI bot bubble format (botForwardedMessage + V2 unifiedResponse)
- * built by src/lib/genaiRich.js: markdown sections, progress pill, native
- * table/code primitives, thought steps and tabbed screens.
- *
- * Usage:
- *   .genai            → full demo (sections + Thoughts + tabs + HTML card)
- *   .genai table      → native table primitive only
- *   .genai code       → syntax-highlighted code primitive
- *   .genai steps      → "Thoughts / Steps" sheet only
- *   .genai tabs       → tabbed screen only
- *   .genai html       → sandboxed HTML mini-app card
- *   .genai env        → minimal envelope probe (markdown only)
- *   .genai parse      → reply to a bot message to dump its decoded structure
- *
- * Rendering depends on the client accepting the botMetadata proof, which is
- * unsigned here. Every send reports whether the relay landed or fell back.
- */
 import { baileysBridge } from '../../core/baileysBridge.js';
 import capabilities from '../../core/capabilities.js';
+
+// Edit text here
+const TEXT = {
+  description: "🧠 Test bench for the GenAI rich response envelope (V2).",
+};
+
 import {
   section,
   primitives,
@@ -70,7 +56,7 @@ export default {
   name: 'genai',
   aliases: ['genaitest', 'botbubble'],
   category: 'owner',
-  description: '🧠 Test bench for the GenAI rich response envelope (V2).',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 4000,
 

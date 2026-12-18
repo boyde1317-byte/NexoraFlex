@@ -1,17 +1,20 @@
-/**
- * trimaudio.js — trim replied audio to a requested duration.
- *
- * Usage:
- *   .trimaudio 40       first 40 seconds
- *   .trimaudio 10s      first 10 seconds
- *   .trimaudio 1m30s    first 90 seconds
- *   .trimaudio 02:15    first 2 minutes 15 seconds
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Trim replied audio to a duration.',
+  ffmpegProducedAnEmpty: 'Trimming produced an empty file.',
+  replyToAn: 'Reply to an audio or voice note with `{prefix}trimaudio <duration>`.\n\nExamples: `{prefix}trimaudio 40`, `{prefix}trimaudio 10s`, `{prefix}trimaudio 1m30s`, or `{prefix}trimaudio 02:15`.\nMaximum requested duration: {max} minutes.',
+  trimAudioTitle: 'TRIM AUDIO',
+  replyToAn2: 'Reply to an audio file or voice note with `{prefix}trimaudio {seconds}s`.',
+  couldNotDownloadThat: 'Could not download that audio — it may have expired.',
+  failed: 'Audio trimming failed: {errorMessage}.',
+};
 
 const execFileAsync = promisify(execFile);
 const MAX_TRIM_SECONDS = 60 * 60;
@@ -57,7 +60,7 @@ export async function trimAudio(input, seconds) {
       outputPath,
     ], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
     const output = fs.readFileSync(outputPath);
-    if (!output.length) throw new Error('ffmpeg produced an empty file');
+    if (!output.length) throw new Error(TEXT.ffmpegProducedAnEmpty);
     return output;
   } finally {
     fs.rmSync(inputPath, { force: true });
@@ -69,7 +72,7 @@ export default {
   name: 'trimaudio',
   aliases: ['trim audio', 'audiotrim'],
   category: 'media',
-  description: 'Trim replied audio to a duration, e.g. .trimaudio 40 or .trimaudio 10s',
+  description: TEXT.description,
   cooldown: 8000,
 
   execute: async ({ m, sock, args, prefix }) => {
@@ -77,23 +80,21 @@ export default {
     const seconds = parseTrimSeconds(args.join(' '));
     if (!seconds || !Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_TRIM_SECONDS) {
       return m.reply.info(
-        `Reply to an audio or voice note with \`${p}trimaudio <duration>\`.\n\n` +
-        `Examples: \`${p}trimaudio 40\`, \`${p}trimaudio 10s\`, \`${p}trimaudio 1m30s\`, or \`${p}trimaudio 02:15\`.\n` +
-        `Maximum requested duration: ${MAX_TRIM_SECONDS / 60} minutes.`,
-        'TRIM AUDIO'
+        fill(TEXT.replyToAn, { prefix: p, max: MAX_TRIM_SECONDS / 60 }),
+        TEXT.trimAudioTitle
       );
     }
 
     const directAudio = m.type === 'audioMessage' || m.type === 'pttMessage';
     const quotedAudio = m.quoted && (m.quoted.type === 'audioMessage' || m.quoted.type === 'pttMessage');
     if (!directAudio && !quotedAudio) {
-      return m.reply(`Reply to an audio file or voice note with \`${p}trimaudio ${seconds}s\`.`);
+      return m.reply(fill(TEXT.replyToAn2, { prefix: p, seconds: seconds }));
     }
 
     await withReactionStatus(m, async () => {
       try {
         const input = directAudio ? await m.download() : await m.quoted.download();
-        if (!input?.length) return m.reply.error('Could not download that audio — it may have expired.');
+        if (!input?.length) return m.reply.error(TEXT.couldNotDownloadThat);
         const output = await trimAudio(input, seconds);
         await sock.sendMessage(m.from, {
           audio: output,
@@ -103,7 +104,7 @@ export default {
         }, { quoted: m });
       } catch (error) {
         console.error('[trimaudio]', error.message || error);
-        return m.reply.error(`Audio trimming failed: ${error.message || error}. Is ffmpeg installed?`);
+        return m.reply.error(fill(TEXT.failed, { errorMessage: error.message || error }));
       }
     });
   },

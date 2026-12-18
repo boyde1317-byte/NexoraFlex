@@ -1,3 +1,15 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Save an auto-reply text on a sticker. Usage: reply to a sticker with .setcmd2 <text>',
+  replyHint: '❌ Reply to a sticker with the command *{prefix}{cmd}*',
+  empty: '❌ No sticker hash found on that message.',
+  usage: 'Usage:\n{prefix}{cmd} <text>\n\nExample:\n{prefix}{cmd} test',
+  message: '❌ You do not have permission to change this sticker reply — it is locked.',
+  message2: '✅ Success! Sticker auto-reply saved.',
+};
 /**
  * setcmd2.js — .setcmd2 <text> — bind an auto-reply text to a sticker.
  *
@@ -39,20 +51,20 @@ export default {
   name: 'setcmd2',
   aliases: [],
   category: 'utility',
-  description: 'Save an auto-reply text on a sticker. Usage: reply to a sticker with .setcmd2 <text>',
+  description: TEXT.description,
   cooldown: 1500,
   execute: async ({ m, db, args, prefix, commandName }) => {
     const cmd = commandName || 'setcmd2';
-    if (!m.quoted) return m.reply(`❌ Reply to a sticker with the command *${prefix}${cmd}*`);
+    if (!m.quoted) return m.reply(fill(TEXT.replyHint, { prefix, cmd }));
     const hash = hashOf(m.quoted);
-    if (!hash) return m.reply('❌ No sticker hash found on that message.');
+    if (!hash) return m.reply(TEXT.empty);
     const text = (args || []).join(' ').trim();
     if (!text) {
-      return m.reply(`Usage:\n${prefix}${cmd} <text>\n\nExample:\n${prefix}${cmd} test`);
+      return m.reply(fill(TEXT.usage, { prefix, cmd }));
     }
     const sticker = stickerStore(db);
     if (sticker[hash] && sticker[hash].locked) {
-      return m.reply('❌ You do not have permission to change this sticker reply — it is locked.');
+      return m.reply(TEXT.message);
     }
     sticker[hash] = {
       text,
@@ -62,6 +74,6 @@ export default {
       locked: false,
     };
     db.save();
-    return m.reply('✅ Success! Sticker auto-reply saved.');
+    return m.reply(TEXT.message2);
   },
 };

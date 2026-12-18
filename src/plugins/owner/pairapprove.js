@@ -1,20 +1,32 @@
-/**
- * pairapprove.js — SUPER OWNER ONLY: approve a pending pairing request
- * (.pairapprove <number>, alias .papprove). If exactly one request is
- * pending, the number may be omitted.
- *
- * Approving opens the pairing channel — the code lands in the requester's
- * DM (never in a group), and the super owner gets the linked confirmation.
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { pairSession, peekPairRequest, removePairRequest, getPairRequests } from '../../core/sessionManager.js';
 import { client } from '../../core/client.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "SUPER OWNER — approve a pending .pair request. Usage: .pairapprove <number>",
+  superOwnerOnly: "*Super owner only.* Only the super owner can approve pairing requests.",
+  noPendingRequestNumber: "*No pending request for that number.* See `{prefix}pairrequests` for the queue.",
+  noPendingPairingRequests: "*No pending pairing requests.*",
+  pairApprove: "PAIR APPROVE",
+  severalRequestsPendingPick: `*Several requests pending — pick one:*
+
+{list}`,
+  pairingRequestPhoneWas: `✅ *Your pairing request for +{phone} was APPROVED!*
+
+The pairing code arrives next — enter it on that phone: WhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*. It is valid for a couple of minutes.`,
+  approvedPairingChannelOpen: `✅ *Approved — pairing channel open for +{phone}.*
+
+The code is being delivered to {name}'s DM. I'll confirm once the number links.`,
+  pairingFailedAfterApproval: "*Pairing failed after approval:* {err}\n\nThe request was kept — try again with `{prefix}pairapprove {phone}` or deny it with `{prefix}pairdeny {phone}`.",
+};
 
 export default {
   name: 'pairapprove',
   aliases: ['papprove', 'approvepair'],
   category: 'owner',
-  description: 'SUPER OWNER — approve a pending .pair request. Usage: .pairapprove <number>',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { owner: true },
   execute: async ({ sock, m, args, prefix }) => {
@@ -22,7 +34,7 @@ export default {
     if (!(await m.isSuperOwner)) {
       console.warn('[CMD-DENY] pairapprove: sender is not in SUPER_OWNER_NUMBERS');
       return await m.reply.error(
-        `*Super owner only.* Only ${p ? '' : ''}the super owner can approve pairing requests.`
+        TEXT.superOwnerOnly
       );
     }
 
@@ -32,7 +44,7 @@ export default {
       req = peekPairRequest(args[0]);
       if (!req) {
         return await m.reply.error(
-          `*No pending request for that number.* See \`${p}pairrequests\` for the queue.`
+          fill(TEXT.noPendingRequestNumber, { prefix: p })
         );
       }
     } else {
@@ -40,12 +52,11 @@ export default {
       if (all.length === 1) {
         req = all[0];
       } else if (all.length === 0) {
-        return await m.reply.info(`*No pending pairing requests.*`, 'PAIR APPROVE');
+        return await m.reply.info(TEXT.noPendingPairingRequests, TEXT.pairApprove);
       } else {
         return await m.reply.info(
-          `*Several requests pending — pick one:*\n\n` +
-          all.map(r => `\`${p}pairapprove ${r.phone}\` ← +${r.phone} (${r.name || 'unknown'})`).join('\n'),
-          'PAIR APPROVE'
+          fill(TEXT.severalRequestsPendingPick, { list: all.map(r => `\`${p}pairapprove ${r.phone}\` ← +${r.phone} (${r.name || 'unknown'})`).join('\n') }),
+          TEXT.pairApprove
         );
       }
     }
@@ -61,17 +72,17 @@ export default {
         try {
           if (client.socket?.user) {
             await client.socket.sendMessage(req.dmJid, {
-              text: `✅ *Your pairing request for +${req.phone} was APPROVED!*\n\nThe pairing code arrives next — enter it on that phone: WhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*. It is valid for a couple of minutes.`,
+              text: fill(TEXT.pairingRequestPhoneWas, { phone: req.phone }),
             });
           }
         } catch (_) {}
 
         return await m.reply.success(
-          `✅ *Approved — pairing channel open for +${req.phone}.*\n\nThe code is being delivered to ${req.name || 'the requester'}'s DM. I'll confirm once the number links.`
+          fill(TEXT.approvedPairingChannelOpen, { phone: req.phone, name: req.name || 'the requester' })
         );
       } catch (err) {
         return await m.reply.error(
-          `*Pairing failed after approval:* ${err.message || err}\n\nThe request was kept — try again with \`${p}pairapprove ${req.phone}\` or deny it with \`${p}pairdeny ${req.phone}\`.`
+          fill(TEXT.pairingFailedAfterApproval, { err: err.message || err, prefix: p, phone: req.phone })
         );
       }
     });

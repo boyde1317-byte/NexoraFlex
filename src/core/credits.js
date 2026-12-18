@@ -1,6 +1,7 @@
 import brand from '../../config/brand.js';
 import { toSmallcaps } from '../lib/smallcaps.js';
 import { toFancy } from '../lib/fancyFonts.js';
+import { strings } from '../../config/strings.js';
 
 export const credits = {
   getCreator() {
@@ -20,23 +21,21 @@ export const credits = {
   },
 
   getFullCredits() {
-    // One-box rule: the same slim box every reply frame uses, with the
-    // brand mix — styled name, script creator/signature, smallcaps
-    // labels, plain version. Wording unchanged from the original card.
+    // Slim box, styled brand name, script creator/signature.
     const name = brand.display?.name || brand.name;
     return [
       `╭─「 ${name} 」`,
       `│`,
-      `│ ${toSmallcaps('Developer')}:`,
-      `│ ${toFancy('script', 'Lord Aizen')}`,
+      `│ ${toSmallcaps(strings.credits.developer)}:`,
+      `│ ${toFancy('script', brand.creator)}`,
       `│`,
-      `│ ${toSmallcaps('Framework')}:`,
+      `│ ${toSmallcaps(strings.credits.framework)}:`,
       `│ ${name}`,
       `│`,
-      `│ ${toSmallcaps('Version')}:`,
+      `│ ${toSmallcaps(strings.credits.version)}:`,
       `│ ${brand.version}`,
       `│`,
-      `│ ༒ ${toFancy('script', 'Sturdy Loner')} ༒`,
+      `│ ༒ ${toFancy('script', brand.signature)} ༒`,
       `╰────────────────────────╯`
     ].join('\n');
   }

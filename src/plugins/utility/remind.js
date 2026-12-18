@@ -1,21 +1,32 @@
-/**
- * remind.js — persisted reminders with a rich confirmation card.
- *
- * .remind 30m Check the oven     → reminder in 30 minutes
- * .remind 2h30m Call mom         → compound durations
- * .remind list                   → richTableCard of pending reminders
- * .remind cancel r1abc           → cancel by id
- * .remind clear                  → drop all your reminders
- *
- * Reminders survive restarts (boot sweep delivers anything missed while
- * offline, up to 24h late). The confirmation card carries a native
- * cta_reminder CTA so the user can ALSO pin the reminder to their device
- * clock — on by default (the CTA is verified in the .test2 all-buttons
- * card); disable it with NEXORA_REMINDER_CTA=0. Cancelling a reminder
- * offers the matching cta_cancel_reminder so the device copy goes too.
- */
 import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/reminderService.js';
 import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Persistent reminders: .remind <30m|2h|1d> <text> • .remind list/cancel/clear',
+  empty: 'No active reminders. Set one with `{prefix}remind 30m <text>`.',
+  message: '⏰ REMINDERS',
+  title: '⏰ YOUR REMINDERS ({length})',
+  message2: 'Reminder',
+  message3: 'Fires in',
+  message4: 'ID',
+  footer: 'Cancel with {prefix}remind cancel <ID>',
+  usage: 'Usage: `{prefix}remind cancel <ID>` — find IDs via `{prefix}remind list`.',
+  empty2: 'No reminder `{id}` under your name.',
+  message5: 'Reminder `{id}` cancelled.',
+  message6: '{n} reminder{value} cleared.',
+  empty3: 'You had no active reminders.',
+  message7: '*Usage*\n• `{prefix}remind 30m Check the oven`\n• `{prefix}remind 2h30m Call mom`\n• `{prefix}remind 1d Submit the report`\n\n*Manage*\n• `{prefix}remind list` — pending reminders\n• `{prefix}remind cancel <ID>`\n• `{prefix}remind clear`\n\n_Reminders survive bot restarts; anything that comes due while I am offline is delivered up to 24h late._',
+  message8: '⏰ REMIND',
+  message9: 'Start with a duration like `30m`, `2h`, `1d` — then the text. Example: `{prefix}remind 15m Stretch`.',
+  message10: 'Add a message: `{prefix}remind 15m Stretch`.',
+  label: '🔔 Also on my phone',
+  message11: '⏰ *REMINDER SET*\n\n❯ *Message:* {text}\n❯ *Fires in:* {value}\n❯ *ID:* `{id}`\n\n_I\'ll ping you here when it\'s time — even if I restart in between._',
+  message12: '⏰ REMINDER SET',
+  footer2: '{botName} Reminders',
+};
 
 /**
  * Native device-reminder CTAs (cta_reminder / cta_cancel_reminder).
@@ -45,59 +56,49 @@ export default {
   name: 'remind',
   aliases: ['remindme'],
   category: 'utility',
-  description: 'Persistent reminders: .remind <30m|2h|1d> <text> • .remind list/cancel/clear',
+  description: TEXT.description,
   cooldown: 3000,
-  execute: async ({ sock, m, args }) => {
+  execute: async ({ sock, m, args , prefix }) => {
+    const p = prefix || '.';
     const sub = args[0]?.toLowerCase();
 
-    // ── list ────────────────────────────────────────────────────────────
     if (sub === 'list') {
       const list = listReminders(m.from);
-      if (!list.length) return await m.reply.info('No active reminders. Set one with `.remind 30m <text>`.', '⏰ REMINDERS');
+      if (!list.length) return await m.reply.info(fill(TEXT.empty, { prefix: p }), TEXT.message);
       await m.react('⏰');
       return await richTableCard(sock, m.from, {
-        title: `⏰ YOUR REMINDERS (${list.length})`,
-        headers: ['#', 'Reminder', 'Fires in', 'ID'],
+        title: fill(TEXT.title, { length: list.length }),
+        headers: ['#', TEXT.message2, TEXT.message3, TEXT.message4],
         rows: list.map((r, i) => [String(i + 1), r.text.length > 40 ? r.text.slice(0, 37) + '…' : r.text, formatDuration(r.triggerAt - Date.now()), r.id]),
-        footer: 'Cancel with .remind cancel <ID>',
+        footer: fill(TEXT.footer, { prefix: p }),
       }, { quoted: m });
     }
 
-    // ── cancel / clear ──────────────────────────────────────────────────
     if (sub === 'cancel') {
       const id = args[1];
-      if (!id) return await m.reply.warn('Usage: `.remind cancel <ID>` — find IDs via `.remind list`.');
-      if (!remove(id, m.from)) return await m.reply.warn(`No reminder \`${id}\` under your name.`);
-      return await m.reply.success(`Reminder \`${id}\` cancelled.`);
+      if (!id) return await m.reply.warn(fill(TEXT.usage, { prefix: p }));
+      if (!remove(id, m.from)) return await m.reply.warn(fill(TEXT.empty2, { id }));
+      return await m.reply.success(fill(TEXT.message5, { id }));
     }
     if (sub === 'clear') {
       const n = clearReminders(m.from);
       return n
-        ? await m.reply.success(`${n} reminder${n > 1 ? 's' : ''} cleared.`)
-        : await m.reply.info('You had no active reminders.');
+        ? await m.reply.success(fill(TEXT.message6, { n, value: n > 1 ? 's' : '' }))
+        : await m.reply.info(TEXT.empty3);
     }
 
-    // ── set ─────────────────────────────────────────────────────────────
     if (!args.length) {
       return await m.reply.info(
-        '*Usage*\n' +
-        '• `.remind 30m Check the oven`\n' +
-        '• `.remind 2h30m Call mom`\n' +
-        '• `.remind 1d Submit the report`\n\n' +
-        '*Manage*\n' +
-        '• `.remind list` — pending reminders\n' +
-        '• `.remind cancel <ID>`\n' +
-        '• `.remind clear`\n\n' +
-        '_Reminders survive bot restarts; anything that comes due while I am offline is delivered up to 24h late._',
-        '⏰ REMIND',
+        fill(TEXT.message7, { prefix: p }),
+        TEXT.message8,
       );
     }
 
     const durStr = args[0];
     const ms = parseDuration(durStr);
-    if (!ms) return await m.reply.warn('Start with a duration like `30m`, `2h`, `1d` — then the text. Example: `.remind 15m Stretch`.');
+    if (!ms) return await m.reply.warn(fill(TEXT.message9, { prefix: p }));
     const text = args.slice(1).join(' ').trim();
-    if (!text) return await m.reply.warn('Add a message: `.remind 15m Stretch`.');
+    if (!text) return await m.reply.warn(fill(TEXT.message10, { prefix: p }));
 
     const res = addReminder({ jid: m.from, text, triggerAt: Date.now() + ms });
     if (res.error) return await m.reply.warn(res.error);
@@ -112,21 +113,17 @@ export default {
     // display_text only (see interactiveKit's reminder kind); the extra
     // id/title/time params are what a silently-dropped button looks like.
     const buttons = deviceReminderEnabled()
-      ? [{ kind: 'reminder', label: '🔔 Also on my phone' }]
+      ? [{ kind: 'reminder', label: TEXT.label }]
       : [];
 
     const cardText =
-      `⏰ *REMINDER SET*\n\n` +
-      `❯ *Message:* ${text}\n` +
-      `❯ *Fires in:* ${formatDuration(ms)}\n` +
-      `❯ *ID:* \`${reminder.id}\`\n\n` +
-      `_I'll ping you here when it's time — even if I restart in between._`;
+      fill(TEXT.message11, { text, value: formatDuration(ms), id: reminder.id });
 
     if (!buttons.length) {
       // Button disabled (.remind toggle off) — nothing to render, so don't
       // send an empty nativeFlow card.
-      return await m.reply.info(cardText, '⏰ REMINDER SET');
+      return await m.reply.info(cardText, TEXT.message12);
     }
-    return await mixedCard(sock, m.from, { text: cardText, footer: 'NEXORA Reminders' }, buttons, { quoted: m });
+    return await mixedCard(sock, m.from, { text: cardText, footer: fill(TEXT.footer2, { botName: brand.name }) }, buttons, { quoted: m });
   },
 };

@@ -1,20 +1,7 @@
 /**
  * @file src/economy/spending.js
  * The coin SINK — what coins are for. Commands outside the free set cost
- * coins to run; levels earn a rank discount on those costs, so XP grinding
- * pays off too. Charging happens in handlers/message.js right before
- * plugin execution; a plugin that throws gets its coins refunded, so
- * nobody ever pays for a failure.
- *
- * Free by design (cost 0):
- *   - economy   — the earning commands themselves (daily, crime, games with
- *                 their own stakes like slots/blackjack/duel)
- *   - rpg       — carries its own internal economy
  *   - owner     — admin tools
- *   - group / utility / channel — core chat tooling everyone needs
- *
- * Kill switch: set NEXORA_COIN_COSTS=off in the environment to make every
- * command free again without touching the table below.
  */
 
 import { rankInfo } from './leveling.js';

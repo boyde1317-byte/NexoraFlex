@@ -2,71 +2,26 @@
  * craft.js — .craft <item> — craft tools and gear from raw materials.
  *
  * Ported from LUNA MD plugins/rpg-craft.js.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
- *     `money` -> `coins`. Every material/tool count is read with a
  *     safe fallback (see DB FIELDS).
- *   - Fixed two copy-paste bugs in the original: the `sword` case
- *     checked `user.axe` ("You already have a Sword!") and the `axe`
- *     case checked `user.sword` ("You already have a Sword!") — each
- *     now checks its own tool.
- *   - `m.chat` -> `m.from`.
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   Materials (number, 0 each): wood, rock, iron, string, emerald,
- *     diamond
- *   Tools (number, 0 each) + durability (number, 0 each):
- *     pickaxe / pickaxedurability, sword / sworddurability,
- *     axe / axedurability, fishingrod / fishingroddurability,
- *     armor / armordurability
- *   ATM (number, 0 each): atm, fullatm (ATM capacity; the original
- *     sets fullatm = 5000000 when an ATM is crafted)
  */
+
+// Edit text here
+const TEXT = {
+  description: "Craft tools and gear from raw materials. Usage: .craft <item>",
+  usage: "❏ *CRAFT LIST*\n\n• Pickaxe\n  - 10 Wood\n  - 5 Rock\n  - 5 Iron\n  - 20 String\n\n• Sword\n  - 10 Wood\n  - 15 Iron\n\n• Axe\n  - 5 Wood\n  - 10 Iron\n\n• Fishingrod\n  - 10 Wood\n  - 2 Iron\n  - 20 String\n\n• Armor\n  - 30 Iron\n  - 1 Emerald\n  - 5 Diamond\n\n• ATM\n  - 3 Emerald\n  - 6 Diamond\n  - 10,000 Coins\n\nExample:\n.craft sword",
+};
 
 const num = (u, k, d = 0) => (typeof u[k] === 'number' && Number.isFinite(u[k]) ? u[k] : d);
 
-const CRAFT_LIST = `
-❏ *CRAFT LIST*
-
-• Pickaxe
-  - 10 Wood
-  - 5 Rock
-  - 5 Iron
-  - 20 String
-
-• Sword
-  - 10 Wood
-  - 15 Iron
-
-• Axe
-  - 5 Wood
-  - 10 Iron
-
-• Fishingrod
-  - 10 Wood
-  - 2 Iron
-  - 20 String
-
-• Armor
-  - 30 Iron
-  - 1 Emerald
-  - 5 Diamond
-
-• ATM
-  - 3 Emerald
-  - 6 Diamond
-  - 10,000 Coins
-
-Example:
-.craft sword
-`.trim();
+const CRAFT_LIST = TEXT.usage.trim();
 
 export default {
   name: 'craft',
   category: 'rpg',
-  description: 'Craft tools and gear from raw materials. Usage: .craft <item>',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, args, db }) => {
     const user = db.getUser(m.sender);

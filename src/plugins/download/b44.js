@@ -1,27 +1,20 @@
-/**
- * @file src/plugins/download/b44.js
- *
- * .b44 <url> [url2 ...] — pull Base44-hosted files into a .zip archive.
- *
- * Specially crafted for the bot's own asset backend: files the bot (and its
- * Superagent workspace) host on Base44 —
- *   https://media.base44.com/images/public/<app>/<file>
- *   https://base44.app/api/apps/<app>/files/mp/public/<app>/<file>
- * can be pulled into one archive right from chat.
- *
- * Usage:
- *   .b44 <base44-file-url>            → that file, zipped
- *   .b44 <url> <url2> <url3>          → all of them in one .zip
- *   Reply with multiple lines of URLs → all of them in one .zip
- *
- * Base44 does not expose public directory listings, so it works from the
- * file links themselves (the ones already used across the bot's assets,
- * greetings and newsletters). Anything that is not a Base44 host is
- * rejected. Sizes are capped: 25MB per file, 80MB per archive.
- */
-
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { zipSync } from 'fflate';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Pull Base44-hosted files into a .zip archive.',
+  usage: 'Usage: `{prefix}b44 <base44-file-url> [more urls...]`\n\nPulls Base44-hosted files (media.base44.com / base44.app file links) into one `.zip` archive.\nUp to {max} files, {fmtBytes} each. You can also reply to a message containing the links.',
+  base44PullTitle: 'BASE44 PULL',
+  notABase44File: 'Not a Base44 file link: {links}{more}\n\nThis command only accepts media.base44.com and base44.app/api/apps/<app>/files/ links.',
+  http: 'HTTP {status}',
+  emptyFile: 'empty file',
+  tooBig: 'too big ({count})',
+  archiveCapReached: 'archive cap reached',
+  fileZippedTo: '📦 `{zipName}` — {count} file{plural}, {size} (zipped to {zipSize}){note}',
+  couldNotPullAny: 'Could not pull any file.\n{reasons}',
+};
 
 const MAX_FILES = 15;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -59,7 +52,7 @@ export default {
   name: 'b44',
   aliases: ['base44', 'b44zip'],
   category: 'download',
-  description: 'Pull Base44-hosted files into a .zip archive. Usage: .b44 <base44-file-url> [more urls...]',
+  description: TEXT.description,
   cooldown: 10000,
 
   execute: async ({ m, sock, text, args, prefix }) => {
@@ -72,10 +65,8 @@ export default {
     }
 
     const usage = async () => await m.reply.info(
-      `Usage: \`${p}b44 <base44-file-url> [more urls...]\`\n\n` +
-      `Pulls Base44-hosted files (media.base44.com / base44.app file links) into one \`.zip\` archive.\n` +
-      `Up to ${MAX_FILES} files, ${fmtBytes(MAX_FILE_BYTES)} each. You can also reply to a message containing the links.`,
-      'BASE44 PULL'
+      fill(TEXT.usage, { prefix: p, max: MAX_FILES, fmtBytes: fmtBytes(MAX_FILE_BYTES) }),
+      TEXT.base44PullTitle
     );
 
     if (!urls.length) return usage();
@@ -83,10 +74,8 @@ export default {
     const bad = urls.filter((u) => !isBase44Url(u));
     if (bad.length) {
       return await m.reply.error(
-        `Not a Base44 file link: ${bad.slice(0, 3).map((u) => `\`${u.slice(0, 60)}\``).join(', ')}` +
-        (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') +
-        `\n\nThis command only accepts media.base44.com and base44.app/api/apps/<app>/files/ links.`,
-        'BASE44 PULL'
+        fill(TEXT.notABase44File, { links: bad.slice(0, 3).map((u) => `\`${u.slice(0, 60)}\``).join(', '), more: (bad.length > 3 ? ` (+${bad.length - 3} more)` : '') }),
+        TEXT.base44PullTitle
       );
     }
     if (urls.length > MAX_FILES) urls = urls.slice(0, MAX_FILES);
@@ -107,12 +96,12 @@ export default {
             signal: AbortSignal.timeout(45000),
             headers: { 'User-Agent': UA },
           });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) throw new Error(fill(TEXT.http, { status: res.status }));
           const buf = Buffer.from(await res.arrayBuffer());
-          if (!buf.length) throw new Error('empty file');
-          if (buf.length > MAX_FILE_BYTES) throw new Error(`too big (${fmtBytes(buf.length)})`);
+          if (!buf.length) throw new Error(TEXT.emptyFile);
+          if (buf.length > MAX_FILE_BYTES) throw new Error(fill(TEXT.tooBig, { count: fmtBytes(buf.length) }));
           total += buf.length;
-          if (total > MAX_TOTAL_BYTES) throw new Error('archive cap reached');
+          if (total > MAX_TOTAL_BYTES) throw new Error(TEXT.archiveCapReached);
           files.set(name, new Uint8Array(buf));
         } catch (e) {
           failed.push(`${name} — ${e.message}`);
@@ -120,7 +109,7 @@ export default {
       }
 
       if (!files.size) {
-        throw new Error(`Could not pull any file.\n${failed.join('\n')}`.slice(0, 600));
+        throw new Error(fill(TEXT.couldNotPullAny, { reasons: failed.join('\n') }).slice(0, 600));
       }
 
       // zipSync takes a plain { name: bytes } object, not a Map
@@ -137,7 +126,7 @@ export default {
       const note = failed.length
         ? `\n⚠️ ${failed.length} file(s) skipped:\n` + failed.slice(0, 4).map((f) => `• ${f}`).join('\n')
         : '';
-      await m.reply(`📦 \`${zipName}\` — ${files.size} file${files.size !== 1 ? 's' : ''}, ${fmtBytes(total)} (zipped to ${fmtBytes(zip.length)})${note}`);
+      await m.reply(fill(TEXT.fileZippedTo, { zipName: zipName, count: files.size, plural: files.size !== 1 ? 's' : '', size: fmtBytes(total), zipSize: fmtBytes(zip.length), note: note }));
     });
   },
 };

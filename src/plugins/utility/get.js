@@ -1,22 +1,20 @@
-/**
- * @file src/plugins/utility/get.js
- *
- * .get <url> [offset] — fetch a web page and return its raw HTML.
- *
- * Returns a 3500-char window of the page source (starting at [offset],
- * default 0) as plain text so the markup stays readable, plus the total
- * size so you can page through with further offsets.
- *
- * Usage:
- *   .get https://example.com          → first 3500 chars of the HTML
- *   .get https://example.com 3500     → next chunk (offset paging)
- *
- * Non-HTML responses (JSON, XML, plain text) are still returned, labeled
- * with their real content type. Internal/private network hosts are
- * blocked (SSRF guard).
- */
 
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Fetch a website and return its raw HTML. Usage: .get <url> [offset]',
+  message: 'Internal/private network addresses are blocked.',
+  message2: 'GET HTML',
+  usage: 'Usage: `{prefix}get <url> [offset]`\n\nExample: `{prefix}get example.com` — first {chunk} chars\n`{prefix}get example.com {chunk}` — next chunk',
+  error: 'Site returned HTTP {status} {value}',
+  error2: 'The site returned an empty body.',
+  message4: 'Offset {offset} is past the end of the document (total {total} chars).',
+  message5: '🌐 *{url}*\n{ctype} • {total} chars • showing {offset}-{value}{title}',
+  note: '\n\n_More: `{prefix}get {url} {value}`_',
+  documentFullyShown: '\n\n_Document fully shown._',
+};
 
 const CHUNK = 3500;               // chars per reply — keeps WhatsApp messages fast
 const MAX_BYTES = 2 * 1024 * 1024; // don't pull more than 2MB into memory
@@ -42,18 +40,18 @@ export default {
   name: 'get',
   aliases: ['fetchhtml', 'html'],
   category: 'utility',
-  description: 'Fetch a website and return its raw HTML. Usage: .get <url> [offset]',
+  description: TEXT.description,
   cooldown: 6000,
   execute: async ({ m, args, prefix }) => {
     const p = prefix || '.';
     const url = normalizeUrl(args[0]);
     if (!url) {
       if (args[0] && PRIVATE_HOST_RE.test(args[0])) {
-        return await m.reply.info('Internal/private network addresses are blocked.', 'GET HTML');
+        return await m.reply.info(TEXT.message, TEXT.message2);
       }
       return await m.reply.info(
-        `Usage: \`${p}get <url> [offset]\`\n\nExample: \`${p}get example.com\` — first 3500 chars\n\`${p}get example.com 3500\` — next chunk`,
-        'GET HTML'
+        fill(TEXT.usage, { prefix: p, chunk: CHUNK }),
+        TEXT.message2
       );
     }
 
@@ -70,18 +68,18 @@ export default {
         },
       });
 
-      if (!res.ok) throw new Error(`Site returned HTTP ${res.status} ${res.statusText || ''}`.trim());
+      if (!res.ok) throw new Error(fill(TEXT.error, { status: res.status, value: res.statusText || '' }).trim());
 
       const ctype = (res.headers.get('content-type') || '').split(';')[0].trim() || 'unknown';
       const body = (await res.text()).slice(0, MAX_BYTES);
-      if (!body) throw new Error('The site returned an empty body.');
+      if (!body) throw new Error(TEXT.error2);
 
       const total = body.length;
       const chunk = body.slice(offset, offset + CHUNK);
       if (!chunk) {
         return await m.reply.info(
-          `Offset ${offset} is past the end of the document (total ${total} chars).`,
-          'GET HTML'
+          fill(TEXT.message4, { offset, total }),
+          TEXT.message2
         );
       }
 
@@ -89,13 +87,11 @@ export default {
       const title = (chunk.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || '').trim();
 
       const header =
-        `🌐 *${url}*\n` +
-        `${ctype} • ${total.toLocaleString()} chars • showing ${offset}-${offset + chunk.length}` +
-        (title ? `\n📄 ${title.slice(0, 80)}` : '');
+        fill(TEXT.message5, { url, ctype, total: total.toLocaleString(), offset, value: offset + chunk.length, title: (title ? `\n📄 ${title.slice(0, 80)}` : '') });
 
       await m.reply(
         `${header}\n\n\`\`\`\n${chunk}\n\`\`\`${
-          truncated ? `\n\n_More: \`${p}get ${url} ${offset + chunk.length}\`_` : '\n\n_Document fully shown._'
+          truncated ? fill(TEXT.note, { prefix: p, url, value: offset + chunk.length }) : TEXT.documentFullyShown
         }`
       );
     });

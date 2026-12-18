@@ -1,12 +1,3 @@
-/**
- * ig.js — Instagram post / reel / story downloader.
- *
- * Improvements:
- *  - DownloadProgress feedback (was silent during multi-item downloads)
- *  - Error handling with user-friendly message
- *  - Progress label shows "Item 2 of 5" during batch sends
- *  - Follow-up card with copy, open, and cross-platform buttons
- */
 import { withReactionStatus} from '../../lib/cosmetics.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
@@ -42,20 +33,41 @@ async function sniffIsVideo(url) {
   }
 }
 import { DownloadProgress} from '../../lib/progress.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Downloads Instagram posts, reels, and stories.',
+  usage: 'Usage: `{prefix}ig <url>`\n\nExample: `{prefix}ig https://www.instagram.com/p/xxxxxx/`',
+  instagramDownloaderTitle: 'INSTAGRAM DOWNLOADER',
+  fetching: 'Fetching Instagram media',
+  backupExtractor: '{primaryErrMessage} (backup extractor: {secondErrMessage})',
+  foundItemSending: 'Found {count} item{media}. Sending...',
+  instagramVideoOf: '🎬 *Instagram Video* ({sent} of {total})',
+  instagramDownload: '📥 *Instagram Download*',
+  foundItemSending2: 'Found {count} item{batch}. Sending...',
+  instagramImageSwipeThrough: '📥 *Instagram* — {count} image{plural}{videos}\n\n_Swipe through the cards._',
+  itemOf: '📸 Item {i} of {count}',
+  imagePostFooter: '✦ {count} image post',
+  instagramDownloadItemOf: '📥 *Instagram Download* — Item {i} of {count}',
+  instagramVideoOf2: '🎬 *Instagram Video* ({i} of {count})',
+  scraperRoute: 'the scraper route',
+  backupRoute: 'the backup extractor',
+};
 
 export default {
   name: 'ig',
   aliases: ['instagram', 'igdl', 'instagramdl', 'instadl', 'igdownload'],
   category: 'download',
-  description: 'Downloads Instagram posts, reels, and stories. Usage: .ig <url> (also .igdl / .instagramdl)',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p   = prefix || '.';
     const url = args[0]?.trim();
     if (!url || !isUrl(url)) {
       return await m.reply.info(
-        `Usage: \`${p}ig <url>\`\n\nExample: \`${p}ig https://www.instagram.com/p/xxxxxx/\``,
-        'INSTAGRAM DOWNLOADER'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.instagramDownloaderTitle
       );
     }
 
@@ -65,11 +77,11 @@ export default {
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start('Fetching Instagram media');
+      await progress.start(TEXT.fetching);
       try {
         let items;
         try {
-          deadline.assert('the scraper route');
+          deadline.assert(TEXT.scraperRoute);
           items = await instagramDownload(url, { timeout: Math.max(4000, Math.min(9000, deadline.remaining())) });
         } catch (primaryErr) {
           // The tioo /igdl allowance is shared and usually spent (HTTP 401).
@@ -78,25 +90,25 @@ export default {
           console.warn('[ig] scraper route failed, trying insget:', primaryErr.message);
           let media;
           try {
-            deadline.assert('the backup extractor');
+            deadline.assert(TEXT.backupRoute);
             media = await insgetInstagramMedia(url, { timeoutMs: deadline.left(45000) });
           } catch (secondErr) {
-            throw new Error(`${primaryErr.message} (backup extractor: ${secondErr.message})`);
+            throw new Error(fill(TEXT.backupExtractor, { primaryErrMessage: primaryErr.message, secondErrMessage: secondErr.message }));
           }
-          await progress.done(`✅ Found ${media.length} item${media.length !== 1 ? 's' : ''}. Sending...`);
+          await progress.done(fill(TEXT.foundItemSending, { count: media.length, media: media.length !== 1 ? 's' : '' }));
           let sent = 0;
           for (const item of media.slice(0, 10)) {
             if (item.isVideo) {
               await sock.sendMessage(m.from, {
                 video: item.buffer,
                 mimetype: item.mimetype,
-                caption: `🎬 *Instagram Video* (${sent + 1} of ${Math.min(media.length, 10)})`,
+                caption: fill(TEXT.instagramVideoOf, { sent: sent + 1, total: Math.min(media.length, 10) }),
               }, { quoted: sent === 0 ? m : undefined });
             } else {
               await sock.sendMessage(m.from, {
                 image: item.buffer,
                 mimetype: item.mimetype,
-                caption: '📥 *Instagram Download*',
+                caption: TEXT.instagramDownload,
               }, { quoted: sent === 0 ? m : undefined });
             }
             sent++;
@@ -104,7 +116,7 @@ export default {
           return;
         }
         const batch = items.slice(0, 10);
-        await progress.done(`✅ Found ${batch.length} item${batch.length !== 1 ? 's' : ''}. Sending...`);
+        await progress.done(fill(TEXT.foundItemSending2, { count: batch.length, batch: batch.length !== 1 ? 's' : '' }));
 
         // Sniff types up front so multi-image posts can ride one native
         // carousel instead of N sequential sends. Videos stay sequential —
@@ -117,13 +129,13 @@ export default {
         const videos = typed.filter(t => t.isVideo);
 
         if (images.length >= 2) {
-          // ── Rich: swipeable carousel for the image items ──────────────
+          
           try {
             await baileysBridge.sendCarousel(sock, m.from, {
-              text: `📥 *Instagram* — ${images.length} image${images.length !== 1 ? 's' : ''}${videos.length ? ` + ${videos.length} video${videos.length !== 1 ? 's' : ''} below` : ''}\n\n_Swipe through the cards._`,
+              text: fill(TEXT.instagramImageSwipeThrough, { count: images.length, plural: images.length !== 1 ? 's' : '', videos: videos.length ? ` + ${videos.length} video${videos.length !== 1 ? 's' : ''} below` : '' }),
               cards: images.map((img, i) => ({
-                caption: `📸 Item ${i + 1} of ${images.length}`,
-                footer: `✦ ${images.length} image post`,
+                caption: fill(TEXT.itemOf, { i: i + 1, count: images.length }),
+                footer: fill(TEXT.imagePostFooter, { count: images.length }),
                 image: { url: img.url },
               })),
             }, { quoted: m });
@@ -132,7 +144,7 @@ export default {
             for (const [i, img] of images.entries()) {
               await sock.sendMessage(m.from, {
                 image: { url: img.url },
-                caption: `📥 *Instagram Download* — Item ${i + 1} of ${images.length}`,
+                caption: fill(TEXT.instagramDownloadItemOf, { i: i + 1, count: images.length }),
               }, { quoted: i === 0 ? m : undefined });
             }
           }
@@ -140,7 +152,7 @@ export default {
           for (const [i, img] of images.entries()) {
             await sock.sendMessage(m.from, {
               image: { url: img.url },
-              caption: '📥 *Instagram Download*',
+              caption: TEXT.instagramDownload,
             }, { quoted: m });
           }
         }
@@ -149,11 +161,11 @@ export default {
         for (const [i, vid] of videos.entries()) {
           await sock.sendMessage(m.from, {
             video: { url: vid.url },
-            caption: `🎬 *Instagram Video* (${i + 1} of ${videos.length})`,
+            caption: fill(TEXT.instagramVideoOf2, { i: i + 1, count: videos.length }),
           }, { quoted: (images.length < 2 && i === 0) ? m : undefined });
         }
       } catch (err) {
-        await m.reply.error(`Instagram download failed: ${err.message}`);
+        await m.reply.error(fill(strings.common.failedAction, { action: 'Instagram download', error: err.message }));
         throw err;
       }
     });

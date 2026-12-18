@@ -1,53 +1,12 @@
-/**
- * crm4.js — owner-only relay-message inspector (JSON + JS + raw modes).
- *
- *   .crm4       reply to a message -> relay.js document (relay snippet)
- *   .crm4btn    reply to a message -> buttons card with copy buttons
- *   .insp4      reply to a message -> raw payload (AIRich snip or .json doc)
- *   .adn4       reply to a message -> AdditionalNodes (AIRich snip or .json)
- *   .relay4     reply to a message -> relay it live, with its children
- *   .lastchat4  [n] -> last n archived messages in this chat
- *
- * Ported from LUNA MD plugins/crm.js.
- *
- * Name: `crm4` because NexoraFlex already ships `.crm` / `.crm2`
- * (src/plugins/owner/crm.js), the Mother-derived `.crm3`, and the preserved
- * `.crm3js` command (src/plugins/owner/crm3js.js). The original's commands (`crm`, `crm2`,
- * `insp`, `adn`, `relay`, `lastchat`) are NOT claimed here.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`,
- *     owner gating via `permissions: { owner: true }`.
- *   - YONO's exact message store: the archive is the SQLite store
- *     src/lib/crmStore.js (better-sqlite3, data/crmdb.db — same tables,
- *     pragmas, save/load and bind() as the LUNA original), bound at
- *     socket startup so the archive fills from boot. `initCrmStore()`
- *     runs at import and `bindCrmStore(sock)` on first use is a
- *     harmless no-op safety net. `saveMessage` / `loadMessage` /
- *     `loadNode` / `recentIds` / `decryptSecretEnvelope` all come from
- *     there; the local AIRich class is gone in favour of the house
- *     AIRich from src/lib/NIXCODE.js (same setTitle/setFooter/addText/
- *     addSuggest/addCode/send API).
- *   - No SQL: `#rowid` is now the recency index — `#1` is the most
- *     recent archived message in this chat, `#2` the one before it
- *     (up to the last 100). The child tree is built from
- *     `recentIds(chat, 200)` instead of a timestamp-window query, and
- *     `.lastchat4` lists the latest archived messages (the quoted
- *     message's timestamp is used as an upper bound when given).
- *   - Secret (edited/deleted) messages are decrypted with the house
- *     `decryptSecretEnvelope()` instead of the local HKDF/AES code.
- *   - The quoted message comes from `m.quoted.fakeObj` (the house
- *     shape for a raw WebMessageInfo) with a plain-object fallback,
- *     instead of the LUNA-only `m.getQuotedObj()`.
- *   - Timestamps render in Africa/Accra (was Asia/Jakarta).
- *   - The generated relay snippet text is kept byte-identical to the
- *     original (it still says `m.chat` / `conn`) so saved relay files
- *     keep working with the .runcrm runner.
- */
 import crypto from 'crypto';
 import { proto, generateWAMessageFromContent, generateMessageIDV2 } from 'baileys';
 import { AIRich } from '../../lib/NIXCODE.js';
 import { initCrmStore, bindCrmStore, loadMessage, loadNode, recentIds, decryptSecretEnvelope } from '../../lib/crmStore.js';
+
+// Edit text here
+const TEXT = {
+  description: "Owner-only relay-message inspector. Reply to a message: .crm4 (relay file), .crm4btn (buttons), .insp4 (raw), .adn4 (nodes), .relay4 (re-send), .lastchat4 [n]",
+};
 
 initCrmStore();
 
@@ -98,7 +57,7 @@ export default {
   name: 'crm4',
   aliases: ['crm4btn', 'insp4', 'adn4', 'relay4', 'lastchat4'],
   category: 'owner',
-  description: 'Owner-only relay-message inspector. Reply to a message: .crm4 (relay file), .crm4btn (buttons), .insp4 (raw), .adn4 (nodes), .relay4 (re-send), .lastchat4 [n]',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, sock, args, prefix, commandName }) => {

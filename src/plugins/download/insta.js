@@ -1,29 +1,19 @@
-/**
- * insta.js — .insta — Instagram downloader via the insget.net web
- * service (cookie jar + CSRF, fetch the media list, download the best
- * quality, up to 5 items).
- *
- * Ported from the insget.net plugin moonson pasted in chat
- * (staged source: nexora-bulk-port/source-insget-insta.js).
- *
- * Name: `insta` with NO `ig`/`instagram` aliases — NexoraFlex already
- * owns `.ig` / `.instagram` / `.igdl` (src/plugins/download/ig.js).
- *
- * Differences from the pasted source:
- *   - No axios (NexoraFlex has none): global `fetch` throughout. The
- *     cookie jar now reads `Set-Cookie` via `getSetCookie()` (with a
- *     plain `get('set-cookie')` fallback). Everything else about the
- *     flow is the same: GET /nl for the CSRF token, POST /fetch (XHR),
- *     parse the `media-download-*` forms, POST /media-download for the
- *     binary.
- *   - English only: the usage box, "download successful" captions and
- *     all error strings were Indonesian in the paste; `Accept-Language:
- *     id-ID` is now `en-US,en`.
- *   - `conn.sendMessage(m.chat, ...)` -> `sock.sendMessage(m.from, ...)`
- *     and `conn.sendMessage` reacts -> `m.react` (house pattern).
- *   - `handler.help` listed a second `ig <link>` line that would have
- *     collided with the house `.ig` — removed with the aliases.
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download Instagram media from a link (via insget.net).',
+  howToUseType: '📌 *How to use:*\nType: `{prefix}{command} <instagram link>`\nExample: `{prefix}{command} https://www.instagram.com/reel/xxx`',
+  theSiteReturnedPossibly: 'The site returned {pageStatus} (possibly Cloudflare)',
+  theFetchResponseWas: 'The /fetch response was not JSON (status {rStatus})',
+  linkNotSupportedOr: 'Link not supported or account is private',
+  noMediaInThis: 'No media in this link',
+  failed: 'Download failed',
+  downloadedSuccessfully: 'Downloaded successfully',
+  error: '*Error:* {error}',
+  mediaDownloadReturned: 'The download service returned {status} ({type}).',
+};
+
 const BASE = 'https://insget.net';
 const UA = 'Mozilla/5.0 (Linux; Android 15; RMX3930 Build/AP3A.240905.015.A2) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.8059.43 Mobile Safari/537.36';
 const MAX_ITEMS = 5;
@@ -101,21 +91,21 @@ export default {
   name: 'insta',
   aliases: [],
   category: 'download',
-  description: 'Download Instagram media from a link (via insget.net). Usage: .insta <link>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'insta';
     const url = ((args || [])[0] || '').trim();
     if (!IG_REGEX.test(url)) {
       return m.reply(
-        `📌 *How to use:*\nType: \`${prefix}${cmd} <instagram link>\`\nExample: \`${prefix}${cmd} https://www.instagram.com/reel/xxx\``
+        fill(TEXT.howToUseType, { prefix: prefix, command: cmd })
       );
     }
     try { await m.react('⏳'); } catch (_) {}
     try {
       const jar = createJar();
       const page = await call(jar, 'GET', '/nl');
-      if (page.status >= 400) throw new Error(`The site returned ${page.status} (possibly Cloudflare)`);
+      if (page.status >= 400) throw new Error(fill(TEXT.theSiteReturnedPossibly, { pageStatus: page.status }));
       const csrf =
         /name="csrf-token"\s+content="([^"]+)"/.exec(page.data)?.[1] ||
         /name="_token"\s+value="([^"]+)"/.exec(page.data)?.[1];
@@ -126,13 +116,13 @@ export default {
       try {
         json = JSON.parse(r.data);
       } catch (_) {
-        throw new Error(`The /fetch response was not JSON (status ${r.status})`);
+        throw new Error(fill(TEXT.theFetchResponseWas, { rStatus: r.status }));
       }
-      if (!json.status) throw new Error(json.message || 'Link not supported or account is private');
+      if (!json.status) throw new Error(json.message || TEXT.linkNotSupportedOr);
       const items = parseItems(json.data || '');
-      if (!items.length) throw new Error('No media in this link');
+      if (!items.length) throw new Error(TEXT.noMediaInThis);
       let sent = 0;
-      let lastErr = 'Download failed';
+      let lastErr = TEXT.failed;
       for (const it of items.slice(0, MAX_ITEMS)) {
         const opt = pickBest(it.opts);
         const d = await call(jar, 'POST', '/media-download', {
@@ -141,14 +131,14 @@ export default {
         });
         const type = String(d.headers.get('content-type') || '');
         if (d.status !== 200 || !/^(video|image)\//.test(type)) {
-          lastErr = `media-download returned ${d.status} (${type || 'no type'})`;
+          lastErr = fill(TEXT.mediaDownloadReturned, { status: d.status, type: type || 'no type' });
           continue;
         }
         const buf = Buffer.from(d.data);
         if (type.startsWith('video/')) {
-          await sock.sendMessage(m.from, { video: buf, mimetype: 'video/mp4', caption: '✅ Downloaded successfully' }, { quoted: m });
+          await sock.sendMessage(m.from, { video: buf, mimetype: 'video/mp4', caption: TEXT.downloadedSuccessfully }, { quoted: m });
         } else {
-          await sock.sendMessage(m.from, { image: buf, caption: '✅ Downloaded successfully' }, { quoted: m });
+          await sock.sendMessage(m.from, { image: buf, caption: TEXT.downloadedSuccessfully }, { quoted: m });
         }
         sent++;
       }
@@ -156,7 +146,7 @@ export default {
       try { await m.react('✅'); } catch (_) {}
     } catch (err) {
       try { await m.react('❌'); } catch (_) {}
-      await m.reply(`❌ *Error:* ${err.message}`);
+      await m.reply(fill(TEXT.error, { error: err.message }));
     }
   },
 };

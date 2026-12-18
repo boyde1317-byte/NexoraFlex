@@ -1,6 +1,24 @@
 import { resolveDisplayIdentity, resolveManyIdentities, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Checks love compatibility between two names or two mentions. Results are consistent for the same pair.",
+  usagePrefixLovePerson: "Usage:\n• `{prefix}love @person1 @person2`\n• `{prefix}love Name1 & Name2`\n• `{prefix}love @someone` (compares with you)",
+  titleLoveMeter: "LOVE METER",
+  footerNexoraLoveCalc: "NEXORA • Love Calc 💕",
+  labelTestAnother: "🔄 Test Another",
+  loveMeterNameaNameb: "✦ *LOVE METER* ✦\n\n👤 {nameA}\n💞  &\n👤 {nameB}\n\n{bar}\n\n💯 Compatibility: *{pct}%*\n\n{value}",
+  marryAlreadyDestiny: "💍 Marry already! This is destiny!",
+  trueLovePerfectMatch: "😍 True love! A perfect match!",
+  greatChemistryKeepUp: "💕 Great chemistry — keep it up!",
+  prettyGoodGiveChance: "🙂 Pretty good — give it a chance!",
+  itCouldWorkEffort: "😬 It could work with effort…",
+  toughRoadAheadBut: "😅 Tough road ahead, but not impossible.",
+  notLookingGreatOpposites: "💔 Not looking great — opposites rarely attract here.",
+};
 
 function stablePercent(a, b) {
   const key = [a, b].sort().join('|');
@@ -15,20 +33,20 @@ function heartBar(pct, len = 10) {
 }
 
 function verdict(pct) {
-  if (pct >= 95) return '💍 Marry already! This is destiny!';
-  if (pct >= 80) return '😍 True love! A perfect match!';
-  if (pct >= 65) return '💕 Great chemistry — keep it up!';
-  if (pct >= 50) return '🙂 Pretty good — give it a chance!';
-  if (pct >= 35) return '😬 It could work with effort…';
-  if (pct >= 20) return '😅 Tough road ahead, but not impossible.';
-  return '💔 Not looking great — opposites rarely attract here.';
+  if (pct >= 95) return TEXT.marryAlreadyDestiny;
+  if (pct >= 80) return TEXT.trueLovePerfectMatch;
+  if (pct >= 65) return TEXT.greatChemistryKeepUp;
+  if (pct >= 50) return TEXT.prettyGoodGiveChance;
+  if (pct >= 35) return TEXT.itCouldWorkEffort;
+  if (pct >= 20) return TEXT.toughRoadAheadBut;
+  return TEXT.notLookingGreatOpposites;
 }
 
 export default {
   name: 'love',
   aliases: ['lovemeter', 'match'], // 'ship'/'compatibility' reserved for the ship calculator
   category: 'fun',
-  description: 'Checks love compatibility between two names or two mentions. Results are consistent for the same pair.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, args, prefix }) => {
     await withReactionStatus(m, async () => {
@@ -54,8 +72,8 @@ export default {
           nameB = parts[0];
         } else {
           return await m.reply.info(
-            `Usage:\n• \`${prefix}love @person1 @person2\`\n• \`${prefix}love Name1 & Name2\`\n• \`${prefix}love @someone\` (compares with you)`,
-            'LOVE METER'
+            fill(TEXT.usagePrefixLovePerson, { prefix }),
+            TEXT.titleLoveMeter
           );
         }
       }
@@ -63,13 +81,13 @@ export default {
       const pct = stablePercent(nameA.toLowerCase(), nameB.toLowerCase());
       const bar = heartBar(pct);
 
-      const text = `✦ *LOVE METER* ✦\n\n👤 ${nameA}\n💞  &\n👤 ${nameB}\n\n${bar}\n\n💯 Compatibility: *${pct}%*\n\n${verdict(pct)}`;
+      const text = fill(TEXT.loveMeterNameaNameb, { nameA, nameB, bar, pct, value: (verdict(pct)) });
 
       await mixedCard(sock, m.from, {
         text,
-        footer: 'NEXORA • Love Calc 💕'
+        footer: TEXT.footerNexoraLoveCalc
       }, [
-        { kind: 'action', label: '🔄 Test Another', cmd: `${prefix}love` }
+        { kind: 'action', label: TEXT.labelTestAnother, cmd: `${prefix}love` }
       ], { quoted: m, mentions: [...mentions] });
     });
   }

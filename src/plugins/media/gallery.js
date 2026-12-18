@@ -1,15 +1,16 @@
-/**
- * gallery.js — swipeable image gallery in one bubble.
- *
- * Usage:
- *   .gallery <url> <url> ...      → fetches each image, inlines it, sends the viewer
- *   (reply to an image) .gallery  → puts that image in the viewer
- *
- * The rendering lives in src/lib/galleryCard.js (data-URI HTML inside a
- * GenAIaeacdsnwHtmlPrimitive), so other plugins can reuse it directly.
- */
 import { downloadMediaMessage } from 'baileys';
 import { collectGalleryDataUris, sendGalleryCard, GALLERY_LIMITS } from '../../lib/galleryCard.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Swipeable image gallery in one card.',
+  usage: 'Usage: {prefix}gallery <url> <url> ...\nor reply to an image with {prefix}gallery\n\nUp to {maxImages} images, {maxKb} KB total.',
+  noneOfThoseImages: 'None of those images could be fetched.',
+  imageTitle: '{count} image{plural}',
+  swipeWithTheArrows: 'swipe with the arrows',
+  theGalleryCouldNot: 'The gallery could not be sent (payload over {maxKb} KB or the rich card was refused).',
+};
 
 const URL_RE = /^https?:\/\//i;
 
@@ -17,7 +18,7 @@ export default {
   name: 'gallery',
   aliases: ['swipe', 'viewer'],
   category: 'media',
-  description: 'Swipeable image gallery in one card. Usage: .gallery <url...> or reply to an image',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
@@ -42,22 +43,20 @@ export default {
 
     if (!urls.length && !items.length) {
       return await m.reply(
-        `Usage: ${p}gallery <url> <url> ...\n` +
-          `or reply to an image with ${p}gallery\n\n` +
-          `Up to ${GALLERY_LIMITS.images} images, ${Math.round(GALLERY_LIMITS.bytes / 1024)} KB total.`
+        fill(TEXT.usage, { prefix: p, maxImages: GALLERY_LIMITS.images, maxKb: Math.round(GALLERY_LIMITS.bytes / 1024) })
       );
     }
 
     const fetched = urls.length ? await collectGalleryDataUris(urls) : [];
     const all = [...items, ...fetched];
-    if (!all.length) return await m.reply('None of those images could be fetched.');
+    if (!all.length) return await m.reply(TEXT.noneOfThoseImages);
 
     const sent = await sendGalleryCard(
       sock,
       m.chat,
       {
-        title: `${all.length} image${all.length === 1 ? '' : 's'}`,
-        hint: 'swipe with the arrows',
+        title: fill(TEXT.imageTitle, { count: all.length, plural: all.length === 1 ? '' : 's' }),
+        hint: TEXT.swipeWithTheArrows,
         items: all,
       },
       { quoted: m }
@@ -65,7 +64,7 @@ export default {
 
     if (!sent) {
       return await m.reply(
-        `The gallery could not be sent (payload over ${Math.round(GALLERY_LIMITS.bytes / 1024)} KB or the rich card was refused).`
+        fill(TEXT.theGalleryCouldNot, { maxKb: Math.round(GALLERY_LIMITS.bytes / 1024) })
       );
     }
     return sent;

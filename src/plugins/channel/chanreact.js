@@ -1,18 +1,27 @@
 /**
  * chanreact.js — Channel (newsletter) reaction management.
  *
- * Reacts to a WhatsApp *Channel* post from the bot's account, or removes
- * an existing reaction. Channel chats don't reach the command pipeline
- * (@newsletter traffic is skipped), so this works from anywhere using
- * the post's link:
- *
- *   .chanreact <channel post link> <emoji>   → react
- *   .chanreact off <channel post link>        → remove the reaction
- *
- * Post links look like https://whatsapp.com/channel/<code>/<serverMsgId>
- * — the trailing number is the post id reactions attach to.
  */
 import { actionCardWithAd } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "React to a Channel post (or remove the reaction). Usage: .chanreact <channel post link> <emoji> | .chanreact off <link>",
+  usagePrefixChanreactChannel: "Usage: `{prefix}chanreact <channel post link> <emoji>`\n`{prefix}chanreact off <channel post link>`\n\nPost links look like `https://whatsapp.com/channel/xxxxx/123` — open a channel post → Share → Copy link.",
+  titleChannelReactions: "CHANNEL REACTIONS",
+  reactionRemoved: "REACTION REMOVED",
+  reactionSent: "REACTION SENT",
+  reactionResult: "{emoji} *{result}*\n\n📢 {channel}\n#{postId}{note}",
+  reactionNote: "\n\n{emoji} now shows on that post.",
+  channelFallback: "Channel",
+  thatLinkHasNo: "That link has no post id. Copy the link *from a specific post* (Share → Copy link) — it ends with a number.",
+  whichEmojiExamplePrefix: "Which emoji? Example: `{prefix}chanreact {linkArg} 🔥`",
+  couldNotResolveChannel: "Could not resolve that channel link — it may be invalid or the channel was deleted.",
+  channelReactionFailedError: "Channel reaction failed: {error}. The bot may need to follow the channel first, or the post id is wrong.",
+  footerNexoraMdByAizen: "© NEXORA MD by Aizen",
+  labelMyChannels: "My Channels",
+};
 
 const parseLink = (raw) => {
   const s = String(raw || '').trim();
@@ -36,14 +45,14 @@ export default {
   name: 'chanreact',
   aliases: ['chreact', 'creact', 'chanreaction'],
   category: 'channel',
-  description: 'React to a Channel post (or remove the reaction). Usage: .chanreact <channel post link> <emoji> | .chanreact off <link>',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 4000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
 
     if (!(await m.isOwner)) {
-      return await m.reply.warn('Only the owner can manage channel reactions from my account.');
+      return await m.reply.warn(strings.permissions.ownerOnly);
     }
 
     const remove = (args[0]?.toLowerCase() === 'off');
@@ -54,17 +63,17 @@ export default {
 
     if (!linkArg) {
       return await m.reply.info(
-        `Usage: \`${p}chanreact <channel post link> <emoji>\`\n\`${p}chanreact off <channel post link>\`\n\nPost links look like \`https://whatsapp.com/channel/xxxxx/123\` — open a channel post → Share → Copy link.`,
-        'CHANNEL REACTIONS'
+        fill(TEXT.usagePrefixChanreactChannel, { prefix: (p) }),
+        TEXT.titleChannelReactions
       );
     }
 
     const { code, postId } = parseLink(linkArg);
     if (!postId) {
-      return await m.reply.warn('That link has no post id. Copy the link *from a specific post* (Share → Copy link) — it ends with a number.');
+      return await m.reply.warn(TEXT.thatLinkHasNo);
     }
     if (!remove && !emojiArg) {
-      return await m.reply.warn(`Which emoji? Example: \`${p}chanreact ${linkArg} 🔥\``);
+      return await m.reply.warn(fill(TEXT.whichEmojiExamplePrefix, { prefix: (p), linkArg }));
     }
 
     await m.react('⏳');
@@ -81,7 +90,7 @@ export default {
       } catch (_) { /* handled below */ }
     }
     if (!resolved?.jid) {
-      return await m.reply.error('Could not resolve that channel link — it may be invalid or the channel was deleted.');
+      return await m.reply.error(TEXT.couldNotResolveChannel);
     }
 
     try {
@@ -89,14 +98,20 @@ export default {
       await m.react(remove ? '🗑️' : emojiArg || '✅');
 
       return await actionCardWithAd(sock, m.from, {
-        text: `${remove ? '🗑️' : emojiArg} *${remove ? 'REACTION REMOVED' : 'REACTION SENT'}*\n\n📢 ${resolved.metadata?.name ? `*${String(resolved.metadata.name).slice(0, 40)}*` : 'Channel'}\n#${postId}${remove ? '' : `\n\n${emojiArg} now shows on that post.`}`,
-        footer: '© NEXORA MD by Aizen',
+        text: fill(TEXT.reactionResult, {
+          emoji: (remove ? '🗑️' : emojiArg),
+          result: (remove ? TEXT.reactionRemoved : TEXT.reactionSent),
+          channel: (resolved.metadata?.name ? `*${String(resolved.metadata.name).slice(0, 40)}*` : TEXT.channelFallback),
+          postId,
+          note: (remove ? '' : fill(TEXT.reactionNote, { emoji: (emojiArg) })),
+        }),
+        footer: TEXT.footerNexoraMdByAizen,
       }, [
-        { label: 'My Channels', cmd: `${p}channels` },
-      ], { title: 'CHANNEL REACTIONS', body: remove ? 'removed' : 'sent' }, { quoted: m });
+        { label: TEXT.labelMyChannels, cmd: `${p}channels` },
+      ], { title: TEXT.titleChannelReactions, body: remove ? 'removed' : 'sent' }, { quoted: m });
     } catch (err) {
       await m.react('❌');
-      return await m.reply.error(`Channel reaction failed: ${err.message}. The bot may need to follow the channel first, or the post id is wrong.`);
+      return await m.reply.error(fill(TEXT.channelReactionFailedError, { error: (err.message) }));
     }
   },
 };

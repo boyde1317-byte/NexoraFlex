@@ -1,8 +1,26 @@
 import crypto from 'node:crypto';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Find openly licensed movies and anime on Internet Archive.',
+  openMedia: 'NEXORA • OPEN MEDIA',
+  enterAMovieOr: 'Enter a movie or anime title.',
+  internetArchiveReturnedHttp: 'The archive returned an error ({responseStatus}).',
+  thisRuntimeDoesNot: 'This feature is not available right now.',
+  untitledOpenMediaItem: 'Untitled open-media item',
+  invalidArchiveItem: 'That archive item is not valid.',
+  theItemDoesNot: 'The item does not declare an allowed license.',
+  findingOpenLicenseMedia: 'Finding open-license media…',
+  rightsMetadataCheckThe: '🎬 {title}{year}\nRights metadata: {licenseName}. Check the item page for details.\nWatch on Internet Archive: {archiveUrl}\n\nNEXORA FLEX • Open-media discovery',
+  usage: 'Usage: {prefix}watch <movie or anime title>\nExample: {prefix}watch A Trip to the Moon',
+  notFound: 'No item with eligible Public Domain or Creative Commons rights metadata was found for “{title}”.\n\nNEXORA FLEX only links to openly licensed items on Internet Archive; it does not return unlicensed copies.',
+  internetArchiveCouldNot: 'Internet Archive could not be reached right now. Please try again shortly.',
+};
 
 const SEARCH_ENDPOINT = 'https://archive.org/advancedsearch.php';
 const METADATA_ENDPOINT = 'https://archive.org/metadata/';
-const CARD_TITLE = 'NEXORA • OPEN MEDIA';
+const CARD_TITLE = TEXT.openMedia;
 const MAX_RESULTS_TO_CHECK = 12;
 const MAX_QUERY_LENGTH = 120;
 
@@ -38,7 +56,7 @@ export function cleanTitle(value) {
 
 export function buildArchiveSearchUrl(query) {
   const title = cleanTitle(query);
-  if (!title) throw new Error('Enter a movie or anime title.');
+  if (!title) throw new Error(TEXT.enterAMovieOr);
 
   const licenseQuery = [...ALLOWED_LICENSES.keys()]
     .map((licenseUrl) => `licenseurl:"${licenseUrl}"`)
@@ -60,7 +78,7 @@ async function fetchJson(url, fetchImpl) {
     headers: { accept: 'application/json' },
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new Error(`Internet Archive returned HTTP ${response.status}.`);
+  if (!response.ok) throw new Error(fill(TEXT.internetArchiveReturnedHttp, { responseStatus: response.status }));
   return response.json();
 }
 
@@ -71,7 +89,7 @@ function firstText(value) {
 
 /** Search Archive.org and return only items whose item metadata declares an allowed license. */
 export async function findOpenMedia(query, fetchImpl = globalThis.fetch) {
-  if (typeof fetchImpl !== 'function') throw new Error('This runtime does not support fetch.');
+  if (typeof fetchImpl !== 'function') throw new Error(TEXT.thisRuntimeDoesNot);
   const searchUrl = buildArchiveSearchUrl(query);
   const searchData = await fetchJson(searchUrl, fetchImpl);
   const docs = searchData?.response?.docs;
@@ -93,7 +111,7 @@ export async function findOpenMedia(query, fetchImpl = globalThis.fetch) {
     const licenseUrl = normalizeLicenseUrl(metadata.licenseurl);
     if (!licenseUrl) continue;
 
-    const title = firstText(metadata.title || doc.title) || 'Untitled open-media item';
+    const title = firstText(metadata.title || doc.title) || TEXT.untitledOpenMediaItem;
     const creator = firstText(metadata.creator);
     const year = firstText(metadata.year || doc.year || String(metadata.date || '').match(/\b\d{4}\b/));
     return {
@@ -122,10 +140,10 @@ function escapeHtml(value) {
 }
 
 export function buildOpenMediaHtml(item) {
-  if (!item || !safeIdentifier(item.identifier)) throw new Error('Invalid Archive item.');
+  if (!item || !safeIdentifier(item.identifier)) throw new Error(TEXT.invalidArchiveItem);
 
   const licenseUrl = normalizeLicenseUrl(item.licenseUrl);
-  if (!licenseUrl) throw new Error('The item does not declare an allowed license.');
+  if (!licenseUrl) throw new Error(TEXT.theItemDoesNot);
 
   const archiveUrl = `https://archive.org/details/${item.identifier}`;
   const posterUrl = `https://archive.org/services/img/${item.identifier}`;
@@ -223,7 +241,7 @@ async function sendRichHtml(conn, message, html) {
   let sent = null;
 
   try {
-    sent = await conn.sendAIRich(chat, (rich) => rich.addText('Finding open-license media…'), {
+    sent = await conn.sendAIRich(chat, (rich) => rich.addText(TEXT.findingOpenLicenseMedia), {
       quoted: message,
       bypassDownload: true,
     });
@@ -259,17 +277,14 @@ async function sendRichHtml(conn, message, html) {
 }
 
 function plainFallback(item) {
-  return `🎬 ${item.title}${item.year ? ` (${item.year})` : ''}\n` +
-    `Rights metadata: ${item.licenseName}. Check the item page for details.\n` +
-    `Watch on Internet Archive: ${item.archiveUrl}\n\n` +
-    'NEXORA FLEX • Open-media discovery';
+  return fill(TEXT.rightsMetadataCheckThe, { title: item.title, year: item.year ? ` (${item.year})` : '', licenseName: item.licenseName, archiveUrl: item.archiveUrl });
 }
 
 export default {
   name: 'watch',
   aliases: ['mstream', 'openstream'],
   category: 'media',
-  description: 'Find openly licensed movies and anime on Internet Archive. Usage: .watch <title>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ sock, m, args, prefix }) => {
     const chat = m.chat || m.key?.remoteJid || m.from;
@@ -279,7 +294,7 @@ export default {
 
     if (!title) {
       return sock.sendMessage(chat, {
-        text: `Usage: ${p}watch <movie or anime title>\nExample: ${p}watch A Trip to the Moon`,
+        text: fill(TEXT.usage, { prefix: p }),
       }, { quoted: m });
     }
 
@@ -287,7 +302,7 @@ export default {
       const item = await findOpenMedia(title);
       if (!item) {
         return sock.sendMessage(chat, {
-          text: `No item with eligible Public Domain or Creative Commons rights metadata was found for “${title}”.\n\nNEXORA FLEX only links to openly licensed items on Internet Archive; it does not return unlicensed copies.`,
+          text: fill(TEXT.notFound, { title: title }),
         }, { quoted: m });
       }
 
@@ -297,7 +312,7 @@ export default {
     } catch (error) {
       console.error('[openstream] lookup failed:', error?.message || error);
       await sock.sendMessage(chat, {
-        text: 'Internet Archive could not be reached right now. Please try again shortly.',
+        text: TEXT.internetArchiveCouldNot,
       }, { quoted: m });
     }
   },

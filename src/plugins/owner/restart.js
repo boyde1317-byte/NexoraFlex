@@ -2,12 +2,22 @@ import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 import { client } from '../../core/client.js';
 import { db } from '../../database/db.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Hot-reloads all plugin files, or restarts the container process.",
+  hardRestartSavingDatabase: "🔌 *Hard Restart: Saving database and terminating process for container reboot...*",
+  hotReloadClearingRe: "🔄 *Hot-Reload: Clearing and re-importing all command files...*",
+  allPluginsReloadedSuccessfully: "✅ *All plugins reloaded successfully!* Bot is updated without connection loss.\n\n_Tip: Run `{prefix}restart hard` to completely reboot the bot container._",
+  hotReloadFailedError: "*Hot-reload failed:* {error}",
+};
 
 export default {
   name: 'restart',
   aliases: ['reboot'],
   category: 'owner',
-  description: 'Hot-reloads all plugin files, or restarts the container process.',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -17,7 +27,7 @@ export default {
 
     if (isHardRestart) {
       await withReactionStatus(m, async () => {
-        await m.reply('🔌 *Hard Restart: Saving database and terminating process for container reboot...*');
+        await m.reply(TEXT.hardRestartSavingDatabase);
         db.save();
         setTimeout(() => {
           process.exit(0);
@@ -25,13 +35,13 @@ export default {
       }, { clearOnSuccess: true });
     } else {
       await withReactionStatus(m, async () => {
-        await m.reply('🔄 *Hot-Reload: Clearing and re-importing all command files...*');
+        await m.reply(TEXT.hotReloadClearingRe);
         try {
           db.save();
           await client.loadPlugins();
-          await m.reply(`✅ *All plugins reloaded successfully!* Bot is updated without connection loss.\n\n_Tip: Run \`${p}restart hard\` to completely reboot the bot container._`, { contextInfo: buildEnrichedContextInfo() });
+          await m.reply(fill(TEXT.allPluginsReloadedSuccessfully, { prefix: p }), { contextInfo: buildEnrichedContextInfo() });
         } catch (err) {
-          await m.reply.error(`*Hot-reload failed:* ${err.message}`);
+          await m.reply.error(fill(TEXT.hotReloadFailedError, { error: err.message }));
           throw err;
         }
       });

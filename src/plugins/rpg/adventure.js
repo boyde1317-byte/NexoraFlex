@@ -1,28 +1,23 @@
 /**
  * adventure.js — .adventure — go on an adventure, fight something, come
  * back with loot (or bruises).
- *
  * Ported from LUNA MD plugins/rpg-adventure.js.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
- *     `money` -> `coins`, `exp` -> `xp`. Every other user field is read
  *     with a safe fallback (see DB FIELDS below) so the command works
- *     before the central db.js edit lands.
- *   - `m.chat` -> `m.from`; `conn.adReply` (image + caption ad card) is
  *     replaced by a plain image+caption send with a text fallback —
- *     NexoraFlex has no adReply helper.
- *   - The two "rare chest" lines are rendered as real lines instead of
- *     interpolating a JS array (which printed them comma-joined).
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
- *   - lastadventure (number, 0) — ms timestamp of the last adventure
- *   - health (number, 100) — current health; adventure needs >= 80
- *   - potion (number, 0), diamond (number, 0), emerald (number, 0),
- *     trash (number, 0), common (number, 0), uncommon (number, 0),
- *     mythic (number, 0), legendary (number, 0) — loot / crate counts
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Go on an adventure and bring back loot. Needs 80+ health. 1h cooldown.",
+  youNeedAtLeast: "You need at least {minHealth} health to go adventuring.\nHeal up with a potion (`{prefix}heal`) — buy one first with `{prefix}buy potion <amount>` if you have none.",
+  youAlreadyWentAdventure: "You already went on an adventure — rest for *{time}* first.",
+  yourHealthDroppedBy: "Your health dropped by -{healthLost} — you went adventuring and fought a {monster}, but you got:\n\n✨ *XP:* {xp}\n🪙 *Coins:* {coins}\n💎 *Diamond:* {diamond}\n💚 *Emerald:* {emerald}\n🗑️ *Trash:* {sampah}{value}{value2}{value3}\n\nAnd you also got:\n🎁 *{mythic} Rare Mystic Chest*\n🎁 *{legendary} Rare Legendary Chest*",
+};
 
 const COOLDOWN_MS = 3600000; // 1 hour
 const MIN_HEALTH = 80;
@@ -50,7 +45,7 @@ const ADVENTURE_IMAGE = 'https://c4.wallpaperflare.com/wallpaper/755/258/362/act
 export default {
   name: 'adventure',
   category: 'rpg',
-  description: 'Go on an adventure and bring back loot. Needs 80+ health. 1h cooldown.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db, prefix }) => {
     const p = prefix || '.';
@@ -61,14 +56,13 @@ export default {
 
     if (health < MIN_HEALTH) {
       return m.reply(
-        `You need at least ${MIN_HEALTH} health to go adventuring.\n` +
-        `Heal up with a potion (\`${p}heal\`) — buy one first with \`${p}buy potion <amount>\` if you have none.`
+        fill(TEXT.youNeedAtLeast, { minHealth: (MIN_HEALTH), prefix: (p) })
       );
     }
 
     const diff = now - last;
     if (last > 0 && diff < COOLDOWN_MS) {
-      return m.reply.warn(`You already went on an adventure — rest for *${clockString(COOLDOWN_MS - diff)}* first.`);
+      return m.reply.warn(fill(TEXT.youAlreadyWentAdventure, { time: (clockString(COOLDOWN_MS - diff)) }));
     }
 
     const healthLost = Math.floor(Math.random() * 101);
@@ -88,18 +82,7 @@ export default {
     const monster = pickRandom(['Giant', 'Bear', 'Tiger', 'Panther', 'Demon']);
 
     const text =
-      `Your health dropped by -${healthLost} — you went adventuring and fought a ${monster}, but you got:\n\n` +
-      `✨ *XP:* ${xp.toLocaleString()}\n` +
-      `🪙 *Coins:* ${coins.toLocaleString()}\n` +
-      `💎 *Diamond:* ${diamond}\n` +
-      `💚 *Emerald:* ${emerald}\n` +
-      `🗑️ *Trash:* ${sampah}` +
-      `${potion ? `\n🧪 *Potion:* ${potion}` : ''}` +
-      `${common ? `\n📦 *Common crate:* ${common}` : ''}` +
-      `${uncommon ? `\n📦 *Uncommon crate:* ${uncommon}` : ''}` +
-      `\n\nAnd you also got:\n` +
-      `🎁 *${mythic} Rare Mystic Chest*\n` +
-      `🎁 *${legendary} Rare Legendary Chest*`;
+      fill(TEXT.yourHealthDroppedBy, { healthLost, monster, xp: (xp.toLocaleString()), coins: (coins.toLocaleString()), diamond, emerald, sampah, value: (potion ? `\n🧪 *Potion:* ${potion}` : ''), value2: (common ? `\n📦 *Common crate:* ${common}` : ''), value3: (uncommon ? `\n📦 *Uncommon crate:* ${uncommon}` : ''), mythic, legendary });
 
     try {
       await sock.sendMessage(m.from, { image: { url: ADVENTURE_IMAGE }, caption: text }, { quoted: m });

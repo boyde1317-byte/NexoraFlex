@@ -1,21 +1,27 @@
-/**
- * jsonformat.js — Formats and validates JSON strings.
- *
- * Rich tier: native V2 code block card (GenAICodeBlockUXPrimitive via
- * baileysBridge.sendRichCode — the .testrich "v2code" pattern) with the
- * pretty-printed JSON syntax-highlighted inside the card. Falls back to
- * the classic copyResultCard (copy button) when the device can't render
- * rich responses.
- */
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { copyResultCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Formats and validates JSON string.',
+  usage: 'Usage: `{prefix}json <json string>` or reply to a message.',
+  message: 'JSON FORMATTER',
+  caption: '✅ Valid JSON',
+  footer: '{botName} • Rich Code V2',
+  text: '✅ *VALID JSON*\n\n```json\n{formatted}\n```',
+  footer2: '{botName} • JSON',
+  label: '📋 Copy Formatted JSON',
+  invalid: 'Invalid JSON: {error}',
+};
 
 export default {
   name: 'jsonformat',
   aliases: ['json', 'prettyjson'],
   category: 'developer',
-  description: 'Formats and validates JSON string.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, args, prefix }) => {
     let text = args.join(' ').trim();
@@ -24,21 +30,20 @@ export default {
     }
 
     if (!text) {
-      return await m.reply.info(`Usage: \`${prefix}json <json string>\` or reply to a message.`, 'JSON FORMATTER');
+      return await m.reply.info(fill(TEXT.usage, { prefix }), TEXT.message);
     }
 
     try {
       const parsed = JSON.parse(text);
       const formatted = JSON.stringify(parsed, null, 2);
 
-      // ── Rich tier: native code block card (sendRichCode) ──────────────
       if (capabilities.richResponse) {
         try {
           await baileysBridge.sendRichCode(sock, m.from, {
             code: formatted,
             language: 'json',
-            caption: '✅ Valid JSON',
-            footer: 'NEXORA • Rich Code V2',
+            caption: TEXT.caption,
+            footer: fill(TEXT.footer, { botName: brand.name }),
           }, { quoted: m });
           return;
         } catch (err) {
@@ -47,13 +52,13 @@ export default {
       }
 
       await copyResultCard(sock, m.from, {
-        text: `✅ *VALID JSON*\n\n\`\`\`json\n${formatted}\n\`\`\``,
-        footer: 'NEXORA • JSON',
-        copyLabel: '📋 Copy Formatted JSON',
+        text: fill(TEXT.text, { formatted }),
+        footer: fill(TEXT.footer2, { botName: brand.name }),
+        copyLabel: TEXT.label,
         copyValue: formatted
       }, { quoted: m });
     } catch (err) {
-      await m.reply.error(`Invalid JSON: ${err.message}`);
+      await m.reply.error(fill(TEXT.invalid, { error: err.message }));
     }
   }
 };

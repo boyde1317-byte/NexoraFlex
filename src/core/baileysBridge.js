@@ -9,6 +9,10 @@ import {
 } from 'baileys';
 
 import { sendGenAICard } from '../lib/genaiRich.js';
+import { strings } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = { video: 'Video' };
 
 // ── Rich message formatting helpers (for parseRichMessage consumption) ─────
 
@@ -97,7 +101,7 @@ function _formatV1Submessages(submessages, sections) {
         text += `[🎬 ${items.length} Reel(s)]\n`;
         for (const item of items) {
           const reel = item.reelItem || {};
-          text += `  • ${reel.title || 'Video'}: ${reel.videoUrl || ''}\n`;
+          text += `  • ${reel.title || TEXT.video}: ${reel.videoUrl || ''}\n`;
         }
         text += '\n';
         sections.push({ type: 'reel', items });
@@ -241,7 +245,7 @@ function _formatV2Sections(sections, outSections) {
         const items = prim.content_items || (prim.title ? [prim] : []);
         text += `[🎬 ${items.length} Reel(s)]\n`;
         for (const item of items) {
-          text += `  • ${item.title || 'Video'}: ${item.video_url || ''}\n`;
+          text += `  • ${item.title || TEXT.video}: ${item.video_url || ''}\n`;
         }
         text += '\n';
         outSections.push({ type: 'reel', items });
@@ -1038,7 +1042,7 @@ export const baileysBridge = {
           else if (sub.inlineVideo) {
             // inlineVideo now sends CONTENT_ITEMS (type 9) with reelItem data.
             const v = sub.inlineVideo;
-            fallbackText += `[🎬 ${v.title || 'Video'}: ${v.videoUrl || v.thumbnailUrl || ''}]\n\n`;
+            fallbackText += `[🎬 ${v.title || TEXT.video}: ${v.videoUrl || v.thumbnailUrl || ''}]\n\n`;
           }
           else if (sub.gridImage) {
             // GRID_IMAGE (type 1) — image gallery grid
@@ -1085,7 +1089,7 @@ export const baileysBridge = {
             const reels = sub.reels || [sub.reel];
             fallbackText += `[🎬 ${reels.length} Reel(s)]\n`;
             for (const r of reels) {
-              fallbackText += `  • ${r.title || 'Video'}: ${r.videoUrl || ''}\n`;
+              fallbackText += `  • ${r.title || TEXT.video}: ${r.videoUrl || ''}\n`;
             }
             fallbackText += '\n';
           }
@@ -1173,13 +1177,13 @@ export const baileysBridge = {
       if (content.reels && Array.isArray(content.reels)) {
         fallbackText += `[🎬 ${content.reels.length} Reel(s)]\n`;
         for (const r of content.reels) {
-          fallbackText += `  • ${r.title || 'Video'}: ${r.videoUrl || ''}\n`;
+          fallbackText += `  • ${r.title || TEXT.video}: ${r.videoUrl || ''}\n`;
         }
         fallbackText += '\n';
       }
       if (content.footerText) fallbackText += "_" + content.footerText + "_";
       
-      return sock.sendMessage(jid, { text: fallbackText.trim() || 'Rich content unavailable' }, sendOptions);
+      return sock.sendMessage(jid, { text: fallbackText.trim() || strings.common.richUnavailable }, sendOptions);
     }
   },
 
@@ -1721,7 +1725,7 @@ export const baileysBridge = {
       return await sock.relayMessage(jid, generated.message, { messageId: generated.messageId });
     } catch (err) {
       console.warn('[baileysBridge.sendInlineVideoStats] relay failed:', err.message);
-      const title = (content.video && content.video.title) ? content.video.title : 'Video';
+      const title = (content.video && content.video.title) ? content.video.title : TEXT.video;
       const text = title + '\n' + content.tableRows.map(r => r.join(' | ')).join('\n');
       return sock.sendMessage(jid, { text }, opts);
     }

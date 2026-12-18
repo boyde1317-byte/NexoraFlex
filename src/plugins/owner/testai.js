@@ -1,11 +1,7 @@
-/**
- * testai.js — .testai / .aiwire
- *
- * Standalone wire fixture. This intentionally does not import AIRich, the
- * Nexora rich-response builder, genaiRich, or any shared response helper.
- * It relays one captured Meta-style payload as directly as possible so the
- * result tests the WhatsApp payload itself.
- */
+// Edit text here
+const TEXT = {
+  description: "Standalone captured Meta-style AIRich wire fixture.",
+};
 
 const MESSAGE_SECRET = 'W2InrzQiBEfFy1vvVADNYspuDLfyoXBBXPkYpdgECdI=';
 const BOT_JID = '1807055946647697@bot';
@@ -64,7 +60,7 @@ export default {
   name: 'testai',
   aliases: ['aiwire', 'testforwardedai'],
   category: 'owner',
-  description: 'Standalone captured Meta-style AIRich wire fixture.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { owner: true },
 

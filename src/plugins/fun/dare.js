@@ -1,5 +1,17 @@
 import { actionCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a random dare challenge.",
+  darePrompt: "✦ *DARE* ✦\n\n🔥 {prompt}",
+  darePrompt2: "🔥 *DARE*\n\n{prompt}",
+  footerNexoraDare: "NEXORA • Dare",
+  labelAnotherDare: "🔥 Another Dare",
+  labelTruthInstead: "🤔 Truth Instead",
+  labelBall: "🎱 8-Ball",
+};
 
 const DARES = [
   // Physical challenges
@@ -43,7 +55,7 @@ export default {
   name: 'dare',
   aliases: ['dares'],
   category: 'fun',
-  description: 'Get a random dare challenge.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -51,15 +63,15 @@ export default {
 
     try {
       return await actionCard(sock, m.from, {
-        text:   `🔥 *DARE*\n\n${prompt}`,
-        footer: 'NEXORA • Dare',
+        text:   fill(TEXT.darePrompt2, { prompt }),
+        footer: TEXT.footerNexoraDare,
       }, [
-        { label: '🔥 Another Dare', cmd: `${p}dare` },
-        { label: '🤔 Truth Instead', cmd: `${p}truth` },
-        { label: '🎱 8-Ball', cmd: `${p}8ball Is this dare a bad idea?` },
+        { label: TEXT.labelAnotherDare, cmd: `${p}dare` },
+        { label: TEXT.labelTruthInstead, cmd: `${p}truth` },
+        { label: TEXT.labelBall, cmd: `${p}8ball Is this dare a bad idea?` },
       ], { quoted: m });
     } catch (err) {
-      return await m.reply(`✦ *DARE* ✦\n\n🔥 ${prompt}`);
+      return await m.reply(fill(TEXT.darePrompt, { prompt }));
     }
   }
 };

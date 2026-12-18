@@ -1,14 +1,21 @@
 /**
  * hack.js — playful fake-hacking simulation.
  *
- * 100% for laughs: a staged terminal takeover rendered by editing the
- * same message in place (the Baileys fork supports `edit`), ending with
- * a gag "files found" list. No real network activity beyond the message
- * edits themselves. The footer of the final message says it plainly:
- * this is a joke and nothing was actually accessed.
  */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { actionCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Runs a totally real (totally fake) hacking simulation on a target. 100% jokes, nothing is accessed.",
+  mentionReplySomeoneHack: "Mention or reply to someone to \"hack\" them.\n\nUsage: `{prefix}hack @victim`",
+  titleNexoraHackSim: "NEXORA • Hack Sim",
+  nexoraIntrusionVBooting: "⌛ *NEXORA-INTRUSION v4.2* booting…",
+  footerNexoraHackSim: "NEXORA • Hack Sim 🎭",
+  labelHackSomeoneElse: "🎯 Hack Someone Else",
+  hackCompletePctTarget: "🛡️ *HACK COMPLETE* — {pct}%\n\n🎯 Target: {tag}\n\n📂 *Files recovered:*\n{files}\n\n✅ *Access granted.* Password was \"1234\". Password was ALWAYS \"1234\".\n\n_⚠️ This is a joke — a simulation. Nothing was accessed, downloaded or stored. Pure entertainment._",
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -38,7 +45,7 @@ export default {
   name: 'hack',
   aliases: ['fakehack', 'intrusion'],
   category: 'fun',
-  description: 'Runs a totally real (totally fake) hacking simulation on a target. 100% jokes, nothing is accessed.',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
@@ -47,19 +54,18 @@ export default {
 
     if (!target) {
       return await m.reply.info(
-        `Mention or reply to someone to "hack" them.\n\nUsage: \`${p}hack @victim\``,
-        'NEXORA • Hack Sim'
+        fill(TEXT.mentionReplySomeoneHack, { prefix: (p) }),
+        TEXT.titleNexoraHackSim
       );
     }
 
     const tag = (await mentionChip(sock, target, m.from)).label;
     const targets = [target];
 
-    // ── Stage the animation by editing one message in place ────────────
     let key;
     try {
       const sent = await sock.sendMessage(m.from, {
-        text: '⌛ *NEXORA-INTRUSION v4.2* booting…',
+        text: TEXT.nexoraIntrusionVBooting,
         mentions: targets,
       }, { quoted: m });
       key = sent?.key;
@@ -86,7 +92,6 @@ export default {
       await sleep(1400);
     }
 
-    // ── Final gag report ──────────────────────────────────────────────
     const picked = [...FOUND].sort(() => Math.random() - 0.5).slice(0, 3);
     const files = picked
       .map((f, i) => `${i + 1}. ${f.icon} \`${f.name}\` — ${f.size}`)
@@ -94,24 +99,20 @@ export default {
     const pct = 100;
 
     const text =
-      `🛡️ *HACK COMPLETE* — ${pct}%\n\n` +
-      `🎯 Target: ${tag}\n\n` +
-      `📂 *Files recovered:*\n${files}\n\n` +
-      `✅ *Access granted.* Password was "1234". Password was ALWAYS "1234".\n\n` +
-      `_⚠️ This is a joke — a simulation. Nothing was accessed, downloaded or stored. Pure entertainment._`;
+      fill(TEXT.hackCompletePctTarget, { pct, tag, files });
 
     try {
       if (key) {
         await sock.sendMessage(m.from, { text, edit: key, mentions: targets });
       } else {
-        await actionCard(sock, m.from, { text, footer: 'NEXORA • Hack Sim 🎭' },
-          [{ kind: 'action', label: '🎯 Hack Someone Else', cmd: `${p}hack` }],
+        await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraHackSim },
+          [{ kind: 'action', label: TEXT.labelHackSomeoneElse, cmd: `${p}hack` }],
           { quoted: m, mentions: targets });
       }
       await m.react('😈');
     } catch (_) {
-      await actionCard(sock, m.from, { text, footer: 'NEXORA • Hack Sim 🎭' },
-        [{ kind: 'action', label: '🎯 Hack Someone Else', cmd: `${p}hack` }],
+      await actionCard(sock, m.from, { text, footer: TEXT.footerNexoraHackSim },
+        [{ kind: 'action', label: TEXT.labelHackSomeoneElse, cmd: `${p}hack` }],
         { quoted: m, mentions: targets });
     }
   }

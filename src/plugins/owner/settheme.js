@@ -1,10 +1,23 @@
 import { themeManager } from '../../ui/themeManager.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Changes the global active bot design theme (Owner Only).",
+  usagePrefixSetthemeModern: "⚠️ *Usage:* `{prefix}settheme <modern|classic|minimal>`\n\n_Current active theme:_ *{active}*",
+  invalidThemeArgsAvailable: "Invalid theme: *\"{args}\"*.\nAvailable options: `modern`, `classic`, `minimal`.",
+  botDesignThemeUpdated: `✅ *BOT DESIGN THEME UPDATED!*
+
+• *Active Theme:* _{input}_
+
+_All system messages and menus will now adapt dynamically._`,
+};
 
 export default {
   name: 'settheme',
   aliases: ['theme'],
   category: 'owner',
-  description: 'Changes the global active bot design theme (Owner Only).',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -13,16 +26,16 @@ export default {
     const p = prefix || '.';
     if (!args[0]) {
       const active = themeManager.getTheme();
-      return await m.reply(`⚠️ *Usage:* \`${p}settheme <modern|classic|minimal>\`\n\n_Current active theme:_ *${active.toUpperCase()}*`);
+      return await m.reply(fill(TEXT.usagePrefixSetthemeModern, { prefix: p, active: active.toUpperCase() }));
     }
 
     const input = args[0].toLowerCase();
     const updated = themeManager.setTheme(input);
 
     if (!updated) {
-      return await m.reply.error(`Invalid theme: *"${args[0]}"*.\nAvailable options: \`modern\`, \`classic\`, \`minimal\`.`);
+      return await m.reply.error(fill(TEXT.invalidThemeArgsAvailable, { args: args[0] }));
     }
 
-    await m.reply(`✅ *BOT DESIGN THEME UPDATED!*\n\n• *Active Theme:* _${input.toUpperCase()}_\n\n_All system messages and menus will now adapt dynamically._`);
+    await m.reply(fill(TEXT.botDesignThemeUpdated, { input: input.toUpperCase() }));
   }
 };

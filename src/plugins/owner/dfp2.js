@@ -1,25 +1,11 @@
-/**
- * dfp2.js — owner-only plugin file deleter (second variant).
- *
- *   .dfp2 <category/name.js>   delete a plugin file from src/plugins
- *
- * Ported from the LUNA MD owner-dfp.js plugin. NexoraFlex already ships
- * .dfp (src/plugins/owner/dfp.js), so this variant is .dfp2 and never
- * shadows it.
- *
- * Differences from the LUNA MD original (luna-md/plugins/owner-dfp.js):
- *   - The LUNA `plugins` global (a map of loaded plugin names) does not
- *     exist in NexoraFlex, so the file list for the not-found message
- *     comes from an fs walk of src/plugins instead.
- *   - The target path is resolved and must stay inside src/plugins
- *     (no `..` escapes), matching the guard rails the house dfp.js has.
- *   - String throws are replaced with `m.reply.error` replies; the
- *     `__dirname` the original relied on is computed from import.meta.url.
- *   - `conn.reply(m.chat, ...)` -> `m.reply(...)`.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Edit text here
+const TEXT = {
+  description: "Delete a plugin file. Usage: .dfp2 <category/name.js>. Owner only.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_DIR = path.resolve(__dirname, '..');
@@ -40,7 +26,7 @@ export default {
   name: 'dfp2',
   aliases: [],
   category: 'owner',
-  description: 'Delete a plugin file. Usage: .dfp2 <category/name.js>. Owner only.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, args, prefix }) => {

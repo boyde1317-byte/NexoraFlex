@@ -1,33 +1,10 @@
-/**
- * testa2ui.js — owner-only audit for the A2UI v0.9 surface layer.
- *
- * Every component in the A2UI basic catalog gets its own card, so a component
- * the device rejects can be isolated instead of taking a whole card down.
- * `check` runs the same validation the send path uses, without sending
- * anything — run it first, then sweep the components on a real phone.
- *
- * HONEST LIMIT: `InteractiveMessage.bloksWidget` (tag 66) is not part of
- * WhatsApp's protocol — upstream WAProto knows header/body/footer plus the
- * shop/collection/nativeFlow/carousel oneof and nothing else — so a real
- * client drops the widget and paints only the envelope. These surfaces are
- * therefore a payload audit (schema-valid, sent, received), not a check that
- * a phone will draw the component tree.
- *
- * Usage:
- *   .testa2ui            → picker with every audit surface
- *   .testa2ui <id>       → send that one surface (text fallback if it fails)
- *   .testa2ui all        → send every surface in sequence
- *   .testa2ui list       → text list of ids
- *   .testa2ui check      → local validation report (nothing is sent)
- *   .testa2ui probe      → 3 variants of one card, to see what the device renders
- *   .testa2ui catalog    → the 18 catalog component names
- *
- * Every card here is sent through a2uiKit.sendA2uiSurface, which now always
- * attaches native-flow CTAs. A widget-only interactiveMessage is accepted by
- * WhatsApp and then paints nothing on clients that do not render the
- * BloksWidget slot — that was the "menu 20 / testa2ui shows nothing" report.
- */
 import { selectMenu } from '../../lib/interactiveKit.js';
+
+// Edit text here
+const TEXT = {
+  description: "🧪 A2UI v0.9 surface audit — one card per catalog component.",
+};
+
 import {
   A2UI_COMPONENTS,
   a2uiSupported,
@@ -55,7 +32,7 @@ export default {
   name: 'testa2ui',
   aliases: ['a2uitest', 'surfacebind'],
   category: 'owner',
-  description: '🧪 A2UI v0.9 surface audit — one card per catalog component.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 
@@ -65,7 +42,6 @@ export default {
     const type = (args[0] || '').toLowerCase();
     const surfaces = auditSurfaces();
 
-    // ── No arg: picker ─────────────────────────────────────────────────────
     if (!type) {
       const groups = groupSurfaces();
       const sections = GROUP_ORDER
@@ -108,7 +84,6 @@ export default {
       );
     }
 
-    // ── Catalog listing ────────────────────────────────────────────────────
     if (type === 'catalog') {
       return m.reply(
         `🧩 *A2UI v0.9 basic catalog* (${A2UI_COMPONENTS.length})\n\n` +
@@ -116,7 +91,6 @@ export default {
       );
     }
 
-    // ── Offline validation ────────────────────────────────────────────────
     if (type === 'check') {
       const lines = ['🔍 *A2UI pre-send validation*\n'];
       let failed = 0;
@@ -137,7 +111,6 @@ export default {
       return m.reply(lines.join('\n'));
     }
 
-    // ── List ───────────────────────────────────────────────────────────────
     if (type === 'list') {
       const groups = groupSurfaces();
       const lines = ['🧪 *A2UI audit surfaces*\n'];
@@ -152,7 +125,6 @@ export default {
       return m.reply(lines.join('\n'));
     }
 
-    // ── Probe: what does this phone actually paint? ────────────────────────
     // Three variants of the same content, so a device test can separate
     // "the envelope is invisible" from "the widget slot is invisible" from
     // "the surface itself is rejected". Menu 20 uses variant A.
@@ -204,7 +176,6 @@ export default {
       );
     }
 
-    // ── Send every surface ─────────────────────────────────────────────────
     if (type === 'all') {
       await m.reply(`🧪 Sending ${surfaces.length} A2UI surfaces…`);
       const results = [];
@@ -238,7 +209,6 @@ export default {
       );
     }
 
-    // ── One surface ────────────────────────────────────────────────────────
     const target = surfaces.find((t) => t.id === type);
     if (!target) {
       return m.reply.error(

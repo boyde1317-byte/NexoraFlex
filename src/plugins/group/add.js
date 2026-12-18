@@ -1,3 +1,18 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Add a user to the group (reply, mention, or give a number). Usage: .add <number>',
+  replyHint: 'Reply to or tag the user you want to add, or give their number.\n\nExample: {prefix}add 233123456789',
+  failed: 'Could not read the group member list.',
+  already: 'User is already in the group!',
+  failed2: 'Could not add @{num}!\nMaybe @{num} just left this group or was kicked.',
+  failed3: 'Could not add @{num} — WhatsApp refused and gave no invite code.',
+  text: 'Inviting @{num} using an invite...',
+  message: 'WhatsApp group',
+  message2: 'Invitation to join my WhatsApp group',
+};
 /**
  * add.js — .add <number|@user|reply> — add a user to the group.
  *
@@ -19,10 +34,11 @@ export default {
   name: 'add',
   aliases: [],
   category: 'group',
-  description: 'Add a user to the group (reply, mention, or give a number). Usage: .add <number>',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true, botAdmin: true },
   cooldown: 5000,
-  execute: async ({ m, sock, args }) => {
+  execute: async ({ m, sock, args , prefix }) => {
+    const p = prefix || '.';
     let target = '';
     if (m.quoted?.sender) {
       target = m.quoted.sender;
@@ -33,13 +49,13 @@ export default {
       if (cleanNum) target = `${cleanNum}@s.whatsapp.net`;
     }
     if (!target) {
-      return await m.reply.error('Reply to or tag the user you want to add, or give their number.\n\nExample: .add 233123456789');
+      return await m.reply.error(fill(TEXT.replyHint, { prefix: p }));
     }
 
     const meta = await sock.groupMetadata(m.from).catch(() => null);
-    if (!meta) return await m.reply.error('Could not read the group member list.');
+    if (!meta) return await m.reply.error(TEXT.failed);
     const inGc = meta.participants.some((v) => v.id === target);
-    if (inGc) return await m.reply.error('User is already in the group!');
+    if (inGc) return await m.reply.error(TEXT.already);
 
     const response = await sock.groupParticipantsUpdate(m.from, [target], 'add');
 
@@ -62,7 +78,7 @@ export default {
 
       if (status === '408') {
         await sock.sendMessage(m.from, {
-          text: `Could not add @${num}!\nMaybe @${num} just left this group or was kicked.`,
+          text: fill(TEXT.failed2, { num }),
           mentions: [jid],
         }, { quoted: m });
       } else if (status === '403') {
@@ -70,16 +86,16 @@ export default {
         const inviteExp = participant?.content?.content?.[0]?.attrs?.expiration;
         if (!inviteCode) {
           await sock.sendMessage(m.from, {
-            text: `Could not add @${num} — WhatsApp refused and gave no invite code.`,
+            text: fill(TEXT.failed3, { num }),
             mentions: [jid],
           }, { quoted: m });
           continue;
         }
         await sock.sendMessage(m.from, {
-          text: `Inviting @${num} using an invite...`,
+          text: fill(TEXT.text, { num }),
           mentions: [jid],
         }, { quoted: m });
-        const inviteArgs = [m.from, jid, inviteCode, inviteExp, meta.subject || 'WhatsApp group', 'Invitation to join my WhatsApp group'];
+        const inviteArgs = [m.from, jid, inviteCode, inviteExp, meta.subject || TEXT.message, TEXT.message2];
         if (jpegThumbnail) inviteArgs.push(jpegThumbnail);
         await sock.sendGroupV4Invite(...inviteArgs);
       }

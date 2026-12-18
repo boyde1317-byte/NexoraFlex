@@ -2,23 +2,23 @@
  * dino2.js — .dino2 / .dinorun2 — playable Dino Runner HTML game — tap to jump the cacti.
  *
  * Ported from LUNA MD plugins/dino.js.
- *
  * Name: `dino2` because NexoraFlex already owns `.dino` / `.dinorun` (src/plugins/fun/rem-airich.js routes them to the house dino.html game). The original's other command (`dinorun`) is NOT claimed here; the alias is `dinorun2`. This is the LUNA variant of the game, kept verbatim, under a new name.
- *
  * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - The game HTML is kept verbatim (only the brand strings changed);
- *     the relay envelope is the house scene pattern from the staged
  *     games/piano.js (same verification signature constant +
  *     src/assets/htmlgames/certificate.json, fresh messageSecret and
- *     botResponseId per send, trusted_sources nexora.dev).
- *   - On relay failure the plugin falls back to plain text instead of
  *     throwing (the dispatcher would auto-reply an error otherwise).
  */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Playable Dino Runner game — tap to jump the cacti.",
+  dinoRunnerInteractiveGame: "🦖 *DINO RUNNER*\n\nThe interactive game could not be delivered — try again in a moment.",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -102,14 +102,14 @@ export default {
   name: 'dino2',
   aliases: ['dinorun2'],
   category: 'games',
-  description: 'Playable Dino Runner game — tap to jump the cacti.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock }) => {
     try {
       await sendHtmlScene(sock, m, DINO_HTML, 'dino-runner-nexora-2026', '🦖 NEXORA MD - Dino Runner');
     } catch (err) {
       console.warn('[dino2] relay failed, plain fallback:', err.message);
-      await m.reply('🦖 *DINO RUNNER*\n\nThe interactive game could not be delivered — try again in a moment.');
+      await m.reply(TEXT.dinoRunnerInteractiveGame);
     }
   },
 };

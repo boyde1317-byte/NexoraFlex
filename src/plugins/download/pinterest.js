@@ -1,11 +1,24 @@
-/**
- * pinterest.js — Rem Airich laboratory port.
- * The rich tier preserves Rem's source cards, suggestion pills, and inline
- * HTML image navigator. Gallery and plain-image sends remain fallbacks.
- */
 import { AIRich } from '../../lib/NIXCODE.js';
 import { pinterestSearch } from '../../lib/downloader.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search Pinterest with the Rem Airich gallery technique.',
+  pinterestSearchReturnedHttp: 'Pinterest search returned HTTP {responseStatus}',
+  pinterestImageTitle: 'Pinterest image',
+  imageReturnedHttp: 'image returned HTTP {responseStatus}',
+  searchFirstWithPinterest: 'Search first with {prefix}pinterest <query>, then send a number.\nExample: {prefix}pinterest anime',
+  enterANumberFrom: 'Enter a number from 1 to {count}.\nExample: {prefix}pindl 2',
+  pinterest: '*{title}*\n\nNEXORA • Pinterest',
+  couldNotDownloadThat: 'Could not download that image: {error}',
+  usage: 'Usage: {prefix}pinterest <search query>\nExample: {prefix}pinterest anime aesthetic\nThen send {prefix}pindl 2 to download an image.',
+  pinterestSearchTitle: 'PINTEREST SEARCH',
+  noPinterestImagesWere: 'No Pinterest images were found. Try a different query.',
+  pinterest2: 'Pinterest • {query}',
+  pinterestAirichPort: 'NEXORA • Pinterest Airich port',
+};
 
 const MAX_IMAGES = 20;
 const MAX_BYTES = 500 * 1024;
@@ -30,7 +43,7 @@ async function searchPinterestDirect(query) {
       headers: { 'User-Agent': UA, Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Pinterest-PWS-Handler': 'www/search/[scope].js' },
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) throw new Error(`Pinterest search returned HTTP ${response.status}`);
+    if (!response.ok) throw new Error(fill(TEXT.pinterestSearchReturnedHttp, { responseStatus: response.status }));
     const json = await response.json();
     const resource = json?.resource_response;
     const results = resource?.data?.results || [];
@@ -42,7 +55,7 @@ async function searchPinterestDirect(query) {
         thumb,
         full: result.images?.orig?.url || result.images?.['736x']?.url || result.images?.['474x']?.url || thumb,
         pin: `https://www.pinterest.com/pin/${result.id}`,
-        title: result.grid_title || result.title || 'Pinterest image',
+        title: result.grid_title || result.title || TEXT.pinterestImageTitle,
       });
     }
     bookmark = resource?.bookmark || json?.resource?.options?.bookmarks?.[0];
@@ -53,7 +66,7 @@ async function searchPinterestDirect(query) {
 
 async function toDataUri(url) {
   const response = await fetch(url, { headers: { 'User-Agent': UA, Referer: 'https://www.pinterest.com/' }, signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw new Error(`image returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error(fill(TEXT.imageReturnedHttp, { responseStatus: response.status }));
   const buffer = Buffer.from(await response.arrayBuffer());
   const mime = (response.headers.get('content-type') || 'image/jpeg').split(';')[0];
   return { uri: `data:${mime};base64,${buffer.toString('base64')}`, size: buffer.length };
@@ -89,16 +102,16 @@ function buildHtml(query, items, hint) {
 async function downloadPin({ sock, m, text, prefix }) {
   const entry = cache.get(cacheKey(m));
   const n = Number.parseInt(String(text || '').trim(), 10);
-  if (!entry || Date.now() - entry.at > CACHE_TTL) return m.reply(`Search first with ${prefix}pinterest <query>, then send a number.\nExample: ${prefix}pinterest anime`);
-  if (!n || n < 1 || n > entry.items.length) return m.reply(`Enter a number from 1 to ${entry.items.length}.\nExample: ${prefix}pindl 2`);
+  if (!entry || Date.now() - entry.at > CACHE_TTL) return m.reply(fill(TEXT.searchFirstWithPinterest, { prefix: prefix }));
+  if (!n || n < 1 || n > entry.items.length) return m.reply(fill(TEXT.enterANumberFrom, { count: entry.items.length, prefix: prefix }));
   const item = entry.items[n - 1];
   try {
     const response = await fetch(item.full, { headers: { 'User-Agent': UA, Referer: 'https://www.pinterest.com/' }, signal: AbortSignal.timeout(20000) });
-    if (!response.ok) throw new Error(`image returned HTTP ${response.status}`);
+    if (!response.ok) throw new Error(fill(TEXT.imageReturnedHttp, { responseStatus: response.status }));
     const buffer = Buffer.from(await response.arrayBuffer());
-    await sock.sendMessage(m.from, { image: buffer, caption: `*${item.title}*\n\nNEXORA • Pinterest` }, { quoted: m });
+    await sock.sendMessage(m.from, { image: buffer, caption: fill(TEXT.pinterest, { title: item.title }) }, { quoted: m });
   } catch (error) {
-    await m.reply(`Could not download that image: ${error.message}`);
+    await m.reply(fill(TEXT.couldNotDownloadThat, { error: error.message }));
   }
 }
 
@@ -106,14 +119,14 @@ export default {
   name: 'pinterest',
   aliases: ['pin', 'pindl'],
   category: 'download',
-  description: 'Search Pinterest with the Rem Airich gallery technique. Usage: .pinterest <query> [number]',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const p = prefix || '.';
     const command = String(commandName || 'pinterest').toLowerCase();
     if (['pindl', 'unduh'].includes(command)) return downloadPin({ sock, m, text: args.join(' '), prefix: p });
     const query = args.join(' ').trim();
-    if (!query) return m.reply.info(`Usage: ${p}pinterest <search query>\nExample: ${p}pinterest anime aesthetic\nThen send ${p}pindl 2 to download an image.`, 'PINTEREST SEARCH');
+    if (!query) return m.reply.info(fill(TEXT.usage, { prefix: p }), TEXT.pinterestSearchTitle);
     await withReactionStatus(m, async () => {
       try {
         let found;
@@ -125,25 +138,25 @@ export default {
             thumb: item.image || item.url,
             full: item.image || item.url,
             pin: item.pin || item.source || 'https://www.pinterest.com/',
-            title: item.title || 'Pinterest image',
+            title: item.title || TEXT.pinterestImageTitle,
           }));
         }
         const items = await collectImages(found);
-        if (!items.length) return m.reply('No Pinterest images were found. Try a different query.');
+        if (!items.length) return m.reply(TEXT.noPinterestImagesWere);
         cache.set(cacheKey(m), { at: Date.now(), items: items.map((item) => ({ full: item.full, title: item.title })) });
         const suggestions = [`${p}pinterest ${query}`, `${p}pindl 1`, `${p}pindl 2`, `${p}pindl 3`];
         const sources = items.map((item, index) => ['https://www.pinterest.com/favicon.ico', item.pin, `${index + 1} • ${item.title}`.slice(0, 90)]);
         const html = buildHtml(query, items.map((item) => ({ img: item.uri })), `Use ${p}pindl <number> to download`);
         await new AIRich(sock)
-          .setTitle(`Pinterest • ${query}`)
+          .setTitle(fill(TEXT.pinterest2, { query: query }))
           .addSuggest(suggestions)
           .addSource(sources)
           .addHtml(html, { trustedSources: ['pinterest.com'], url: 'https://www.pinterest.com' })
-          .setFooter('NEXORA • Pinterest Airich port')
+          .setFooter(TEXT.pinterestAirichPort)
           .send(m.from, { quoted: m });
       } catch (error) {
         console.error('[pinterest] search failed:', error);
-        await m.reply.error(`Pinterest search failed: ${error.message}`);
+        await m.reply.error(fill(strings.common.failedAction, { action: 'Pinterest search', error: error.message }));
       }
     });
   },

@@ -1,25 +1,34 @@
-/**
- * status.js — Send WhatsApp Status (Story) to contacts or groups.
- *
- * Usage:
- *   .status text Hello world!              — Text status to all contacts
- *   .status text Hello @234... @233...      — Text status to specific contacts/groups
- *   .status image caption here             — Image status (reply to image)
- *   .status video caption here             — Video status (reply to video)
- *   .status audio                           — Audio status (reply to audio)
- *
- * Text statuses get random font + background color automatically.
- * You can override with —font <0-8> —bg <#hex> —color <#hex>.
- *
- * Aliases: .story, .sendstatus, .broadcaststatus
- */
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Sends a WhatsApp Status (Story) to contacts or groups.",
+  onlyBotOwnerCan: "Only the bot owner can send status.",
+  statusSenderPrefixStatus: "*Status Sender*\n\n• `{prefix}status text <message>` — Text status\n• `{prefix}status text <msg> @234...` — To specific contacts\n• `{prefix}status image <caption>` — Image status (reply to image)\n• `{prefix}status video <caption>` — Video status (reply to video)\n• `{prefix}status audio` — Audio status (reply to audio)\n\nFlags: —font <0-8> —bg <#hex> —color <#hex> —delay <ms>",
+  provideTextStatusExample: "Provide text for the status. Example: `.status text Hello world!`",
+  textStatusSentRecipients: `✅ *Text Status Sent*
+Recipients: {contacts}`,
+  replyImageMessageSend: "Reply to an image message to send as status.",
+  imageStatusSentCaption: `✅ *Image Status Sent*
+Caption: {cleanText}
+Recipients: {contacts}`,
+  replyVideoMessageSend: "Reply to a video message to send as status.",
+  videoStatusSentCaption: `✅ *Video Status Sent*
+Caption: {cleanText}
+Recipients: {contacts}`,
+  replyAudioMessageSend: "Reply to an audio message to send as status.",
+  audioStatusSentRecipients: `✅ *Audio Status Sent*
+Recipients: {contacts}`,
+  unknownTypeSubcommandUse: "Unknown type: `{subcommand}`. Use: text, image, video, or audio.",
+  failedSendStatusError: "Failed to send status: {error}",
+};
 
 export default {
   name: 'status',
   aliases: ['story', 'sendstatus', 'broadcaststatus'],
   category: 'owner',
-  description: 'Sends a WhatsApp Status (Story) to contacts or groups.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 10000,
 
@@ -27,7 +36,7 @@ export default {
     const p = prefix || '.';
 
     if (!isOwner) {
-      return await m.reply.error('Only the bot owner can send status.');
+      return await m.reply.error(TEXT.onlyBotOwnerCan);
     }
 
     const subcommand = (args[0] || '').toLowerCase();
@@ -64,13 +73,7 @@ export default {
 
     if (!subcommand) {
       return await m.reply.error(
-        `*Status Sender*\n\n` +
-        `• \`${p}status text <message>\` — Text status\n` +
-        `• \`${p}status text <msg> @234...\` — To specific contacts\n` +
-        `• \`${p}status image <caption>\` — Image status (reply to image)\n` +
-        `• \`${p}status video <caption>\` — Video status (reply to video)\n` +
-        `• \`${p}status audio\` — Audio status (reply to audio)\n\n` +
-        `Flags: —font <0-8> —bg <#hex> —color <#hex> —delay <ms>`
+        fill(TEXT.statusSenderPrefixStatus, { prefix: p })
       );
     }
 
@@ -86,59 +89,53 @@ export default {
 
         if (subcommand === 'text') {
           if (!cleanText) {
-            return await m.reply.error('Provide text for the status. Example: `.status text Hello world!`');
+            return await m.reply.error(TEXT.provideTextStatusExample);
           }
           content = { text: cleanText, ...options };
           await sock.sendStatusMention(content, jids, options);
           await m.reply.success(
-            `✅ *Text Status Sent*\n` +
-            `Recipients: ${jids.length > 0 ? jids.length + ' specific' : 'all contacts'}`
+            fill(TEXT.textStatusSentRecipients, { contacts: jids.length > 0 ? jids.length + ' specific' : 'all contacts' })
           );
         } else if (subcommand === 'image' || subcommand === 'photo') {
           const quoted = m.quoted;
           if (!quoted || (!quoted.imageMessage && !quoted.message?.imageMessage)) {
-            return await m.reply.error('Reply to an image message to send as status.');
+            return await m.reply.error(TEXT.replyImageMessageSend);
           }
           const buffer = await quoted.download();
           content = { image: buffer, caption: cleanText || undefined };
           await sock.sendStatusMention(content, jids, options);
           await m.reply.success(
-            `✅ *Image Status Sent*\n` +
-            `Caption: ${cleanText || 'None'}\n` +
-            `Recipients: ${jids.length > 0 ? jids.length + ' specific' : 'all contacts'}`
+            fill(TEXT.imageStatusSentCaption, { cleanText: cleanText || 'None', contacts: jids.length > 0 ? jids.length + ' specific' : 'all contacts' })
           );
         } else if (subcommand === 'video') {
           const quoted = m.quoted;
           if (!quoted || (!quoted.videoMessage && !quoted.message?.videoMessage)) {
-            return await m.reply.error('Reply to a video message to send as status.');
+            return await m.reply.error(TEXT.replyVideoMessageSend);
           }
           const buffer = await quoted.download();
           content = { video: buffer, caption: cleanText || undefined };
           await sock.sendStatusMention(content, jids, options);
           await m.reply.success(
-            `✅ *Video Status Sent*\n` +
-            `Caption: ${cleanText || 'None'}\n` +
-            `Recipients: ${jids.length > 0 ? jids.length + ' specific' : 'all contacts'}`
+            fill(TEXT.videoStatusSentCaption, { cleanText: cleanText || 'None', contacts: jids.length > 0 ? jids.length + ' specific' : 'all contacts' })
           );
         } else if (subcommand === 'audio' || subcommand === 'voice') {
           const quoted = m.quoted;
           if (!quoted || (!quoted.audioMessage && !quoted.message?.audioMessage)) {
-            return await m.reply.error('Reply to an audio message to send as status.');
+            return await m.reply.error(TEXT.replyAudioMessageSend);
           }
           const buffer = await quoted.download();
           content = { audio: buffer, ptt: true };
           await sock.sendStatusMention(content, jids, options);
           await m.reply.success(
-            `✅ *Audio Status Sent*\n` +
-            `Recipients: ${jids.length > 0 ? jids.length + ' specific' : 'all contacts'}`
+            fill(TEXT.audioStatusSentRecipients, { contacts: jids.length > 0 ? jids.length + ' specific' : 'all contacts' })
           );
         } else {
           return await m.reply.error(
-            `Unknown type: \`${subcommand}\`. Use: text, image, video, or audio.`
+            fill(TEXT.unknownTypeSubcommandUse, { subcommand: subcommand })
           );
         }
       } catch (err) {
-        await m.reply.error(`Failed to send status: ${err.message}`);
+        await m.reply.error(fill(TEXT.failedSendStatusError, { error: err.message }));
       }
     });
   }

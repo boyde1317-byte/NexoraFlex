@@ -2,17 +2,31 @@
  * animefind.js — .animefind — anime catalogue search, genres and detail.
  *
  * The command half of the ported Nekopoi scraper: `latest`, `search`,
- * `category` and `get` all live in src/lib/animeApi.js, now reading a
- * catalogue API instead of an adult mirror. Nothing here streams or
- * downloads anything, and adult entries are filtered in the client.
- *
- * Usage:
- *   .animefind <title>            search by title
- *   .animefind top                currently airing, most popular first
- *   .animefind genre <name>       popular entries in a genre
- *   .animefind info <id|url>      full detail for a MAL or AniList id/url
  */
 import { latest, search, category, get } from '../../lib/animeApi.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Anime catalogue: search, genres and full detail. Usage: .animefind <title> | .animefind top | .animefind genre <name> | .animefind info <id>",
+  giveIdLinkE: "Give an id or a link, e.g. `{prefix}animefind info 16498`",
+  couldNotFindOne: "Could not find that one: {message}",
+  nothingAiringCameBack: "Nothing airing came back.",
+  whichGenreEG: "Which genre? e.g. `{prefix}animefind genre sports`",
+  nothingCameBackRest: "Nothing came back for \"{rest}\".",
+  noAnimeMatchedQuery: "No anime matched \"{query}\".",
+  labelHeading: "📺 *{heading}*",
+  airingNow: "AIRING NOW",
+  namePicks: "{name} PICKS",
+  resultsForQuery: "RESULTS FOR \"{query}\"",
+  labelTitle: "🎬 *{title}*",
+  labelAnimeFind: "📺 *ANIME FIND*",
+  labelPrefixAnimefindTitleSearch: "• {prefix}animefind <title> — search by title",
+  labelPrefixAnimefindTopAiring: "• {prefix}animefind top — airing now, most popular first",
+  labelPrefixAnimefindGenreName: "• {prefix}animefind genre <name> — popular in a genre",
+  labelPrefixAnimefindInfoId: "• {prefix}animefind info <id|url> — full record",
+  animefindInfoIdFull: "🔎 `.animefind info <id>` for the full record.",
+};
 
 const MAX_SYNOPSIS = 700;
 
@@ -21,7 +35,7 @@ function clean(text) {
 }
 
 function formatList(results, heading) {
-  const lines = [`📺 *${heading}*`, ''];
+  const lines = [fill(TEXT.labelHeading, { heading }), ''];
 
   results.slice(0, 8).forEach((item, i) => {
     const bits = [
@@ -35,7 +49,7 @@ function formatList(results, heading) {
     if (item.url) lines.push(`   ${item.url}`);
   });
 
-  lines.push('', '🔎 `.animefind info <id>` for the full record.');
+  lines.push('', TEXT.animefindInfoIdFull);
   return lines.join('\n');
 }
 
@@ -48,7 +62,7 @@ function formatDetail(result) {
     result.year ? `${result.year}${result.season ? ` ${result.season.toLowerCase()}` : ''}` : null,
   ].filter(Boolean).join(' • ');
 
-  const lines = [`🎬 *${result.title}*`, ''];
+  const lines = [fill(TEXT.labelTitle, { title: (result.title) }), ''];
 
   if (facts) lines.push(facts, '');
   if (result.studios?.length) lines.push(`🏢 ${result.studios.join(', ')}`);
@@ -68,7 +82,7 @@ export default {
   name: 'animefind',
   aliases: ['animesearch', 'animeinfo', 'mal'],
   category: 'anime',
-  description: 'Anime catalogue: search, genres and full detail. Usage: .animefind <title> | .animefind top | .animefind genre <name> | .animefind info <id>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
@@ -76,23 +90,22 @@ export default {
     const rest = args.slice(1).join(' ').trim();
 
     const usage = [
-      '📺 *ANIME FIND*',
+      TEXT.labelAnimeFind,
       '',
-      `• ${p}animefind <title> — search by title`,
-      `• ${p}animefind top — airing now, most popular first`,
-      `• ${p}animefind genre <name> — popular in a genre`,
-      `• ${p}animefind info <id|url> — full record`,
+      fill(TEXT.labelPrefixAnimefindTitleSearch, { prefix: (p) }),
+      fill(TEXT.labelPrefixAnimefindTopAiring, { prefix: (p) }),
+      fill(TEXT.labelPrefixAnimefindGenreName, { prefix: (p) }),
+      fill(TEXT.labelPrefixAnimefindInfoId, { prefix: (p) }),
     ].join('\n');
 
     if (!first) return m.reply(usage);
 
-    // ── detail ────────────────────────────────────────────────────────────
     if (first === 'info') {
-      if (!rest) return m.reply(`Give an id or a link, e.g. \`${p}animefind info 16498\``);
+      if (!rest) return m.reply(fill(TEXT.giveIdLinkE, { prefix: (p) }));
 
       const { status, result, message } = await get(rest);
 
-      if (!status || !result) return m.reply.error(`Could not find that one: ${message}`);
+      if (!status || !result) return m.reply.error(fill(TEXT.couldNotFindOne, { message }));
 
       const caption = formatDetail(result);
 
@@ -103,35 +116,32 @@ export default {
       return m.reply(caption);
     }
 
-    // ── airing now ────────────────────────────────────────────────────────
     if (first === 'top' || first === 'latest' || first === 'airing') {
       const { status, results, message } = await latest();
 
       if (!status) return m.reply.error(message);
-      if (!results.length) return m.reply('Nothing airing came back.');
+      if (!results.length) return m.reply(TEXT.nothingAiringCameBack);
 
-      return m.reply(formatList(results, 'AIRING NOW'));
+      return m.reply(formatList(results, TEXT.airingNow));
     }
 
-    // ── genre ─────────────────────────────────────────────────────────────
     if (first === 'genre') {
-      if (!rest) return m.reply(`Which genre? e.g. \`${p}animefind genre sports\``);
+      if (!rest) return m.reply(fill(TEXT.whichGenreEG, { prefix: (p) }));
 
       const { status, results, category: name, message } = await category(rest);
 
       if (!status) return m.reply.error(message);
-      if (!results.length) return m.reply(`Nothing came back for "${rest}".`);
+      if (!results.length) return m.reply(fill(TEXT.nothingCameBackRest, { rest }));
 
-      return m.reply(formatList(results, `${String(name).toUpperCase()} PICKS`));
+      return m.reply(formatList(results, fill(TEXT.namePicks, { name: (String(name).toUpperCase()) })));
     }
 
-    // ── title search ──────────────────────────────────────────────────────
     const query = args.join(' ').trim();
     const { status, results, message } = await search(query);
 
     if (!status) return m.reply.error(message);
-    if (!results.length) return m.reply(`No anime matched "${query}".`);
+    if (!results.length) return m.reply(fill(TEXT.noAnimeMatchedQuery, { query }));
 
-    return m.reply(formatList(results, `RESULTS FOR "${query.toUpperCase()}"`));
+    return m.reply(formatList(results, fill(TEXT.resultsForQuery, { query: (query.toUpperCase()) })));
   },
 };

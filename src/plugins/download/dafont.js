@@ -1,26 +1,31 @@
-/**
- * dafont.js — .dafont search <name> | .dafont dl <link> — search and
- * download fonts from dafont.com.
- *
- * Ported from LUNA MD plugins/down-dafont.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `m.chat` -> `m.from`, `conn` -> `sock`.
- *   - No cheerio (NexoraFlex has no cheerio): the search page is parsed
- *     with targeted regexes instead. Each result row on dafont lists the
- *     font name + creator in a `.lv1left.dfbg` block, the download count
- *     in a `.light` span, and the zip link in an `a.dl` anchor — the
- *     three lists appear in the same order, so they are paired by index.
- *     If dafont changes its markup the search will simply find nothing.
- *   - The zip is fetched to a Buffer and sent as a document (house
- *     download pattern) instead of relying on a URL document.
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search and download fonts from Dafont.',
+  status: 'Status {status}',
+  useOneOfThese: '*Use One Of These Commands*\n\n1 *{prefix}{command} search [font_name]*\n   To search fonts by name.\n\n2 *{prefix}{command} dl [download_link]*\n   To download a font from a search result link.\n\n*Example:*\n{prefix}{command} search fancy\n{prefix}{command} dl https://dl.dafont.com/dl/?f=fancy_nancy_2',
+  whatDoYouWant: 'What do you want to search on Dafont?',
+  searching: '🔍 Searching fonts...',
+  notFound: 'Font "{query}" not found',
+  dafontSearch: '*『 DAFONT SEARCH 』*',
+  creatorDownload: '\n\n*{i}. {fontName}*\n✍️ Creator : {creator}\n⬇️ Download : {totalDown}\n🔗 {link}',
+  useDlDownloadLink: '\n\nUse:\n*{prefix}{command} dl [download_link]*',
+  errorWhileSearchingFonts: 'Error while searching fonts',
+  whereIsTheLink: 'Where is the link?',
+  invalidLink: 'Invalid link',
+  downloading: '⬇️ Downloading font...',
+  anErrorOccurred: 'An error occurred: {statusText}',
+  failed: 'Failed to download font',
+  availableSubcommandsSearchDl: '*Available subcommands:*\n{prefix}{command} search\n{prefix}{command} dl',
+};
+
 async function dafontSearch(query) {
   const res = await fetch(`https://www.dafont.com/search.php?q=${encodeURIComponent(query)}`, {
     headers: { 'User-Agent': 'Mozilla/5.0' },
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error(`Status ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.status, { status: res.status }));
   const html = await res.text();
   const names = [...html.matchAll(/lv1left dfbg[^>]*>([^<]*)/g)].map((x) => x[1].replace(/\s+/g, ' ').trim());
   const links = [...html.matchAll(/<a[^>]*class="dl"[^>]*href="([^"]+)"/g)].map((x) => x[1]);
@@ -42,40 +47,40 @@ export default {
   name: 'dafont',
   aliases: [],
   category: 'download',
-  description: 'Search and download fonts from Dafont. Usage: .dafont search <name> | .dafont dl <link>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'dafont';
     const sub = (args[0] || '').toLowerCase();
     if (!sub) {
-      return m.reply(`*Use One Of These Commands*\n\n1 *${prefix}${cmd} search [font_name]*\n   To search fonts by name.\n\n2 *${prefix}${cmd} dl [download_link]*\n   To download a font from a search result link.\n\n*Example:*\n${prefix}${cmd} search fancy\n${prefix}${cmd} dl https://dl.dafont.com/dl/?f=fancy_nancy_2`);
+      return m.reply(fill(TEXT.useOneOfThese, { prefix: prefix, command: cmd }));
     }
     if (sub === 'search') {
-      if (!args[1]) return m.reply('❌ What do you want to search on Dafont?');
+      if (!args[1]) return m.reply(TEXT.whatDoYouWant);
       const query = args[1];
       try {
-        await m.reply('🔍 Searching fonts...');
+        await m.reply(TEXT.searching);
         const result = await dafontSearch(query);
-        if (!result.length) return m.reply(`❌ Font "${query}" not found`);
-        let teks = '*『 DAFONT SEARCH 』*';
+        if (!result.length) return m.reply(fill(TEXT.notFound, { query: query }));
+        let teks = TEXT.dafontSearch;
         result.slice(0, 10).forEach((font, i) => {
-          teks += `\n\n*${i + 1}. ${font.name}*\n✍️ Creator : ${font.creator}\n⬇️ Download : ${font.total_down}\n🔗 ${font.link}`;
+          teks += fill(TEXT.creatorDownload, { i: i + 1, fontName: font.name, creator: font.creator, totalDown: font.total_down, link: font.link });
         });
-        teks += `\n\nUse:\n*${prefix}${cmd} dl [download_link]*`;
+        teks += fill(TEXT.useDlDownloadLink, { prefix: prefix, command: cmd });
         return m.reply(teks);
       } catch (e) {
         console.error('[dafont]', e);
-        return m.reply('❌ Error while searching fonts');
+        return m.reply(TEXT.errorWhileSearchingFonts);
       }
     }
     if (sub === 'dl') {
-      if (!args[1]) return m.reply('❌ Where is the link?');
+      if (!args[1]) return m.reply(TEXT.whereIsTheLink);
       const url = args[1];
-      if (!url.startsWith('https://dl.dafont.com/')) return m.reply('❌ Invalid link');
+      if (!url.startsWith('https://dl.dafont.com/')) return m.reply(TEXT.invalidLink);
       try {
-        await m.reply('⬇️ Downloading font...');
+        await m.reply(TEXT.downloading);
         const res = await fetch(url, { signal: AbortSignal.timeout(60000) });
-        if (!res.ok) throw new Error(`An error occurred: ${res.statusText}`);
+        if (!res.ok) throw new Error(fill(TEXT.anErrorOccurred, { statusText: res.statusText }));
         const buffer = Buffer.from(await res.arrayBuffer());
         const name = url.split('=').pop();
         await sock.sendMessage(m.from, {
@@ -85,10 +90,10 @@ export default {
         }, { quoted: m });
       } catch (e) {
         console.error('[dafont]', e);
-        return m.reply('❌ Failed to download font');
+        return m.reply(TEXT.failed);
       }
       return;
     }
-    return m.reply(`*Available subcommands:*\n${prefix}${cmd} search\n${prefix}${cmd} dl`);
+    return m.reply(fill(TEXT.availableSubcommandsSearchDl, { prefix: prefix, command: cmd }));
   },
 };

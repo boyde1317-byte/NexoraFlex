@@ -1,38 +1,7 @@
-/**
- * sessionManager.js — additional linked WhatsApp sessions for the bot.
- *
- * `.pair <number>` spawns a fresh baileys socket with its own auth folder
- * (session/extras/<phone>/), requests a pairing code for the OTHER number,
- * and — once the code is entered on that phone — the paired number comes
- * online as a full second NEXORA instance: same plugin dispatcher
- * (handleMessage), same group-event handler, same rich-message stack.
- *
- * Design notes:
- *  - Socket presentation mirrors the main connection exactly (Moonson-proven
- *    macOS/Safari browser tuple, latest WA version, markOnlineOnConnect) —
- *    see src/core/connection.js.
- *  - Pairing codes are requested ONLY after the `qr` event proves the
- *    WebSocket is live (same lesson as the main connection's cold-start race).
- *  - Every socket keeps ONE code per lifetime; a new socket = a new code,
- *    and WA invalidates all older codes.
- *  - creds with a stale (never-completed) link attempt are cleared before a
- *    new pair — stale creds.me otherwise makes every later boot look
- *    "already paired" and no fresh code is ever requested.
- *  - Extra session dirs live under <sessionPath>/extras/<phone>/ so they
- *    inherit the same persistent volume as the main session on every
- *    deployment; the main connection's logged-out wipe skips directories.
- *
- * FULL-BOT MODE (2026-09-14): an extra session is an independent bot for its
- * own account. Everything the paired number's owner types arrives with
- * key.fromMe on their companion socket, so unlike the main connection these
- * sessions PROCESS fromMe — but only in groups and their self-chat, never in
- * their private DMs with other people (no leaking bot replies into the
- * owner's personal conversations). serializer.resolveIsOwner treats the
- * session's own account as that session's owner. Echo and cross-bot loops
- * are blocked by tracking outgoing message ids and skipping messages
- * authored by other linked bots (the main connection does the same for
- * messages authored by extras).
- */
+// Extra linked sessions: each paired number runs as its own bot for its
+// owner (groups + self-chat only, never private DMs with others).
+// Pairing codes are requested only after the qr event; one code per
+// socket lifetime; stale creds from a failed link are cleared on retry.
 import { resolveWaVersion } from './waVersion.js';
 import makeWASocket, {
   useMultiFileAuthState,
@@ -47,6 +16,39 @@ import path from 'path';
 import fs from 'fs';
 
 import { config } from '../../config/index.js';
+import brand from '../../config/brand.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  pairingFailed: '⚠️ Pairing for +{phone} did not complete ({reason}). Run {prefix}pair {phone} again for a fresh code.',
+  codeExpired: 'code expired / not entered',
+  pairingCode: '🔑 *Pairing code for +{phone}:* *{code}*\n\nOn that phone: WhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*, then enter the code.\nDigits only — WhatsApp adds the dash itself. Code expires in a couple of minutes; I will confirm here when it links.',
+  pairingFooter: '{botName} • Pairing',
+  copyCode: '📋 Copy Code',
+  codeRequestFailed: 'code request failed: {error}',
+  linked: '🎉 +{phone} is now linked and online{namePart} — it now runs as its own {botName} bot: commands its owner types in groups or their self-chat get full bot replies (owner-only and private-mode gates apply to that owner number).',
+  linkedAs: ' as *{name}*',
+  backOnline: '🟢 +{phone} is back online.',
+  loggedOut: '🚫 +{phone} was logged out (device removed on that phone or by WhatsApp) — session files cleaned. Re-link with {prefix}pair {phone}.',
+  freshCode: '🔄 Connection hiccup while waiting for the code for +{phone} — generating a *fresh pairing code* now (any earlier code is invalid). It arrives next; enter the NEW one.',
+  socketClosed: 'socket closed (status {status}) before the code was entered{retriesPart}',
+  socketClosedRetries: ' (after {count} auto-{retryWord})',
+  reconnectFailed: '⚠️ +{phone} failed to reconnect {count} times — session dropped. Re-link with {prefix}pair {phone}.',
+  invalidPhone: 'That does not look like a valid phone number — include the country code, e.g. `{prefix}pair 2335XXXXXXXX`.',
+  alreadyPaired: '+{phone} is already paired — remove it first with {prefix}delsession {phone}.',
+  sessionLimitRequests: 'Session limit reached ({max}) — no new pairing requests accepted.',
+  tooManyRequests: 'Too many pending pairing requests — wait for the owner to clear the queue ({prefix}pairrequests).',
+  pendingRequest: 'You already have a pending request for +{phone} — wait for it to be approved, denied, or expire (~15 min) before requesting another.',
+  mainNumber: 'That is the main bot number — it is already running here.',
+  alreadyLinked: '+{phone} is already linked and online. Use {prefix}delsession {phone} first if you want to re-pair it.',
+  codeJustIssued: 'A pairing code for +{phone} was just issued and is still waiting to be entered.',
+  sessionLimit: 'Session limit reached ({max}). Remove one with {prefix}delsession <number> first.',
+  savedSession: '+{phone} already has a saved session on disk. It will reconnect automatically — or remove it with {prefix}delsession {phone}.',
+  noSession: 'No session found for +{phone}. Check {prefix}sessions for the list.',
+  sessionRemoved: 'Session for +{phone} removed and logged out.',
+};
+const prefix = () => config.prefix?.[0] || '.';
 import { client } from './client.js';
 import { attachOutgoingTracker } from '../lib/outgoingCache.js';
 import { copyResultCard } from '../lib/interactiveKit.js';
@@ -302,7 +304,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
     wipeDir(dir);
     await notifyMain(
       notifyJid,
-      `⚠️ Pairing for +${phone} did not complete (${reason}). Run .pair ${phone} again for a fresh code.`
+      fill(TEXT.pairingFailed, { phone, reason, prefix: prefix() })
     );
   };
 
@@ -318,19 +320,19 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
         // Pairing window: if the code isn't entered in time, tear down.
         pairingTimer = setTimeout(() => {
           if (!sock.authState.creds.registered) {
-            teardownPairing('code expired / not entered');
+            teardownPairing(TEXT.codeExpired);
           }
         }, PAIRING_WINDOW_MS);
         // Send the code with a native 📋 Copy Code button (cta_copy) —
         // mistyping 8 digits is the #1 way a pairing fails. copyResultCard
         // falls back to plain text automatically when rich is off/failed.
-        const codeMsg = `🔑 *Pairing code for +${phone}:* *${code}*\n\nOn that phone: WhatsApp → Settings → Linked Devices → Link a Device → *Link with phone number instead*, then enter the code.\nDigits only — WhatsApp adds the dash itself. Code expires in a couple of minutes; I'll confirm here when it links.`;
+        const codeMsg = fill(TEXT.pairingCode, { phone, code });
         try {
           if (client.socket?.user) {
             await copyResultCard(client.socket, notifyJid, {
               text: codeMsg,
-              footer: 'NEXORA • PAIRING',
-              copyLabel: '📋 Copy Code',
+              footer: fill(TEXT.pairingFooter, { botName: brand.name }),
+              copyLabel: TEXT.copyCode,
               copyValue: code
             });
           } else {
@@ -340,7 +342,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
           await notifyMain(notifyJid, codeMsg);
         }
       } catch (err) {
-        await teardownPairing(`code request failed: ${err.message || err}`);
+        await teardownPairing(fill(TEXT.codeRequestFailed, { error: err.message || err }));
       }
       return;
     }
@@ -360,12 +362,12 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
       entry.everOnline = true;
       if (phase === 'pairing' || firstLink) {
         console.log(`[SESSION] +${phone} linked — online as ${entry.name || phone}`);
-        await notifyStatus(notifyJid, `🎉 +${phone} is now linked and online${entry.name ? ` as *${entry.name}*` : ''} — it now runs as its own NEXORA bot: commands its owner types in groups or their self-chat get full bot replies (owner-only and private-mode gates apply to that owner's number).`);
+        await notifyStatus(notifyJid, fill(TEXT.linked, { phone, botName: brand.name, namePart: entry.name ? fill(TEXT.linkedAs, { name: entry.name }) : '' }));
       } else {
         console.log(`[SESSION] +${phone} reconnected`);
         // Only after an actual drop — a routine resume stays silent.
         if (wasReconnecting) {
-          await notifyStatus(notifyJid, `🟢 +${phone} is back online.`);
+          await notifyStatus(notifyJid, fill(TEXT.backOnline, { phone }));
         }
       }
       return;
@@ -382,7 +384,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
         wipeDir(dir);
         sessions.delete(phone);
         console.log(`[SESSION] +${phone} logged out by WhatsApp — session removed`);
-        await notifyStatus(notifyJid, `🚫 +${phone} was logged out (device removed on that phone or by WhatsApp) — session files cleaned. Re-link with .pair ${phone}.`);
+        await notifyStatus(notifyJid, fill(TEXT.loggedOut, { phone, prefix: prefix() }));
         return;
       }
 
@@ -424,7 +426,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
           try { sock.end(undefined); } catch (_) {}
           wipeDir(dir); // stale creds.me from the aborted code request
           try {
-            await notifyStatus(notifyJid, `🔄 Connection hiccup while waiting for the code for +${phone} — generating a *fresh pairing code* now (any earlier code is invalid). It arrives next; enter the NEW one.`);
+            await notifyStatus(notifyJid, fill(TEXT.freshCode, { phone }));
           } catch (_) {}
           setTimeout(() => {
             spawnSessionSocket(phone, 'pairing', notifyJid).catch((err) => {
@@ -433,7 +435,12 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
           }, 3000);
           return;
         }
-        await teardownPairing(`socket closed (status ${statusCode ?? 'unknown'}) before the code was entered${entry.pairingRetries > 1 ? ` (after ${entry.pairingRetries - 1} auto-retr${entry.pairingRetries === 2 ? 'y' : 'ies'})` : ''}`);
+        await teardownPairing(fill(TEXT.socketClosed, {
+          status: statusCode ?? 'unknown',
+          retriesPart: entry.pairingRetries > 1
+            ? fill(TEXT.socketClosedRetries, { count: entry.pairingRetries - 1, retryWord: entry.pairingRetries === 2 ? 'retry' : 'retries' })
+            : '',
+        }));
         return;
       }
 
@@ -444,7 +451,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
       entry.reconnectAttempts = attempts;
       if (attempts > RECONNECT_MAX_ATTEMPTS) {
         sessions.delete(phone);
-        await notifyStatus(notifyJid, `⚠️ +${phone} failed to reconnect ${RECONNECT_MAX_ATTEMPTS} times — session dropped. Re-link with .pair ${phone}.`);
+        await notifyStatus(notifyJid, fill(TEXT.reconnectFailed, { phone, count: RECONNECT_MAX_ATTEMPTS, prefix: prefix() }));
         return;
       }
       const baseDelay = Math.min(RECONNECT_BASE_MS * Math.pow(2, attempts - 1), RECONNECT_MAX_MS);
@@ -551,23 +558,23 @@ export function addPairRequest(rawPhone, { dmJid, chatJid, name }) {
   prunePairRequests();
   const phone = normalizePhone(rawPhone);
   if (phone.length < 7) {
-    throw new Error('That does not look like a valid phone number — include the country code, e.g. `.pair 2335XXXXXXXX`.');
+    throw new Error(fill(TEXT.invalidPhone, { prefix: prefix() }));
   }
   if (sessions.has(phone)) {
-    throw new Error(`+${phone} is already paired — remove it first with .delsession ${phone}.`);
+    throw new Error(fill(TEXT.alreadyPaired, { phone, prefix: prefix() }));
   }
   if (sessions.size >= MAX_EXTRA_SESSIONS) {
-    throw new Error(`Session limit reached (${MAX_EXTRA_SESSIONS}) — no new pairing requests accepted.`);
+    throw new Error(fill(TEXT.sessionLimitRequests, { max: MAX_EXTRA_SESSIONS }));
   }
   if (pairRequests.has(phone)) return { phone, duplicate: true };
   if (pairRequests.size >= MAX_PAIR_REQUESTS) {
-    throw new Error('Too many pending pairing requests — wait for the owner to clear the queue (.pairrequests).');
+    throw new Error(fill(TEXT.tooManyRequests, { prefix: prefix() }));
   }
   // One pending request per REQUESTER: a user can't queue several numbers
   // at once — the super owner handles one decision at a time.
   const mine = [...pairRequests.values()].find(r => r.dmJid === dmJid);
   if (mine) {
-    throw new Error(`You already have a pending request for +${mine.phone} — wait for it to be approved, denied, or expire (~15 min) before requesting another.`);
+    throw new Error(fill(TEXT.pendingRequest, { phone: mine.phone }));
   }
   pairRequests.set(phone, { phone, dmJid, chatJid, name, ts: Date.now() });
   return { phone, duplicate: false };
@@ -593,33 +600,33 @@ export function removePairRequest(idOrPhone) {
 export async function pairSession(rawPhone, { notifyJid } = {}) {
   const phone = normalizePhone(rawPhone);
   if (phone.length < 7) {
-    throw new Error('That does not look like a valid phone number — include the country code, e.g. `.pair 2335XXXXXXXX`.');
+    throw new Error(fill(TEXT.invalidPhone, { prefix: prefix() }));
   }
 
   // Can't pair the main bot's own number
   const mainPhone = client.socket?.user?.id?.split(':')[0]?.split('@')[0];
   if (mainPhone && phone === mainPhone) {
-    throw new Error('That is the main bot number — it is already running here.');
+    throw new Error(TEXT.mainNumber);
   }
 
   const existing = sessions.get(phone);
   if (existing && (existing.status === 'online' || existing.status === 'awaiting_code')) {
     throw new Error(
       existing.status === 'online'
-        ? `+${phone} is already linked and online. Use .delsession ${phone} first if you want to re-pair it.`
-        : `A pairing code for +${phone} was just issued and is still waiting to be entered.`
+        ? fill(TEXT.alreadyLinked, { phone, prefix: prefix() })
+        : fill(TEXT.codeJustIssued, { phone })
     );
   }
 
   const activeCount = [...sessions.values()].filter((s) => s.status === 'online' || s.status === 'awaiting_code' || s.status === 'reconnecting').length;
   if (activeCount >= MAX_EXTRA_SESSIONS) {
-    throw new Error(`Session limit reached (${MAX_EXTRA_SESSIONS}). Remove one with .delsession <number> first.`);
+    throw new Error(fill(TEXT.sessionLimit, { max: MAX_EXTRA_SESSIONS, prefix: prefix() }));
   }
 
   const dir = sessionDir(phone);
   if (fs.existsSync(dir)) {
     if (isRegistered(dir)) {
-      throw new Error(`+${phone} already has a saved session on disk. It will reconnect automatically — or remove it with .delsession ${phone}.`);
+      throw new Error(fill(TEXT.savedSession, { phone, prefix: prefix() }));
     }
     // Stale, never-completed link attempt — start fresh (see header notes).
     wipeDir(dir);
@@ -716,7 +723,7 @@ export async function removeSession(rawPhone) {
   const onDisk = fs.existsSync(dir);
 
   if (!entry && !onDisk) {
-    throw new Error(`No session found for +${phone}. Check .sessions for the list.`);
+    throw new Error(fill(TEXT.noSession, { phone, prefix: prefix() }));
   }
 
   if (entry?.sock) {
@@ -734,6 +741,6 @@ export async function removeSession(rawPhone) {
   return {
     phone,
     wasOnline: entry?.status === 'online',
-    message: `Session for +${phone} removed and logged out.`,
+    message: fill(TEXT.sessionRemoved, { phone }),
   };
 }

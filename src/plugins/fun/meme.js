@@ -1,18 +1,20 @@
 /**
  * meme.js — fresh memes as ONE stacked rich message.
  *
- * .meme              → 3 memes from r/memes
- * .meme 5            → up to 5 memes (1-5)
- * .meme dank         → category: dank | wholesome | meirl | programming
- * .meme 5 dank       → count + category combined
- *
- * Rich mode: every meme renders as a short description (the post
- * title) on top with its image inline right below — all stacked in a
- * single richResponse message. Falls back to plain image+caption
- * sends when rich responses are off or the relay fails.
  */
 import capabilities from '../../core/capabilities.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Fresh memes stacked in one rich message: .meme [1-5] [dank|wholesome|meirl|programming]",
+  memeServiceUnreachableError: "Meme service is unreachable ({error}). Try again in a moment.",
+  noMemesCameBack: "No memes came back from that category — try again or pick another.",
+  couldNotDeliverAny: "Could not deliver any memes right now — the image hosts may be busy. Try again shortly.",
+  memeServiceReturnedHttp: "meme service returned HTTP {status}",
+  captionTitle: "*{title}*",
+};
 
 const SUBS = {
   meme:        'memes',
@@ -28,7 +30,7 @@ const fetchOpts = { headers: { 'User-Agent': 'NEXORA-MD' }, signal: AbortSignal.
 
 async function fetchMemes(sub, count) {
   const res = await fetch(`https://meme-api.com/gimme/${sub}/${count}`, fetchOpts);
-  if (!res.ok) throw new Error(`meme service returned HTTP ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.memeServiceReturnedHttp, { status: (res.status) }));
   const data = await res.json();
   const list = Array.isArray(data.memes) ? data.memes : [data.memes || data].flat().filter(Boolean);
   const seen = new Set();
@@ -49,7 +51,7 @@ export default {
   name: 'meme',
   aliases: ['memes'],
   category: 'fun',
-  description: 'Fresh memes stacked in one rich message: .meme [1-5] [dank|wholesome|meirl|programming]',
+  description: TEXT.description,
   cooldown: 15000,
   execute: async ({ sock, m, args }) => {
     const nums = args.filter(a => /^\d+$/.test(a)).map(Number);
@@ -62,11 +64,10 @@ export default {
     try {
       memes = await fetchMemes(sub, count);
     } catch (err) {
-      return await m.reply.error(`Meme service is unreachable (${err.message}). Try again in a moment.`);
+      return await m.reply.error(fill(TEXT.memeServiceUnreachableError, { error: (err.message) }));
     }
-    if (!memes.length) return await m.reply.warn('No memes came back from that category — try again or pick another.');
+    if (!memes.length) return await m.reply.warn(TEXT.noMemesCameBack);
 
-    // ── Rich: one message, desc on top of each stacked inlineImage ────────
     if (capabilities.richResponse) {
       try {
         const payload = {
@@ -81,14 +82,13 @@ export default {
       }
     }
 
-    // ── Plain fallback: image + caption per meme ──────────────────────────
     let sent = 0;
     for (const mn of memes) {
       try {
-        await sock.sendMessage(m.from, { image: { url: mn.staticUrl }, caption: `*${mn.title}*` }, { quoted: m });
+        await sock.sendMessage(m.from, { image: { url: mn.staticUrl }, caption: fill(TEXT.captionTitle, { title: (mn.title) }) }, { quoted: m });
         sent++;
       } catch (_) { /* skip a broken one, keep going */ }
     }
-    if (!sent) return await m.reply.error('Could not deliver any memes right now — the image hosts may be busy. Try again shortly.');
+    if (!sent) return await m.reply.error(TEXT.couldNotDeliverAny);
   },
 };

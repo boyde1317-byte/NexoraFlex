@@ -1,11 +1,24 @@
 import { mediaConfig } from '../../media/mediaConfig.js';
 import { mediaManager } from '../../media/mediaManager.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Enable/disable menu thumbnails or save the replied image as the menu thumbnail.",
+  repliedMessageNotImage: "The replied message is not an image. Please reply to an image to set it as a thumbnail.",
+  downloadingUpdatingMenuThumbnail: "⏳ _Downloading and updating menu thumbnail..._",
+  failedDownloadRepliedImage: "Failed to download replied image buffer.",
+  menuThumbnailUpdatedSuccessfully: "✅ *Menu thumbnail updated successfully!*\nSaved to: `{relativePath}`",
+  errorSettingThumbnailError: "Error setting thumbnail: {error}",
+  usagePrefixSetthumbnailOff: "⚠️ *Usage:* `{prefix}setthumbnail on/off` or reply to an image to set it as the menu thumbnail.\n\n_Current setting:_ *{current}*",
+  menuThumbnailDisplayNow: "✅ *Menu thumbnail display is now turned {state}*",
+};
 
 export default {
   name: 'setthumbnail',
   aliases: ['thumbnail', 'thumb'],
   category: 'owner',
-  description: 'Enable/disable menu thumbnails or save the replied image as the menu thumbnail.',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -18,21 +31,21 @@ export default {
       const isImage = qType === 'imageMessage' || m.quoted.message?.imageMessage;
       
       if (!isImage) {
-        return await m.reply.error('The replied message is not an image. Please reply to an image to set it as a thumbnail.');
+        return await m.reply.error(TEXT.repliedMessageNotImage);
       }
 
-      await m.reply('⏳ _Downloading and updating menu thumbnail..._');
+      await m.reply(TEXT.downloadingUpdatingMenuThumbnail);
       try {
         const buffer = await m.quoted.download();
         if (!buffer) {
-          return await m.reply.error('Failed to download replied image buffer.');
+          return await m.reply.error(TEXT.failedDownloadRepliedImage);
         }
 
         const relativePath = await mediaManager.saveRepliedMedia('thumbnail', buffer, 'image/jpeg');
-        return await m.reply(`✅ *Menu thumbnail updated successfully!*\nSaved to: \`${relativePath}\``);
+        return await m.reply(fill(TEXT.menuThumbnailUpdatedSuccessfully, { relativePath: relativePath }));
       } catch (err) {
         console.error('Failed to set thumbnail from replied image:', err);
-        return await m.reply.error(`Error setting thumbnail: ${err.message}`);
+        return await m.reply.error(fill(TEXT.errorSettingThumbnailError, { error: err.message }));
       }
     }
 
@@ -41,12 +54,12 @@ export default {
 
     if (!input || (input !== 'on' && input !== 'off')) {
       const current = mediaConfig.get('menuThumbnail') ? 'ON' : 'OFF';
-      return await m.reply(`⚠️ *Usage:* \`${p}setthumbnail on/off\` or reply to an image to set it as the menu thumbnail.\n\n_Current setting:_ *${current}*`);
+      return await m.reply(fill(TEXT.usagePrefixSetthumbnailOff, { prefix: p, current: current }));
     }
 
     const value = input === 'on';
     mediaConfig.set('menuThumbnail', value);
 
-    await m.reply(`✅ *Menu thumbnail display is now turned ${value ? 'ON 🖼️' : 'OFF 📭'}*`);
+    await m.reply(fill(TEXT.menuThumbnailDisplayNow, { state: value ? 'ON 🖼️' : 'OFF 📭' }));
   }
 };

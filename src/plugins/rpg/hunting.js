@@ -2,18 +2,19 @@
  * hunting.js — .hunting — hunt wild animals and stock the cage.
  *
  * Ported from LUNA MD plugins/rpg-berburu.js. Rolls 12 animal catches,
- * banks them on the user record, and reports the results in stages.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users[m.sender] -> ctx db.getUser(m.sender). Animal
- *     counts (banteng, harimau, gajah, ...) are extra fields on the user
  *     record, defaulting to 0; db.save() persists them.
- *   - Staged replies go through sock.sendMessage (m.reply on a stale
- *     message object inside long setTimeouts is unreliable).
- *   - ".cage to see the results" -> ".inventory" — NEXORA MD has no .cage
- *     command; the bag lives under .inv / .inventory.
- *   - m.chat -> m.from; all strings English, branded NEXORA MD.
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Hunt wild animals and stock your bag. Cooldown: ~8 minutes.",
+  looksLikeAlreadyExhausted: "*Looks like you are already exhausted*\n*Please rest first for* {time}",
+  lookingPrey: "Looking for prey...",
+};
+
 const COOLDOWN_MS = 500000; // ~8 minutes
 
 const ANIMALS = [
@@ -26,7 +27,7 @@ export default {
   name: 'hunting',
   aliases: [],
   category: 'rpg',
-  description: 'Hunt wild animals and stock your bag. Cooldown: ~8 minutes.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true },
   execute: async ({ m, sock, db, prefix }) => {
@@ -35,7 +36,7 @@ export default {
     const diff = now - (user.lastberburu ?? 0);
 
     if (diff < COOLDOWN_MS) {
-      return await m.reply(`*Looks like you are already exhausted*\n*Please rest first for* ${clockString(COOLDOWN_MS - diff)}`);
+      return await m.reply(fill(TEXT.looksLikeAlreadyExhausted, { time: (clockString(COOLDOWN_MS - diff)) }));
     }
 
     const rolls = Array.from({ length: 12 }, () => Math.floor(Math.random() * 9) + 1);
@@ -48,7 +49,7 @@ export default {
     db.save();
 
     const send = (text) => sock.sendMessage(m.from, { text }, { quoted: m }).catch(() => {});
-    await m.reply('Looking for prey...');
+    await m.reply(TEXT.lookingPrey);
     setTimeout(() => send('You found prey and are waiting for the right moment to strike.'), 14000);
     setTimeout(() => send('Boom — you duel your prey in the open field.'), 15000);
     setTimeout(() => send('Here it is...\n\nYou won the duel, even though your prey fought back hard.'), 18000);

@@ -14,6 +14,14 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 
 import { config } from '../../config/index.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  antiDelete: '🗑️ *Anti-delete* — @{number} deleted:\n\n{body}',
+  antiDeleteMedia: '🗑️ *Anti-delete* — @{number} deleted a *{type}* message. The media could not be recovered.',
+  antiCall: '📵 This account does not accept calls. Your call was automatically declined.',
+};
 import brand from '../../config/brand.js';
 import { attachOutgoingTracker } from '../lib/outgoingCache.js';
 import { db } from '../database/db.js';
@@ -521,7 +529,7 @@ export async function connectToWhatsApp() {
         const snitch = async (content) => sock.sendMessage(jid, content, { mentions: [entry.sender] }).catch(() => {});
         if (entry.body && (entry.type === 'conversation' || entry.type === 'extendedTextMessage')) {
           await snitch({
-            text: `🗑️ *Anti-delete* — @${num} deleted:\n\n${entry.body.slice(0, 3000)}`,
+            text: fill(TEXT.antiDelete, { number: num, body: entry.body.slice(0, 3000) }),
           });
         } else {
           let reposted = false;
@@ -532,7 +540,7 @@ export async function connectToWhatsApp() {
           }
           if (!reposted) {
             await snitch({
-              text: `🗑️ *Anti-delete* — @${num} deleted a *${entry.type}* message. The media could not be recovered.`,
+              text: fill(TEXT.antiDeleteMedia, { number: num, type: entry.type }),
             });
           }
         }
@@ -550,7 +558,7 @@ export async function connectToWhatsApp() {
       try {
         await sock.rejectCall(call.id, call.from);
         await sock.sendMessage(call.chatId || call.from, {
-          text: '📵 This account does not accept calls. Your call was automatically declined.'
+          text: TEXT.antiCall
         }).catch(() => {});
       } catch (err) {
         console.error('[ANTICALL] Failed to reject call:', err.message || err);

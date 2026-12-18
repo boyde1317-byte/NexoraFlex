@@ -1,11 +1,16 @@
 import vm from 'node:vm';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
 
+// Edit text here
+const TEXT = {
+  description: "Executes JavaScript expressions in a sandboxed context.",
+};
+
 export default {
   name: 'eval',
   aliases: ['>'],
   category: 'owner',
-  description: 'Executes JavaScript expressions in a sandboxed context.',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -15,7 +20,6 @@ export default {
       return await m.reply.error('No code provided.');
     }
 
-    // ── Sandbox context with limited surface area ───────────────────────
     // We expose only what's needed for debugging — sock, m, db, and basic
     // globals. Running in a vm context prevents accidental pollution of
     // the real module scope and limits access to Node internals.

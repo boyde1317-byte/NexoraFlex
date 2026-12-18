@@ -1,32 +1,24 @@
 /**
  * cooldown.js — .cooldown / .cd — show which RPG actions are ready and
  * which are still cooling down.
- *
  * Ported from LUNA MD plugins/rpg-cooldown.js.
- *
  * Differences from the LUNA original:
- *   - Rebranded LUNA MD -> NEXORA MD; all user-facing strings in English.
  *   - `global.db.data.users[m.sender]` -> ctx `db.getUser(m.sender)`;
  *     every timestamp is read with a safe fallback (see DB FIELDS).
- *   - The original's readiness check was broken: it showed ❌ for any
  *     action ever done (`lastX > 0`), because a timestamp is always
- *     > 0 once set. This port compares against each action's real
- *     cooldown and shows the remaining time; actions with no known
- *     cooldown (duel / war / dungeon / mining / bansos / claim /
- *     weekly / monthly — those commands are not in this batch) show
- *     when they were last done instead.
- *   - Added rows for the actions in this batch: chop (3h), scavenge
- *     (30m) and work (24h). The original's `lastberburu` is read as
- *     `lasthunt` — that is the field `hunter` actually writes.
- *   - `m.chat` -> `m.from`; `handler.group = true` dropped (the
- *     NexoraFlex plugin contract has no group-only flag).
- *
  * DB FIELDS (missing in NexoraFlex db.js — needed by the central edit):
  *   All are ms timestamps (number, 0 = never done):
- *   lasthunt, lastfishing, lastadventure, lastduel, lastwar,
- *   lastdungeon, lastmining, lastbansos, lastclaim, lastweekly,
- *   lastmonthly, lastnebang, lastmulung, lastnguli
  */
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Show which RPG actions are ready and which are still cooling down.",
+  cooldownLines: "*—「 Cooldown 」—*\n\n{lines}",
+  labelReadyNeverDone: "*{label}:* ✅ Ready (never done)",
+  labelLastDoneAgo: "*{label}:* 🕓 last done {ago} ago",
+};
 
 const num = (u, k, d = 0) => (typeof u[k] === 'number' && Number.isFinite(u[k]) ? u[k] : d);
 
@@ -61,7 +53,7 @@ export default {
   name: 'cooldown',
   aliases: ['cd'],
   category: 'rpg',
-  description: 'Show which RPG actions are ready and which are still cooling down.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, db }) => {
     const user = db.getUser(m.sender);
@@ -69,7 +61,7 @@ export default {
 
     const lines = ACTIONS.map(([label, field, cd]) => {
       const last = num(user, field);
-      if (!last) return `*${label}:* ✅ Ready (never done)`;
+      if (!last) return fill(TEXT.labelReadyNeverDone, { label });
       if (cd) {
         const remaining = cd - (now - last);
         return remaining > 0
@@ -77,9 +69,9 @@ export default {
           : `*${label}:* ✅ Ready`;
       }
       const ago = clockString(now - last);
-      return `*${label}:* 🕓 last done ${ago} ago`;
+      return fill(TEXT.labelLastDoneAgo, { label, ago });
     });
 
-    await m.reply(`*—「 Cooldown 」—*\n\n${lines.join('\n')}`);
+    await m.reply(fill(TEXT.cooldownLines, { lines: (lines.join('\n')) }));
   },
 };

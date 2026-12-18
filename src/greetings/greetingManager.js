@@ -3,6 +3,10 @@ import { greetingRenderer } from './greetingRenderer.js';
 import { messageFormatter } from '../ui/messageFormatter.js';
 import { mentionLabel, resolveMentionJid } from '../lib/mentionJid.js';
 import { sendAdminAlert } from './adminAlert.js';
+import { strings, fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = { thisGroup: 'this group' };
 
 export const greetingManager = {
   async handleJoin(sock, jid, userJid) {
@@ -13,8 +17,10 @@ export const greetingManager = {
       const count = metadata.participants?.length ?? 0;
       if (count > 0 && (count % 50 === 0 || count === 10 || count === 100 || count === 500)) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const title = '🏆 GROUP MILESTONE REACHED';
-        const text = `Congratulations to *${metadata.subject}*!\n\nWe have reached *${count}* members! 🎉\n\n_Welcome our newest member ${mentionLabel(resolvedJid)} for completing this milestone!_`;
+        const title = `🏆 ${strings.greetings.milestoneTitle}`;
+        const text = fill(strings.greetings.milestoneBody, {
+          group: metadata.subject, count, user: mentionLabel(resolvedJid),
+        });
         await sock.sendMessage(jid, { text: messageFormatter.info(text, title), mentions: [resolvedJid] });
       }
     } catch (err) {
@@ -29,15 +35,13 @@ export const greetingManager = {
   async handlePromotion(sock, jid, userJids) {
     try {
       const metadata = await sock.groupMetadata(jid);
-      const groupName = metadata.subject || 'this group';
+      const groupName = metadata.subject || TEXT.thisGroup;
       for (const userJid of userJids) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const text = `🌟 ${mentionLabel(resolvedJid)} has been promoted to *Group Admin* in *${groupName}*!\n\n_Show them some respect and follow their guidelines!_`;
-        // Sent with a synthetic group-invite card as the quoted context, so
-        // the alert lands as a group card (name + icon + caption) rather than
-        // a bare text line.
+        const text = fill(strings.greetings.promotion, { user: mentionLabel(resolvedJid), group: groupName });
+        // Quoted synthetic group-invite card, not a bare text line.
         await sendAdminAlert(sock, jid, {
-          text: messageFormatter.info(text, 'PROMOTION ALERT'),
+          text: messageFormatter.info(text, strings.greetings.promotionTitle),
           resolvedJid,
           groupName,
           isPromotion: true,
@@ -51,12 +55,12 @@ export const greetingManager = {
   async handleDemotion(sock, jid, userJids) {
     try {
       const metadata = await sock.groupMetadata(jid);
-      const groupName = metadata.subject || 'this group';
+      const groupName = metadata.subject || TEXT.thisGroup;
       for (const userJid of userJids) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const text = `🫨 an admin in *${groupName}* has been demoted. he's a regular member now.`;
+        const text = fill(strings.greetings.demotion, { group: groupName });
         await sendAdminAlert(sock, jid, {
-          text: messageFormatter.info(text, 'DEMOTION NOTICE'),
+          text: messageFormatter.info(text, strings.greetings.demotionTitle),
           resolvedJid,
           groupName,
           isPromotion: false,

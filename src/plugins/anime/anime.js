@@ -1,25 +1,25 @@
 /**
  * anime.js — random anime pictures via nekos.life.
  *
- * Rendering: NIXCODE AIRich combo (image + markdown text + tip + suggest
- * pills), the same device-proven anatomy Moonson ships for .ping/.facebookdl
- * (msping/msfb in .testrich). The previous implementation sent a nativeFlow
- * interactiveMessage with a header image + quick_reply button — the button
- * rendered but taps did nothing on stock WhatsApp clients.
- *
- * The suggest pills ARE the re-roll: tapping one sends its text as a new
- * message from the user, which the command handler dispatches — so
- * "🔄 next neko" is a plain `.anime neko` command disguised as a chip.
  */
 import { AIRich } from '../../lib/NIXCODE.js';
 import { sendGifCard, sendMultiImageGallery } from '../../lib/richContent.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Anime pics + GIF cards. Usage: .anime [waifu/neko/wallpaper/hug/pat/kiss/cuddle]",
+  couldNotFetchImage: "Could not fetch image: {error}",
+  apiFailed: "API failed",
+  footerNexoraAnimeNekosLife: "NEXORA • Anime • nekos.life",
+};
 
 export default {
   name: 'anime',
   aliases: ['waifu', 'neko', 'wallpaper'],
   category: 'anime',
-  description: 'Anime pics + GIF cards. Usage: .anime [waifu/neko/wallpaper/hug/pat/kiss/cuddle]',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m, args, prefix, commandName }) => {
     const p = prefix || '.';
@@ -35,23 +35,21 @@ export default {
     await withReactionStatus(m, async () => {
       try {
         const res = await fetch(`https://nekos.life/api/v2/img/${type}`);
-        if (!res.ok) throw new Error('API failed');
+        if (!res.ok) throw new Error(TEXT.apiFailed);
         const data = await res.json();
 
         const title = type.toUpperCase();
         const others = ['waifu', 'neko', 'wallpaper'].filter(t => t !== type);
 
-        // ── GIF tier: native animated dynamic card ──
         if (String(data.url).endsWith('.gif')) {
           const gifSent = await sendGifCard(sock, m.from, m, {
             gifUrl: data.url,
             headerText: `✧ ${title}`,
-            footer: 'NEXORA • Anime • nekos.life',
+            footer: TEXT.footerNexoraAnimeNekosLife,
           });
           if (gifSent) return;
         }
 
-        // ── Wallpaper tier: stacked multi-image gallery (3 walls, one card) ──
         if (type === 'wallpaper') {
           try {
             const walls = await Promise.all(
@@ -62,7 +60,7 @@ export default {
               const gallerySent = await sendMultiImageGallery(sock, m.from, m, {
                 images: urls.map((u, i) => ({ imageUrl: u, imageText: `${title} #${i + 1}` })),
                 headerText: `✧ ${title} ×${urls.length}`,
-                footer: 'NEXORA • Anime • nekos.life',
+                footer: TEXT.footerNexoraAnimeNekosLife,
               });
               if (gallerySent) return;
             }
@@ -86,7 +84,7 @@ export default {
           .setFooter('NEXORA • Anime')
           .send(m.from, { quoted: m });
       } catch (err) {
-        await m.reply.error(`Could not fetch image: ${err.message}`);
+        await m.reply.error(fill(TEXT.couldNotFetchImage, { error: (err.message) }));
       }
     });
   },

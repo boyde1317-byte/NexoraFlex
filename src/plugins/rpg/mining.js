@@ -2,22 +2,21 @@
  * mining.js — .mining — swing the pickaxe for ore, gems and XP.
  *
  * Ported from LUNA MD plugins/rpg-mining.js. Named mining (the LUNA
- * command name); NEXORA MD's house command is .mine, so no collision.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users[m.sender] -> ctx db.getUser(m.sender); exp
- *     -> xp. Reward/loss tables are kept as-is (numbers = fixed amounts,
- *     arrays = pick one at random).
- *   - LUNA runtime extensions are reimplemented locally: Number/Array
- *     .getRandom() (the original relied on a patched prototype),
  *     global.rpg.emoticon() (local EMOTICON map), and the
- *     timers.toTimeString() call (local fmtMs).
- *   - The pickaxe gate is dropped: NEXORA MD has no pickaxe item or shop
- *     that sells one, so requiring it would make the command unusable.
- *     Stamina still drains (missing stamina counts as full, 100).
- *   - toRupiah (Rp thousands separators) -> plain toLocaleString.
- *   - m.chat -> m.from (not needed here — plain m.reply).
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Mine for ore, gems and XP. Cooldown: 5 minutes.",
+  youExhaustedHealFirst: "You are exhausted.\nHeal first so you can mine.",
+  youAlreadyMinedWait: "You already mined! Wait for *🕐 {time}*",
+  youMinedGotLost: "You mined and got lost",
+  butGot: "But you got",
+};
+
 const COOLDOWN_MS = 300000; // 5 minutes
 
 const EMOTICON = {
@@ -31,7 +30,7 @@ export default {
   name: 'mining',
   aliases: [],
   category: 'rpg',
-  description: 'Mine for ore, gems and XP. Cooldown: 5 minutes.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true },
   execute: async ({ m, db }) => {
@@ -39,13 +38,13 @@ export default {
     const now = Date.now();
     const remaining = COOLDOWN_MS - (now - (user.lastmining ?? 0));
 
-    if ((user.stamina ?? 100) < 20) return await m.reply('You are exhausted.\nHeal first so you can mine.');
+    if ((user.stamina ?? 100) < 20) return await m.reply(TEXT.youExhaustedHealFirst);
     if (now - (user.lastmining ?? 0) <= COOLDOWN_MS) {
-      return await m.reply(`You already mined! Wait for *🕐 ${fmtMs(remaining)}*`);
+      return await m.reply(fill(TEXT.youAlreadyMinedWait, { time: (fmtMs(remaining)) }));
     }
 
     const rewards = rewardTable();
-    let text = 'You mined and got lost';
+    let text = TEXT.youMinedGotLost;
     for (const lost in rewards.lost) {
       // Missing stamina counts as full (100); other missing fields as 0.
       const current = user[lost] ?? (lost === 'stamina' ? 100 : 0);
@@ -55,7 +54,7 @@ export default {
         if (total) text += `\n*${EMOTICON[lost] ?? ''}${lost}:* ${total.toLocaleString()}`;
       }
     }
-    text += '\n\nBut you got';
+    text += TEXT.butGot;
     for (const item in rewards.reward) {
       if (item === 'exp' || item in user) {
         const total = pickRandom(rewards.reward[item]);

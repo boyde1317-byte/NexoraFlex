@@ -3,23 +3,22 @@
  *
  * Ported from LUNA MD plugins/rpg-leaderboard.js. Named leaderboard2
  * because NEXORA MD already ships .leaderboard (src/plugins/economy/
- * leaderboard.js) — this is the separate LUNA four-board variant.
- *
  * Differences from the LUNA original:
  *   - global.db.data.users -> ctx db.data.users; money -> coins, exp -> xp.
- *   - The "Limit" board is dropped: NEXORA MD has no limit field.
- *   - The cults3d illustration sendFile is dropped; the boards arrive as
- *     plain text with @mentions (house leaderboard uses rich cards, but
- *     this port keeps the LUNA text layout).
- *   - conn.getName / participants check -> plain @number mentions for
- *     every entry, with the mentions array attached.
- *   - m.chat -> m.from; all strings English, branded NEXORA MD.
  */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Top users by XP, level and coins. Usage: .leaderboard2 [count, max 10]",
+  xpLeaderboardTopLen: "• *XP Leaderboard Top {len}* •\nYou: *{value}* of *{count}*\n\n{value2}\n\n• *Level Leaderboard Top {len}* •\nYou: *{value3}* of *{count2}*\n\n{value4}\n\n• *Coins Leaderboard Top {len}* •\nYou: *{value5}* of *{count3}*\n\n{value6}",
+};
+
 export default {
   name: 'leaderboard2',
   aliases: [],
   category: 'economy',
-  description: 'Top users by XP, level and coins. Usage: .leaderboard2 [count, max 10]',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { groupOnly: true },
   execute: async ({ m, db, args }) => {
@@ -33,7 +32,7 @@ export default {
     const rankOf = (list) => list.findIndex((u) => u.jid === m.sender) + 1;
     const lines = (list, fmt) => list.slice(0, len).map((u, i) => `${i + 1}. @${u.jid.split('@')[0]} ${fmt(u)}`).join('\n');
 
-    const text = `\n• *XP Leaderboard Top ${len}* •\nYou: *${rankOf(sortedXp)}* of *${sortedXp.length}*\n\n${lines(sortedXp, (u) => `*${num(u.xp)} XP*`)}\n\n• *Level Leaderboard Top ${len}* •\nYou: *${rankOf(sortedLevel)}* of *${sortedLevel.length}*\n\n${lines(sortedLevel, (u) => `*Level ${num(u.level)}*`)}\n\n• *Coins Leaderboard Top ${len}* •\nYou: *${rankOf(sortedCoins)}* of *${sortedCoins.length}*\n\n${lines(sortedCoins, (u) => `*${num(u.coins)} Coins*`)}`.trim();
+    const text = fill(TEXT.xpLeaderboardTopLen, { len, value: (rankOf(sortedXp)), count: (sortedXp.length), value2: (lines(sortedXp, (u) => `*${num(u.xp)} XP*`)), value3: (rankOf(sortedLevel)), count2: (sortedLevel.length), value4: (lines(sortedLevel, (u) => `*Level ${num(u.level)}*`)), value5: (rankOf(sortedCoins)), count3: (sortedCoins.length), value6: (lines(sortedCoins, (u) => `*${num(u.coins)} Coins*`)) }).trim();
 
     const mentions = [...new Set([
       ...sortedXp.slice(0, len), ...sortedLevel.slice(0, len), ...sortedCoins.slice(0, len),

@@ -1,6 +1,18 @@
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { findViewOnceMedia } from '../../lib/viewOnce.js';
 import { downloadViewOnceMedia } from '../../lib/viewOnceDownload.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'View Once reader — reply to a view-once message to reveal it.',
+  replyToA: 'Reply to a view-once photo, video or voice note with `{prefix}vv` to reveal it.',
+  onlyGroupAdminsCan: 'Only group admins can reveal view-once media here.',
+  thatMessageIsNot: 'That message is not view-once media. Reply to a 👁️ one-view photo/video/voice note.',
+  failed: 'Download failed — the media may have expired from WhatsApp servers.',
+  viewOnceRevealedFrom: '👁️ *View Once Revealed* — from {number}',
+  couldNotRevealThe: 'Could not reveal the media: {error}',
+};
 
 /**
  * viewonce.js — 👁️ View Once reader.
@@ -26,13 +38,13 @@ export default {
   name: 'viewonce',
   aliases: ['vv', 'reveal', 'readonce'],
   category: 'media',
-  description: 'View Once reader — reply to a view-once message to reveal it. Usage: .vv (reply)',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
 
     if (!m.quoted) {
-      return await m.reply.warn(`Reply to a view-once photo, video or voice note with \`${p}vv\` to reveal it.`);
+      return await m.reply.warn(fill(TEXT.replyToA, { prefix: p }));
     }
 
     // privacy gate: groups → admins + owner only
@@ -40,13 +52,13 @@ export default {
       const isAdmin = await m.isAdmin();
       const isOwner = await m.isOwner;
       if (!isAdmin && !isOwner) {
-        return await m.reply.warn('Only group admins can reveal view-once media here.');
+        return await m.reply.warn(TEXT.onlyGroupAdminsCan);
       }
     }
 
     const found = findViewOnceMedia(m.quoted.message || {});
     if (!found || !found.isViewOnce) {
-      return await m.reply.warn('That message is not view-once media. Reply to a 👁️ one-view photo/video/voice note.');
+      return await m.reply.warn(TEXT.thatMessageIsNot);
     }
 
     await m.react('⏳');
@@ -60,11 +72,11 @@ export default {
       });
       if (!buffer || !buffer.length) {
         await m.react('❌');
-        return await m.reply.error('Download failed — the media may have expired from WhatsApp servers.');
+        return await m.reply.error(TEXT.failed);
       }
 
       const voId = await resolveDisplayIdentity(sock, (m.quoted.sender || m.quoted.participant || ''), m.isGroup ? m.from : null);
-      const caption = `👁️ *View Once Revealed* — from ${voId.number ? '+' + voId.number : voId.label}`;
+      const caption = fill(TEXT.viewOnceRevealedFrom, { number: voId.number ? '+' + voId.number : voId.label });
 
       let payload;
       if (found.type === 'imageMessage')       payload = { image: buffer, caption };
@@ -78,7 +90,7 @@ export default {
       await m.react('👁️');
     } catch (err) {
       await m.react('❌');
-      await m.reply.error(`Could not reveal the media: ${err.message}`);
+      await m.reply.error(fill(TEXT.couldNotRevealThe, { error: err.message }));
     }
   },
 };

@@ -1,11 +1,23 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Gets or resets the group invite link. Use `.grouplink reset` to revoke and generate a new one.',
+  message: 'Old invite link revoked! Generating new link...',
+  failed: 'Could not retrieve invite link. Make sure I am a group admin.',
+  message2: '🔗 *Group Invite Link*\n\n{link}\n\n_Tap to join • Share responsibly_{value}',
+  label: '📋 Copy Link',
+  label2: '♻️ Reset Link',
+  note: '\n\n♻️ _This is a new link — the old one has been revoked._',
+};
 
 export default {
   name: 'grouplink',
   aliases: ['invitelink', 'invite'],
   category: 'group',
-  description: 'Gets or resets the group invite link. Use `.grouplink reset` to revoke and generate a new one.',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true, botAdmin: true },
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
@@ -15,18 +27,18 @@ export default {
     await withReactionStatus(m, async () => {
       if (doReset) {
         await sock.groupRevokeInvite(m.from);
-        await m.reply.success('Old invite link revoked! Generating new link...');
+        await m.reply.success(TEXT.message);
       }
 
       const code = await sock.groupInviteCode(m.from);
-      if (!code) throw new Error('Could not retrieve invite link. Make sure I am a group admin.');
+      if (!code) throw new Error(TEXT.failed);
 
       const link = `https://chat.whatsapp.com/${code}`;
-      const text = `🔗 *Group Invite Link*\n\n${link}\n\n_Tap to join • Share responsibly_${doReset ? '\n\n♻️ _This is a new link — the old one has been revoked._' : ''}`;
+      const text = fill(TEXT.message2, { link, value: doReset ? TEXT.note : '' });
       try {
         await mixedCard(sock, m.from, { text }, [
-          { kind: 'copy',   label: '📋 Copy Link',     value: link },
-          { kind: 'action', label: '♻️ Reset Link',    cmd: `${p}grouplink reset` },
+          { kind: 'copy',   label: TEXT.label,     value: link },
+          { kind: 'action', label: TEXT.label2,    cmd: `${p}grouplink reset` },
         ], { quoted: m });
       } catch (_) {
         await m.reply(text);

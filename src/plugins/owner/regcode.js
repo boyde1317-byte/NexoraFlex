@@ -1,17 +1,21 @@
-/**
- * regcode.js — Request a WhatsApp registration code for a phone number.
- * Owner-only. Sends a real SMS/voice code to the number and stores the
- * registration options in the bot's auth credentials, so `.register`
- * can complete it afterwards. This is first-time setup tooling, not a
- * routine command: requesting codes for numbers you do not control
- * spams their owner with verification SMS. The result renders through
- * AIRich, falling back to a rich table.
- *
- * Ghana example: .regcode 233 241234567 620 01 sms
- * (cc, national number, mobile country code, mobile network code, method)
- */
 import { sendSocketResult } from '../../lib/socketCards.js';
 import { hasSocketMethod } from '../../lib/socketTargets.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Request a registration code. Usage: .regcode <cc> <number> <mcc> [mnc] [sms|voice]",
+  socketDoesNotExpose: "This socket does not expose requestRegistrationCode — the bot needs baileys 0.3.18-r22 or newer.",
+  usageRegcodeCcNumber: "Usage: `.regcode <cc> <number> <mcc> [mnc] [sms|voice]`\n\nExample (Ghana): `.regcode 233 241234567 620 01 sms`\n\nThis sends a real verification code to that number. Only use it for a number you control.",
+  registrationCode: "📩 REGISTRATION CODE",
+  nextStep: "Next step",
+  completeRegisterCodeConfirm: "Complete with .register <code> confirm",
+  optionsStoredAuthCredentials: "Options stored in auth credentials",
+  registrationCodeRequestFailed: "Registration code request failed: {detail}",
+  rowStatus: "Status",
+  rowNumber: "Number",
+  rowMethod: "Method",
+};
 
 const METHODS = ['sms', 'voice', 'flash', 'wa_old'];
 
@@ -19,18 +23,18 @@ export default {
   name: 'regcode',
   aliases: ['requestregcode', 'regrequest'],
   category: 'owner',
-  description: 'Request a registration code. Usage: .regcode <cc> <number> <mcc> [mnc] [sms|voice]',
+  description: TEXT.description,
   cooldown: 60000,
   permissions: { owner: true },
   execute: async ({ sock, m, args, jid }) => {
     if (!hasSocketMethod(sock, 'requestRegistrationCode')) {
-      return await m.reply.error('This socket does not expose requestRegistrationCode — the bot needs baileys 0.3.18-r22 or newer.');
+      return await m.reply.error(TEXT.socketDoesNotExpose);
     }
     const cc = String(args[0] || '').replace(/[^0-9]/g, '');
     const national = String(args[1] || '').replace(/[^0-9]/g, '');
     const mcc = String(args[2] || '').replace(/[^0-9]/g, '');
     if (!cc || !national || !/^\d{3}$/.test(mcc)) {
-      return await m.reply.error('Usage: `.regcode <cc> <number> <mcc> [mnc] [sms|voice]`\n\nExample (Ghana): `.regcode 233 241234567 620 01 sms`\n\nThis sends a real verification code to that number. Only use it for a number you control.');
+      return await m.reply.error(TEXT.usageRegcodeCcNumber);
     }
     let mnc;
     let method = 'sms';
@@ -48,19 +52,19 @@ export default {
         method,
       });
       return await sendSocketResult(sock, jid, m, {
-        title: '📩 REGISTRATION CODE',
+        title: TEXT.registrationCode,
         rows: [
-          ['Number', `+${cc}${national}`],
-          ['Method', method],
-          ['Status', result?.status || 'unknown'],
-          ['Next step', 'Complete with .register <code> confirm'],
+          [TEXT.rowNumber, `+${cc}${national}`],
+          [TEXT.rowMethod, method],
+          [TEXT.rowStatus, result?.status || 'unknown'],
+          [TEXT.nextStep, TEXT.completeRegisterCodeConfirm],
         ],
-        tips: ['Options stored in auth credentials'],
+        tips: [TEXT.optionsStoredAuthCredentials],
       });
     } catch (err) {
       console.error('[regcode]', err?.message || err);
       const detail = err?.reason || err?.message || err;
-      return await m.reply.error(`Registration code request failed: ${detail}`);
+      return await m.reply.error(fill(TEXT.registrationCodeRequestFailed, { detail: detail }));
     }
   },
 };

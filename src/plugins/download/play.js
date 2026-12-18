@@ -1,6 +1,24 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard, selectMenu } from '../../lib/interactiveKit.js';
 import { youtubeSearch, youtubeAudioBuffer, isUrl, whatsappAudioBuffer } from '../../lib/downloader.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Search & download YouTube audio.',
+  usage: 'Usage: `{prefix}play <song name or YouTube URL>`\n\nExample: `{prefix}play maroon 5 memories`',
+  playMusicTitle: 'PLAY MUSIC',
+  mdYouTubeAudioFooter: 'NEXORA MD • YouTube Audio',
+  watchOnYouTube: '▶️ Watch on YouTube',
+  getVideo: '🎬 Get Video',
+  getLyrics: '📝 Get Lyrics',
+  playAnother: '🎵 Play Another',
+  couldnTDownloadThat: 'Couldn\'t download that audio: {error}',
+  resultsFor: '🔎 Results for "{query}":',
+  youTubeSearchTitle: 'YouTube Search',
+  downloadAudioTitle: '🎵 Download Audio',
+  downloadVideoTitle: '🎬 Download Video',
+};
 
 const MAX_RESULTS = 5;
 
@@ -8,14 +26,14 @@ export default {
   name: 'play',
   aliases: ['yta', 'ytmp3', 'yts', 'ytsearch', 'youtubesearch'],
   category: 'download',
-  description: 'Search & download YouTube audio. Usage: .play <song name or YouTube URL>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const query = args.join(' ').trim();
     if (!query) {
       return await m.reply.info(
-        `Usage: \`${prefix}play <song name or YouTube URL>\`\n\nExample: \`${prefix}play maroon 5 memories\``,
-        'PLAY MUSIC'
+        fill(TEXT.usage, { prefix: prefix }),
+        TEXT.playMusicTitle
       );
     }
 
@@ -46,15 +64,15 @@ export default {
 
           return await mixedCard(sock, m.from, {
             text: metaParts,
-            footer: 'NEXORA MD • YouTube Audio',
+            footer: TEXT.mdYouTubeAudioFooter,
           }, [
-            { kind: 'url',    label: '▶️ Watch on YouTube', url: query },
-            { kind: 'action', label: '🎬 Get Video',        cmd: `${prefix}ytmp4 ${query}` },
-            { kind: 'action', label: '📝 Get Lyrics',       cmd: `${prefix}lyrics ${audio.title || query}` },
-            { kind: 'action', label: '🎵 Play Another',     cmd: `${prefix}play` },
+            { kind: 'url',    label: TEXT.watchOnYouTube, url: query },
+            { kind: 'action', label: TEXT.getVideo,        cmd: `${prefix}ytmp4 ${query}` },
+            { kind: 'action', label: TEXT.getLyrics,       cmd: `${prefix}lyrics ${audio.title || query}` },
+            { kind: 'action', label: TEXT.playAnother,     cmd: `${prefix}play` },
           ], { quoted: m });
         } catch (err) {
-          return await m.reply.error(`Couldn't download that audio: ${err.message}`);
+          return await m.reply.error(fill(TEXT.couldnTDownloadThat, { error: err.message }));
         }
       }
 
@@ -67,13 +85,13 @@ export default {
         // If it's missing, selectMenu falls back to the menu brand image.
         const top = results[0] || {};
         return await selectMenu(sock, m.from, {
-          text: `🔎 Results for "${query}":`,
-          title: (top.title || '').slice(0, 60) || 'YouTube Search',
+          text: fill(TEXT.resultsFor, { query: query }),
+          title: (top.title || '').slice(0, 60) || TEXT.youTubeSearchTitle,
           subtitle: [top.author, top.duration].filter(Boolean).join(' • '),
           thumbnail: top.thumbnail,
         }, '🎵 Pick a track', [
           {
-            title: '🎵 Download Audio',
+            title: TEXT.downloadAudioTitle,
             rows: results.map((v, idx) => ({
               id: `${prefix}play ${v.url}`,
               title: `${idx + 1}. ${v.title}`.slice(0, 60),
@@ -81,7 +99,7 @@ export default {
             })),
           },
           {
-            title: '🎬 Download Video',
+            title: TEXT.downloadVideoTitle,
             rows: results.map((v, idx) => ({
               id: `${prefix}ytmp4 ${v.url}`,
               title: `${idx + 1}. ${v.title}`.slice(0, 60),
@@ -90,7 +108,7 @@ export default {
           },
         ], [], { quoted: m });
       } catch (err) {
-        return await m.reply.error(`Search failed: ${err.message}`);
+        return await m.reply.error(fill(strings.common.failedAction, { action: 'Search', error: err.message }));
       }
     });
   }

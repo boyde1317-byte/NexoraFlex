@@ -1,41 +1,21 @@
-/**
- * yts2.js — .yts2 — YouTube search with a carousel HTML scene.
- *
- * Ported from LUNA MD plugins/yts.js. Searches YouTube (yt-search),
- * fetches the top 10 thumbnails (resized with sharp), and relays an HTML
- * carousel with copy buttons for `.ytmp3` / `.ytmp4`.
- *
- * Differences from the LUNA MD original:
- *   - `conn` -> `sock`, `m.chat` -> `m.from`, `usedPrefix`/`command` ->
- *     ctx `prefix` / `commandName`.
- *   - The original relay had NO verification proof, NO messageSecret and
- *     NO botResponseId, and trusted_sources was youtube.com. This follows
- *     the house HTML pattern (see src/plugins/general/ping3.js): the
- *     shared VERIFICATION_SIGNATURE constant + certificate chain loaded
- *     from src/assets/htmlgames/certificate.json, a fresh
- *     crypto.randomBytes(32) messageSecret and crypto.randomUUID()
- *     botResponseId per send, trusted_sources nexora.dev.
- *   - On relay failure the original only logged and reacted ❌; this
- *     falls back to a plain-text result list instead of leaving the user
- *     with nothing.
- *   - Branding LUNA MD -> NEXORA MD.
- *
- * Why yts2: NexoraFlex already ships src/plugins/download/play.js (.play,
- * aliases yta/ytmp3/yts/ytsearch/youtubesearch) — the LUNA command names
- * yts/ytsearch/youtubesearch are all taken, so this keeps its own name
- * and claims no aliases.
- *
- * Deps: sharp only (house dependency). Search goes through the house
- * `youtubeSearch` in src/lib/downloader.js (same backend `.play` uses);
- * thumbnails are fetched with global fetch. yt-search/axios are not
- * NexoraFlex dependencies and are not used here.
- */
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 import { youtubeSearch } from '../../lib/downloader.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'YouTube search with a swipeable results carousel.',
+  thumbnailFetch: 'thumbnail fetch {status}',
+  keywordIsEmptyExample: 'Keyword is empty!\nExample: {prefix}{command} sad songs\n\n> NEXORA MD',
+  noResults: 'No results!',
+  youTubeMd: 'YouTube • NEXORA MD',
+  prefixResult: '{prefix}{command} {query}',
+  youTubeResultsFor: '🔍 *YouTube results for "{query}"*\n\n{plainFallback}',
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -61,7 +41,7 @@ const UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile
 
 async function getThumbnailBuffer(url) {
   const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10000) });
-  if (!res.ok) throw new Error(`thumbnail fetch ${res.status}`);
+  if (!res.ok) throw new Error(fill(TEXT.thumbnailFetch, { status: res.status }));
   const data = Buffer.from(await res.arrayBuffer());
   try { return await sharp(data).resize(300, 170).jpeg({ quality: 85 }).toBuffer(); }
   catch { return data; }
@@ -122,13 +102,13 @@ export default {
   name: 'yts2',
   aliases: [],
   category: 'download',
-  description: 'YouTube search with a swipeable results carousel. Usage: .yts2 <query>',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const p = prefix || '.';
     const query = args.join(' ').trim();
     if (!query) {
-      return await sock.sendMessage(m.from, { text: `❌ Keyword is empty!\nExample: ${p}${commandName || 'yts2'} sad songs\n\n> NEXORA MD` }, { quoted: m });
+      return await sock.sendMessage(m.from, { text: fill(TEXT.keywordIsEmptyExample, { prefix: p, command: commandName || 'yts2' }) }, { quoted: m });
     }
     await m.react('⌛');
     try {
@@ -142,7 +122,7 @@ export default {
       }));
       if (!videos?.length) {
         await m.react('❌');
-        return await sock.sendMessage(m.from, { text: '⚠️ No results!' }, { quoted: m });
+        return await sock.sendMessage(m.from, { text: TEXT.noResults }, { quoted: m });
       }
 
       const firstVideo = videos.slice(0, 10);
@@ -189,7 +169,7 @@ export default {
             deviceListMetadataVersion: 2,
             messageSecret: crypto.randomBytes(32),
             botMetadata: {
-              messageDisclaimerText: 'YouTube • NEXORA MD',
+              messageDisclaimerText: TEXT.youTubeMd,
               botResponseId: responseId,
               ...(certificateChain.length
                 ? {
@@ -218,7 +198,7 @@ export default {
                   stanzaId: m.key.id,
                   participant: m.sender,
                   quotedType: 0,
-                  quotedMessage: { extendedTextMessage: { text: `${p}${commandName || 'yts2'} ${query}`, previewType: 0 } },
+                  quotedMessage: { extendedTextMessage: { text: fill(TEXT.prefixResult, { prefix: p, command: commandName || 'yts2', query: query }), previewType: 0 } },
                 },
                 unifiedResponse: { data: Buffer.from(JSON.stringify(data), 'utf8').toString('base64') },
               },
@@ -227,13 +207,13 @@ export default {
         }, {});
       } catch (err) {
         console.warn('[yts2] HTML relay failed, plain fallback:', err.message);
-        await sock.sendMessage(m.from, { text: `🔍 *YouTube results for "${query}"*\n\n${plainFallback}` }, { quoted: m });
+        await sock.sendMessage(m.from, { text: fill(TEXT.youTubeResultsFor, { query: query, plainFallback: plainFallback }) }, { quoted: m });
       }
       await m.react('✅');
     } catch (e) {
       console.log(e);
       await m.react('❌');
-      await m.reply.error(`Search failed: ${e.message}`);
+      await m.reply.error(fill(strings.common.failedAction, { action: 'Search', error: e.message }));
     }
   },
 };

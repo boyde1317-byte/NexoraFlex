@@ -1,42 +1,48 @@
-/**
- * version.js — bot/runtime version info.
- *
- * Tier 1: richResponse table + actionCard with follow-up buttons.
- * Tier 2: adReply card (original behaviour).
- */
 import brand from '../../../config/brand.js';
 
 
 import { richTableCard} from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import client from '../../core/client.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Displays current bot, developer, core, and runtime version details.',
+  title: 'VERSION INFO',
+  footer: '{botName} — Up to date',
+  labels: {
+    component: 'Component', details: 'Details', botName: 'Bot Name', bot: 'Bot',
+    developer: 'Developer', framework: 'Framework', version: 'Version', node: 'Node.js',
+    platform: 'Platform', commands: 'Commands', core: 'Core', runtime: 'Runtime',
+  },
+};
 
 export default {
   name: 'version',
   aliases: ['v', 'ver'],
   category: 'general',
-  description: 'Displays current bot, developer, core, and runtime version details.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
     const d = brand.display || {};
     const totalCmds = client.commands?.size ?? 0;
 
-    // ── Tier 1: richResponse table ─────────────────────────────────────────
     try {
       await richTableCard(sock, m.from, {
-        title:   'VERSION INFO',
-        headers: ['Component', 'Details'],
+        title: TEXT.title,
+        headers: [TEXT.labels.component, TEXT.labels.details],
         rows: [
-          ['Bot Name',    d.name || brand.name],
-          ['Developer',   d.creator || brand.creator],
-          ['Framework', d.core || brand.core],
-          ['Version',     `v${brand.version}`],
-          ['Node.js',     process.version],
-          ['Platform',    process.platform],
-          ['Commands',    String(totalCmds)],
+          [TEXT.labels.botName, d.name || brand.name],
+          [TEXT.labels.developer, d.creator || brand.creator],
+          [TEXT.labels.framework, d.core || brand.core],
+          [TEXT.labels.version, `v${brand.version}`],
+          [TEXT.labels.node, process.version],
+          [TEXT.labels.platform, process.platform],
+          [TEXT.labels.commands, String(totalCmds)],
         ],
-        footer: `${d.name || brand.name} — Up to date`,
+        footer: fill(TEXT.footer, { botName: d.name || brand.name }),
       }, { quoted: m });
 
       return;
@@ -44,13 +50,12 @@ export default {
       console.warn('[version] Tier 1 failed:', err.message);
     }
 
-    // ── Tier 2: menu-identity box fallback ────────────────────────────────
-    await m.reply.box('VERSION INFO', [
-      asciiBuilder.statRow('Bot', d.name || brand.name),
-      asciiBuilder.statRow('Developer', d.creator || brand.creator),
-      asciiBuilder.statRow('Core', `v${brand.version}`),
-      asciiBuilder.statRow('Runtime', `Node.js ${process.version}`),
-      asciiBuilder.statRow('Commands', String(totalCmds)),
+    await m.reply.box(TEXT.title, [
+      asciiBuilder.statRow(TEXT.labels.bot, d.name || brand.name),
+      asciiBuilder.statRow(TEXT.labels.developer, d.creator || brand.creator),
+      asciiBuilder.statRow(TEXT.labels.core, `v${brand.version}`),
+      asciiBuilder.statRow(TEXT.labels.runtime, `Node.js ${process.version}`),
+      asciiBuilder.statRow(TEXT.labels.commands, String(totalCmds)),
     ]);
   }
 };

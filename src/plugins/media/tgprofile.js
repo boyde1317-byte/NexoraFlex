@@ -1,25 +1,34 @@
-/**
- * tgprofile.js — .tgprofile / .mysetting / .teleprofile / .tgp — render a
- * Telegram-style settings profile card for a user.
- *
- * Ported from LUNA MD plugins/tgprofile.js. Draws a 1080x2350 Telegram
- * settings screen (avatar, name, phone, settings rows, premium card) on
- * @napi-rs/canvas and sends it as an image. @napi-rs/canvas is already a
- * NEXORA MD dependency; downloads use global fetch.
- *
- * Differences from the LUNA original:
- *   - conn.getName(who) -> getDisplayName(sock, who); m.chat -> m.from;
- *     target user from m.msg?.contextInfo?.mentionedJid?.[0] (with
- *     m.mentionedJid fallback) or the quoted message's sender.
- *   - The hardcoded Indonesian phone fallback ('+212 6 74 37 57 08')
- *     is gone — the card shows the target's real number. Default name
- *     'woli' -> 'User'. Language row 'Indonesian' -> 'English'.
- *   - No temp file: the canvas is encoded and sent as a buffer (the
- *     original wrote temp/tg_fix_<ts>.png and deleted it afterwards).
- *   - Reactions go through sock.sendMessage, matching house usage.
- */
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 import { getDisplayName } from '../../lib/displayName.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Render a Telegram-style settings profile card for you or a tagged user.',
+  accountTitle: 'Account',
+  chatSettingsTitle: 'Chat Settings',
+  privacyAndSecurityTitle: 'Privacy and Security',
+  notificationsTitle: 'Notifications',
+  dataAndStorageTitle: 'Data and Storage',
+  chatFoldersTitle: 'Chat Folders',
+  devicesTitle: 'Devices',
+  batterySaverTitle: 'Battery Saver',
+  languageTitle: 'Language',
+  telegramPremiumTitle: 'Telegram Premium',
+  telegramStarsTitle: 'Telegram Stars',
+  telegramBusinessTitle: 'Telegram Business',
+  telegramProfileCardFor: 'Telegram profile card for {name}',
+  error: 'Error: {error}',
+  accountSub: 'Number, username, bio',
+  chatSettingsSub: 'Wallpaper, night mode, animations',
+  privacySub: 'Last seen, devices, passkey',
+  notificationsSub: 'Sounds, calls, badges',
+  dataStorageSub: 'Media download settings',
+  chatFoldersSub: 'Sort chats into folders',
+  devicesSub: 'Manage linked devices',
+  batterySaverSub: 'Save battery when low',
+  languageSub: 'English',
+};
 
 let fontLoaded = false;
 
@@ -87,7 +96,7 @@ export default {
   name: 'tgprofile',
   aliases: ['mysetting', 'teleprofile', 'tgp'],
   category: 'media',
-  description: 'Render a Telegram-style settings profile card for you or a tagged user.',
+  description: TEXT.description,
   cooldown: 10000,
   execute: async ({ m, sock }) => {
     try {
@@ -167,15 +176,15 @@ export default {
       ctx.beginPath(); ctx.roundRect(28, cardY, W - 56, cardH, 26); ctx.fill();
 
       const rows = [
-        { t: 'akun', c: '#2AABEE', title: 'Account', sub: 'Number, username, bio' },
-        { t: 'chat', c: '#FF9800', title: 'Chat Settings', sub: 'Wallpaper, night mode, animations' },
-        { t: 'lock', c: '#4CAF50', title: 'Privacy and Security', sub: 'Last seen, devices, passkey' },
-        { t: 'notif', c: '#F44336', title: 'Notifications', sub: 'Sounds, calls, badges' },
-        { t: 'data', c: '#4CAF50', title: 'Data and Storage', sub: 'Media download settings' },
-        { t: 'folder', c: '#2AABEE', title: 'Chat Folders', sub: 'Sort chats into folders' },
-        { t: 'device', c: '#2AABEE', title: 'Devices', sub: 'Manage linked devices' },
-        { t: 'battery', c: '#FF9800', title: 'Battery Saver', sub: 'Save battery when low' },
-        { t: 'lang', c: '#9C27B0', title: 'Language', sub: 'English' },
+        { t: 'akun', c: '#2AABEE', title: TEXT.accountTitle, sub: TEXT.accountSub },
+        { t: 'chat', c: '#FF9800', title: TEXT.chatSettingsTitle, sub: TEXT.chatSettingsSub },
+        { t: 'lock', c: '#4CAF50', title: TEXT.privacyAndSecurityTitle, sub: TEXT.privacySub },
+        { t: 'notif', c: '#F44336', title: TEXT.notificationsTitle, sub: TEXT.notificationsSub },
+        { t: 'data', c: '#4CAF50', title: TEXT.dataAndStorageTitle, sub: TEXT.dataStorageSub },
+        { t: 'folder', c: '#2AABEE', title: TEXT.chatFoldersTitle, sub: TEXT.chatFoldersSub },
+        { t: 'device', c: '#2AABEE', title: TEXT.devicesTitle, sub: TEXT.devicesSub },
+        { t: 'battery', c: '#FF9800', title: TEXT.batterySaverTitle, sub: TEXT.batterySaverSub },
+        { t: 'lang', c: '#9C27B0', title: TEXT.languageTitle, sub: TEXT.languageSub },
       ];
 
       let y = cardY + 35;
@@ -207,9 +216,9 @@ export default {
       ctx.beginPath(); ctx.roundRect(28, card2Y, W - 56, card2H, 26); ctx.fill();
 
       const rows2 = [
-        { t: 'premium', c: '#9C27B0', title: 'Telegram Premium' },
-        { t: 'premium', c: '#FF9800', title: 'Telegram Stars' },
-        { t: 'device', c: '#795548', title: 'Telegram Business' },
+        { t: 'premium', c: '#9C27B0', title: TEXT.telegramPremiumTitle },
+        { t: 'premium', c: '#FF9800', title: TEXT.telegramStarsTitle },
+        { t: 'device', c: '#795548', title: TEXT.telegramBusinessTitle },
       ];
       y = card2Y + 35;
       rows2.forEach((r) => {
@@ -225,11 +234,11 @@ export default {
       });
 
       const png = Buffer.from(await canvas.encode('png'));
-      await sock.sendMessage(m.from, { image: png, caption: `Telegram profile card for ${name}` }, { quoted: m });
+      await sock.sendMessage(m.from, { image: png, caption: fill(TEXT.telegramProfileCardFor, { name: name }) }, { quoted: m });
       await sock.sendMessage(m.from, { react: { text: '✅', key: m.key } });
     } catch (e) {
       console.log('[tgprofile]', e);
-      await m.reply('Error: ' + e.message);
+      await m.reply(fill(TEXT.error, { error: e.message }));
     }
   },
 };

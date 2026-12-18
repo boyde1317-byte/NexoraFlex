@@ -1,19 +1,40 @@
 /**
  * horror.js — interactive paranormal case files.
  *
- * Usage:
- *   .horror                 list cases and show controls
- *   .horror start <number>  start or restart a case in this chat
- *   .horror 1               shorthand for starting case 1
- *   .horror choose <A|B|C> choose the current action
- *   .horror status          show sanity, clues, and current case
- *   .horror stop            abandon the current investigation
- *
  * Progress is shared by the current chat and persisted in the main database,
- * so a group can investigate together and resume after a restart.
  */
 import { db } from '../../database/db.js';
 import { readFile } from 'node:fs/promises';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Play fictional or real-life U.S. horror case files. Usage: .horror real start 1",
+  thatChoiceNotAvailable: "That choice is not available in this scene. Choose A, B, or C.",
+  thereNoActiveInvestigation: "There is no active investigation in this chat.",
+  titleCaseFiles: "🕯️ CASE FILES",
+  investigationAbandonedCaseFile: "🕯️ Investigation abandoned. The case file has been sealed.",
+  noActiveCaseStart: "No active case. Start one with *{prefix}horror start 1*.",
+  chooseCaseFromCount: "Choose a case from 1 to {count}. Use *{prefix}horror {value}* to see the files.",
+  valueValueChooseCase: "{value}\n\n{value2}\n\n_Choose a case to start an investigation._",
+  thisCaseAlreadyClosed: "This case is already closed: *{endingTitle}*\n\nStart another with *{prefix}horror start 1*.",
+  valueUsePrefixHorror: "{value}\n\n_Use {prefix}horror stop to abandon this case._",
+  titleCaseFileComplete: "CASE FILE COMPLETE",
+  realCaseFiles: "📚 *REAL-LIFE U.S. CASE FILES*",
+  fictionalCaseFiles: "🕯️ *FICTIONAL HAUNTED CASE FILES*",
+  realCaseNote: "_Documented cases, retold without graphic detail. Facts and uncertainty are kept separate._",
+  fictionalCaseNote: "_Original supernatural fiction._",
+  startRealCase: "Start one with *{prefix}horror real start 1*",
+  startCase: "Start one with *{prefix}horror start 1*",
+  investigationShared: "The investigation is shared by this chat — choose together.",
+  sanityClues: "🧠 Sanity: {sanity}%  •  🔎 Clues: {clues}",
+  chooseWith: "_Choose with {prefix}horror choose A, or use {prefix}horror A._",
+  sourceNote: "\n\n📖 *Source:* {sourceLabel}\n{source}",
+  endingSummary: "{title}\n\n{text}{sourceNote}\n\n🧠 Final sanity: {sanity}%  •  🔎 Clues: {clues}\n\n_Start a new case with {restart}._",
+  statusSummary: "{icon} *{title}*\n\nMode: {mode}\n🧠 Sanity: {sanity}%\n🔎 Clues: {clues}\n📍 Scene: {scene}/{total}\n👥 Investigators: {players}",
+  modeReal: "Real-life U.S. case",
+  modeFictional: "Fictional paranormal",
+};
 
 const FICTIONAL_CASE_IMAGES = new Map([
   [1, new URL('../../assets/horror/house-that-texted-back.jpg', import.meta.url)],
@@ -283,21 +304,21 @@ function renderCaseList(prefix, mode = 'fiction') {
   const isReal = mode === 'real';
   const cases = isReal ? REAL_CASES : CASES;
   return [
-    isReal ? '📚 *REAL-LIFE U.S. CASE FILES*' : '🕯️ *FICTIONAL HAUNTED CASE FILES*',
-    isReal ? '_Documented cases, retold without graphic detail. Facts and uncertainty are kept separate._' : '_Original supernatural fiction._',
+    isReal ? TEXT.realCaseFiles : TEXT.fictionalCaseFiles,
+    isReal ? TEXT.realCaseNote : TEXT.fictionalCaseNote,
     '',
     ...cases.map((item) => `${item.icon} *${item.id}. ${item.title}*\n_${item.hook}_`),
     '',
     isReal
-      ? `Start one with *${prefix}horror real start 1*`
-      : `Start one with *${prefix}horror start 1*`,
-    'The investigation is shared by this chat — choose together.',
+      ? fill(TEXT.startRealCase, { prefix })
+      : fill(TEXT.startCase, { prefix }),
+    TEXT.investigationShared,
   ].join('\n');
 }
 
 function renderScene(game, story) {
   const scene = story.scenes[game.step];
-  const status = `🧠 Sanity: ${Math.max(0, game.sanity)}%  •  🔎 Clues: ${game.clues}`;
+  const status = fill(TEXT.sanityClues, { sanity: (Math.max(0, game.sanity)), clues: (game.clues) });
   return [
     `${story.icon} *${story.title}*`,
     '',
@@ -306,7 +327,7 @@ function renderScene(game, story) {
     ...scene.choices.map(optionText),
     '',
     status,
-    `_Choose with ${game.prefix || '.'}horror choose A, or use ${game.prefix || '.'}horror A._`,
+    fill(TEXT.chooseWith, { prefix: (game.prefix || '.') }),
   ].join('\n');
 }
 
@@ -329,7 +350,7 @@ async function applyChoice(m, game, choiceKey, prefix = '.', sock) {
   const scene = story.scenes[game.step];
   const choice = scene.choices.find((item) => item.key === choiceKey);
   if (!choice) {
-    await m.reply.error('That choice is not available in this scene. Choose A, B, or C.');
+    await m.reply.error(TEXT.thatChoiceNotAvailable);
     return true;
   }
 
@@ -343,16 +364,16 @@ async function applyChoice(m, game, choiceKey, prefix = '.', sock) {
   let response = `🕯️ *${choice.label}*\n\n${choice.text}\n\n`;
   if (choice.ending) {
     const ending = game.mode === 'real'
-      ? { title: 'CASE FILE COMPLETE', text: story.conclusion }
+      ? { title: TEXT.titleCaseFileComplete, text: story.conclusion }
       : ENDINGS[choice.ending];
     game.ended = true;
     game.endingTitle = ending.title;
     saveGames(games);
     const sourceNote = game.mode === 'real'
-      ? `\n\n📖 *Source:* ${story.sourceLabel}\n${story.source}`
+      ? fill(TEXT.sourceNote, { sourceLabel: (story.sourceLabel), source: (story.source) })
       : '';
     const restart = game.mode === 'real' ? `${prefix}horror real start 1` : `${prefix}horror start 1`;
-    response += `${ending.title}\n\n${ending.text}${sourceNote}\n\n🧠 Final sanity: ${game.sanity}%  •  🔎 Clues: ${game.clues}\n\n_Start a new case with ${restart}._`;
+    response += fill(TEXT.endingSummary, { title: (ending.title), text: (ending.text), sourceNote, sanity: (game.sanity), clues: (game.clues), restart });
     await replyWithCaseImage(sock, m, story, response);
     return true;
   }
@@ -376,7 +397,7 @@ export default {
   name: 'horror',
   aliases: ['scary', 'haunt', 'casefile'],
   category: 'fun',
-  description: 'Play fictional or real-life U.S. horror case files. Usage: .horror real start 1',
+  description: TEXT.description,
   cooldown: 1500,
   execute: async ({ m, args, prefix, sock }) => {
     const p = prefix || '.';
@@ -392,17 +413,23 @@ export default {
     }
 
     if (action === 'stop' || action === 'quit' || action === 'leave') {
-      if (!games[jid]) return m.reply.info('There is no active investigation in this chat.', '🕯️ CASE FILES');
+      if (!games[jid]) return m.reply.info(TEXT.thereNoActiveInvestigation, TEXT.titleCaseFiles);
       delete games[jid];
       saveGames(games);
-      return m.reply('🕯️ Investigation abandoned. The case file has been sealed.');
+      return m.reply(TEXT.investigationAbandonedCaseFile);
     }
 
     const game = getGame(jid);
     if (action === 'status') {
-      if (!game) return m.reply.info(`No active case. Start one with *${p}horror start 1*.`, '🕯️ CASE FILES');
+      if (!game) return m.reply.info(fill(TEXT.noActiveCaseStart, { prefix: (p) }), TEXT.titleCaseFiles);
       const story = (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId);
-      return replyWithCaseImage(sock, m, story, `${story.icon} *${story.title}*\n\nMode: ${game.mode === 'real' ? 'Real-life U.S. case' : 'Fictional paranormal'}\n🧠 Sanity: ${Math.max(0, game.sanity)}%\n🔎 Clues: ${game.clues}\n📍 Scene: ${game.step + 1}/${story.scenes.length}\n👥 Investigators: ${game.players.length || 1}`);
+      return replyWithCaseImage(sock, m, story, fill(TEXT.statusSummary, {
+        icon: (story.icon), title: (story.title),
+        mode: (game.mode === 'real' ? TEXT.modeReal : TEXT.modeFictional),
+        sanity: (Math.max(0, game.sanity)), clues: (game.clues),
+        scene: (game.step + 1), total: (story.scenes.length),
+        players: (game.players.length || 1),
+      }));
     }
 
     let selectedMode = 'fiction';
@@ -422,7 +449,7 @@ export default {
     if (caseNumber !== null && Number.isInteger(caseNumber)) {
       const caseList = selectedMode === 'real' ? REAL_CASES : CASES;
       const story = caseList.find((item) => item.id === caseNumber);
-      if (!story) return m.reply.error(`Choose a case from 1 to ${caseList.length}. Use *${p}horror ${selectedMode === 'real' ? 'real' : ''}* to see the files.`);
+      if (!story) return m.reply.error(fill(TEXT.chooseCaseFromCount, { count: (caseList.length), prefix: (p), value: (selectedMode === 'real' ? 'real' : '') }));
       const nextGame = {
         caseId: story.id,
         mode: selectedMode,
@@ -440,16 +467,16 @@ export default {
     }
 
     if (!game) {
-      return m.reply(`${renderCaseList(p, 'fiction')}\n\n${renderCaseList(p, 'real')}\n\n_Choose a case to start an investigation._`);
+      return m.reply(fill(TEXT.valueValueChooseCase, { value: (renderCaseList(p, 'fiction')), value2: (renderCaseList(p, 'real')) }));
     }
 
     if (game.ended) {
-      return m.reply(`This case is already closed: *${game.endingTitle}*\n\nStart another with *${p}horror start 1*.`);
+      return m.reply(fill(TEXT.thisCaseAlreadyClosed, { endingTitle: (game.endingTitle), prefix: (p) }));
     }
 
     const choiceKey = action === 'choose' ? parseChoice(args.slice(1)) : parseChoice(args);
     if (!choiceKey) {
-      return m.reply(`${renderScene(game, (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId))}\n\n_Use ${p}horror stop to abandon this case._`);
+      return m.reply(fill(TEXT.valueUsePrefixHorror, { value: (renderScene(game, (game.mode === 'real' ? REAL_CASES : CASES).find((item) => item.id === game.caseId))), prefix: (p) }));
     }
 
     return applyChoice(m, game, choiceKey, p, sock);

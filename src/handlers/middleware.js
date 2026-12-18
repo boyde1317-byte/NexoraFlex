@@ -19,6 +19,13 @@ import { getChatLanguage, getLocalizedResponse, t } from '../lib/i18n.js';
 import { suggestCommand } from '../lib/fuzzyMatch.js';
 import { actionCard } from '../lib/interactiveKit.js';
 import { getBotScope } from '../lib/botScope.js';
+import { strings, fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  rateLimited: '⚠️ Rate limit exceeded! You can only use {max} commands per {seconds} seconds. Please slow down.',
+  execErrorHelp: '\n\n_Type `{prefix}help {command}` for usage info, or try again._',
+};
 
 /**
  * MiddlewareRegistry manages pipeline middleware functions and their priorities (0-100).
@@ -139,7 +146,7 @@ export async function rateLimiter(ctx, next) {
       const userTimestamps = (rateLimitMap.get(sender) || []).filter(t => now - t < windowMs);
 
       if (userTimestamps.length >= max) {
-        const msg = `⚠️ Rate limit exceeded! You can only use ${max} commands per ${Math.round(windowMs / 1000)} seconds. Please slow down.`;
+        const msg = fill(TEXT.rateLimited, { max, seconds: Math.round(windowMs / 1000) });
         if (typeof ctx.reply === 'function') {
           await ctx.reply(msg);
         } else if (ctx.m?.reply) {
@@ -352,7 +359,7 @@ export async function commandResolver(ctx, next) {
     if (suggestion) {
       try {
         await actionCard(ctx.sock, ctx.jid, {
-          text: `${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nDid you mean: *${p}${suggestion}*?`,
+          text: `${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix: p, suggestion })}`,
           footer: `${ctx.config?.botName || config.botName}`,
         }, [
           { label: `🐙Run ${p}${suggestion}`, cmd: `${p}${suggestion}` },
@@ -360,11 +367,11 @@ export async function commandResolver(ctx, next) {
         ], { quoted: ctx.rawMessage || ctx.m });
       } catch (_) {
         const replyFn = ctx.reply || ctx.m?.reply;
-        if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nDid you mean: *${p}${suggestion}*?`);
+        if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix: p, suggestion })}`);
       }
     } else {
       const replyFn = ctx.reply || ctx.m?.reply;
-      if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\nType *${p}help* to see all commands, or *${p}menu* for info.`);
+      if (replyFn) await replyFn(`${getLocalizedResponse('not_found', ctx.lang, `${p}${ctx.commandName}`)}\n\n${fill(strings.common.notFoundHelp, { prefix: p })}`);
     }
     // Do not call next() as command was not found
   }
@@ -469,7 +476,7 @@ export async function executePipeline(context) {
       let errText;
       if (cmdName) {
         errText = getLocalizedResponse('exec_error', ctx.lang, cmdName, err.message || 'Unknown error');
-        errText += `\n\n_Type \`${p}help ${cmdName}\` for usage info, or try again._`;
+        errText += fill(TEXT.execErrorHelp, { prefix: p, command: cmdName });
       } else {
         errText = '⚠️ An unexpected error occurred while processing your message.';
       }

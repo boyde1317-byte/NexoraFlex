@@ -1,10 +1,6 @@
 /**
  * math.js — .math <problem> — live showcase of native LaTeX rendering
  * (GenAILatexItem inline entities, fork v0.3.18-r6; aiRichReply now
- * converts $...$ spans to NIXCODE latex markers with codecogs PNGs).
- *
- * Flow: AI (provider-agnostic via aiClient) solves step-by-step with
- * forced $...$ LaTeX -> sendAIRichReply paints equations natively.
  * Fallback: mixed card with plain text.
  */
 
@@ -13,6 +9,18 @@ import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/progress.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Step-by-step math solver with native LaTeX. Usage: .math <problem>",
+  usagePrefixMathProblem: "Usage: `{prefix}math <problem>`\n\nExamples:\n• `{prefix}math solve x^2 + 5x + 6 = 0`\n• `{prefix}math integral of x*e^x dx`\n• `{prefix}math 15% of 2400`\n• `{prefix}math prove sin²x + cos²x = 1`",
+  titleNexoraMath: "NEXORA • Math",
+  mathErrorError: "Math error: {error}",
+  labelAnotherProblem: "🔁 Another Problem",
+  labelAskAi: "🧠 Ask AI",
+  labelCopySolution: "📋 Copy Solution",
+};
 
 const MATH_SYSTEM_PROMPT =
   'You are Nexora, a sharp math tutor inside WhatsApp. Solve the problem step by step, briefly. ' +
@@ -24,7 +32,7 @@ export default {
   name: 'math',
   aliases: ['solve'],
   category: 'ai',
-  description: 'Step-by-step math solver with native LaTeX. Usage: .math <problem>',
+  description: TEXT.description,
   cooldown: 6000,
 
   execute: async ({ m, sock, args, prefix }) => {
@@ -32,15 +40,15 @@ export default {
 
     if (!hasApiKey()) {
       return await m.reply.error(
-        'AI is not configured. Set GROQ_API_KEY (free, console.groq.com) in .env to enable this command.'
+        strings.common.notConfigured
       );
     }
 
     const problem = args.join(' ').trim();
     if (!problem) {
       return await m.reply.info(
-        `Usage: \`${p}math <problem>\`\n\nExamples:\n• \`${p}math solve x^2 + 5x + 6 = 0\`\n• \`${p}math integral of x*e^x dx\`\n• \`${p}math 15% of 2400\`\n• \`${p}math prove sin²x + cos²x = 1\``,
-        'NEXORA • Math'
+        fill(TEXT.usagePrefixMathProblem, { prefix: (p) }),
+        TEXT.titleNexoraMath
       );
     }
 
@@ -65,26 +73,24 @@ export default {
 
         const shortProblem = problem.length > 80 ? problem.slice(0, 77) + '…' : problem;
 
-        // ── Rich tier: native LaTeX + text ──
         const richSent = await sendAIRichReply(sock, m.from, m, {
           markdown: reply,
           suggest: [`.math ${shortProblem}`, '.math', '.menu'],
-          footer: 'NEXORA • Math',
+          footer: TEXT.titleNexoraMath,
         });
         if (richSent) return;
 
-        // ── Fallback: plain interactive card ──
         await mixedCard(sock, m.from, {
           text: reply,
-          footer: 'NEXORA • Math',
+          footer: TEXT.titleNexoraMath,
         }, [
-          { kind: 'action', label: '🔁 Another Problem', cmd: `${p}math` },
-          { kind: 'action', label: '🧠 Ask AI', cmd: `${p}ai ${shortProblem}` },
-          { kind: 'copy', label: '📋 Copy Solution', value: reply },
+          { kind: 'action', label: TEXT.labelAnotherProblem, cmd: `${p}math` },
+          { kind: 'action', label: TEXT.labelAskAi, cmd: `${p}ai ${shortProblem}` },
+          { kind: 'copy', label: TEXT.labelCopySolution, value: reply },
         ], { quoted: m });
       } catch (err) {
         await progress.done();
-        await m.reply.error(`Math error: ${err.message}`);
+        await m.reply.error(fill(TEXT.mathErrorError, { error: (err.message) }));
       }
     });
   },

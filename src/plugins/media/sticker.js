@@ -13,6 +13,23 @@ import {
 } from '../../lib/soundSticker.js';
 import { archivedContent } from '../../lib/audioStickerLink.js';
 import { isAnimatedSticker } from '../../lib/stickerMedia.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Convert image/video to sticker or rebrand a sticker, keeping a sound sticker\'s sound. Options: crop, emoji, custom pack name.',
+  theSoundStickerImage: 'The sound sticker image could not be downloaded.',
+  theSoundStickerAudio: 'The sound sticker audio could not be downloaded; it may have expired.',
+  noMediaFoundSend: '*No media found*\n\nSend an image, video, or sticker with `{prefix}sticker` as the caption, or reply to one.\n\n*Options:*\n• `{prefix}sticker` — create a full sticker\n• `{prefix}sticker crop` — circular crop for image/video\n• `{prefix}sticker 🎉` — add emoji category\n• `{prefix}sticker My Pack --author=Me` — rebrand with a custom pack and author',
+  stickerLabFooter: 'NEXORA • Sticker Lab',
+  listStickers: '📋 List Stickers',
+  deleteSticker: '🗑️ Delete Sticker',
+  rebrandingSticker: 'Rebranding sticker',
+  converting: 'Converting animated sticker',
+  converting2: 'Converting sticker',
+  theMediaIsEmpty: 'The media is empty or could not be downloaded.',
+  failed: 'Failed to create sticker: {error}',
+};
 
 /**
  * `.sticker` / `.s` converts images and videos into stickers. When the input
@@ -119,8 +136,8 @@ async function downloadSoundParts(input, m) {
     }
   }
 
-  if (!webp) throw new Error('The sound sticker image could not be downloaded.');
-  if (!audio) throw new Error('The sound sticker audio could not be downloaded; it may have expired.');
+  if (!webp) throw new Error(TEXT.theSoundStickerImage);
+  if (!audio) throw new Error(TEXT.theSoundStickerAudio);
   return { webp, audio, seconds: sound.audio?.seconds || null };
 }
 
@@ -128,7 +145,7 @@ export default {
   name: 'sticker',
   aliases: ['s', 'wm', 'pack'],
   category: 'media',
-  description: 'Convert image/video to sticker or rebrand a sticker, keeping a sound sticker\'s sound. Options: crop, emoji, custom pack name.',
+  description: TEXT.description,
   cooldown: 4000,
   execute: async ({ sock, m, args, prefix }) => {
     const p = prefix || '.';
@@ -136,11 +153,11 @@ export default {
 
     if (!input) {
       return await mixedCard(sock, m.from, {
-        text: `❌ *No media found*\n\nSend an image, video, or sticker with \`${p}sticker\` as the caption, or reply to one.\n\n*Options:*\n• \`${p}sticker\` — create a full sticker\n• \`${p}sticker crop\` — circular crop for image/video\n• \`${p}sticker 🎉\` — add emoji category\n• \`${p}sticker My Pack --author=Me\` — rebrand with a custom pack and author`,
-        footer: 'NEXORA • Sticker Lab',
+        text: fill(TEXT.noMediaFoundSend, { prefix: p }),
+        footer: TEXT.stickerLabFooter,
       }, [
-        { kind: 'action', label: '📋 List Stickers', cmd: `${p}liststicker` },
-        { kind: 'action', label: '🗑️ Delete Sticker', cmd: `${p}delsticker` },
+        { kind: 'action', label: TEXT.listStickers, cmd: `${p}liststicker` },
+        { kind: 'action', label: TEXT.deleteSticker, cmd: `${p}delsticker` },
       ], { quoted: m });
     }
 
@@ -153,7 +170,7 @@ export default {
     const progress = new DownloadProgress(sock, m.from, m, { intervalMs: 3000 });
 
     try {
-      await progress.start(isRebrand ? 'Rebranding sticker' : (isVideo ? 'Converting animated sticker' : 'Converting sticker'));
+      await progress.start(isRebrand ? TEXT.rebrandingSticker : isVideo ? TEXT.converting : TEXT.converting2);
       if (isSoundSticker) {
         const parts = await downloadSoundParts(input, m);
         const branded = await new Sticker(parts.webp, {
@@ -176,7 +193,7 @@ export default {
       }
 
       const mediaBuffer = await input.message.download();
-      if (!mediaBuffer?.length) throw new Error('The media is empty or could not be downloaded.');
+      if (!mediaBuffer?.length) throw new Error(TEXT.theMediaIsEmpty);
       const sticker = new Sticker(mediaBuffer, {
         pack: packName,
         author: authorName,
@@ -189,7 +206,7 @@ export default {
       await sock.sendMessage(m.from, { sticker: stickerBuffer }, { quoted: m });
     } catch (err) {
       console.error('[PLUGIN ERROR] sticker conversion failed:', err);
-      await m.reply.error(`Failed to create sticker: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
   },
 };

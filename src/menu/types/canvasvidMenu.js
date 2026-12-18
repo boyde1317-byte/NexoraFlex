@@ -1,13 +1,22 @@
-/**
- * Menu 7 — native-flow command menu.
- *
- * Uses the same viewOnce/interactiveMessage envelope as the supplied payload,
- * but builds the category rows from Nexora's live command registry.
- */
+// Menu 7 (canvasGlassNative): canvas video header + native-flow picker.
 import crypto from 'node:crypto';
 import { prepareWAMessageMedia } from 'baileys';
 import { buildTextMenu } from '../formatter.js';
 import canvasvid from '../../plugins/general/canvasvid.js';
+import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Canvas video plus native-flow command menu with live categories',
+  oneCommand: '{count} command',
+  manyCommands: '{count} commands',
+  user: 'User',
+  greeting: 'Hi {name}...!!',
+  whatsappBot: 'WhatsApp Bot',
+  commandMenu: 'Command menu',
+  highlight: '{botName} menu 7',
+};
 
 const escapePrefix = (prefix) => String(prefix || '.');
 
@@ -19,7 +28,7 @@ function categoryRows(menuData) {
     .slice(0, 40)
     .map(([category, commands]) => ({
       title: String(category).toUpperCase().slice(0, 24),
-      description: `${commands.length} command${commands.length === 1 ? '' : 's'}`,
+      description: fill(commands.length === 1 ? TEXT.oneCommand : TEXT.manyCommands, { count: commands.length }),
       id: `${prefix}help ${category}`,
     }));
 }
@@ -27,7 +36,7 @@ function categoryRows(menuData) {
 const canvasvidMenu = {
   id: 7,
   name: 'canvasGlassNative',
-  description: 'Canvas video plus native-flow command menu with live categories',
+  description: TEXT.description,
   supportedMessages: ['videoMessage', 'interactiveMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
@@ -35,13 +44,11 @@ const canvasvidMenu = {
     const rows = categoryRows(menuData);
     const secret = crypto.randomBytes(32);
     const stanzaId = m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase();
-    const displayName = String(m.pushName || 'NEXORA USER').trim().slice(0, 24);
+    const displayName = String(m.pushName || TEXT.user).trim().slice(0, 24);
     const senderNumber = String(m.senderPn || m.sender || '').split('@')[0].replace(/\D/g, '');
     const menuTimeZone = process.env.CANVAS_MENU_TIMEZONE || 'Africa/Accra';
 
-    // Render the canvas without sending it yet. It is uploaded into the
-    // interactive header below so the painted canvas and controls are one
-    // WhatsApp message instead of two separate messages.
+    // Render first, upload into the header: one message, not two.
     const canvasResult = await canvasvid.execute({
       sock,
       m,
@@ -61,12 +68,12 @@ const canvasvidMenu = {
       returnVideo: true,
       canvasOptions: {
         nama: displayName,
-        idText: senderNumber || String(menuData?.botName || 'NEXORA').slice(0, 16),
-        badge: String(menuData?.botName || 'NEXORA').slice(0, 7),
-        sapaan: `HI ${displayName.toUpperCase()}...!!`,
+        idText: senderNumber || String(menuData?.botName || brand.name).slice(0, 16),
+        badge: String(menuData?.botName || brand.name).slice(0, 7),
+        sapaan: fill(TEXT.greeting, { name: displayName.toUpperCase() }),
         jpText: 'ネクソラ',
-        songTitle: String(menuData?.botName || 'NEXORA MD'),
-        songArtist: String(menuData?.ownerName || 'WhatsApp Bot'),
+        songTitle: String(menuData?.botName || brand.name),
+        songArtist: String(menuData?.ownerName || TEXT.whatsappBot),
         timeZone: menuTimeZone,
       },
     });
@@ -94,12 +101,12 @@ const canvasvidMenu = {
           interactiveMessage: {
             header: headerVideo
               ? { videoMessage: headerVideo, hasMediaAttachment: true }
-              : { title: String(menuData?.botName || 'NEXORA MD'), hasMediaAttachment: false },
+              : { title: String(menuData?.botName || brand.name), hasMediaAttachment: false },
             body: {
-              text: `Welcome to ${menuData?.botName || 'NEXORA MD'} • ${menuData?.totalCommands || 0} commands`,
+              text: fill(strings.menu.welcomeToBot, { botName: menuData?.botName || brand.name, count: menuData?.totalCommands || 0 }),
             },
             footer: {
-              text: `Choose a category below\nPrefix: ${prefix}`,
+              text: `${strings.menu.chooseCategory}\n${strings.menu.prefix}: ${prefix}`,
               hasMediaAttachment: false,
             },
             nativeFlowMessage: {
@@ -108,10 +115,10 @@ const canvasvidMenu = {
                   name: 'single_select',
                   buttonParamsJson: JSON.stringify({
                     icon: 'DOCUMENT',
-                    title: 'COMMAND MENU',
+                    title: TEXT.commandMenu.toUpperCase(),
                     sections: [{
-                      title: 'CATEGORIES',
-                      highlight_label: 'NEXORA MENU 7',
+                      title: strings.menu.categories.toUpperCase(),
+                      highlight_label: fill(TEXT.highlight, { botName: menuData?.botName || brand.name }).toUpperCase(),
                       rows,
                     }],
                   }),
@@ -119,7 +126,7 @@ const canvasvidMenu = {
                 {
                   name: 'quick_reply',
                   buttonParamsJson: JSON.stringify({
-                    display_text: 'ALL COMMANDS',
+                    display_text: strings.menu.allCommands.toUpperCase(),
                     id: `${prefix}fulltext`,
                   }),
                 },

@@ -1,6 +1,18 @@
 import { actionCardWithAd } from '../../lib/interactiveKit.js';
 import { getBrandThumbnail } from '../../lib/cosmetics.js';
 
+// Edit text here
+const TEXT = {
+  description: "Allows everyone to use the bot (public mode).",
+  publicModeEnabledEveryone: `🌐 *Public mode enabled.*
+
+Everyone can now use commands.`,
+  settingSaved: "Setting saved",
+  switchSelf: "🔒 Switch to Self",
+  antiCall: "📵 Anti-Call",
+  publicMode: "🌐 PUBLIC MODE",
+};
+
 /**
  * Switches the bot into public mode: anyone can run non-owner-restricted
  * commands. Persisted to the database so the mode survives restarts, and
@@ -11,7 +23,7 @@ export default {
   name: 'public',
   aliases: [],
   category: 'owner',
-  description: 'Allows everyone to use the bot (public mode).',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -24,13 +36,13 @@ export default {
     // together, same visual as tagall.js's thumbnail but with actions attached.
     const thumbnailUrl = await getBrandThumbnail();
     return await actionCardWithAd(sock, m.from, {
-      text:   '🌐 *Public mode enabled.*\n\nEveryone can now use commands.',
-      footer: 'Setting saved',
+      text:   TEXT.publicModeEnabledEveryone,
+      footer: TEXT.settingSaved,
     }, [
-      { label: '🔒 Switch to Self', cmd: `${p}self` },
-      { label: '📵 Anti-Call',      cmd: `${p}anticall` },
+      { label: TEXT.switchSelf, cmd: `${p}self` },
+      { label: TEXT.antiCall,      cmd: `${p}anticall` },
     ], {
-      title: '🌐 PUBLIC MODE',
+      title: TEXT.publicMode,
       body:  'Setting saved',
       thumbnailUrl,
         originalImageUrl: thumbnailUrl,

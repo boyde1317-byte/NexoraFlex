@@ -1,26 +1,17 @@
-/**
- * iqc.js — .iqc / .qc2 — image quote-card maker (iOS-style fake chat quote).
- *
- * Ported from LUNA MD plugins/iqc.js.
- *
- * Differences from the LUNA original:
- *   - NexoraFlex plugin contract; `conn.sendMessage(m.chat, ...)` ->
- *     `sock.sendMessage(m.from, ...)`; `m.reply` for errors.
- *   - axios -> global fetch (axios is only an overrides entry in
- *     NexoraFlex, not a dependency). @napi-rs/canvas IS a NexoraFlex
- *     dependency and is kept.
- *   - Temp files go to os.tmpdir() instead of process.cwd()/temp, so
- *     nothing is written into the repo tree; both temp files are
- *     deleted after sending (best-effort).
- *   - Quoted-image download uses the house `m.quoted.download()` /
- *     `m.download()` pattern (see media/hd.js).
- *   - Branding: "iOS FAKE QUOTE" help text kept neutral; no LUNA strings.
- */
 import { createCanvas, loadImage, GlobalFonts } from '@napi-rs/canvas';
 import { writeFile, readFile } from 'node:fs/promises';
 import { existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Make an iOS-style quote card from text or a replied image.',
+  failed: 'Could not download that image ({status}).',
+  imageQuoteCardType: '💬 *IMAGE QUOTE CARD*\n\nType {prefix}{command} <text>\nOr reply to a message with {prefix}{command}\nExample: {prefix}{command} hello world',
+  failed2: 'FAILED\n{error}',
+};
 
 const APPLE_EMOJI_JSON_URL = 'https://media.githubusercontent.com/media/Ditzzx-vibecoder/entahlah/main/emoji-apple.json';
 
@@ -31,7 +22,7 @@ let bgImgBuffer = null;
 
 async function downloadFile(url) {
   const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-  if (!res.ok) throw new Error(`Download failed (${res.status}): ${url}`);
+  if (!res.ok) throw new Error(fill(TEXT.failed, { status: res.status }));
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -127,7 +118,7 @@ export default {
   name: 'iqc',
   aliases: ['qc2'],
   category: 'media',
-  description: 'Make an iOS-style quote card from text or a replied image. Usage: .iqc <text>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const command = 'iqc';
@@ -147,7 +138,7 @@ export default {
       } catch (_) {}
 
       if (!targetText && !targetImgBuffer) {
-        return await m.reply(`💬 *IMAGE QUOTE CARD*\n\nType ${p}${command} <text>\nOr reply to a message with ${p}${command}\nExample: ${p}${command} hello world`);
+        return await m.reply(fill(TEXT.imageQuoteCardType, { prefix: p, command: command }));
       }
 
       let ts = m.messageTimestamp;
@@ -324,7 +315,7 @@ export default {
       appleEmojiMap = null;
       console.error('[iqc]', error);
       try { await sock.sendMessage(m.from, { react: { text: '❌', key: m.key } }); } catch (_) {}
-      await m.reply(`❌ FAILED\n${error.message}`);
+      await m.reply(fill(TEXT.failed2, { error: error.message }));
     } finally {
       if (existsSync(outPath)) { try { unlinkSync(outPath); } catch (_) {} }
       if (existsSync(tmpImgPath)) { try { unlinkSync(tmpImgPath); } catch (_) {} }

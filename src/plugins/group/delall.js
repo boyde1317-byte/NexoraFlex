@@ -1,17 +1,14 @@
-/**
- * @file src/plugins/group/delall.js
- *
- * .delall — sweep every message the bot has recently sent in the
- * current chat (group or DM). Powered by src/lib/outgoingCache.js,
- * which transparently records every outgoing id (sendMessage returns
- * + relayMessage messageId, so rich cards and menus count too).
- *
- * Gates match .purge: group admins / owner. The cache is capped and
- * in-memory, so this is recent-message housekeeping — messages from
- * before the last restart aren't known. Deletes are paced (~180ms)
- * to avoid tripping server-side rate limits; sweep capped at 200.
- */
 import { getOutgoingKeys, dropOutgoing } from '../../lib/outgoingCache.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Delete every message the bot recently sent in this chat',
+  error: 'Nothing to sweep — I have no recent sent messages cached for this chat.',
+  message: '🧹 Sweeping my last *{length}* message{value}…',
+  already: '🧹 Swept *{deleted}* of *{length}* — {missed} were too old or already gone.',
+  message2: '🧹 Swept all *{deleted}* messages. Spotless. ✦',
+};
 
 const MAX_SWEEP = 200;
 const PACE_MS   = 180;
@@ -20,7 +17,7 @@ export default {
   name: 'delall',
   aliases: ['clearall', 'sweep', 'clearchat'],
   category: 'group',
-  description: 'Delete every message the bot recently sent in this chat',
+  description: TEXT.description,
   cooldown: 10000,
   permissions: { admin: true, owner: true },
   execute: async ({ sock, m }) => {
@@ -28,12 +25,12 @@ export default {
     const keys = getOutgoingKeys(m.from);
     if (!keys.length) {
       return await m.reply.error(
-        "Nothing to sweep — I have no recent sent messages cached for this chat."
+        TEXT.error
       );
     }
 
     const batch = keys.slice(-MAX_SWEEP);
-    await m.reply(`🧹 Sweeping my last *${batch.length}* message${batch.length !== 1 ? 's' : ''}…`);
+    await m.reply(fill(TEXT.message, { length: batch.length, value: batch.length !== 1 ? 's' : '' }));
 
     let deleted = 0;
     const gone = [];
@@ -49,8 +46,8 @@ export default {
 
     const missed = batch.length - deleted;
     const summary = missed > 0
-      ? `🧹 Swept *${deleted}* of *${batch.length}* — ${missed} were too old or already gone.`
-      : `🧹 Swept all *${deleted}* messages. Spotless. ✦`;
+      ? fill(TEXT.already, { deleted, length: batch.length, missed })
+      : fill(TEXT.message2, { deleted });
     await m.reply(summary);
   },
 };

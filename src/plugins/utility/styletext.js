@@ -1,3 +1,13 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: '✍️ Convert text into fancy Unicode styles (cursive, bold, bubbles...)',
+  usage: 'Usage: `{prefix}styletext <text>` or `{prefix}styletext <style> <text>`',
+  message: 'FANCY TEXT',
+  tooBig: 'Text too long — keep it under {max} characters.',
+};
 /**
  * styletext.js — fancy Unicode font styles (ported from OURIN DELUXE V3.4.1
  * tools/styleteks.js).
@@ -36,13 +46,13 @@ export default {
   name: 'styletext',
   aliases: ['fancytext', 'fontstyle', 'stylize'],
   category: 'utility',
-  description: '✍️ Convert text into fancy Unicode styles (cursive, bold, bubbles...)',
+  description: TEXT.description,
   cooldown: 2000,
 
   execute: async ({ m, args, prefix }) => {
     const p = prefix || '.';
     if (!args.length) {
-      return await m.reply.info(`Usage: \`${p}styletext <text>\` or \`${p}styletext <style> <text>\``, 'FANCY TEXT');
+      return await m.reply.info(fill(TEXT.usage, { prefix: p }), TEXT.message);
     }
 
     // Single style: .styletext cursive Hello world
@@ -58,7 +68,7 @@ export default {
     // All styles
     const text = args.join(' ');
     if (text.length > 500) {
-      return await m.reply.warn('Text too long — keep it under 500 characters.');
+      return await m.reply.warn(fill(TEXT.tooBig, { max: 500 }));
     }
     const lines = Object.entries(FONTS).map(([name, map]) => `*${name}*\n${applyStyle(text, map)}`);
     return await m.reply(lines.join('\n\n'));

@@ -1,6 +1,14 @@
 import { greetingBuilder } from '../greetingBuilder.js';
 import { greetingConfig } from '../greetingConfig.js';
 
+// Edit text here
+const TEXT = {
+  welcomeFile: 'Welcome.pdf',
+  goodbyeFile: 'Goodbye.pdf',
+  welcome: 'Welcome',
+  farewell: 'Farewell',
+};
+
 export const welcome2 = {
   id: 2,
   name: 'Document Card Greeting',
@@ -15,13 +23,13 @@ export const welcome2 = {
     const payload = {
       document: { url: imageUrl },
       mimetype: 'application/pdf',
-      fileName: isWelcome ? 'Welcome.pdf' : 'Goodbye.pdf',
+      fileName: isWelcome ? TEXT.welcomeFile : TEXT.goodbyeFile,
       caption: caption,
       mentions: [userJid],
       contextInfo: {
         mentionedJid: [userJid],
         externalAdReply: {
-          title: isWelcome ? 'Welcome' : 'Farewell',
+          title: isWelcome ? TEXT.welcome : TEXT.farewell,
           body: variables.groupName,
           mediaType: 1,
           thumbnailUrl: thumbnailPic,

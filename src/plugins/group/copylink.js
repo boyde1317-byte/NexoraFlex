@@ -1,22 +1,29 @@
-/**
- * copylink.js — Fetch and copy the current group's invite link.
- *
- * Fixed: removed 'grouplink' alias that conflicted with grouplink.js.
- */
 import { copyResultCard } from '../../lib/interactiveKit.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Get the current group\'s invite link with a copy button.',
+  text: '🔗 *Group Invite Link*\n\n{link}',
+  label: '📋 Copy Link',
+  footer: '{botName}',
+  text2: '🔄 Revoke Link',
+  failed: 'Could not fetch the invite link: {error}',
+};
 
 export default {
   name: 'copylink',
   aliases: ['gcl'],
   category: 'group',
-  description: 'Get the current group\'s invite link with a copy button.',
+  description: TEXT.description,
   cooldown: 5000,
   permissions: { admin: true },
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
 
     if (!m.isGroup) {
-      return await m.reply.error('This command only works in groups.');
+      return await m.reply.error(strings.permissions.groupOnly);
     }
 
     try {
@@ -24,16 +31,16 @@ export default {
       const link = `https://chat.whatsapp.com/${code}`;
 
       await copyResultCard(sock, m.from, {
-        text:       `🔗 *Group Invite Link*\n\n${link}`,
-        copyLabel:  '📋 Copy Link',
+        text:       fill(TEXT.text, { link }),
+        copyLabel:  TEXT.label,
         copyValue:  link,
-        footer:     'NEXORA MD',
+        footer:     fill(TEXT.footer, { botName: brand.name }),
         extraButtons: [
-          { text: '🔄 Revoke Link', id: `${p}revoke` },
+          { text: TEXT.text2, id: `${p}revoke` },
         ],
       }, { quoted: m });
     } catch (err) {
-      await m.reply.error(`Could not fetch the invite link: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
   }
 };

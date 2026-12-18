@@ -10,6 +10,12 @@ import {
   sendSoundStickerParts,
 } from '../../lib/soundSticker.js';
 import { isAnimatedSticker } from '../../lib/stickerMedia.js';
+
+// Edit text here
+const TEXT = {
+  description: "Save and send native sticker annotations; use .unrstc to remove recorded reactions.",
+};
+
 import {
   MAX_REACTION_STICKERS,
   deleteReactionSticker,
@@ -176,7 +182,7 @@ export default {
   name: 'rstc',
   aliases: ['reactsticker', 'stickerreact'],
   category: 'owner',
-  description: 'Save and send native sticker annotations; use .unrstc to remove recorded reactions.',
+  description: TEXT.description,
   permissions: { owner: true },
   execute: async ({ sock, m, args, prefix }) => {
     const [subcommand, ...rest] = args;

@@ -1,30 +1,32 @@
-/**
- * @file src/plugins/media/musiccard.js
- * .musiccard — turns a photo into a Spotify-style now-playing card.
- *
- * Reply to any image with `.musiccard Title|Artist` (or send the image with
- * that caption). Rendered by the NEXORA Card Engine so it matches the rank
- * and level-up cards' brand language. If no image is attached, falls back
- * to a gradient cover so the command still works for title/artist fun.
- */
-
 import { downloadMediaMessage } from 'baileys';
 import { renderMusicCard } from '../../lib/cardEngine.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { DownloadProgress } from '../../lib/progress.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Turns a photo into a now-playing music card.',
+  untitledTrackTitle: 'Untitled Track',
+  unknownArtist: 'Unknown Artist',
+  renderingCard: 'Rendering card',
+  musiccardTitleArtist: '🎵 *{briefTitle}* — _{artist}_\n{note}_{prefix}musiccard <Title>|<Artist>_',
+  couldNotRenderThe: 'Could not render the music card: {error}',
+  noImageAttached: '_(no image attached — used the gradient cover; reply to a photo for the real thing)_\n',
+};
 
 function parseBrief(text) {
   const raw = (text || '').trim();
-  if (!raw) return { title: 'Untitled Track', artist: 'Unknown Artist' };
+  if (!raw) return { title: TEXT.untitledTrackTitle, artist: TEXT.unknownArtist };
   const [title, artist] = raw.split('|').map(s => s.trim());
-  return { title: title || 'Untitled Track', artist: artist || 'Unknown Artist' };
+  return { title: title || TEXT.untitledTrackTitle, artist: artist || TEXT.unknownArtist };
 }
 
 export default {
   name: 'musiccard',
   aliases: ['mcard', 'nowplaying'],
   category: 'media',
-  description: 'Turns a photo into a now-playing music card. Usage: .musiccard <Title>|<Artist> (reply to an image)',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, rawMessage }) => {
     const p = prefix || '.';
@@ -32,7 +34,7 @@ export default {
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start('Rendering card');
+      await progress.start(TEXT.renderingCard);
       try {
         let coverBuffer = null;
         const isImage = m.msg?.mimetype?.includes('image') || m.quoted?.mimetype?.includes('image');
@@ -59,12 +61,10 @@ export default {
         await sock.sendMessage(m.from, {
           image: card,
           caption:
-            `🎵 *${brief.title}* — _${brief.artist}_\n` +
-            (isImage ? '' : `_(no image attached — used the gradient cover; reply to a photo for the real thing)_\n`) +
-            `_${p}musiccard <Title>|<Artist>_`,
+            fill(TEXT.musiccardTitleArtist, { briefTitle: brief.title, artist: brief.artist, note: (isImage ? '' : TEXT.noImageAttached), prefix: p }),
         }, { quoted: m });
       } catch (err) {
-        await m.reply.error(`Could not render the music card: ${err.message}`);
+        await m.reply.error(fill(TEXT.couldNotRenderThe, { error: err.message }));
         throw err;
       }
     });

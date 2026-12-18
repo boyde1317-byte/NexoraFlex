@@ -3,15 +3,12 @@ import { imageManager } from '../images/imageManager.js';
 import { menuManager } from './manager.js';
 import { buildMenuBanner } from '../lib/waUtils.js';
 
-/**
- * Executes a menu renderer inside a try/catch containment zone.
- * If the renderer crashes or is unsupported by the platform,
- * it falls back to sending a beautifully formatted text menu with a
- * fake product catalog quote + externalAdReply banner (.about command style).
- * 
- * @param {Function} renderFn - The active menu renderer function to execute
- * @param {object} context - Context params: { sock, m, menuData }
- */
+// Edit text here
+const TEXT = {
+  notice: 'Notice: the menu layout hit an error, so here is the plain text menu.',
+};
+
+// A crashed renderer degrades to the text menu instead of silence.
 export const runWithFallback = async (renderFn, { sock, m, menuData }) => {
   try {
     await renderFn({ sock, m, menuData });
@@ -20,9 +17,8 @@ export const runWithFallback = async (renderFn, { sock, m, menuData }) => {
     
     try {
       const fallbackText = buildTextMenu(menuData);
-      const notice = `⚠️ *Notice:* The configured premium menu layout encountered a render error and safely degraded to standard text.\n\n${fallbackText}`;
+      const notice = `⚠️ *${TEXT.notice}*\n\n${fallbackText}`;
 
-      // Fetch the active menu's image for the banner + fake quote
       let visual = {};
       try {
         const activeId = menuManager.getActiveMenu()?.id || 1;

@@ -1,3 +1,11 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Show the current group invite link.',
+  failed: 'Failed to get the group link: {error}',
+};
 /**
  * linkgc.js — .linkgc — show the current group invite link.
  *
@@ -10,7 +18,7 @@ export default {
   name: 'linkgc',
   aliases: [],
   category: 'group',
-  description: 'Show the current group invite link.',
+  description: TEXT.description,
   permissions: { groupOnly: true, admin: true, botAdmin: true },
   cooldown: 5000,
   execute: async ({ m, sock }) => {
@@ -18,7 +26,7 @@ export default {
       const code = await sock.groupInviteCode(m.from);
       await m.reply(`https://chat.whatsapp.com/${code}`);
     } catch (err) {
-      await m.reply.error(`Failed to get the group link: ${err.message}`);
+      await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
   },
 };

@@ -5,6 +5,18 @@ import {
   getResponseMode,
   normalizeResponseMode,
 } from '../../lib/responseRenderer.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Choose how official bot replies are rendered.',
+  done: '✅ Response renderer set to *{mode}*.',
+  intro: '🎛️ *RESPONSE RENDERER*\n\nCurrent mode: *{mode}*\n\nChoose how {botName} should render official bot replies.',
+  footer: 'This setting applies bot-wide and persists after restart.',
+  button: 'Switch response style',
+  sectionTitle: 'Response styles',
+};
 
 function modeStatus(mode) {
   return RESPONSE_MODES[mode]?.title || RESPONSE_MODES[DEFAULT_RESPONSE_MODE].title;
@@ -14,7 +26,7 @@ export default {
   name: 'switchresp',
   aliases: ['responsemode', 'respmode'],
   category: 'owner',
-  description: 'Choose how official NEXORA replies are rendered.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 2000,
   execute: async ({ m, sock, args, db, prefix }) => {
@@ -25,15 +37,15 @@ export default {
 
     if (selected && valid) {
       db.setSettings({ responseMode: selected });
-      return m.reply(`✅ Response renderer set to *${modeStatus(selected)}*.`);
+      return m.reply(fill(TEXT.done, { mode: modeStatus(selected) }));
     }
 
     const current = getResponseMode(db);
     return selectMenu(sock, m.from, {
-      text: `🎛️ *RESPONSE RENDERER*\n\nCurrent mode: *${modeStatus(current)}*\n\nChoose how NEXORA should render official bot replies.`,
-      footer: 'This setting applies bot-wide and persists after restart.',
-    }, 'Switch response style', [{
-      title: 'Response styles',
+      text: fill(TEXT.intro, { mode: modeStatus(current), botName: brand.name }),
+      footer: TEXT.footer,
+    }, TEXT.button, [{
+      title: TEXT.sectionTitle,
       rows: Object.values(RESPONSE_MODES).map((mode) => ({
         id: `${p}switchresp ${mode.key}`,
         title: mode.title,

@@ -1,2 +1,7 @@
 import { makeActionPlugin } from '../../lib/rpgPluginFactory.js';
-export default makeActionPlugin('hunt', '🏹', 'Head into the bush for meat and rare finds.');
+// Edit text here
+const TEXT = {
+  description: "Head into the bush for meat and rare finds.",
+};
+
+export default makeActionPlugin('hunt', '🏹', TEXT.description);

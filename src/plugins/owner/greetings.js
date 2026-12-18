@@ -1,20 +1,30 @@
-/**
- * greetings.js — toggle BOTH welcome and goodbye messages at once.
- *
- * .greetings            → status of both (this group + global default)
- * .greetings on/off     → enable/disable both (per-group in a group,
- *                         global default in DM)
- *
- * Individual control stays available: .welcome on/off, .goodbye on/off.
- */
 import { greetingConfig } from '../../greetings/greetingConfig.js';
 import { db } from '../../database/db.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Toggle welcome AND goodbye messages at once (per-group or global). Usage: .greetings on|off",
+  welcomeGlobalWelcomeGoodbye: `*Welcome — Global:* {globalWelcome}
+*Goodbye — Global:* {globalGoodbye}`,
+  groupWelcomeStateGoodbye: `*This Group:*
+• Welcome: {state}
+• Goodbye: {state2}
+
+*Global Default:*
+• Welcome: {globalWelcome}
+• Goodbye: {globalGoodbye}`,
+  infoUsagePrefixGreetings: "{info}\n\nUsage:\n• `{prefix}greetings on` — Enable BOTH {scope}\n• `{prefix}greetings off` — Disable BOTH {scope}\n\nIn a group, toggles per-group. In DM, toggles the global default.\nIndividual: `{prefix}welcome`, `{prefix}goodbye`.",
+  greetingsControls: "GREETINGS CONTROLS",
+  welcomeGoodbyeMessagesAre: "👋 Welcome *and* goodbye messages are now *{state}* in *this group*!",
+  globalWelcomeGoodbyeNotifications: "👋 Global welcome *and* goodbye notifications are now *{state}*!",
+};
 
 export default {
   name: 'greetings',
   aliases: ['greeting', 'greets'],
   category: 'owner',
-  description: 'Toggle welcome AND goodbye messages at once (per-group or global). Usage: .greetings on|off',
+  description: TEXT.description,
   permissions: {
     owner: true
   },
@@ -27,22 +37,17 @@ export default {
       // Show both per-group and global status
       const globalWelcome = greetingConfig.getEnabled() ? 'ON' : 'OFF';
       const globalGoodbye = greetingConfig.getGoodbyeEnabled() ? 'ON' : 'OFF';
-      let info = `*Welcome — Global:* ${globalWelcome}\n*Goodbye — Global:* ${globalGoodbye}`;
+      let info = fill(TEXT.welcomeGlobalWelcomeGoodbye, { globalWelcome: globalWelcome, globalGoodbye: globalGoodbye });
 
       if (m.isGroup) {
         const groupData = db.getGroup(m.from);
         info =
-          `*This Group:*\n` +
-          `• Welcome: ${groupData.welcome ? 'ON' : 'OFF'}\n` +
-          `• Goodbye: ${groupData.goodbye ? 'ON' : 'OFF'}\n\n` +
-          `*Global Default:*\n` +
-          `• Welcome: ${globalWelcome}\n` +
-          `• Goodbye: ${globalGoodbye}`;
+          fill(TEXT.groupWelcomeStateGoodbye, { state: groupData.welcome ? 'ON' : 'OFF', state2: groupData.goodbye ? 'ON' : 'OFF', globalWelcome: globalWelcome, globalGoodbye: globalGoodbye });
       }
 
       return await m.reply.info(
-        `${info}\n\nUsage:\n• \`${p}greetings on\` — Enable BOTH ${m.isGroup ? 'in this group' : 'globally'}\n• \`${p}greetings off\` — Disable BOTH ${m.isGroup ? 'in this group' : 'globally'}\n\nIn a group, toggles per-group. In DM, toggles the global default.\nIndividual: \`${p}welcome\`, \`${p}goodbye\`.`,
-        'GREETINGS CONTROLS'
+        fill(TEXT.infoUsagePrefixGreetings, { info: info, prefix: p, scope: m.isGroup ? 'in this group' : 'globally' }),
+        TEXT.greetingsControls
       );
     }
 
@@ -52,14 +57,14 @@ export default {
       // Per-group toggle — both flags in one write
       db.setGroup(m.from, { welcome: enabled, goodbye: enabled });
       await m.reply.success(
-        `👋 Welcome *and* goodbye messages are now *${enabled ? 'ENABLED' : 'DISABLED'}* in *this group*!`
+        fill(TEXT.welcomeGoodbyeMessagesAre, { state: enabled ? 'ENABLED' : 'DISABLED' })
       );
     } else {
       // Global toggle (DM context)
       greetingConfig.setEnabled(enabled);
       greetingConfig.setGoodbyeEnabled(enabled);
       await m.reply.success(
-        `👋 Global welcome *and* goodbye notifications are now *${enabled ? 'ENABLED' : 'DISABLED'}*!`
+        fill(TEXT.globalWelcomeGoodbyeNotifications, { state: enabled ? 'ENABLED' : 'DISABLED' })
       );
     }
   }

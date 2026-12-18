@@ -1,25 +1,24 @@
-/**
- * ssweb2.js — .ssweb2 — screenshot a website via screenshotmachine.com.
- *
- * Ported from LUNA MD plugins/tools-ssweb.js, unchanged in behaviour:
- * fetch a session cookie from the homepage, POST the URL to capture.php,
- * then download the resulting image. Global fetch only, no new deps.
- *
- * Why ssweb2: NexoraFlex already ships src/plugins/web/screenshot.js
- * (.screenshot, aliases ssweb/webshot). This keeps the LUNA
- * screenshotmachine implementation under its own name — the house
- * command and its `ssweb` alias are untouched.
- */
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Screenshot a website.',
+  usage: 'Example: {prefix}ssweb2 https://example.com',
+  failed: 'Could not start the screenshot session. Please try again.',
+  statusWasNotSuccessful: 'The screenshot service did not accept that link.',
+  urlParamMustNot: 'Enter a website link first.',
+};
+
 export default {
   name: 'ssweb2',
   aliases: [],
   category: 'web',
-  description: 'Screenshot a website. Usage: .ssweb2 https://example.com',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     try {
-      if (!args[0]) throw new Error(`Example: ${p}ssweb2 https://example.com`);
+      if (!args[0]) throw new Error(fill(TEXT.usage, { prefix: p }));
       const buff = await ssweb.capture(args[0]);
       await sock.sendMessage(m.from, { image: buff }, { quoted: m });
     } catch (e) {
@@ -53,11 +52,11 @@ const ssweb = {
         ?.split(',')
         .map((v) => v.split(';')[0])
         .join('; ') || '';
-    if (!cookie) throw Error('failed to get cookie');
+    if (!cookie) throw Error(TEXT.failed);
     return { cookie };
   },
   async getBuffer(reqObj, cookie) {
-    if (reqObj.status !== 'success') throw Error('status was not successful');
+    if (reqObj.status !== 'success') throw Error(TEXT.statusWasNotSuccessful);
     const { link } = reqObj;
     const r = await fetch(this._static.baseUrl + '/' + link, { headers: { cookie } });
     if (!r.ok) throw Error(`${r.status} ${r.statusText} ${this.pretyError(await r.text())}`);
@@ -80,7 +79,7 @@ const ssweb = {
     return { reqObj };
   },
   async capture(url) {
-    if (!url) throw Error('url param must not be empty');
+    if (!url) throw Error(TEXT.urlParamMustNot);
     const { cookie } = await this.getCookie();
     const { reqObj } = await this.req(url, cookie);
     const { buffer } = await this.getBuffer(reqObj, cookie);

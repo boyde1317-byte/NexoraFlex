@@ -1,42 +1,43 @@
-/**
- * @file src/plugins/general/commerce.js
- *
- * .product / .ordercard / .pollresult — native WA commerce message types.
- *
- * The fork (baileys v0.3.18-r9) carries first-class builders for the legacy
- * commerce wire types that most Baileys forks expose only via raw relay
- * (and that xzcbailz's docs advertise, but half-broken):
- *
- *   .product <title> | <price> [currency] | [description] [| url]
- *     → Message.productMessage — the classic WhatsApp product card
- *       (image header + title/description + price + "Visit" link).
- *       Reply to an image to use it as the product image; falls back to
- *       the brand menu image. priceAmount1000 is in thousandths, so a
- *       price of 50 goes on the wire as 50000 — the plugin handles that.
- *       The fork's builder requires businessOwnerJid, so the sending
- *       session's own JID is attached (the card renders as "your" shop).
- *
- *   .ordercard <title> | <amount> [currency] | [note]
- *     → Message.orderMessage (status INQUIRY, surface CATALOG) — the
- *       "Gotta get a grip" style order bubble with total + thumbnail.
- *       Fork builder requires a thumbnail Buffer: replied image or the
- *       brand menu image.
- *
- *   .pollresult <name> | <option>:<votes> | <option>:<votes> ...
- *     → Message.pollResultSnapshotMessage — a finished-poll result card
- *       (PollType.POLL) with arbitrary vote counts.
- *
- * All three ride the fork's sendMessage builders / raw Message passthrough
- * — no client-side hacks, fully renderable on every WhatsApp client.
- */
-
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { imageManager } from '../../images/imageManager.js';
 import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Native WhatsApp commerce cards: product, order, catalog, invoice, payment request, poll result.',
+  originReplied: 'replied image',
+  originDefault: 'default',
+  usage: 'Usage:\n`{prefix}product Title | 50 GHS | Description`\n`{prefix}ordercard Title | 50 GHS | Note`\n`{prefix}pollresult Question | Option A:12 | Option B:8`\n\n_Tip: reply to an image to use it as the product/thumbnail image._',
+  productUsage: 'Invalid format. Usage: `{prefix}product Title | 50 GHS | Description | sale:40 | btn:Buy Now >> https://link`',
+  noImage: 'No image available — reply to an image or set the default menu image.',
+  noThumbnail: 'No thumbnail available — reply to an image or set the default menu image.',
+  noAttachment: 'No attachment available — reply to an image or set the default menu image.',
+  priceLabel: '{amount} {currency}',
+  retailerFooter: '{retailer} • {price}',
+  fusionSent: '🛍️ Fusion card sent (product-in-header, r12) — *{title}* @ {price} • {buttons} button{plural}. Did the product card paint?',
+  saleSubtitle: '{amount} {currency} → {sale} {currency}',
+  interactiveSent: '🛍️ Interactive product card sent — *{title}* @ {price} • {buttons} button{plural} (image: {origin})',
+  productSent: '🛍️ Product card sent — *{title}* @ {amount} {currency}{sale}{count} (image: {origin})',
+  saleSuffix: ' (sale: {sale})',
+  imagesSuffix: ' • {count} images',
+  catalogUsage: 'Invalid format. Usage: `{prefix}catalog {botName} Store | Premium hosting & tools` — reply to an image for the catalog cover.',
+  catalogSent: '🏬 Catalog card sent — *{title}* (cover: {origin})',
+  ordercardUsage: 'Invalid format. Usage: `{prefix}ordercard Order Title | 50 GHS | Note`',
+  orderSent: '🧾 Order card sent — *{title}* · total {amount} {currency} (thumbnail: {origin})',
+  pollUsage: 'Need a question and 2+ options. Usage: `{prefix}pollresult Best OS? | Ubuntu:34 | Debian:12`',
+  pollSent: '📊 Poll result snapshot sent — *{name}* ({total} total votes)',
+  invoiceWord: 'Invoice',
+  invoiceSent: '🧾 Invoice card sent — _{note}_ (attachment: {origin})',
+  payreqUsage: 'Invalid format. Usage: `{prefix}requestpayment 50 GHS | Note` — reply to the person you\'re billing.',
+  payreqNote: 'Payment request: {amount} {currency}',
+  payreqSent: '💳 Payment request sent — *{amount} {currency}* → {target} (expires in 24h)',
+  unknownSub: 'Unknown subcommand. Try `{prefix}product`, `{prefix}ordercard` or `{prefix}pollresult`.',
+  action: 'Commerce card',
+};
 
 const DEFAULT_CURRENCY = 'GHS';
 
-/** "50" | "50 ghs" | "50,GHS" → { amount, currency } */
 function parsePrice(token) {
   const m = String(token || '').trim().match(/^([\d.,]+)\s*[,\s]\s*([A-Za-z]{3})$|^([\d.,]+)$|^([\d.,]+)\s+([A-Za-z]{3})$/);
   if (!m) return null;
@@ -45,27 +46,24 @@ function parsePrice(token) {
   return { amount: Number(m[4].replace(/,/g, '')), currency: m[5].toUpperCase() };
 }
 
-/** The session's own user JID (strips the device suffix). */
 function ownJid(sock) {
   const id = sock.user?.id || '';
   return id.split(':')[0].replace(/@s\.whatsapp\.net$/, '') + '@s.whatsapp.net';
 }
 
 async function resolveImage(m) {
-  // 1. replied image
   const quoted = m.quoted;
   if (quoted && (quoted.imageMessage || quoted.message?.imageMessage)) {
     try {
-      return { buffer: await quoted.download(), origin: 'replied image' };
-    } catch { /* fall through */ }
+      return { buffer: await quoted.download(), origin: TEXT.originReplied };
+    } catch {}
   }
-  // 2. brand menu image
   try {
     const img = await imageManager.getMenuImage(5);
-    if (img?.buffer) return { buffer: img.buffer, origin: 'default' };
+    if (img?.buffer) return { buffer: img.buffer, origin: TEXT.originDefault };
     if (img?.source?.startsWith?.('http')) {
       const res = await fetch(img.source);
-      if (res.ok) return { buffer: Buffer.from(await res.arrayBuffer()), origin: 'default' };
+      if (res.ok) return { buffer: Buffer.from(await res.arrayBuffer()), origin: TEXT.originDefault };
     }
   } catch { /* fall through */ }
   return null;
@@ -75,7 +73,7 @@ export default {
   name: 'product',
   aliases: ['productcard', 'ordercard', 'pollresult', 'invoice', 'requestpayment', 'payreq', 'catalog'],
   category: 'general',
-  description: 'Native WA commerce cards: .product (product card), .ordercard (order bubble), .pollresult (result snapshot).',
+  description: TEXT.description,
   cooldown: 10000,
   execute: async ({ sock, m, prefix, args, commandName }) => {
     const p = prefix || '.';
@@ -85,12 +83,9 @@ export default {
       const arg = (text || '').trim();
       const parts = arg.split('|').map(s => s.trim()).filter(Boolean);
       if (!parts.length) {
-        return await m.reply.error(
-          `Usage:\n\`${p}product Title | 50 GHS | Description\`\n\`${p}ordercard Title | 50 GHS | Note\`\n\`${p}pollresult Question | Option A:12 | Option B:8\`\n\n_Tip: reply to an image to use it as the product/thumbnail image._`
-        );
+        return await m.reply.error(fill(TEXT.usage, { prefix: p }));
       }
 
-      // ── .product — Message.productMessage ──────────────────────────────
       if (command === 'product' || command === 'productcard') {
         // Parts: Title | Price | [Description] [| flag:value...]
         // Flags (any position after the price, key:value form):
@@ -102,7 +97,7 @@ export default {
         const [title, priceTok, ...rest] = parts;
         const price = parsePrice(priceTok);
         if (!title || !price) {
-          return await m.reply.error(`Invalid format. Usage: \`${p}product ${'Title'} | 50 GHS | Description | sale:40 | btn:Buy Now >> https://link\``);
+          return await m.reply.error(fill(TEXT.productUsage, { prefix: p }));
         }
 
         const flags = {};
@@ -132,10 +127,9 @@ export default {
         const count = Math.max(1, Math.min(30, parseInt(flags.count, 10) || 1));
 
         const img = await resolveImage(m);
-        if (!img) return await m.reply.error('No image available — reply to an image or set the default menu image.');
+        if (!img) return await m.reply.error(TEXT.noImage);
 
         const snapshot = {
-          // Every embedded ProductSnapshot field the fork's proto carries:
           productId: 'SB7-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
           title: title.slice(0, 160),
           description: desc.slice(0, 400),
@@ -147,13 +141,9 @@ export default {
           ...(flags.retailer ? { retailerId: flags.retailer.slice(0, 64) } : {}),
           ...(flags.url ? { url: flags.url.slice(0, 256) } : {})
         };
-        const priceLabel = `${sale ? sale.amount : price.amount} ${price.currency}`;
+        const priceLabel = fill(TEXT.priceLabel, { amount: sale ? sale.amount : price.amount, currency: price.currency });
 
         if (btns.length && flags.hdr === 'card') {
-          // TRUE FUSION ATTEMPT — full product snapshot card inside the
-          // interactive header (fork r12: hasMediaAttachment false) with the
-          // native-flow buttons beneath it. If the client paints this, it's the
-          // real "product card + interactive" unit.
           await sock.sendMessage(m.from, {
             nativeFlow: btns,
             productHeader: {
@@ -164,28 +154,26 @@ export default {
               image: img.buffer
             },
             text: desc.slice(0, 512) || `${title}`,
-            footer: flags.retailer ? `${flags.retailer} • ${priceLabel}` : priceLabel
+            footer: flags.retailer ? fill(TEXT.retailerFooter, { retailer: flags.retailer, price: priceLabel }) : priceLabel
           }, { quoted: m });
 
           return await m.reply.success(
-            `🛍️ Fusion card sent (product-in-header, r12) — *${title}* @ ${priceLabel} • ${btns.length} button${btns.length > 1 ? 's' : ''}. Did the product card paint?`
+            fill(TEXT.fusionSent, { title, price: priceLabel, buttons: btns.length, plural: btns.length > 1 ? 's' : '' })
           );
         }
 
         if (btns.length) {
-          // Interactive product card — image header + title + price subtitle,
-          // native-flow buttons beneath (client-verified render path).
           await sock.sendMessage(m.from, {
             nativeFlow: btns,
             title: title.slice(0, 60),
-            subtitle: sale ? `${price.amount} ${price.currency} → ${sale.amount} ${price.currency}` : `${price.amount} ${price.currency}`,
+            subtitle: sale ? fill(TEXT.saleSubtitle, { amount: price.amount, currency: price.currency, sale: sale.amount }) : fill(TEXT.priceLabel, { amount: price.amount, currency: price.currency }),
             image: img.buffer,
             text: desc.slice(0, 512) || `${title}`,
-            footer: flags.retailer ? `${flags.retailer} • ${priceLabel}` : priceLabel
+            footer: flags.retailer ? fill(TEXT.retailerFooter, { retailer: flags.retailer, price: priceLabel }) : priceLabel
           }, { quoted: m });
 
           return await m.reply.success(
-            `🛍️ Interactive product card sent — *${title}* @ ${priceLabel} • ${btns.length} button${btns.length > 1 ? 's' : ''} (image: ${img.origin})`
+            fill(TEXT.interactiveSent, { title, price: priceLabel, buttons: btns.length, plural: btns.length > 1 ? 's' : '', origin: img.origin })
           );
         }
 
@@ -198,22 +186,17 @@ export default {
         }, { quoted: m });
 
         return await m.reply.success(
-          `🛍️ Product card sent — *${title}* @ ${price.amount} ${price.currency}${sale ? ` (sale: ${sale.amount})` : ''}${count > 1 ? ` • ${count} images` : ''} (image: ${img.origin})`
+          fill(TEXT.productSent, { title, amount: price.amount, currency: price.currency, sale: sale ? fill(TEXT.saleSuffix, { sale: sale.amount }) : '', count: count > 1 ? fill(TEXT.imagesSuffix, { count }) : '', origin: img.origin })
         );
       }
 
-      // ── .catalog — ProductMessage.catalog (embedded CatalogSnapshot) ────
-      // Unlike the product-LIST rows (which render purely from a server-side
-      // business catalog and can't be faked), the catalog CARD variant embeds
-      // its own data on the wire: catalogImage + title + description. Fork
-      // v0.3.18-r10 builder: pass `catalog` instead of `product`.
       if (command === 'catalog') {
         const [title, ...descParts] = parts;
         if (!title) {
-          return await m.reply.error(`Invalid format. Usage: \`${p}catalog NEXORA Store | Premium hosting & tools\` — reply to an image for the catalog cover.`);
+          return await m.reply.error(fill(TEXT.catalogUsage, { prefix: p, botName: brand.name.split(' ')[0] }));
         }
         const img = await resolveImage(m);
-        if (!img) return await m.reply.error('No image available — reply to an image or set the default menu image.');
+        if (!img) return await m.reply.error(TEXT.noImage);
 
         await sock.sendMessage(m.from, {
           businessOwnerJid: ownJid(sock),
@@ -222,25 +205,22 @@ export default {
             description: (descParts.join(' ') || title).slice(0, 300)
           },
           body: title.slice(0, 140),
-          footer: brand.copyright || 'NEXORA',
+          footer: brand.copyright || brand.name.split(' ')[0],
           image: img.buffer
         }, { quoted: m });
 
-        return await m.reply.success(`🏬 Catalog card sent — *${title}* (cover: ${img.origin})`);
+        return await m.reply.success(fill(TEXT.catalogSent, { title, origin: img.origin }));
       }
 
-            // ── .ordercard — Message.orderMessage ──────────────────────────────
       if (command === 'ordercard') {
         const [title, priceTok, note] = parts;
         const price = parsePrice(priceTok);
         if (!title || !price) {
-          return await m.reply.error(`Invalid format. Usage: \`${p}ordercard Order Title | 50 GHS | Note\``);
+          return await m.reply.error(fill(TEXT.ordercardUsage, { prefix: p }));
         }
         const img = await resolveImage(m);
-        if (!img) return await m.reply.error('No thumbnail available — reply to an image or set the default menu image.');
+        if (!img) return await m.reply.error(TEXT.noThumbnail);
 
-        // Fork builder keys off `orderText` and requires `thumbnail` as a Buffer;
-        // everything else is spread into the proto orderMessage fields.
         await sock.sendMessage(m.from, {
           orderText: note || title,
           orderTitle: title.slice(0, 120),
@@ -250,15 +230,14 @@ export default {
         }, { quoted: m });
 
         return await m.reply.success(
-          `🧾 Order card sent — *${title}* · total ${price.amount} ${price.currency} (thumbnail: ${img.origin})`
+          fill(TEXT.orderSent, { title, amount: price.amount, currency: price.currency, origin: img.origin })
         );
       }
 
-      // ── .pollresult — Message.pollResultSnapshotMessage ─────────────────
       if (command === 'pollresult') {
         const [name, ...voteParts] = parts;
         if (!name || voteParts.length < 2) {
-          return await m.reply.error(`Need a question and 2+ options. Usage: \`${p}pollresult Best OS? | Ubuntu:34 | Debian:12\``);
+          return await m.reply.error(fill(TEXT.pollUsage, { prefix: p }));
         }
         const pollVotes = voteParts.map(vp => {
           const [opt, votes] = vp.split(':').map(s => s.trim());
@@ -269,40 +248,35 @@ export default {
         await sock.sendMessage(m.from, {
           pollResultSnapshotMessage: {
             name,
-            pollType: 0, // proto.Message.PollType.POLL
+            pollType: 0,
             pollVotes
           }
         }, { quoted: m });
 
-        return await m.reply.success(`📊 Poll result snapshot sent — *${name}* (${totalVotes} total votes)`);
+        return await m.reply.success(fill(TEXT.pollSent, { name, total: totalVotes }));
       }
 
-      // ── .invoice — Message.invoiceMessage ─────────────────────────────
       if (command === 'invoice') {
-        const note = (parts.join(' ') || 'Invoice').slice(0, 300);
+        const note = (parts.join(' ') || TEXT.invoiceWord).slice(0, 300);
         const img = await resolveImage(m);
-        if (!img) return await m.reply.error('No attachment available — reply to an image or set the default menu image.');
+        if (!img) return await m.reply.error(TEXT.noAttachment);
 
-        // Fork builder keys off `invoiceNote` + a prepared image message:
-        // builds invoiceMessage with attachment metadata + note + token.
         await sock.sendMessage(m.from, {
           image: img.buffer,
           invoiceNote: note
         }, { quoted: m });
 
-        return await m.reply.success(`🧾 Invoice card sent — _${note.slice(0, 60)}_ (attachment: ${img.origin})`);
+        return await m.reply.success(fill(TEXT.invoiceSent, { note: note.slice(0, 60), origin: img.origin }));
       }
 
-      // ── .requestpayment — Message.requestPaymentMessage ────────────────
       if (command === 'requestpayment' || command === 'payreq') {
         const [priceTok, ...noteParts] = parts;
         const price = parsePrice(priceTok);
         if (!price) {
-          return await m.reply.error(`Invalid format. Usage: \`${p}requestpayment 50 GHS | Note\` — reply to the person you're billing.`);
+          return await m.reply.error(fill(TEXT.payreqUsage, { prefix: p }));
         }
-        const note = noteParts.join(' ') || `Payment request: ${price.amount} ${price.currency}`;
+        const note = noteParts.join(' ') || fill(TEXT.payreqNote, { amount: price.amount, currency: price.currency });
 
-        // Target: replied-to sender, mentioned user, or the command sender.
         const target = (m.quoted?.sender) || (m.mentionedJid?.[0]) || m.sender;
 
         // Fork builder keys off `requestPaymentFrom`; amount fields spread over
@@ -317,13 +291,13 @@ export default {
         }, { quoted: m });
 
         const payId = await resolveDisplayIdentity(sock, target, m.isGroup ? m.from : null);
-        return await m.reply.success(`💳 Payment request sent — *${price.amount} ${price.currency}* → ${payId.number ? '+' + payId.number : payId.label} (expires in 24h)`);
+        return await m.reply.success(fill(TEXT.payreqSent, { amount: price.amount, currency: price.currency, target: payId.number ? '+' + payId.number : payId.label }));
       }
 
-            return await m.reply.error(`Unknown subcommand. Try \`${p}product\`, \`${p}ordercard\` or \`${p}pollresult\`.`);
+            return await m.reply.error(fill(TEXT.unknownSub, { prefix: p }));
     } catch (err) {
       console.error('[commerce] Error:', err);
-      return await m.reply.error(`Commerce card failed: ${err.message}`);
+      return await m.reply.error(fill(strings.common.failedAction, { action: TEXT.action, error: err.message }));
     }
   },
 };

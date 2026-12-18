@@ -1,19 +1,28 @@
-/**
- * demote.js — Demote a group admin back to participant.
- *
- * Fixed: duplicate `const targetNumber` declaration was crashing the command.
- * Improved: better target resolution order.
- */
 import { resolveDisplayIdentity, mentionChip } from '../../lib/identity.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { actionCard } from '../../lib/interactiveKit.js';
 import { config } from '../../../config/index.js';
+import { fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Demotes a group admin back to regular participant.',
+  replyHint: 'Please reply to a message, @mention a user, or supply their number to demote.',
+  failed: 'Cannot modify the bot owner\'s admin status.',
+  text: '⬇️ *{value}* is back to being a regular member. No more admin powers.',
+  footer: '{botName} • Demoted',
+  label: '⬆️ Promote Again',
+  label2: '🚫 Remove Member',
+  label3: '📋 Group Info',
+  message: '✅ *@{user}* has been demoted. Back to regular.',
+};
 
 export default {
   name: 'demote',
   aliases: ['unadmin', 'dm'],
   category: 'group',
-  description: 'Demotes a group admin back to regular participant.',
+  description: TEXT.description,
   permissions: {
     groupOnly: true,
     admin: true,
@@ -34,7 +43,7 @@ export default {
 
     if (!target) {
       return await m.reply.error(
-        'Please reply to a message, @mention a user, or supply their number to demote.'
+        TEXT.replyHint
       );
     }
 
@@ -42,7 +51,7 @@ export default {
     const targetNumber = targetId.number || '';
 
     if (config.owner.includes(targetNumber)) {
-      return await m.reply.error('Cannot modify the bot owner\'s admin status.');
+      return await m.reply.error(TEXT.failed);
     }
 
     await withReactionStatus(m, async () => {
@@ -50,15 +59,15 @@ export default {
 
       try {
         return await actionCard(sock, m.from, {
-          text:   `⬇️ *${targetNumber ? '@' + targetNumber : targetId.label}* is back to being a regular member. No more admin powers.`,
-          footer: 'NEXORA • Demoted',
+          text:   fill(TEXT.text, { value: targetNumber ? '@' + targetNumber : targetId.label }),
+          footer: fill(TEXT.footer, { botName: brand.name }),
         }, [
-          { label: '⬆️ Promote Again',     cmd: `${p}promote @${targetNumber}` },
-          { label: '🚫 Remove Member',     cmd: `${p}kick` },
-          { label: '📋 Group Info',         cmd: `${p}groupinfo` },
+          { label: TEXT.label,     cmd: `${p}promote @${targetNumber}` },
+          { label: TEXT.label2,     cmd: `${p}kick` },
+          { label: TEXT.label3,         cmd: `${p}groupinfo` },
         ], { quoted: m, mentions: [target] });
       } catch (_) {
-        await m.reply(`✅ *@${targetNumber}* has been demoted. Back to regular.`, {
+        await m.reply(fill(TEXT.message, { user: targetNumber }), {
           mentions: [target]
         });
       }

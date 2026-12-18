@@ -1,11 +1,3 @@
-/**
- * twitter.js — X / Twitter video downloader.
- *
- * Improvements:
- *  - DownloadProgress feedback (was silent for 5-15s)
- *  - Error handling with user-friendly message
- *  - Copy + open + cross-platform follow-up card
- */
 import { withReactionStatus} from '../../lib/cosmetics.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 import capabilities from '../../core/capabilities.js';
@@ -14,31 +6,44 @@ import brand from '../../../config/brand.js';
 
 import { twitterDownload, isUrl} from '../../lib/downloader.js';
 import { DownloadProgress} from '../../lib/progress.js';
+import { strings, fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Downloads a video from an X/Twitter post.',
+  usage: 'Usage: `{prefix}twitter <url>`\n\nExample: `{prefix}twitter https://x.com/user/status/xxxxxx`',
+  xTwitterDownloaderTitle: 'X / TWITTER DOWNLOADER',
+  fetching: 'Fetching X/Twitter video',
+  gotItSendingVideo: 'Got it! Sending video...',
+  footer: '© {botName}',
+  titleResult: '🎬 *{title}*',
+  xTwitterVideo: '🎬 X / Twitter Video',
+};
 
 export default {
   name: 'twitter',
   aliases: ['x', 'twdl', 'xdl'],
   category: 'download',
-  description: 'Downloads a video from an X/Twitter post. Usage: .twitter <url>',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix }) => {
     const p   = prefix || '.';
     const url = args[0]?.trim();
     if (!url || !isUrl(url)) {
       return await m.reply.info(
-        `Usage: \`${p}twitter <url>\`\n\nExample: \`${p}twitter https://x.com/user/status/xxxxxx\``,
-        'X / TWITTER DOWNLOADER'
+        fill(TEXT.usage, { prefix: p }),
+        TEXT.xTwitterDownloaderTitle
       );
     }
 
     await withReactionStatus(m, async () => {
       const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start('Fetching X/Twitter video');
+      await progress.start(TEXT.fetching);
       try {
         const data = await twitterDownload(url);
-        await progress.done('✅ Got it! Sending video...');
+        await progress.done(TEXT.gotItSendingVideo);
 
-        const title = (data.title || 'X / Twitter Video').slice(0, 60);
+        const title = (data.title || TEXT.xTwitterVideo).slice(0, 60);
 
         // ── Rich tier: 🎬 inline video + stats table (.testrich
         //    "v2vidtable" pattern, device-verified) — native reel player
@@ -57,8 +62,8 @@ export default {
                 ['Title',  title.slice(0, 28)],
                 ['Type',   'Video (original)'],
               ],
-              headerText: '🎬 X / Twitter Video',
-              footer: brand.copyright || `© ${brand.name}`,
+              headerText: TEXT.xTwitterVideo,
+              footer: brand.copyright || fill(TEXT.footer, { botName: brand.name }),
             }, { quoted: m });
             return;
           } catch (err) {
@@ -66,13 +71,13 @@ export default {
           }
         }
 
-        // ── Fallback: classic playable video attachment ─────────────────
+        
         await sock.sendMessage(m.from, {
           video:   { url: data.url },
-          caption: data.title ? `🎬 *${data.title}*` : '🎬 X / Twitter Video',
+          caption: data.title ? fill(TEXT.titleResult, { title: data.title }) : TEXT.xTwitterVideo,
         }, { quoted: m });
       } catch (err) {
-        await m.reply.error(`Twitter download failed: ${err.message}`);
+        await m.reply.error(fill(strings.common.failedAction, { action: 'Twitter download', error: err.message }));
         throw err;
       }
     });

@@ -1,50 +1,33 @@
-/**
- * announcement.js — .announcement (alias .ad) — greeting-spoof announcement.
- *
- * Ported from the LUNA MD plugins/#U0627#U0639#U0644#U0627#U0646.js
- * ("announcement"). The message is sent through a relayed
- * extendedTextMessage carrying an externalAdReply with
- * automatedGreetingMessageShown, so it arrives looking like an
- * automated greeting / announcement card.
- *
- * KEPT AS-IS (part of the mechanism, do not "clean up"):
- *   - The senderKeyDistributionMessage blob (axolotl sender key) and
- *     the hardcoded groupId "120363409081009083@g.us" — the relay
- *     needs them to deliver the spoofed greeting shape.
- *   - The base64 thumbnail blob (generic image payload, not branding).
- *
- * CHANGED on port:
- *   - ESM + NexoraFlex plugin contract; `conn` -> `sock`,
- *     `m.chat` -> `m.from`.
- *   - Branding: "◠⿻ Luna MD" footer -> "NEXORA MD".
- *   - The old owner's WhatsApp channel link in sourceUrl is dropped;
- *     it now points at https://nexora.dev (no hardcoded channel links).
- *   - No permission gating in the original — preserved as-is (anyone
- *     can use it). If moonson wants it restricted, gate it later.
- */
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Send an announcement styled as an automated greeting card.',
+  usage: '📢 *Announcement Command*\n\n*Usage:*\n{prefix}announcement [announcement text]\n\n*Example:*\n• {prefix}announcement hello',
+  greetingBody: '{text}\n\n> {botName}',
+  done: 'DONE ✅',
+  failed: '❌ Failed to send announcement\n\n{error}',
+};
+
+// The relay blobs below are part of the greeting-card mechanism; do not clean them up.
 export default {
   name: 'announcement',
   aliases: ['ad'],
   category: 'general',
-  description: 'Send an announcement styled as an automated greeting card. Usage: .announcement <text>',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     const text = args.join(' ').trim();
 
     if (!text) {
-      return await m.reply(
-        '📢 *Announcement Command*\n\n' +
-        '*Usage:* \n' +
-        `${p}announcement [announcement text]\n\n` +
-        '*Example:*\n' +
-        `• ${p}announcement hello`,
-      );
+      return await m.reply(fill(TEXT.usage, { prefix: p }));
     }
 
     try { await m.react('📢'); } catch (_) {}
 
-    const greetingBody = `${text}\n\n> NEXORA MD`;
+    const greetingBody = fill(TEXT.greetingBody, { text, botName: brand.name });
 
     try {
       await sock.relayMessage(m.from, {
@@ -53,7 +36,7 @@ export default {
           axolotlSenderKeyDistributionMessage: 'Mwim6ND6BRCnDRogjMm2TC7HotXA68Nmk2zXg4hAvrWASgcGMeavcvL3R/EiIQVnxnpnAetl0rySQOwKtn4GmB86hX0MLxA5qC8F5wk9Xg==',
         },
         extendedTextMessage: {
-          text: 'DONE ✅',
+          text: TEXT.done,
           contextInfo: {
             externalAdReply: {
               thumbnailUrl: 'https://athars.space/uploads/fee2fff3.jpg',
@@ -73,7 +56,7 @@ export default {
     } catch (error) {
       console.error('🚫 Error in announcement command:', error);
       try { await m.react('❌'); } catch (_) {}
-      return await m.reply(`❌ Failed to send announcement\n\n${error.message}`);
+      return await m.reply(fill(TEXT.failed, { error: error.message }));
     }
   },
 };

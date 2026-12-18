@@ -2,18 +2,22 @@
  * trivia.js — Trivia game with multiple choice and economy rewards.
  *
  * Pulls questions from the Open Trivia Database (opentdb.com) free API.
- * Awards coins for correct answers. Uses nativeFlow buttons for answer
  * selection, with a plain-text fallback.
- *
- * Usage:
- *   .trivia              — random question (any category)
- *   .trivia science      — random question from a category
- *
- * Categories: general, science, history, geography, entertainment, sports
  */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { actionCard } from '../../lib/interactiveKit.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Answer a trivia question for coins and XP. Usage: .trivia [category]",
+  couldNotFetchTrivia: "Could not fetch a trivia question. Try again in a moment.",
+  titleTrivia: "🧠 TRIVIA",
+  triviaCategoryQuestionValue: "🧠 *TRIVIA* — {category}\n\n{question}\n\n{value}",
+  footerDifficultyDifficultyTapAnswer: "Difficulty: {difficulty} • Tap to answer!",
+  labelsValue: "{labels} {a}{value}",
+};
 
 const CATEGORY_MAP = {
   general:       9,
@@ -54,7 +58,7 @@ export default {
   name: 'trivia',
   aliases: ['quiz', 'question'],
   category: 'games',
-  description: 'Answer a trivia question for coins and XP. Usage: .trivia [category]',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
@@ -70,7 +74,7 @@ export default {
       const data = await res.json();
 
       if (!data.results?.[0]) {
-        return await m.reply.error('Could not fetch a trivia question. Try again in a moment.');
+        return await m.reply.error(TEXT.couldNotFetchTrivia);
       }
 
       const q = data.results[0];
@@ -88,17 +92,17 @@ export default {
 
       try {
         return await actionCard(sock, m.from, {
-          text: `🧠 *TRIVIA* — ${category}\n\n${question}\n\n${allAnswers.map((a, i) => `${labels[i]} ${a}`).join('\n')}`,
-          footer: `Difficulty: ${difficulty} • Tap to answer!`,
+          text: fill(TEXT.triviaCategoryQuestionValue, { category, question, value: (allAnswers.map((a, i) => `${labels[i]} ${a}`).join('\n')) }),
+          footer: fill(TEXT.footerDifficultyDifficultyTapAnswer, { difficulty }),
         }, allAnswers.map((a, i) => ({
-          label: `${labels[i]} ${a.slice(0, 20)}${a.length > 20 ? '…' : ''}`,
+          label: fill(TEXT.labelsValue, { labels: (labels[i]), a: (a.slice(0, 20)), value: (a.length > 20 ? '…' : '') }),
           cmd: i === correctIdx
             ? `${p}trivia_correct ${Buffer.from(correct).toString('base64')} ${m.sender}`
             : `${p}trivia_wrong ${Buffer.from(a).toString('base64')} ${m.sender}`,
         })), { quoted: m });
       } catch (err) {
         console.warn('[trivia] actionCard failed, text fallback:', err.message);
-        return await m.reply(asciiBuilder.box('🧠 TRIVIA', [
+        return await m.reply(asciiBuilder.box(TEXT.titleTrivia, [
           `Category: ${category} • ${difficulty}`,
           '',
           question,

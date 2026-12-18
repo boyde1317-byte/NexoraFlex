@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import { richCodeCard } from '../../lib/interactiveKit.js';
 import { allCaptures, getCapture } from '../../lib/richSniffer.js';
+
+// Edit text here
+const TEXT = {
+  description: "Paste and save every captured Meta AI response as JavaScript files.",
+};
+
 import {
   buildJavascriptSource,
   extractCodeSnippet,
@@ -13,7 +19,7 @@ export default {
   name: 'savesniffs',
   aliases: ['savesniff'],
   category: 'owner',
-  description: 'Paste and save every captured Meta AI response as JavaScript files.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 

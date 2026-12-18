@@ -1,3 +1,12 @@
+
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: '📖 Create a "Read more" collapsed message. Usage: .readmore <visible>|<hidden>',
+  message: 'Splits a message into a visible part and a collapsed part.\n\nExample: `{prefix}readmore Hello|This part is hidden behind Read more`',
+  message2: 'READ MORE',
+};
 /**
  * readmore.js — WhatsApp "read more" collapsed text (ported from OURIN
  * DELUXE V3.4.1 tools/readmore.js).
@@ -13,7 +22,7 @@ export default {
   name: 'readmore',
   aliases: ['spoiler'],
   category: 'utility',
-  description: '📖 Create a "Read more" collapsed message. Usage: .readmore <visible>|<hidden>',
+  description: TEXT.description,
   cooldown: 2000,
 
   execute: async ({ m, args, prefix }) => {
@@ -21,8 +30,8 @@ export default {
     const text = args.join(' ');
     if (!text) {
       return await m.reply.info(
-        `Splits a message into a visible part and a collapsed part.\n\nExample: \`${p}readmore Hello|This part is hidden behind Read more\``,
-        'READ MORE'
+        fill(TEXT.message, { prefix: p }),
+        TEXT.message2
       );
     }
 

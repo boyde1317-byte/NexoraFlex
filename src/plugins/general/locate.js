@@ -1,20 +1,23 @@
-/**
- * locate.js — .locate <place> — first live consumer of the fork's OSM
- * map generator (generateMapContent, device-audited v0.3.18-r6 shape).
- *
- * Flow: Nominatim geocode (free, no key) -> native location card
- * (OSM tile + pin + info text). Plain-text fallback with an OSM deep
- * link if rich is disabled or the relay fails.
- */
-
 import { sendRealLocationCard } from '../../lib/richMap.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Pin any place on a live map card.',
+  usage: 'Usage: `{prefix}locate <place>`\n\nExamples:\n• `{prefix}locate Accra Mall`\n• `{prefix}locate Eiffel Tower, Paris`\n• `{prefix}locate Kotoka International Airport`',
+  footer: '{botName} • Locate',
+  notFound: 'Nothing on the map for "{query}". Try a more specific or common name.',
+  details: '📍 *{name}*\n{address}\n\nCoordinates: *{lat}, {lon}*',
+  copyCoordinates: '📋 Copy Coordinates',
+  openMap: '🗺️ Open in OSM',
+  fallback: '📍 *{name}*\n{address}\n\nCoordinates: {lat}, {lon}\nMap: {mapUrl}',
+  action: 'Locate',
+};
 
 const NOMINATIM_UA = 'NEXORA-MD/1.0 (WhatsApp bot; github.com/boyde1317-byte)';
 
-/**
- * Shared geocoder (also used by weather.js). Returns the top Nominatim
- * hit ({ lat, lon, name, display_name }) or null.
- */
+// Shared geocoder (also used by weather.js); returns the top hit or null.
 export async function geocodeFrom(query) {
   const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=jsonv2&limit=1`;
   // Nominatim throttles at 1 req/s — retry once on 403/429 after a pause
@@ -36,7 +39,7 @@ export default {
   name: 'locate',
   aliases: ['map', 'where'],
   category: 'general',
-  description: 'Pin any place on a live map card. Usage: .locate <place>',
+  description: TEXT.description,
   cooldown: 8000,
 
   execute: async ({ m, sock, args, prefix }) => {
@@ -44,16 +47,13 @@ export default {
     const query = args.join(' ').trim();
 
     if (!query) {
-      return await m.reply.info(
-        `Usage: \`${p}locate <place>\`\n\nExamples:\n• \`${p}locate Accra Mall\`\n• \`${p}locate Eiffel Tower, Paris\`\n• \`${p}locate Kotoka International Airport\``,
-        'NEXORA • Locate'
-      );
+      return await m.reply.info(fill(TEXT.usage, { prefix: p }), fill(TEXT.footer, { botName: brand.name }));
     }
 
     try {
       const hit = await geocodeFrom(query);
       if (!hit) {
-        return await m.reply.warn(`Nothing on the map for "${query}". Try a more specific or common name.`);
+        return await m.reply.warn(fill(TEXT.notFound, { query }));
       }
 
       const lat = Number(hit.lat);
@@ -61,7 +61,6 @@ export default {
       const name = (hit.name && hit.name.trim()) || query;
       const shortAddr = String(hit.display_name || '').split(',').slice(0, 3).join(',').trim();
 
-      // Real native map card — tappable, opens in maps with the pin
       const sent = await sendRealLocationCard(sock, m.from, m, {
         name,
         address: shortAddr,
@@ -69,32 +68,29 @@ export default {
         longitude: lon,
       });
 
-      const details = `📍 *${name}*
-${hit.display_name}
-
-Coordinates: *${lat.toFixed(5)}, ${lon.toFixed(5)}*`;
+      const details = fill(TEXT.details, { name, address: hit.display_name, lat: lat.toFixed(5), lon: lon.toFixed(5) });
 
       if (sent) {
         const { mixedCard } = await import('../../lib/interactiveKit.js');
         await mixedCard(sock, m.from, {
           text: details,
-          footer: 'NEXORA • Locate',
+          footer: fill(TEXT.footer, { botName: brand.name }),
         }, [
-          { kind: 'copy', label: '📋 Copy Coordinates', value: `${lat.toFixed(5)}, ${lon.toFixed(5)}` },
-          { kind: 'url', label: '🗺️ Open in OSM', url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`, useWebview: true },
+          { kind: 'copy', label: TEXT.copyCoordinates, value: `${lat.toFixed(5)}, ${lon.toFixed(5)}` },
+          { kind: 'url', label: TEXT.openMap, url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`, useWebview: true },
         ], { quoted: m });
         return;
       }
 
-      // Plain fallback
       await m.reply.info(
-        `📍 *${name}*\n${hit.display_name}\n\n` +
-          `Coordinates: ${lat.toFixed(5)}, ${lon.toFixed(5)}\n` +
-          `Map: https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,
-        'NEXORA • Locate'
+        fill(TEXT.fallback, {
+          name, address: hit.display_name, lat: lat.toFixed(5), lon: lon.toFixed(5),
+          mapUrl: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,
+        }),
+        fill(TEXT.footer, { botName: brand.name })
       );
     } catch (err) {
-      await m.reply.error(`Locate failed: ${err.message}`);
+      await m.reply.error(fill(strings.common.failedAction, { action: TEXT.action, error: err.message }));
     }
   },
 };

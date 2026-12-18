@@ -1,20 +1,10 @@
-/**
- * ptv.js — .ptv — send a round "video note" (ptvMessage).
- *
- * WhatsApp's round bubble is the `ptvMessage` key, carrying plain VideoMessage
- * fields (url, mimetype, fileSha256, fileLength, mediaKey, fileEncSha256,
- * directPath, mediaKeyTimestamp, jpegThumbnail). The fork builds it from
- * `{ video, ptv: true }`, and a `participant_username` additional attribute
- * tags the sender handle on the bubble — both wired through
- * baileysBridge.sendPtvMessage().
- *
- * Usage (reply to a video, or to an existing video note):
- *   .ptv                      → send the round note to this chat
- *   .ptv -u coldr_aven        → same, tagged with that username
- *   .ptv @user                → send it to someone else
- */
 import { baileysBridge } from '../../core/baileysBridge.js';
 import capabilities from '../../core/capabilities.js';
+
+// Edit text here
+const TEXT = {
+  description: "🔵 Send a round video note (ptvMessage). Reply to a video with .ptv [-u username] [@user]",
+};
 
 /** Pulls `-u <username>` and an optional @mention / bare jid out of the args. */
 function parseArgs(args = []) {
@@ -36,7 +26,7 @@ export default {
   name: 'ptv',
   aliases: ['videonote', 'roundvideo'],
   category: 'owner',
-  description: '🔵 Send a round video note (ptvMessage). Reply to a video with .ptv [-u username] [@user]',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 5000,
 

@@ -1,27 +1,6 @@
 import { greyCopy, DIM_BODY } from '../../lib/dimCard.js';
-/**
- * @file src/menu/types/commandDirectory.js
- *
- * Command Directory Menu (id: 3) — the native replacement for the ASCII
- * command wall. The old menu styles all embed buildTextMenu() as the card
- * body: ~178 command names wrapped inside text borders — readable, but a
- * wall of text on every .menu.
- *
- * This style renders a compact stat card with a single_select picker:
- *   📂 Browse Categories → sectioned picker, one row per category
- *     (emoji, count, sample commands) → tap dispatches `.help <category>`
- *     → .help renders that category's commands as a second picker →
- *     tap dispatches `.help <command>` → full command detail card.
- *
- * Every hop rides primitives that are already device-proven: the same
- * selectMenu single_select used by .play/.menulist, and .help's drill-down
- * (see plugins/general/help.js). No command names in the card body at all.
- *
- * Tiers:
- *   1 → selectMenu category picker (interactive)
- *   2 → legacy listMessage-style text body (buildTextMenu) — the old look,
- *       used only when interactive cards are unavailable
- */
+// Menu 3 (commandDirectory): stat card + category picker drilling into
+// `help <category>`, with the full text menu as fallback.
 
 import { withChannelPill } from '../../lib/menuContext.js';
 import capabilities from '../../core/capabilities.js';
@@ -32,22 +11,34 @@ import { buildTextMenu } from '../formatter.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
+import { strings, fill } from '../../../config/strings.js';
 
-// Display name: the styled brand name when the bot runs under the brand
-// name, plain otherwise — a custom bot name stays exactly as configured.
+// Edit text here
+const TEXT = {
+  description: 'Native command directory — stat card + tappable category picker that drills into .help',
+  intro: "Hey there! 🌾 I am {botName}, your friendly WhatsApp assistant.\nScroll below and view my capabilities *↓*",
+  browseHint: 'Browse categories, pick a section, and you are good to go. Tap {prefix}help for the full details.',
+  havingFun: '🐶 Having fun?',
+  ping: 'Ping',
+  everyCommand: 'every command',
+  systemStats: 'System Stats',
+  contactDev: 'Contact Dev',
+};
+
+// Styled brand name only when running under the brand name.
 const displayName = (name) => (name === brand.name && brand.display?.name ? brand.display.name : name);
 
 export const commandDirectoryMenu = {
   id: 3,
   name: 'commandDirectory',
-  description: 'Native command directory — stat card + tappable category picker that drills into .help',
+  description: TEXT.description,
   supportedMessages: ['buttonsMessage', 'nativeFlowMessage'],
 
   renderer: async ({ sock, m, menuData }) => {
     const p = menuData.prefix || '.';
     const byCat = buildCategoryIndex();
 
-    // ── Tier 1: native category picker ─────────────────────────────────
+    // Tier 1: native category picker.
     if (capabilities.interactive && byCat.size) {
       try {
         const rows = [...byCat.entries()].map(([cat, cmds]) => ({
@@ -57,49 +48,47 @@ export const commandDirectoryMenu = {
         }));
 
         const bodyText = [
-  `Hey there!🌾 I'm *\`nexora\`*, your friendly WhatsApp assistant.\n Scroll below and view my capabilities *↓*`,
-  ``,
-  `👑 ${toSmallcaps('Owner')}: *Monsoon*`,
-  `⏱ ${toSmallcaps('Uptime')}: *${menuData.uptime}*`,
-  `⚡ ${toSmallcaps('Prefix')}: *.*`,
-  `📦 *${byCat.size}* ${toSmallcaps('categories')}   *${menuData.totalCommands}* ${toSmallcaps('commands')}`,
-  ``,
-          `_Browse Categories, pick a section, and you're good to go. Tap .help for the full details._`,
+          fill(TEXT.intro, { botName: menuData.botName || brand.name }),
+          '',
+          `👑 ${toSmallcaps(strings.menu.owner)}: *${menuData.ownerName || brand.creator}*`,
+          `⏱ ${toSmallcaps(strings.menu.uptime)}: *${menuData.uptime}*`,
+          `⚡ ${toSmallcaps(strings.menu.prefix)}: *${p}*`,
+          `📦 *${byCat.size}* ${toSmallcaps(strings.menu.categories)}   *${menuData.totalCommands}* ${toSmallcaps(strings.menu.commands)}`,
+          '',
+          `_${fill(TEXT.browseHint, { prefix: p })}_`,
         ].join('\n');
 
         return await selectMenu(sock, m.from, {
           text:     DIM_BODY,
           title:    `${displayName(menuData.botName)}`,
           subtitle: ``,
-          footer:   greyCopy(bodyText, `🐶Having fun?`).footer,
+          footer:   greyCopy(bodyText, TEXT.havingFun).footer,
           thumbnail: CROWN_JPEG_THUMBNAIL,
-        }, `${toSmallcaps('Browse Categories')}`, [
-          { title: toSmallcaps('Categories'), rows },
+        }, `${toSmallcaps(strings.menu.browseCategories)}`, [
+          { title: toSmallcaps(strings.menu.categories), rows },
         ], [
-          { label: `${toSmallcaps('Menu Styles')}`, cmd: `${p}menulist` },
-          { label: `${toSmallcaps('Full Text List')}`,   cmd: `${p}fulltext` },
-          { label: `🏓 ${toSmallcaps('Ping')}`,          cmd: `${p}ping` },
+          { label: `${toSmallcaps(strings.menu.menuStyles)}`, cmd: `${p}menulist` },
+          { label: `${toSmallcaps(strings.menu.fullTextList)}`, cmd: `${p}fulltext` },
+          { label: `🏓 ${toSmallcaps(TEXT.ping)}`,          cmd: `${p}ping` },
         ], { quoted: m });
       } catch (err) {
         console.warn('[MENU commandDirectory] picker failed, falling back to text:', err.message);
       }
     }
 
-    // ── Tier 2: the full command list as a grey card ───────────────────
-    // Same footer-copy treatment as every other menu, so the list still reads
-    // small and grey instead of arriving as a caption on the banner.
+    // Tier 2: full command list as a grey card.
     const imagePayload = CROWN_JPEG_THUMBNAIL;
     try {
       return await baileysBridge.sendCtaCard(sock, m.from, {
         dim:     true,
         body:    buildTextMenu(menuData),
-        footer:  `${displayName(menuData.botName)} • ${toSmallcaps('every command')}`,
+        footer:  `${displayName(menuData.botName)} • ${toSmallcaps(TEXT.everyCommand)}`,
         title:   `✦ ${displayName(menuData.botName)} ✦`,
         thumbnail: imagePayload || undefined,
         buttons: [
-          { text: `🎨 ${toSmallcaps('Menu Styles')}`, id: `${p}menulist` },
-          { text: `⚡ ${toSmallcaps('System Stats')}`, id: `${p}menu aiDynamic` },
-          { text: `📞 ${toSmallcaps('Contact Dev')}`, url: 'https://wa.me/moonson3' },
+          { text: `🎨 ${toSmallcaps(strings.menu.menuStyles)}`, id: `${p}menulist` },
+          { text: `⚡ ${toSmallcaps(TEXT.systemStats)}`, id: `${p}menu` },
+          { text: `📞 ${toSmallcaps(TEXT.contactDev)}`, url: brand.contact?.link || 'https://wa.me/moonson3' },
         ],
       }, { quoted: m });
     } catch (err) {

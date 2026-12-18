@@ -2,6 +2,15 @@ import { animateReveal } from '../../lib/cosmetics.js';
 import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
 
+// Edit text here
+const TEXT = {
+  description: "A purely-for-fun \"dark web terminal\" roleplay. No real Tor/dark-web access.",
+  titleDarkwebTerminal: "DARKWEB TERMINAL",
+  curiousRealInformationInstead: "_Curious for real information instead?_",
+  footerNexoraMdJustFun: "NEXORA MD • Just for fun",
+  labelRealWebSearch: "🔎 Real Web Search",
+};
+
 /**
  * .darkweb is a pure easter-egg / roleplay command — it never touches Tor,
  * .onion addresses, or any real network beyond the bot's own process. It
@@ -28,7 +37,7 @@ export default {
   name: 'darkweb',
   aliases: ['tor', 'onion'],
   category: 'fun',
-  description: 'A purely-for-fun "dark web terminal" roleplay. No real Tor/dark-web access.',
+  description: TEXT.description,
   cooldown: 10000,
   execute: async ({ m, sock, prefix }) => {
     const fakeAddress = `${randomHex(16)}.onion`;
@@ -38,7 +47,7 @@ export default {
       '🌐 Initializing anonymous relay...',
       '🌐 Initializing anonymous relay...\n🔐 Bouncing through 3 fake nodes...',
       '🌐 Initializing anonymous relay...\n🔐 Bouncing through 3 fake nodes...\n🕸️ Connecting to the "dark web"...',
-      asciiBuilder.box('DARKWEB TERMINAL', [
+      asciiBuilder.box(TEXT.titleDarkwebTerminal, [
         `Connected to: ${fakeAddress}`,
         '',
         `You found: ${fakeFact}.`,
@@ -49,10 +58,10 @@ export default {
     ], { quoted: m }, { delayMs: 500 });
 
     await mixedCard(sock, m.from, {
-      text: '_Curious for real information instead?_',
-      footer: 'NEXORA MD • Just for fun',
+      text: TEXT.curiousRealInformationInstead,
+      footer: TEXT.footerNexoraMdJustFun,
     }, [
-      { kind: 'action', label: '🔎 Real Web Search', cmd: `${prefix}search ` },
+      { kind: 'action', label: TEXT.labelRealWebSearch, cmd: `${prefix}search ` },
     ], { quoted: m });
   }
 };

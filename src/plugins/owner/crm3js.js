@@ -1,25 +1,9 @@
-/**
- * crm3js.js — preserved legacy live-relay command.
- *
- *   .crm3js  reply to a message -> relay it live and send a runnable snippet.
- *
- * Ported from the LUNA MD owner-crm.js plugin. The Mother CRM port owns
- * .crm3; this command preserves the prior .crm3js behavior.
- *
- * Differences from the LUNA MD original (luna-md/plugins/owner-crm.js):
- *   - `satanic` -> `sock`, `m.chat` -> `m.from`, owner gating via
- *     `permissions: { owner: true }` instead of an isCreator check.
- *   - The relay-code file is no longer written to a ./debug folder on
- *     disk; the .js document is sent from a Buffer instead.
- *   - `global.config?.botname` / 'LUNA MD' -> 'NEXORA MD'; the payload
- *     type is 'nexora-crm-relay'.
- *   - The `global.sendAdminLog` error hook is gone (no such global here);
- *     errors are logged to console and replied to the owner.
- *   - `m.quoted.quoted` (LUNA serializer nesting) is dropped; the quoted
- *     payload comes from `m.quoted.message || m.quoted.msg` (the shape
- *     NexoraFlex's serializer provides) with the contextInfo fallback.
- */
 import { generateWAMessageFromContent, generateMessageIDV2 } from 'baileys';
+
+// Edit text here
+const TEXT = {
+  description: "Reply to a message to relay it live and receive a runnable snippet.",
+};
 
 function unwrap(content) {
   if (!content || typeof content !== 'object') return content;
@@ -128,7 +112,7 @@ export default {
   name: 'crm3js',
   aliases: [],
   category: 'owner',
-  description: 'Reply to a message to relay it live and receive a runnable snippet.',
+  description: TEXT.description,
   permissions: { owner: true },
   cooldown: 1500,
   execute: async ({ m, sock, args, prefix, commandName }) => {

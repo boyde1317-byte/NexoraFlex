@@ -1,18 +1,38 @@
-/**
- * inspect.js — .inspect: read a document or archive that was sent to the bot.
- *
- * The bot is handed files it never asked for, so this opens them the same way a
- * cautious person would: identify by magic bytes, list an archive from its
- * central directory without unpacking it, and pull text out of a document under
- * a byte cap. Nothing is written to disk and nothing is executed.
- *
- * Usage:
- *   .inspect              → the document in this message, or the one quoted
- *   .inspect text         → the extracted text instead of the summary card
- */
+// Untrusted files: identify by magic bytes, list archives without
+// unpacking, extract text under a byte cap. Nothing executed or written.
 import { inspectBuffer, LIMITS, bytes } from '../../lib/fileInspector.js';
 import { sendHtmlCard, htmlShell } from '../../lib/htmlCard.js';
 import brand from '../../../config/brand.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: '🔍 Inspect a document or archive sent to the bot: list its contents, extract text, flag anything risky. Usage: .inspect (reply to the file)',
+  message: 'Inspection · read without opening',
+  message2: '{value} flag{value2}',
+  footer: '{name} · {value} MB read cap',
+  message3: 'Contents',
+  title: 'What is inside',
+  message4: 'Extracted text',
+  title2: 'What it says',
+  footer2: '{text} characters read',
+  title3: 'No readable text',
+  footer3: 'nothing extracted',
+  message5: 'Files: {value}{value2}{value3}',
+  message6: 'Pages: {pages}',
+  replyHint: '🔍 *Inspect*\n\nReply to a document or archive with *{prefix}inspect*, or send the file with the command as its caption.\n\nI read the structure without unpacking it: file lists, page and sheet counts, extracted text, and a warning for anything executable or macro-enabled.',
+  message7: 'That file is {value}. I inspect up to {value2} — anything larger would have to sit in memory whole.',
+  failed: 'I could not download that file: {error}',
+  error: 'The file came back empty — nothing to inspect.',
+  message8: 'Downloaded {value}, over the {value2} cap. Refusing to hold it in memory.',
+  message9: 'Overview',
+  message10: '{name} · inspect',
+  note: ' · {value} folders',
+  note2: ' · {value}× ratio',
+  note3: ' (+{value} folders)',
+  fullListAttached: ' · full list attached',
+  note4: ' · unpacked {value}',
+};
 
 const esc = (s) =>
   String(s ?? '')
@@ -61,8 +81,8 @@ function overviewHTML(report) {
     if (!rows.some((existing) => existing.includes(`>${esc(label)}<`))) rows.push(row(label, value));
   }
   if (r.mime) rows.push(row('MIME', r.mime));
-  if (r.stats?.files != null) rows.push(row('Files', `${r.stats.files}${r.stats.folders ? ` · ${r.stats.folders} folders` : ''}`));
-  if (r.stats?.totalRaw) rows.push(row('Unpacked', `${bytes(r.stats.totalRaw)}${r.stats.ratio > 1.05 ? ` · ${r.stats.ratio.toFixed(1)}× ratio` : ''}`));
+  if (r.stats?.files != null) rows.push(row('Files', `${r.stats.files}${r.stats.folders ? fill(TEXT.note, { value: r.stats.folders }) : ''}`));
+  if (r.stats?.totalRaw) rows.push(row('Unpacked', `${bytes(r.stats.totalRaw)}${r.stats.ratio > 1.05 ? fill(TEXT.note2, { value: r.stats.ratio.toFixed(1) }) : ''}`));
   if (r.stats?.unpacked) rows.push(row('Unpacked', bytes(r.stats.unpacked)));
   if (r.pages) rows.push(row('Pages', String(r.pages)));
   if (r.parts?.slides) rows.push(row('Slides', String(r.parts.slides)));
@@ -82,13 +102,13 @@ function overviewHTML(report) {
     : `<p class="lead">Nothing in here looks dangerous.</p>`;
 
   return htmlShell({
-    eyebrow: 'Inspection · read without opening',
+    eyebrow: TEXT.message,
     title: esc(r.name.length > 34 ? `${r.name.slice(0, 31)}…` : r.name),
     lead: verdict,
-    live: r.warnings.length ? `${r.warnings.length} flag${r.warnings.length === 1 ? '' : 's'}` : 'clean',
+    live: r.warnings.length ? fill(TEXT.message2, { value: r.warnings.length, value2: r.warnings.length === 1 ? '' : 's' }) : 'clean',
     liveTone: r.warnings.length ? 'warn' : 'ok',
     body: `<section class="panel">${rows.join('')}</section>`,
-    footerLeft: `${brand.name} · ${LIMITS.download / 1024 / 1024} MB read cap`,
+    footerLeft: fill(TEXT.footer, { name: brand.name, value: LIMITS.download / 1024 / 1024 }),
     footerRight: brand.contact?.username ? `@${brand.contact.username}` : '',
     footerHref: brand.contact?.link || '',
   });
@@ -104,7 +124,7 @@ function baseName(report) {
 function listingText(r) {
   const head = [
     `${r.name} · ${bytes(r.size)} · ${r.detected}`,
-    `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.stats?.folders ? ` (+${r.stats.folders} folders)` : ''}`,
+    `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.stats?.folders ? fill(TEXT.note3, { value: r.stats.folders }) : ''}`,
     '',
   ];
   const rows = r.entries.map((e) => `${e.flag ? `[${e.flag}] ` : ''}${e.name}${e.dir ? '/' : `  ${bytes(e.size)}`}`);
@@ -124,10 +144,10 @@ function contentsHTML(report) {
       ? `<p class="lead">+${r.entries.length - shown.length} more, all of them in the attached ${esc(baseName(r))}-contents.txt</p>`
       : '';
     return htmlShell({
-      eyebrow: 'Contents',
-      title: 'What is inside',
+      eyebrow: TEXT.message3,
+      title: TEXT.title,
       body: `<section class="panel">${rows}</section>${more}`,
-      footerLeft: `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.entries.length > CARD_ROWS ? ' · full list attached' : ''}`,
+      footerLeft: `${r.entries.length} entr${r.entries.length === 1 ? 'y' : 'ies'}${r.entries.length > CARD_ROWS ? TEXT.fullListAttached : ''}`,
       footerRight: '',
     });
   }
@@ -135,19 +155,19 @@ function contentsHTML(report) {
     const preview = esc(r.text.slice(0, CARD_TEXT));
     const clipped = r.text.length > CARD_TEXT;
     return htmlShell({
-      eyebrow: 'Extracted text',
-      title: 'What it says',
+      eyebrow: TEXT.message4,
+      title: TEXT.title2,
       body: `<section class="panel"><p class="lead mono" style="white-space:pre-wrap">${preview}${clipped ? '…' : ''}</p></section>`
         + (clipped ? `<p class="lead">The whole ${r.text.length} characters are in the attached ${esc(baseName(r))}-text.txt</p>` : ''),
-      footerLeft: `${r.text.length} characters read`,
+      footerLeft: fill(TEXT.footer2, { text: r.text.length }),
       footerRight: '',
     });
   }
   return htmlShell({
-    eyebrow: 'Contents',
-    title: 'No readable text',
+    eyebrow: TEXT.message3,
+    title: TEXT.title3,
     body: `<section class="panel"><p class="lead">This file carries no text we can pull out — the summary above is everything it exposes.</p></section>`,
-    footerLeft: 'nothing extracted',
+    footerLeft: TEXT.footer3,
     footerRight: '',
   });
 }
@@ -160,8 +180,8 @@ function contentsHTML(report) {
 function textReport(report, cap = 3000) {
   const r = report;
   const lines = [`📄 *${r.name}*`, `${bytes(r.size)} · ${r.detected.toUpperCase()}${r.mime ? ` · ${r.mime}` : ''}`];
-  if (r.stats?.files != null) lines.push(`Files: ${r.stats.files}${r.stats.folders ? ` (+${r.stats.folders} folders)` : ''}${r.stats.totalRaw ? ` · unpacked ${bytes(r.stats.totalRaw)}` : ''}`);
-  if (r.pages) lines.push(`Pages: ${r.pages}`);
+  if (r.stats?.files != null) lines.push(fill(TEXT.message5, { value: r.stats.files, value2: r.stats.folders ? fill(TEXT.note3, { value: r.stats.folders }) : '', value3: r.stats.totalRaw ? fill(TEXT.note4, { value: bytes(r.stats.totalRaw) }) : '' }));
+  if (r.pages) lines.push(fill(TEXT.message6, { pages: r.pages }));
   if (r.warnings.length) lines.push('', ...r.warnings.map((w) => `⚠️ ${w}`));
   if (r.entries.length) {
     lines.push('', ...r.entries.map((e) => `• ${e.name}${e.dir ? '/' : ` — ${bytes(e.size)}`}${e.flag ? ` [${e.flag}]` : ''}`));
@@ -175,13 +195,13 @@ export default {
   name: 'inspect',
   aliases: ['fileinfo', 'archive', 'docinfo'],
   category: 'utility',
-  description: '🔍 Inspect a document or archive sent to the bot: list its contents, extract text, flag anything risky. Usage: .inspect (reply to the file)',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ sock, m, args }) => {
     const target = pickTarget(m);
     if (!target) {
       return await m.reply.info(
-        `🔍 *Inspect*\n\nReply to a document or archive with *${args?.prefix || '.'}inspect*, or send the file with the command as its caption.\n\nI read the structure without unpacking it: file lists, page and sheet counts, extracted text, and a warning for anything executable or macro-enabled.`
+        fill(TEXT.replyHint, { prefix: args?.prefix || '.' })
       );
     }
 
@@ -189,7 +209,7 @@ export default {
     const name = target.doc?.fileName || target.doc?.mimetype?.split('/').pop() || 'attachment';
     if (declared > LIMITS.download) {
       return await m.reply.warn(
-        `That file is ${bytes(declared)}. I inspect up to ${bytes(LIMITS.download)} — anything larger would have to sit in memory whole.`
+        fill(TEXT.message7, { value: bytes(declared), value2: bytes(LIMITS.download) })
       );
     }
 
@@ -197,11 +217,11 @@ export default {
     try {
       buffer = await target.download();
     } catch (err) {
-      return await m.reply.error(`I could not download that file: ${err.message}`);
+      return await m.reply.error(fill(TEXT.failed, { error: err.message }));
     }
-    if (!buffer?.length) return await m.reply.error('The file came back empty — nothing to inspect.');
+    if (!buffer?.length) return await m.reply.error(TEXT.error);
     if (buffer.length > LIMITS.download) {
-      return await m.reply.warn(`Downloaded ${bytes(buffer.length)}, over the ${bytes(LIMITS.download)} cap. Refusing to hold it in memory.`);
+      return await m.reply.warn(fill(TEXT.message8, { value: bytes(buffer.length), value2: bytes(LIMITS.download) }));
     }
 
     const report = await inspectBuffer(buffer, {
@@ -239,10 +259,10 @@ export default {
       const result = await sendHtmlCard(sock, m.from, {
         lead: `> 🔍 ${report.name} · ${bytes(report.size)}`,
         tabs: [
-          { id: 'overview', header: 'Overview', html: overviewHTML(report) },
-          { id: 'contents', header: 'Contents', html: contentsHTML(report) },
+          { id: 'overview', header: TEXT.message9, html: overviewHTML(report) },
+          { id: 'contents', header: TEXT.message3, html: contentsHTML(report) },
         ],
-        screenTitle: `${brand.name} · inspect`,
+        screenTitle: fill(TEXT.message10, { name: brand.name }),
         fallbackText: textReport(report),
         submessages: true,
       });

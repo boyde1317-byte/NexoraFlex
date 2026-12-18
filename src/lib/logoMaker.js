@@ -1,14 +1,17 @@
-/**
- * logoMaker.js — Shared engine for the logomaker plugin category.
- *
- * One curated prompt per style, all rendered through aiAssetGenerator
- * (Cloudflare Workers AI, 1:1) so every command in the category shares validation,
- * loading feedback and error handling. Style registry lives here so
- * `.logo styles` and the thin themed commands never drift apart.
- */
 import { aiAssetGenerator } from '../assets/aiAssetGenerator.js';
 import { assetValidator } from '../assets/assetValidator.js';
 import { sendGeneratedImage } from './imageDelivery.js';
+import { strings, fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  needText: 'Enter a name or text. Example: `.logo NEXORA`',
+  tooLong: 'Keep it under {max} characters. Logos need short text.',
+  badChars: 'Only letters, numbers and spaces please.',
+  rendering: 'Making your {style} logo...',
+  caption: '{emoji} *{style} Logo* — "{text}"\n_Style: {styleId} • try `{prefix}logo styles` for more_',
+  failed: 'Logo generation failed: {error}',
+};
 
 export const STYLES = {
   minimalist: {
@@ -63,41 +66,36 @@ export const STYLES = {
 
 const MAX_LEN = 30;
 
-/** Validate + normalize user text for a logo. Returns { ok, text | error }. */
 export function validateLogoText(raw) {
   const text = String(raw || '').trim().replace(/\s+/g, ' ');
-  if (!text) return { ok: false, error: 'Please provide a name or text, e.g. `.logo NEXORA`.' };
-  if (text.length > MAX_LEN) return { ok: false, error: `Keep it under ${MAX_LEN} characters — logos need short text.` };
-  if (/[<>{}\\|`]/.test(text)) return { ok: false, error: 'Only letters, numbers and spaces please.' };
+  if (!text) return { ok: false, error: TEXT.needText };
+  if (text.length > MAX_LEN) return { ok: false, error: fill(TEXT.tooLong, { max: MAX_LEN }) };
+  if (/[<>{}\\|`]/.test(text)) return { ok: false, error: TEXT.badChars };
   return { ok: true, text };
 }
 
-/**
- * Render + send a styled logo. Shared by every command in the category.
- * Returns true when a logo was delivered.
- */
 export async function sendLogo({ m, sock, styleId, text, prefix }) {
   const style = STYLES[styleId];
   const check = validateLogoText(text);
   if (!check.ok) { await m.reply.warn(check.error); return false; }
   if (!aiAssetGenerator.isEnabled()) {
-    await m.reply.error('AI image generation is offline. Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (or CF_ACCOUNT_ID and CF_API_TOKEN).');
+    await m.reply.error(strings.common.notConfigured);
     return false;
   }
 
-  await m.reply.loading(`Rendering your ${style.label.toLowerCase()} logo...`);
+  await m.reply.loading(fill(TEXT.rendering, { style: style.label.toLowerCase() }));
   try {
     const buffer = await aiAssetGenerator.generateImage(style.prompt(check.text), '1:1');
     const optimized = assetValidator.optimize(buffer);
     await m.react('✨');
     await sendGeneratedImage(sock, m, {
       image: optimized,
-      caption: `${style.emoji} *${style.label} Logo* — "${check.text}"\n_Style: ${styleId} • try \`${(prefix || '.') + 'logo'} styles\` for more_`,
+      caption: fill(TEXT.caption, { emoji: style.emoji, style: style.label, text: check.text, styleId, prefix: prefix || '.' }),
       sendOptions: { quoted: m },
     });
     return true;
   } catch (err) {
-    await m.reply.error(`Logo generation failed: ${err.message}`);
+    await m.reply.error(fill(TEXT.failed, { error: err.message }));
     return false;
   }
 }

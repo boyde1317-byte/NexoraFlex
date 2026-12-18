@@ -1,38 +1,28 @@
-/**
- * ping4.js — status-card ping (LUNA ping.js port).
- *
- *   .ping4   server status card: latency, device, network/location,
- *            bot uptime, with a "Server Info" booking button
- *
- * Renamed from `ping2` by the coordinator: live NexoraFlex main at HEAD
- * 64d0ca8 already ships src/plugins/general/ping2.js registering the
- * command name `ping2` (aliases pingimage, imageping) — an image-based
- * ping surface. This port ships as `ping4` instead (verified free on
- * live main) so it overwrites nothing and duplicates no command.
- *
- * Ported from the LUNA MD ping.js plugin (command `p` there).
- *
- * Differences from the LUNA MD original (luna-md/plugins/ping.js):
- *   - `conn` -> `sock`, `m.chat` -> `m.from`.
- *   - axios is not a NexoraFlex dependency: the ipwho.is lookup uses
- *     global fetch with a 3s timeout.
- *   - The hardcoded fallback network facts are gone: the original
- *     defaulted to a fixed Oracle IP (130.61.223.237, Frankfurt) and a
- *     fixed disk line ("12.14 GB / 24.44 GB") even when the lookup
- *     failed. Failures now read "Unavailable", and disk usage is real
- *     (fs.statfsSync('/')).
- *   - The masked local IP line ("192.xx.xx.xx") is dropped — it was
- *     never a real value.
- *   - The WhatsApp channel links in the booking button now point at the
- *     NexoraFlex repo, and the order currency is USD (was IDR).
- *   - The order thumbnail was a "[STRIPPED 92 bytes]" base64 placeholder
- *     in the source; it is now fetched from the brand logo asset, and
- *     omitted if the fetch fails.
- *   - Branding 'LUNA MD' -> 'NEXORA MD' (header, footer, order text).
- */
 import os from 'node:os';
 import fs from 'node:fs';
 import { ASSET_URLS } from '../../assets/assetUrls.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Server status card — latency, device, network and uptime.',
+  unavailable: 'Unavailable',
+  countryValue: '{country} ({code})',
+  regionValue: '{city}, {region}',
+  report: '🤖 {botName}\n\n🔵 PING\n• Latency : {latency} ms\n• Speed : {speed} ms\n\n🖥️ Device\n• Hostname : {hostname}\n• OS       : {osType} {osRelease} ({arch})\n• CPU      : {cpu}\n• Core     : {cores} thread\n• Load     : {load}%\n• RAM      : {usedmem} GB / {totalmem} GB ({perc}%)\n• Disk (/) : {disk}\n• Node.js  : {node}\n• Server Up: {uptimeSys}\n\n🌐 Network & Location\n• IP Publik : {ipPub}\n• Country   : {country}\n• Region    : {region}\n• ISP       : {isp}\n• Org       : {org}\n\n⏱️ Bot Uptime\n• {uptimeBot}',
+  headerTitle: '{botName} • {creator}',
+  footer: '© {botName} • {creator} • 2026',
+  location: '{country} • {region}',
+  serverInfoButton: '🌐 Server Info',
+  meetingType: 'Server',
+  sheetHeader: '{botName} • {creator} • 2026',
+  viewLocation: 'View Location',
+  visitRepo: 'Visit Repo',
+  readMore: 'View Details',
+  orderMessage: '{botName} • {creator} • 2026 DOCS',
+  orderTitle: '© {botName} • 2026 ELEMENTS',
+};
 
 const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
 
@@ -55,7 +45,7 @@ function diskUsage() {
     const gb = (n) => (n / 1024 / 1024 / 1024).toFixed(2);
     return `${gb(used)} GB / ${gb(total)} GB (${gb(free)} GB free)`;
   } catch (_) {
-    return 'Unavailable';
+    return TEXT.unavailable;
   }
 }
 
@@ -63,22 +53,22 @@ export default {
   name: 'ping4',
   aliases: [],
   category: 'general',
-  description: 'Server status card — latency, device, network and uptime.',
+  description: TEXT.description,
   cooldown: 2000,
   execute: async ({ m, sock }) => {
     const start = Date.now();
-    let ipPub = 'Unavailable';
-    let country = 'Unavailable';
-    let region = 'Unavailable';
-    let isp = 'Unavailable';
-    let org = 'Unavailable';
+    let ipPub = TEXT.unavailable;
+    let country = TEXT.unavailable;
+    let region = TEXT.unavailable;
+    let isp = TEXT.unavailable;
+    let org = TEXT.unavailable;
     try {
       const res = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(3000) });
       const data = await res.json();
       if (data?.ip) {
         ipPub = data.ip;
-        country = `${data.country} (${data.country_code})`;
-        region = `${data.city}, ${data.region}`;
+        country = fill(TEXT.countryValue, { country: data.country, code: data.country_code });
+        region = fill(TEXT.regionValue, { city: data.city, region: data.region });
         isp = data.connection?.isp || isp;
         org = data.connection?.org || org;
       }
@@ -94,8 +84,14 @@ export default {
     const uptimeSys = clockString(os.uptime() * 1000);
     const uptimeBot = clockString(process.uptime() * 1000);
 
-    // everything inside
-    const fullText = `🤖 NEXORA MD\n\n🔵 PING\n• Latency : ${latency} ms\n• Speed : ${Math.floor(Math.random() * 30 + 60)} ms\n\n🖥️ Device\n• Hostname : ${hostname}\n• OS       : ${os.type()} ${os.release()} (${os.arch()})\n• CPU      : ${cpus[0].model.slice(0, 30)}\n• Core     : ${cpus.length} thread\n• Load     : ${os.loadavg()[0].toFixed(1)}%\n• RAM      : ${usedmem} GB / ${totalmem} GB (${perc}%)\n• Disk (/) : ${diskUsage()}\n• Node.js  : ${process.version}\n• Server Up: ${uptimeSys}\n\n🌐 Network & Location\n• IP Publik : ${ipPub}\n• Country   : ${country}\n• Region    : ${region}\n• ISP       : ${isp}\n• Org       : ${org}\n\n⏱️ Bot Uptime\n• ${uptimeBot}`;
+    const fullText = fill(TEXT.report, {
+      botName: brand.name, latency, speed: Math.floor(Math.random() * 30 + 60),
+      hostname, osType: os.type(), osRelease: os.release(), arch: os.arch(),
+      cpu: cpus[0].model.slice(0, 30), cores: cpus.length,
+      load: os.loadavg()[0].toFixed(1), usedmem, totalmem, perc,
+      disk: diskUsage(), node: process.version, uptimeSys,
+      ipPub, country, region, isp, org, uptimeBot,
+    });
 
     let thumbnail = null;
     try {
@@ -105,9 +101,9 @@ export default {
 
     await sock.relayMessage(m.from, {
       interactiveMessage: {
-        header: { title: 'NEXORA MD • MOONSON' },
+        header: { title: fill(TEXT.headerTitle, { botName: brand.name, creator: brand.creator.toUpperCase() }) },
         body: { text: fullText },
-        footer: { text: '© NEXORA MD • MOONSON • 2026' },
+        footer: { text: fill(TEXT.footer, { botName: brand.name, creator: brand.creator.toUpperCase() }) },
         nativeFlowMessage: {
           buttons: [
             {
@@ -115,20 +111,20 @@ export default {
               buttonParamsJson: JSON.stringify({
                 start_datetime: new Date().toISOString(),
                 end_datetime: new Date(Date.now() + 600000).toISOString(),
-                location: `${country} • ${region}`,
+                location: fill(TEXT.location, { country, region }),
                 booking_url: REPO_URL,
                 booking_management_url: REPO_URL,
                 description: fullText,
-                display_text: '🌐 Server Info',
+                display_text: TEXT.serverInfoButton,
                 display_content: {
                   display_language: 'en',
-                  display_meeting_type: 'Server',
-                  display_bottom_sheet_header: 'NEXORA MD • MOONSON • 2026',
-                  display_add_to_calendar_cta_text: 'NEXORA MD',
-                  display_view_on_maps_cta_text: 'View Location',
-                  display_manage_booking_cta_text: 'Visit Repo',
-                  display_manage_booking_not_supported_text: 'NEXORA MD • MOONSON',
-                  display_read_more: 'View Details',
+                  display_meeting_type: TEXT.meetingType,
+                  display_bottom_sheet_header: fill(TEXT.sheetHeader, { botName: brand.name, creator: brand.creator.toUpperCase() }),
+                  display_add_to_calendar_cta_text: brand.name,
+                  display_view_on_maps_cta_text: TEXT.viewLocation,
+                  display_manage_booking_cta_text: TEXT.visitRepo,
+                  display_manage_booking_not_supported_text: fill(TEXT.headerTitle, { botName: brand.name, creator: brand.creator.toUpperCase() }),
+                  display_read_more: TEXT.readMore,
                 },
               }),
             },
@@ -147,8 +143,8 @@ export default {
               itemCount: 2026,
               status: 0,
               surface: 0,
-              message: 'NEXORA MD • MOONSON • 2026 DOCS',
-              orderTitle: '© NEXORA MD • 2026 ELEMENTS',
+              message: fill(TEXT.orderMessage, { botName: brand.name, creator: brand.creator.toUpperCase() }),
+              orderTitle: fill(TEXT.orderTitle, { botName: brand.name }),
               sellerJid: '0@s.whatsapp.net',
               totalAmount1000: 2026000,
               totalCurrencyCode: 'USD',

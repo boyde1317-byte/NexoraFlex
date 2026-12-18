@@ -1,3 +1,15 @@
+import { fill } from '../../../config/strings.js';
+
+
+// Edit text here
+const TEXT = {
+  description: 'Delete a sticker auto-reply text. Usage: reply to the sticker with .delcmd2',
+  replyHint: '❌ Reply to the sticker whose auto-reply you want to delete.',
+  empty: '❌ No sticker hash found on that message.',
+  message: '❌ You do not have permission to delete this sticker reply — it is locked. Run {prefix}unlockcmd2 first.',
+  message2: '❌ That sticker has no auto-reply text saved.',
+  message3: '✅ Success! Sticker auto-reply deleted.',
+};
 /**
  * delcmd2.js — .delcmd2 — delete a sticker auto-reply text binding.
  *
@@ -39,19 +51,20 @@ export default {
   name: 'delcmd2',
   aliases: [],
   category: 'utility',
-  description: 'Delete a sticker auto-reply text. Usage: reply to the sticker with .delcmd2',
+  description: TEXT.description,
   cooldown: 1500,
-  execute: async ({ m, db }) => {
-    if (!m.quoted) return m.reply('❌ Reply to the sticker whose auto-reply you want to delete.');
+  execute: async ({ m, db , prefix }) => {
+    const p = prefix || '.';
+    if (!m.quoted) return m.reply(TEXT.replyHint);
     const hash = hashOf(m.quoted);
-    if (!hash) return m.reply('❌ No sticker hash found on that message.');
+    if (!hash) return m.reply(TEXT.empty);
     const sticker = stickerStore(db);
     if (sticker[hash] && sticker[hash].locked) {
-      return m.reply('❌ You do not have permission to delete this sticker reply — it is locked. Run .unlockcmd2 first.');
+      return m.reply(fill(TEXT.message, { prefix: p }));
     }
-    if (!sticker[hash]) return m.reply('❌ That sticker has no auto-reply text saved.');
+    if (!sticker[hash]) return m.reply(TEXT.message2);
     delete sticker[hash];
     db.save();
-    return m.reply('✅ Success! Sticker auto-reply deleted.');
+    return m.reply(TEXT.message3);
   },
 };

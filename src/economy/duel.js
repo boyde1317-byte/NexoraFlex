@@ -1,16 +1,23 @@
 /**
  * @file src/economy/duel.js
  * NEXORA Duel system — player-vs-player coin wagers with a proper
- * challenge → accept flow (no instant-theft duels), atomic dual-wallet
- * transfer, and win/loss records.
- *
- * Pending challenges live in memory with a 10-minute expiry; wallet moves
- * happen only at resolution, inside locks taken in a fixed order
  * (alphabetical) so two crossing duels can never deadlock or double-spend.
  */
 
 import { db } from '../database/db.js';
 import { grantXp, withUserLock } from './leveling.js';
+import { fill } from '../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  youCannotDuelYourself: "You cannot duel yourself — even legends need an opponent.",
+  betMustBeBetween: "Bet must be between 1 and {maxBet} coins.",
+  youAlreadyHaveOpen: "You already have an open challenge against them — they still have time to accept.",
+  noOpenChallengeDecline: "No open challenge to decline.",
+  noOpenChallengeAccept: "No open challenge to accept — it may have expired. Ask them to re-issue it.",
+  mentionCanNoLonger: "@{mention} can no longer cover the bet ({amount} coins). Challenge voided.",
+  youCanCoverBet: "You can't cover the bet — you need {amount} coins and you have {value}.",
+};
 
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const MAX_BET = 500000;
@@ -28,19 +35,19 @@ function sweepChallenges() {
 export function createChallenge(chatJid, challengerJid, targetJid, amount) {
   sweepChallenges();
   if (challengerJid === targetJid) {
-    const err = new Error('You cannot duel yourself — even legends need an opponent.');
+    const err = new Error(TEXT.youCannotDuelYourself);
     err.friendly = true;
     throw err;
   }
   if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_BET) {
-    const err = new Error(`Bet must be between 1 and ${MAX_BET.toLocaleString()} coins.`);
+    const err = new Error(fill(TEXT.betMustBeBetween, { maxBet: (MAX_BET.toLocaleString()) }));
     err.friendly = true;
     throw err;
   }
   const key = `${chatJid}|${targetJid}`;
   const existing = pendingChallenges.get(key);
   if (existing && existing.expiresAt > Date.now() && existing.challengerJid === challengerJid) {
-    const err = new Error('You already have an open challenge against them — they still have time to accept.');
+    const err = new Error(TEXT.youAlreadyHaveOpen);
     err.friendly = true;
     throw err;
   }
@@ -60,7 +67,7 @@ export function getPendingChallenge(chatJid, targetJid) {
 export function declineChallenge(chatJid, targetJid) {
   const existed = pendingChallenges.delete(`${chatJid}|${targetJid}`);
   if (!existed) {
-    const err = new Error('No open challenge to decline.');
+    const err = new Error(TEXT.noOpenChallengeDecline);
     err.friendly = true;
     throw err;
   }
@@ -80,7 +87,7 @@ function lockPair(a, b, fn) {
 export async function resolveDuel(chatJid, challengerJid, targetJid) {
   const challenge = getPendingChallenge(chatJid, targetJid);
   if (!challenge || challenge.challengerJid !== challengerJid) {
-    const err = new Error('No open challenge to accept — it may have expired. Ask them to re-issue it.');
+    const err = new Error(TEXT.noOpenChallengeAccept);
     err.friendly = true;
     throw err;
   }
@@ -95,13 +102,13 @@ export async function resolveDuel(chatJid, challengerJid, targetJid) {
 
     if ((challenger.coins ?? 0) < amount) {
       pendingChallenges.delete(`${chatJid}|${targetJid}`);
-      const err = new Error(`@${shortChallenger} can no longer cover the bet (${amount.toLocaleString()} coins). Challenge voided.`);
+      const err = new Error(fill(TEXT.mentionCanNoLonger, { mention: (shortChallenger), amount: (amount.toLocaleString()) }));
       err.friendly = true;
       throw err;
     }
     if ((target.coins ?? 0) < amount) {
       pendingChallenges.delete(`${chatJid}|${targetJid}`);
-      const err = new Error(`You can't cover the bet — you need ${amount.toLocaleString()} coins and you have ${(target.coins ?? 0).toLocaleString()}.`);
+      const err = new Error(fill(TEXT.youCanCoverBet, { amount: (amount.toLocaleString()), value: ((target.coins ?? 0).toLocaleString()) }));
       err.friendly = true;
       throw err;
     }

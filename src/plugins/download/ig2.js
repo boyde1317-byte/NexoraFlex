@@ -1,34 +1,24 @@
-/**
- * ig2.js — .ig2 / .igphoto — Instagram downloader (V4) + profile card.
- *
- * Ported from LUNA MD plugins/ig.js.
- *
- * Name: `ig2` (not `ig`) because NexoraFlex already owns `.ig` /
- * `.instagram` / `.igdl` (src/plugins/download/ig.js). Alias `igphoto`
- * is free. The original's other commands (`ig`, `igdl`, `instagram`)
- * are NOT claimed here.
- *
- * API KEY — READ THIS: the original shipped a hardcoded itsvall API key
- * in the Method 1 URL. That key is NOT shipped here. It is replaced by
- * the ITSVALL_API_KEY placeholder below — put your own key there or
- * Method 1 will fail and the command falls through to the keyless
- * Methods 2 and 3. Never commit a real key in this file.
- *
- * Differences from the original:
- *   - No axios / node-fetch (NexoraFlex has neither): global `fetch`
- *     everywhere, including the media downloads.
- *   - No tmp files and no `conn.sendFile`: media is fetched to a Buffer
- *     in memory and sent with `sock.sendMessage({ image/video: buf })`
- *     (house download pattern). The 50 KB corrupt-video guard is kept.
- *   - The profile card relay is kept (same compact-entity card), rebranded
- *     NEXORA MD, sent with a `messageContextInfo` (fresh secret +
- *     botResponseId, house pattern) and a plain-text fallback if the
- *     relay fails. The Instagram web app ID header is a public constant,
- *     not a secret — kept as-is.
- *   - `handler.limit = true` is dropped (NexoraFlex has no limit system).
- *   - `conn` -> `sock`, `m.chat` -> `m.from`.
- */
 import crypto from 'crypto';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Download Instagram media from a link.',
+  enterAnInstagramUrl: 'Enter an Instagram URL!\nExample: *{prefix}{command} https://www.instagram.com/p/CXYZ123/*',
+  invalidLink: 'Invalid link.',
+  analyzingInstagramLink: '🔍 _Analyzing Instagram link..._',
+  failed: '_Failed to extract media. Make sure the link is public._',
+  foundMediaViaSending: '⏳ _Found {count} media. Sending..._',
+  mediaFetch: 'media fetch {mediaResStatus}',
+  corrupt: 'That media file was corrupt.',
+  instagramDownloaderMediaOf: '📷 *INSTAGRAM DOWNLOADER*\nMedia {i} of {count}',
+  mediaOf: 'Media {i} of {count}',
+  failed2: 'Could not send media #{i}.',
+  mdFollowersFooter: '© NEXORA MD | {followers} Followers',
+  viewOwnerProfileSocial: '# {{social_entity_1}}View Owner Profile\x00{{/social_entity_1}} ',
+  followersHttpsInstagramCom: '📷 *{fullName}* (@{cleanUser})\n{bio}\n{followers} followers\nhttps://instagram.com/{cleanUser}',
+  defaultBio: '© NEXORA MD',
+};
 
 // PUT YOUR OWN itsvall API KEY HERE — the original's hardcoded key was
 // removed and must never be committed. Methods 2 and 3 below are keyless.
@@ -45,24 +35,24 @@ export default {
   name: 'ig2',
   aliases: ['igphoto'],
   category: 'download',
-  description: 'Download Instagram media from a link. Usage: .ig2 https://www.instagram.com/p/xxx/ (needs your own itsvall key for method 1; methods 2-3 are keyless)',
+  description: TEXT.description,
   cooldown: 8000,
   execute: async ({ m, sock, args, prefix, commandName }) => {
     const cmd = commandName || 'ig2';
     const input = (args || []).join(' ').trim();
     if (!input) {
-      return m.reply(`❌ Enter an Instagram URL!\nExample: *${prefix}${cmd} https://www.instagram.com/p/CXYZ123/*`);
+      return m.reply(fill(TEXT.enterAnInstagramUrl, { prefix: prefix, command: cmd }));
     }
-    if (!input.includes('instagram.com')) return m.reply('❌ Invalid link.');
+    if (!input.includes('instagram.com')) return m.reply(TEXT.invalidLink);
 
-    await m.reply('🔍 _Analyzing Instagram link..._');
+    await m.reply(TEXT.analyzingInstagramLink);
 
     const targetUrl = input.trim();
     let mediaItems = [];
     let methodUsed = '';
     let usernameFound = null;
 
-    // --- METHOD 1: VALL API (needs ITSVALL_API_KEY above) ---
+    
     if (ITSVALL_API_KEY && ITSVALL_API_KEY !== 'PUT_YOUR_OWN_KEY_HERE') {
       try {
         const data = await fetchJson(
@@ -80,7 +70,7 @@ export default {
       } catch (_) {}
     }
 
-    // --- METHOD 2: INSTALOADR (keyless) ---
+    
     if (mediaItems.length === 0) {
       try {
         const postData = await fetchJson('https://www.instaloadr.com/api/fetch', {
@@ -106,7 +96,7 @@ export default {
       } catch (_) {}
     }
 
-    // --- METHOD 3: SIPUTZX FALLBACK (keyless) ---
+    
     if (mediaItems.length === 0) {
       try {
         const data = await fetchJson(
@@ -120,17 +110,17 @@ export default {
       } catch (_) {}
     }
 
-    // --- METHOD 4: username from the URL itself ---
+    
     if (!usernameFound) {
       const match = targetUrl.match(/instagram\.com\/([a-zA-Z0-9._]+)(?:\/p\/|\/reel\/|\/)/);
       if (match && !['p', 'reel', 'stories'].includes(match[1])) usernameFound = match[1];
     }
 
     if (mediaItems.length === 0) {
-      return m.reply('❌ _Failed to extract media. Make sure the link is public._');
+      return m.reply(TEXT.failed);
     }
 
-    await m.reply(`⏳ _Found ${mediaItems.length} media (via ${methodUsed}). Sending..._`);
+    await m.reply(fill(TEXT.foundMediaViaSending, { count: mediaItems.length }));
 
     for (let i = 0; i < mediaItems.length; i++) {
       try {
@@ -139,14 +129,12 @@ export default {
           headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.instagram.com/' },
           signal: AbortSignal.timeout(60000),
         });
-        if (!mediaRes.ok) throw new Error(`media fetch ${mediaRes.status}`);
+        if (!mediaRes.ok) throw new Error(fill(TEXT.mediaFetch, { mediaResStatus: mediaRes.status }));
         const buffer = Buffer.from(await mediaRes.arrayBuffer());
         const contentType = mediaRes.headers.get('content-type') || '';
         const isVideo = item.isVideo || contentType.includes('video');
-        if (contentType.includes('text/html') || (isVideo && buffer.length < 50000)) throw new Error('corrupt');
-        const caption = i === 0
-          ? `📷 *INSTAGRAM DOWNLOADER*\nMedia ${i + 1} of ${mediaItems.length}`
-          : `✅ Media ${i + 1} of ${mediaItems.length}`;
+        if (contentType.includes('text/html') || (isVideo && buffer.length < 50000)) throw new Error(TEXT.corrupt);
+        const caption = i === 0 ? fill(TEXT.instagramDownloaderMediaOf, { i: i + 1, count: mediaItems.length }) : fill(TEXT.mediaOf, { i: i + 1, count: mediaItems.length });
         if (isVideo) {
           await sock.sendMessage(m.from, { video: buffer, mimetype: 'video/mp4', caption }, { quoted: m });
         } else {
@@ -155,17 +143,17 @@ export default {
         await new Promise((r) => setTimeout(r, 1500));
       } catch (e) {
         console.error('[ig2] media failed:', e?.message);
-        await m.reply(`⚠️ Failed media #${i + 1}`);
+        await m.reply(fill(TEXT.failed2, { i: i + 1 }));
       }
     }
 
-    // --- IF A USERNAME IS FOUND, SEND THE PROFILE CARD ---
+    
     if (usernameFound) {
       try {
         const cleanUser = usernameFound.replace(/^@/, '').replace(/\/.*$/, '');
         let profilePic = DEFAULT_PIC;
         let fullName = cleanUser;
-        let bio = '© NEXORA MD';
+        let bio = TEXT.defaultBio;
         let followers = '-';
 
         try {
@@ -182,7 +170,7 @@ export default {
           }
         } catch (_) {}
 
-        const FOOTER = `© NEXORA MD | ${followers} Followers`;
+        const FOOTER = fill(TEXT.mdFollowersFooter, { followers: followers });
         const richMsg = {
           messageType: 1,
           submessages: [],
@@ -217,7 +205,7 @@ export default {
                     primitives: [
                       { __typename: 'GenAISpacerPrimitive' },
                       {
-                        text: '# {{social_entity_1}}View Owner Profile\0{{/social_entity_1}} ',
+                        text: TEXT.viewOwnerProfileSocial,
                         inline_entities: [{
                           key: 'social_entity_1',
                           metadata: {
@@ -256,7 +244,7 @@ export default {
           }, {});
         } catch (e) {
           console.warn('[ig2] profile card relay failed:', e?.message);
-          await m.reply(`📷 *${fullName}* (@${cleanUser})\n${bio}\n${followers} followers\nhttps://instagram.com/${cleanUser}`);
+          await m.reply(fill(TEXT.followersHttpsInstagramCom, { fullName: fullName, cleanUser: cleanUser, bio: bio, followers: followers }));
         }
       } catch (e) {
         console.log('[ig2] failed to send profile card:', e.message);

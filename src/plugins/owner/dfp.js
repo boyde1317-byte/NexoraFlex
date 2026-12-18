@@ -1,13 +1,11 @@
-/**
- * dfp.js — delete a plugin file by name. The counterpart to .sfp.
- *
- * Ported from Rem Bot's owner-dfp.js, with the guard rails it lacked: the path
- * is resolved and must stay inside src/plugins, core categories cannot be
- * removed wholesale, and the reply names the file it deleted.
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Edit text here
+const TEXT = {
+  description: "Delete a plugin file. Usage: .dfp <category/name.js>",
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGINS_DIR = path.resolve(__dirname, '..');
@@ -16,7 +14,7 @@ export default {
   name: 'dfp',
   aliases: ['delplugin'],
   category: 'owner',
-  description: 'Delete a plugin file. Usage: .dfp <category/name.js>',
+  description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
   execute: async ({ m, args, prefix }) => {

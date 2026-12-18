@@ -1,16 +1,7 @@
 /**
  * shop.js — Spend coins on perks and customizations (.shop / .buy).
  *
- * Economy sink so coins have actual value. Currently offers:
- *  - Custom title (sets a display title on your profile)
  *  - Custom color theme (changes your menu accent — self-service, no admin needed)
- *  - XP boost (instant XP purchase)
- *  - Sticker pack slot (increases custom sticker capacity)
- *
- * Usage:
- *  .shop            — view the shop
- *  .shop buy <id>   — purchase an item
- *  .shop theme <modern|classic|minimal> — set theme after purchasing
  */
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { selectMenu } from '../../lib/interactiveKit.js';
@@ -18,6 +9,44 @@ import { asciiBuilder } from '../../ui/asciiBuilder.js';
 import { grantXp, withUserLock } from '../../economy/leveling.js';
 import { themeManager } from '../../ui/themeManager.js';
 import { buildEnrichedContextInfo } from '../../lib/enrichContext.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Spend your coins on perks. Usage: .shop to browse, .shop buy <id> to purchase.",
+  description2: "500 🪙 · Title shown on your profile",
+  description3: "1,000 🪙 · Unlock modern/classic/minimal menus",
+  description4: "750 🪙 · More custom sticker capacity",
+  description5: "300 🪙 · Instant XP boost",
+  description6: "1,000 🪙 · Instant XP boost",
+  youHavenUnlockedCustom: "You haven't unlocked Custom Theme yet. Purchase it from the shop first: `{prefix}shop buy theme` (1000 🪙).",
+  availableThemesValueCurrent: "Available themes: {value}\n\nCurrent theme: *{current}*\n\nUse `{prefix}shop theme <name>` to switch.",
+  titleThemePicker: "THEME PICKER",
+  unknownThemeThemenameAvailable: "Unknown theme: *{themeName}*. Available: {value}",
+  failedSetThemeTry: "Failed to set theme. Please try again.",
+  themeSwitchedThemenameType: "🎨 Theme switched to *{themeName}*!\n\nType `{prefix}menu` to see it in action.",
+  unknownItemAvailableValue: "Unknown item. Available: {value}\n\nType `{prefix}shop` to see the full list.",
+  youAlreadyOwnName: "You already own *{name}*. {value}",
+  notEnoughCoinsName: "Not enough coins! *{name}* costs {price} 🪙 — you have {coins}.\n\nClaim your daily reward with `{prefix}daily` to earn more.",
+  purchasedNamePriceXpgain: "✅ Purchased *{name}* for {price} 🪙!\n\n+{xpGain} XP added.\n🪙 Coins remaining: {newCoins}",
+  purchasedNamePriceUse: "✅ Purchased *{name}* for {price} 🪙!\n\nUse `{prefix}settitle <your title>` to set it on your profile.\n🪙 Coins remaining: {newCoins}",
+  purchasedNamePriceCan: "✅ Purchased *{name}* for {price} 🪙!\n\nYou can now switch themes yourself:\n• `{prefix}shop theme modern`\n• `{prefix}shop theme classic`\n• `{prefix}shop theme minimal`\n\n🪙 Coins remaining: {newCoins}",
+  purchasedNamePriceSticker: "✅ Purchased *{name}* for {price} 🪙!\n\nSticker capacity: {stickerSlots} → {stickerSlots2}.\n🪙 Coins remaining: {newCoins}",
+  titleCoinShop: "🛒 COIN SHOP",
+  coinShopBalanceCoins: "🛒 *COIN SHOP*\n\nYour balance: *{coins} 🪙*\n\nTap an item below to buy it:",
+  footerPrefixDailyFreeCoins: "{prefix}daily for free coins • {prefix}shop theme <name> after unlocking",
+  titlePerks: "Perks",
+  titleCustomTitle: "✏️ Custom Title",
+  titleCustomTheme: "🎨 Custom Theme",
+  titleStickerSlots: "🗂️ +5 Sticker Slots",
+  titleXpBoosts: "XP Boosts",
+  titleXp: "⚡ 500 XP",
+  titleXp2: "🚀 2,000 XP",
+  labelPrefixDaily: "🎁 {prefix}daily",
+  labelPrefixProfile: "👤 {prefix}profile",
+  yourBalanceCoins: "_Your balance: {coins} 🪙_",
+  usePrefixShopBuy: "Use `{prefix}shop buy <id>` to purchase.",
+};
 
 const SHOP_ITEMS = [
   { id: 'title',    name: 'Custom Title',       price: 500,  desc: 'Set a custom title on your profile' },
@@ -33,18 +62,17 @@ export default {
   name: 'shop',
   aliases: ['buy'],
   category: 'economy',
-  description: 'Spend your coins on perks. Usage: .shop to browse, .shop buy <id> to purchase.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ m, sock, db, args, prefix }) => {
     const p = prefix || '.';
     const subCmd = args[0]?.toLowerCase();
 
-    // ── Theme sub-command: .shop theme <name> ───────────────────────────
     if (subCmd === 'theme') {
       const userData = db.getUser(m.sender);
       if (!userData.customTheme) {
         return await m.reply.error(
-          `You haven't unlocked Custom Theme yet. Purchase it from the shop first: \`${p}shop buy theme\` (1000 🪙).`
+          fill(TEXT.youHavenUnlockedCustom, { prefix: (p) })
         );
       }
 
@@ -52,34 +80,33 @@ export default {
       if (!themeName) {
         const current = themeManager.getTheme();
         return await m.reply.info(
-          `Available themes: ${THEMES.map(t => `\`${t}\``).join(', ')}\n\nCurrent theme: *${current}*\n\nUse \`${p}shop theme <name>\` to switch.`,
-          'THEME PICKER'
+          fill(TEXT.availableThemesValueCurrent, { value: (THEMES.map(t => `\`${t}\``).join(', ')), current, prefix: (p) }),
+          TEXT.titleThemePicker
         );
       }
 
       if (!THEMES.includes(themeName)) {
         return await m.reply.error(
-          `Unknown theme: *${themeName}*. Available: ${THEMES.map(t => `\`${t}\``).join(', ')}`
+          fill(TEXT.unknownThemeThemenameAvailable, { themeName, value: (THEMES.map(t => `\`${t}\``).join(', ')) })
         );
       }
 
       const updated = themeManager.setTheme(themeName);
       if (!updated) {
-        return await m.reply.error(`Failed to set theme. Please try again.`);
+        return await m.reply.error(TEXT.failedSetThemeTry);
       }
 
       return await m.reply.success(
-        `🎨 Theme switched to *${themeName.toUpperCase()}*!\n\nType \`${p}menu\` to see it in action.`
+        fill(TEXT.themeSwitchedThemenameType, { themeName: (themeName.toUpperCase()), prefix: (p) })
       );
     }
 
-    // ── Purchase flow ──────────────────────────────────────────────────
     if (subCmd === 'buy' || subCmd === 'purchase') {
       const itemId = args[1]?.toLowerCase();
       const item = SHOP_ITEMS.find(i => i.id === itemId);
       if (!item) {
         return await m.reply.error(
-          `Unknown item. Available: ${SHOP_ITEMS.map(i => i.id).join(', ')}\n\nType \`${p}shop\` to see the full list.`
+          fill(TEXT.unknownItemAvailableValue, { value: (SHOP_ITEMS.map(i => i.id).join(', ')), prefix: (p) })
         );
       }
 
@@ -87,7 +114,7 @@ export default {
       const existing = db.getUser(m.sender);
       if ((itemId === 'theme' && existing.customTheme) || (itemId === 'title' && existing.customTitle)) {
         return await m.reply.warn(
-          `You already own *${item.name}*. ${itemId === 'theme' ? `Use \`${p}shop theme <name>\` to switch themes.` : `Use \`${p}settitle <title>\` to set your title.`}`
+          fill(TEXT.youAlreadyOwnName, { name: (item.name), value: (itemId === 'theme' ? `Use \`${p}shop theme <name>\` to switch themes.` : `Use \`${p}settitle <title>\` to set your title.`) })
         );
       }
 
@@ -97,7 +124,7 @@ export default {
           const coins = userData.coins ?? 0;
           if (coins < item.price) {
             return await m.reply.error(
-              `Not enough coins! *${item.name}* costs ${item.price} 🪙 — you have ${coins.toLocaleString()}.\n\nClaim your daily reward with \`${p}daily\` to earn more.`
+              fill(TEXT.notEnoughCoinsName, { name: (item.name), price: (item.price), coins: (coins.toLocaleString()), prefix: (p) })
             );
           }
 
@@ -111,26 +138,26 @@ export default {
               const xpGain = item.id === 'xp500' ? 500 : 2000;
               grantXp(db, m.sender, { xp: xpGain }, updates);
               return await m.reply.success(
-                `✅ Purchased *${item.name}* for ${item.price} 🪙!\n\n+${xpGain} XP added.\n🪙 Coins remaining: ${newCoins.toLocaleString()}`
+                fill(TEXT.purchasedNamePriceXpgain, { name: (item.name), price: (item.price), xpGain, newCoins: (newCoins.toLocaleString()) })
               );
             }
             case 'title':
               updates.customTitle = true;
               db.setUser(m.sender, updates);
               return await m.reply.success(
-                `✅ Purchased *${item.name}* for ${item.price} 🪙!\n\nUse \`${p}settitle <your title>\` to set it on your profile.\n🪙 Coins remaining: ${newCoins.toLocaleString()}`
+                fill(TEXT.purchasedNamePriceUse, { name: (item.name), price: (item.price), prefix: (p), newCoins: (newCoins.toLocaleString()) })
               );
             case 'theme':
               updates.customTheme = true;
               db.setUser(m.sender, updates);
               return await m.reply.success(
-                `✅ Purchased *${item.name}* for ${item.price} 🪙!\n\nYou can now switch themes yourself:\n• \`${p}shop theme modern\`\n• \`${p}shop theme classic\`\n• \`${p}shop theme minimal\`\n\n🪙 Coins remaining: ${newCoins.toLocaleString()}`
+                fill(TEXT.purchasedNamePriceCan, { name: (item.name), price: (item.price), prefix: (p), newCoins: (newCoins.toLocaleString()) })
               );
             case 'stickers':
               updates.stickerSlots = (userData.stickerSlots ?? 10) + 5;
               db.setUser(m.sender, updates);
               return await m.reply.success(
-                `✅ Purchased *${item.name}* for ${item.price} 🪙!\n\nSticker capacity: ${userData.stickerSlots ?? 10} → ${updates.stickerSlots}.\n🪙 Coins remaining: ${newCoins.toLocaleString()}`
+                fill(TEXT.purchasedNamePriceSticker, { name: (item.name), price: (item.price), stickerSlots: (userData.stickerSlots ?? 10), stickerSlots2: (updates.stickerSlots), newCoins: (newCoins.toLocaleString()) })
               );
           }
         });
@@ -140,7 +167,6 @@ export default {
       return;
     }
 
-    // ── Shop listing — single message ──────────────────────────────────
     await withReactionStatus(m, async () => {
       const userData = db.getUser(m.sender);
       const coins = userData.coins ?? 0;
@@ -151,33 +177,32 @@ export default {
       //    wall of text on device.
       try {
         const sent = await selectMenu(sock, m.from, {
-          text:   `🛒 *COIN SHOP*\n\nYour balance: *${coins.toLocaleString()} 🪙*\n\nTap an item below to buy it:`,
-          footer: `${p}daily for free coins • ${p}shop theme <name> after unlocking`,
+          text:   fill(TEXT.coinShopBalanceCoins, { coins: (coins.toLocaleString()) }),
+          footer: fill(TEXT.footerPrefixDailyFreeCoins, { prefix: (p) }),
         }, '🛍️ Shop Items', [
-          { title: 'Perks', rows: [
-            { id: `${p}shop buy title`,    title: '✏️ Custom Title',    description: '500 🪙 · Title shown on your profile' },
-            { id: `${p}shop buy theme`,    title: '🎨 Custom Theme',    description: '1,000 🪙 · Unlock modern/classic/minimal menus' },
-            { id: `${p}shop buy stickers`, title: '🗂️ +5 Sticker Slots', description: '750 🪙 · More custom sticker capacity' },
+          { title: TEXT.titlePerks, rows: [
+            { id: `${p}shop buy title`,    title: TEXT.titleCustomTitle,    description: TEXT.description2 },
+            { id: `${p}shop buy theme`,    title: TEXT.titleCustomTheme,    description: TEXT.description3 },
+            { id: `${p}shop buy stickers`, title: TEXT.titleStickerSlots, description: TEXT.description4 },
           ]},
-          { title: 'XP Boosts', rows: [
-            { id: `${p}shop buy xp500`,    title: '⚡ 500 XP',    description: '300 🪙 · Instant XP boost' },
-            { id: `${p}shop buy xp2000`,   title: '🚀 2,000 XP', description: '1,000 🪙 · Instant XP boost' },
+          { title: TEXT.titleXpBoosts, rows: [
+            { id: `${p}shop buy xp500`,    title: TEXT.titleXp,    description: TEXT.description5 },
+            { id: `${p}shop buy xp2000`,   title: TEXT.titleXp2, description: TEXT.description6 },
           ]},
         ], [
-          { label: `🎁 ${p}daily`,  cmd: `${p}daily` },
-          { label: `👤 ${p}profile`, cmd: `${p}profile` },
+          { label: fill(TEXT.labelPrefixDaily, { prefix: (p) }),  cmd: `${p}daily` },
+          { label: fill(TEXT.labelPrefixProfile, { prefix: (p) }), cmd: `${p}profile` },
         ], { quoted: m });
         if (sent) return;
       } catch (err) {
         console.warn('[shop] picker failed, plain fallback:', err.message);
       }
-      // ── Plain fallback ──────────────────────────────────────────────
       const lines = SHOP_ITEMS.map(i =>
         `• \`${i.id}\` — ${i.name} (${i.price} 🪙)\n  ${i.desc}`
       );
-      lines.push('', `_Your balance: ${coins.toLocaleString()} 🪙_`);
-      lines.push('', `Use \`${p}shop buy <id>\` to purchase.`);
-      await m.reply(asciiBuilder.box('🛒 COIN SHOP', lines), { contextInfo: buildEnrichedContextInfo() });
+      lines.push('', fill(TEXT.yourBalanceCoins, { coins: (coins.toLocaleString()) }));
+      lines.push('', fill(TEXT.usePrefixShopBuy, { prefix: (p) }));
+      await m.reply(asciiBuilder.box(TEXT.titleCoinShop, lines), { contextInfo: buildEnrichedContextInfo() });
     });
   }
 };

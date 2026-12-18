@@ -1,41 +1,29 @@
-/**
- * menu2.js — .menu2 / .help2 — interactive menu with a header image and
- * category picker.
- *
- * Ported from LUNA MD plugins/menu2.js as its own plugin (NOT a menu
- * type — it does not register a menu style and does not touch the menu
- * switcher). The interactiveMessage + single_select renderer is kept.
- *
- * Differences from the LUNA MD original:
- *   - `conn` -> `sock`, `m.chat` -> `m.from`; `m.pushName` ->
- *     getDisplayName(sock, m.sender).
- *   - The senderKeyDistributionMessage axolotl blob was a hardcoded
- *     base64 string; it is now a fresh crypto.randomBytes(32) per send.
- *   - Category rows pointed at `.menu <category>` (which in NexoraFlex
- *     selects a menu style, not a category). They now point at
- *     `.help <category>` — the house drill-down, same as the zapoMenu
- *     port (see nexora-new-features/PORT-NOTES.md).
- *   - The limited-time-offer URL was a placeholder wa.me link to the
- *     old dev's number; it is now wa.me/moonson3 (moonson). The quoted order context
- *     participant was the old dev number; now moonson's. Currency IDR ->
- *     USD (house convention).
- *   - Branding LUNA MD -> NEXORA MD; command count is real
- *     (client.commands.size) instead of the hardcoded "150+".
- *
- * NOTE: the header image used to be a hardcoded mmg.whatsapp.net signed
- * URL (with oh/oe expiry params) copied from the original — it expired,
- * so WhatsApp tried to download a 2.4 MB file that never arrived. A plain
- * CDN URL with hand-set media fields does NOT work either: WhatsApp
- * rejects it and the whole message shows "Update WhatsApp". The banner
- * is now fetched, shrunk with sharp, and uploaded to WhatsApp's CDN at
- * runtime via prepareWAMessageMedia, so the header is valid WhatsApp
- * media. If the upload fails, the menu is sent without a header image
- * rather than failing outright.
- */
+// Header image must be uploaded WhatsApp media (prepareWAMessageMedia); a CDN URL is rejected.
 import crypto from 'node:crypto';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { prepareWAMessageMedia } from 'baileys';
 import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Interactive menu with header image and category picker.',
+  there: 'there',
+  footer: '{greeting}, *{name}!*\n\n╭┈┈⬡「 *BOT INFO* 」\n┃ ✧ NAME     : {botName}\n┃ ✧ VERSION  : v{version}\n┃ ✧ UPTIME   : {uptime}h\n┃ ✧ MODE     : PUBLIC\n┃ ✧ COMMANDS : {total}\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *USER INFO* 」\n┃ ✧ NAME   : {name}\n┃ ✧ ACCESS  :  USER\n┃ ✧ LIMIT  :  UNLIMITED\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *MENU LIST* 」\n┃ ✧ AI MENU\n┃ ✧ DOWNLOADER MENU\n┃ ✧ STICKER MENU\n┃ ✧ TOOLS MENU\n┃ ✧ GAME MENU\n┃ ✧ GROUP MENU\n┃ ✧ OWNER MENU\n╰┈┈┈┈⬡',
+  menuButton: 'MENU',
+  categoryTitle: 'CATEGORY',
+  highlight: '{botName} MENU',
+  infoButton: 'INFO',
+  informationTitle: 'INFORMATION',
+  copyCode: 'Dev {creator} | {botName}',
+  orderMessage: '© {botName} | Dev {creator}',
+  categories: [
+    ['AI', 'AI features'], ['DOWNLOADER', 'Downloader menu'], ['STICKER', 'Sticker maker'],
+    ['TOOLS', 'Tools menu'], ['GAME', 'Game menu'], ['GROUP', 'Group menu'], ['OWNER', 'Owner menu'],
+  ],
+  infoRows: ['PING', 'OWNER', 'CRM'],
+};
 
 const OWNER_NUMBER = '233554213856';
 
@@ -43,17 +31,21 @@ export default {
   name: 'menu2',
   aliases: ['help2'],
   category: 'general',
-  description: 'Interactive menu with header image and category picker.',
+  description: TEXT.description,
   cooldown: 3000,
-  execute: async ({ m, sock, client }) => {
-    // Username first, phone number next — never the raw LID digits.
+  execute: async ({ m, sock, client, prefix }) => {
+    const p = prefix || '.';
     const id = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null);
-    const name = id.username || id.number || id.pushName || 'there';
+    const name = id.username || id.number || id.pushName || TEXT.there;
     const total = client?.commands?.size ?? 0;
-    const footerText = `Good afternoon, *${name}!*\n\n╭┈┈⬡「 *BOT INFO* 」\n┃ ✧ NAME     : NEXORA MD\n┃ ✧ VERSION  : v2.2.2\n┃ ✧ UPTIME   : ${(process.uptime() / 3600).toFixed(1)}h\n┃ ✧ MODE     : PUBLIC\n┃ ✧ COMMANDS : ${total}\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *USER INFO* 」\n┃ ✧ NAME   : ${name}\n┃ ✧ ACCESS  :  USER\n┃ ✧ LIMIT  :  UNLIMITED\n╰┈┈┈┈┈┈┈┈⬡\n\n╭┈┈⬡「 *MENU LIST* 」\n┃ ✧ AI MENU\n┃ ✧ DOWNLOADER MENU\n┃ ✧ STICKER MENU\n┃ ✧ TOOLS MENU\n┃ ✧ GAME MENU\n┃ ✧ GROUP MENU\n┃ ✧ OWNER MENU\n╰┈┈┈┈⬡`;
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? strings.menu.greetingMorning
+      : hour < 17 ? strings.menu.greetingAfternoon : strings.menu.greetingEvening;
+    const footerText = fill(TEXT.footer, {
+      greeting, name, botName: brand.name, version: brand.version,
+      uptime: (process.uptime() / 3600).toFixed(1), total,
+    });
 
-    // Shared crown header — upload it to WhatsApp's CDN so every retained
-    // menu style presents the same artwork consistently.
     let headerImage = null;
     try {
       ({ imageMessage: headerImage } = await prepareWAMessageMedia(
@@ -78,19 +70,19 @@ export default {
               name: 'single_select',
               buttonParamsJson: JSON.stringify({
                 icon: 'DOCUMENT',
-                title: 'MENU',
+                title: TEXT.menuButton,
                 sections: [
                   {
-                    title: 'CATEGORY',
-                    highlight_label: 'NEXORA MENU',
+                    title: TEXT.categoryTitle,
+                    highlight_label: fill(TEXT.highlight, { botName: brand.name.split(' ')[0] }),
                     rows: [
-                      { title: 'AI', description: 'AI features', id: '.help ai' },
-                      { title: 'DOWNLOADER', description: 'Downloader menu', id: '.help downloader' },
-                      { title: 'STICKER', description: 'Sticker maker', id: '.help sticker' },
-                      { title: 'TOOLS', description: 'Tools menu', id: '.help tools' },
-                      { title: 'GAME', description: 'Game menu', id: '.help game' },
-                      { title: 'GROUP', description: 'Group menu', id: '.help group' },
-                      { title: 'OWNER', description: 'Owner menu', id: '.help owner' },
+                      { title: TEXT.categories[0][0], description: TEXT.categories[0][1], id: `${p}help ai` },
+                      { title: TEXT.categories[1][0], description: TEXT.categories[1][1], id: `${p}help downloader` },
+                      { title: TEXT.categories[2][0], description: TEXT.categories[2][1], id: `${p}help sticker` },
+                      { title: TEXT.categories[3][0], description: TEXT.categories[3][1], id: `${p}help tools` },
+                      { title: TEXT.categories[4][0], description: TEXT.categories[4][1], id: `${p}help game` },
+                      { title: TEXT.categories[5][0], description: TEXT.categories[5][1], id: `${p}help group` },
+                      { title: TEXT.categories[6][0], description: TEXT.categories[6][1], id: `${p}help owner` },
                     ],
                   },
                 ],
@@ -100,14 +92,14 @@ export default {
               name: 'single_select',
               buttonParamsJson: JSON.stringify({
                 icon: 'REVIEW',
-                title: 'INFO',
+                title: TEXT.infoButton,
                 sections: [{
-                  title: 'INFORMATION',
-                  highlight_label: 'INFORMATION',
+                  title: TEXT.informationTitle,
+                  highlight_label: TEXT.informationTitle,
                   rows: [
-                    { title: 'PING', id: '.ping' },
-                    { title: 'OWNER', id: '.owner' },
-                    { title: 'CRM', id: '.crm' },
+                    { title: TEXT.infoRows[0], id: `${p}ping` },
+                    { title: TEXT.infoRows[1], id: `${p}owner` },
+                    { title: TEXT.infoRows[2], id: `${p}crm` },
                   ],
                 }],
               }),
@@ -115,9 +107,9 @@ export default {
           ],
           messageParamsJson: JSON.stringify({
             limited_time_offer: {
-              text: 'NEXORA MD',
+              text: brand.name,
               url: 'https://wa.me/moonson3',
-              copy_code: 'Dev MOONSON | NEXORA MD',
+              copy_code: fill(TEXT.copyCode, { creator: brand.creator.toUpperCase(), botName: brand.name }),
               expiration_time: Date.now() + 3600000,
             },
           }),
@@ -131,7 +123,7 @@ export default {
               itemCount: 2026,
               status: 0,
               surface: 0,
-              message: '© NEXORA MD | Dev MOONSON',
+              message: fill(TEXT.orderMessage, { botName: brand.name, creator: brand.creator.toUpperCase() }),
               orderTitle: '',
               sellerJid: '0@s.whatsapp.net',
               totalAmount1000: 0,

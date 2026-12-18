@@ -1,22 +1,7 @@
 /**
  * translate.js — translation that actually works.
  *
- * Engine order (was the reverse before, which is why it sucked — the AI
- * path hard-coded a model name the provider walk 404s on, and its
- * failure aborted the command instead of falling back):
- *
- *   1. Google gtx endpoint (keyless, instant, auto-detects the source
- *      language, sentence-chunked so long messages don't break the
- *      URL cap)
  *   2. AI fallback via the multi-provider aiClient (Groq in practice)
- *      only if Google fails
- *
- * Extras:
- *   • Reply to a VOICE NOTE with .translate [lang] → Groq whisper STT
- *     → translate the transcript
- *   • Detected source language always shown in the card header
- *   • The "🔁 Translate back" button re-runs with the result embedded
- *     (only offered when the result is short enough to fit a command)
  */
 import { translateText } from '../../lib/downloader.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
@@ -24,6 +9,24 @@ import { mixedCard } from '../../lib/interactiveKit.js';
 import { DownloadProgress } from '../../lib/progress.js';
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { db } from '../../database/db.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Translate text or a replied voice note. Usage: .translate [lang] <text> — default target: English",
+  usagePrefixTranslateLang: "Usage: `{prefix}translate [lang] <text>`\n\nExamples:\n• `{prefix}translate fr Hello world` — translate to French\n• Reply to any message with `{prefix}translate fr`\n• Reply to a *voice note* with `{prefix}translate` — it transcribes first\n\nSupported: {value}",
+  titleNexoraTranslate: "NEXORA • Translate",
+  voiceNoteTranslationNeeds: "Voice-note translation is not set up yet — text translation still works without it.",
+  couldnTranscribeVoiceNote: "Couldn't transcribe that voice note: {error}",
+  noTextTranslateProvide: "No text to translate. Provide text or reply to a message or voice note.",
+  translationFailedError: "Translation failed: {error}",
+  aiReturnedNothing: "AI returned nothing.",
+  transcriptionFailedStatus: "Transcription failed ({status}).",
+  theVoiceNoteWas: "The voice note was silent.",
+  labelCopyTranslation: "📋 Copy Translation",
+  labelBackDetectedfrom: "🔁 Back to {detectedFrom}",
+  footerNexoraEngineTranslate: "NEXORA • {engine} Translate",
+};
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
 const STT_MODEL = 'whisper-large-v3';
@@ -97,7 +100,7 @@ async function aiTranslate(text, targetLang) {
   });
   const parts = res?.candidates?.[0]?.content?.parts || [];
   const raw = parts.map(p => p.text).filter(Boolean).join('\n').trim();
-  if (!raw) throw new Error('AI returned nothing.');
+  if (!raw) throw new Error(TEXT.aiReturnedNothing);
   const m = raw.match(/\{[\s\S]*\}/);
   if (m) {
     try {
@@ -122,9 +125,9 @@ async function transcribeVoice(buffer, key) {
     body: fd,
     signal: AbortSignal.timeout(25000), // hung STT calls otherwise block forever
   });
-  if (!res.ok) throw new Error(`Transcription failed (${res.status}).`);
+  if (!res.ok) throw new Error(fill(TEXT.transcriptionFailedStatus, { status: (res.status) }));
   const data = await res.json();
-  if (!data.text?.trim()) throw new Error('The voice note was silent.');
+  if (!data.text?.trim()) throw new Error(TEXT.theVoiceNoteWas);
   return data.text.trim();
 }
 
@@ -132,15 +135,15 @@ export default {
   name: 'translate',
   aliases: ['tr', 'trans', 'translator'],
   category: 'ai',
-  description: 'Translate text or a replied voice note. Usage: .translate [lang] <text> — default target: English',
+  description: TEXT.description,
   cooldown: 5000,
   execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
 
     if (!args.length && !m.quoted) {
       return await m.reply.info(
-        `Usage: \`${p}translate [lang] <text>\`\n\nExamples:\n• \`${p}translate fr Hello world\` — translate to French\n• Reply to any message with \`${p}translate fr\`\n• Reply to a *voice note* with \`${p}translate\` — it transcribes first\n\nSupported: ${Object.entries(LANG_NAMES).map(([c, n]) => `${c}(${n})`).join(', ')}`,
-        'NEXORA • Translate'
+        fill(TEXT.usagePrefixTranslateLang, { prefix: (p), value: (Object.entries(LANG_NAMES).map(([c, n]) => `${c}(${n})`).join(', ')) }),
+        TEXT.titleNexoraTranslate
       );
     }
 
@@ -161,14 +164,14 @@ export default {
       if (q.type === 'audioMessage' || q.type === 'pttMessage') {
         const groqKey = process.env.GROQ_API_KEY || db.getSettings().groqApiKey;
         if (!groqKey) {
-          return await m.reply.error('Voice-note translation needs GROQ_API_KEY set — text translation still works without it.');
+          return await m.reply.error(TEXT.voiceNoteTranslationNeeds);
         }
         try {
           const buf = await q.download();
           text = await transcribeVoice(buf, groqKey);
           transcribedFromVoice = true;
         } catch (err) {
-          return await m.reply.error(`Couldn't transcribe that voice note: ${err.message}`);
+          return await m.reply.error(fill(TEXT.couldnTranscribeVoiceNote, { error: (err.message) }));
         }
       } else {
         text = q.text || '';
@@ -176,7 +179,7 @@ export default {
     }
 
     if (!text) {
-      return await m.reply.error('No text to translate. Provide text or reply to a message or voice note.');
+      return await m.reply.error(TEXT.noTextTranslateProvide);
     }
 
     await withReactionStatus(m, async () => {
@@ -207,13 +210,13 @@ export default {
         const toLabel = LANG_NAMES[targetLang] || targetLang.toUpperCase();
 
         const buttons = [
-          { kind: 'copy', label: '📋 Copy Translation', value: result },
+          { kind: 'copy', label: TEXT.labelCopyTranslation, value: result },
         ];
         // Reverse-translate the RESULT back — only fits when short
         if (detectedFrom && result.length <= 200) {
           buttons.push({
             kind: 'action',
-            label: `🔁 Back to ${LANG_NAMES[detectedFrom] || detectedFrom.toUpperCase()}`,
+            label: fill(TEXT.labelBackDetectedfrom, { detectedFrom: (LANG_NAMES[detectedFrom] || detectedFrom.toUpperCase()) }),
             cmd: `${p}translate ${detectedFrom} ${result.replace(/\n/g, ' ')}`,
           });
         }
@@ -221,10 +224,10 @@ export default {
         const voiceNote = transcribedFromVoice ? '_Transcribed from a voice note._\n\n' : '';
         await mixedCard(sock, m.from, {
           text: `🌐 *${fromLabel}${toLabel}*\n\n${voiceNote}${result}`,
-          footer: `NEXORA • ${engine} Translate`,
+          footer: fill(TEXT.footerNexoraEngineTranslate, { engine }),
         }, buttons, { quoted: m });
       } catch (err) {
-        await m.reply.error(`Translation failed: ${err.message}`);
+        await m.reply.error(fill(TEXT.translationFailedError, { error: (err.message) }));
         throw err;
       }
     });

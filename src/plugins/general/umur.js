@@ -1,30 +1,28 @@
-/**
- * umur.js — .age — age + next-birthday card.
- *
- * Ported from LUNA MD plugins/umur.js.
- *
- * Differences from the original:
- *   - `conn.relayMessage(m.chat, ...)` -> `sock.relayMessage(m.from, ...)`
- *     with a `messageContextInfo` carrying a fresh per-send
- *     `messageSecret` + `botResponseId` (house pattern from ping3.js),
- *     and a plain-text fallback if the relay fails.
- *   - Rebrand: "LUNA" / "© Luna - Dev moonson" -> "NEXORA MD".
- *   - The card image is still the third-party catbox link the original
- *     used (https://files.catbox.moe/qnof82.jpg) — it is a generic
- *     picture, not the old owner's personal photo. If that link dies the
- *     card's image slot breaks but the text fallback still sends.
- *   - `m.reply` usage error kept; date maths untouched.
- */
 import crypto from 'crypto';
+import { strings, fill } from '../../../config/strings.js';
+import brand from '../../../config/brand.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Show your age and days until your next birthday.',
+  usage: '📌 *Usage:* {prefix}age 2/2/2010',
+  detail: '🎂 Age: {years}y {months}mo {days}d | 📅 Born: {born} | ⏳ Lived: {lived} days | 🎉 Next birthday: in {nextDays} days ({nextMonths} months) | Next year: {nextAge} years old | © {botName}',
+  plain: '🎂 *Age: {years} years, {months} months, {days} days*\n📅 Born: {born}\n⏳ Lived: {lived} days\n🎉 Next birthday: in {nextDays} days ({nextMonths} months)\nNext year: {nextAge} years old',
+  cardTitle: '{years} Years, {months} Months',
+  cardSubtitle: 'Next birthday in {days} days',
+  cardSecondary: 'Lived {days} days • © {botName}',
+  entityText: '# {{social_entity_1}}See Remaining Age & Birthday\u0000{{/social_entity_1}} ',
+  entityName: '{days} days until birthday',
+};
 
 export default {
   name: 'age',
   aliases: ['birthday'],
   category: 'general',
-  description: 'Show your age and days until your next birthday. Usage: .age 2/2/2010',
+  description: TEXT.description,
   cooldown: 3000,
-  execute: async ({ m, sock, args }) => {
-    if (!args[0]) return m.reply('📌 *Usage:* .age 2/2/2010');
+  execute: async ({ m, sock, args, prefix }) => {
+    if (!args[0]) return m.reply(fill(TEXT.usage, { prefix: prefix || '.' }));
 
     const input = args[0];
     let d;
@@ -40,7 +38,7 @@ export default {
       y = parseInt(input, 10); d = 2; mo = 2;
     }
     if (!y || !mo || !d || mo < 1 || mo > 12 || d < 1 || d > 31) {
-      return m.reply('📌 *Usage:* .age 2/2/2010');
+      return m.reply(fill(TEXT.usage, { prefix: prefix || '.' }));
     }
 
     const birth = new Date(y, mo - 1, d);
@@ -60,8 +58,8 @@ export default {
 
     const IMAGE_URL = 'https://files.catbox.moe/qnof82.jpg';
 
-    const detailFullName = `🎂 Age: ${tahun}y ${bulan}mo ${hari}d | 📅 Born: ${d}/${mo}/${y} | ⏳ Lived: ${totalHari} days | 🎉 Next birthday: in ${sisaHari} days (${sisaBulan} months) | Next year: ${tahun + 1} years old | © NEXORA MD`;
-    const plainText = `🎂 *Age: ${tahun} years, ${bulan} months, ${hari} days*\n📅 Born: ${d}/${mo}/${y}\n⏳ Lived: ${totalHari} days\n🎉 Next birthday: in ${sisaHari} days (${sisaBulan} months)\nNext year: ${tahun + 1} years old`;
+    const detailFullName = fill(TEXT.detail, { years: tahun, months: bulan, days: hari, born: `${d}/${mo}/${y}`, lived: totalHari, nextDays: sisaHari, nextMonths: sisaBulan, nextAge: tahun + 1, botName: brand.name });
+    const plainText = fill(TEXT.plain, { years: tahun, months: bulan, days: hari, born: `${d}/${mo}/${y}`, lived: totalHari, nextDays: sisaHari, nextMonths: sisaBulan, nextAge: tahun + 1 });
 
     const richMsg = {
       messageType: 1,
@@ -72,9 +70,9 @@ export default {
             {
               view_model: {
                 primitives: [{
-                  title: `${tahun} Years, ${bulan} Months`,
-                  subtitle: `Next birthday in ${sisaHari} days`,
-                  secondary_subtitle: `Lived ${totalHari} days • © NEXORA MD`,
+                  title: fill(TEXT.cardTitle, { years: tahun, months: bulan }),
+                  subtitle: fill(TEXT.cardSubtitle, { days: sisaHari }),
+                  secondary_subtitle: fill(TEXT.cardSecondary, { days: totalHari, botName: brand.name }),
                   image: { url: IMAGE_URL, mime_type: 'image/jpeg' },
                   entity_id: '123456',
                   entity_url: 'https://wa.me/',
@@ -97,13 +95,13 @@ export default {
                 primitives: [
                   { __typename: 'GenAISpacerPrimitive' },
                   {
-                    text: '# {{social_entity_1}}See Remaining Age & Birthday\0{{/social_entity_1}} ',
+                    text: TEXT.entityText,
                     inline_entities: [{
                       key: 'social_entity_1',
                       metadata: {
                         __typename: 'GenAISocialEntityItem',
                         entity_id: `${tahun}`,
-                        entity_name: `${sisaHari} days until birthday`,
+                        entity_name: fill(TEXT.entityName, { days: sisaHari }),
                         entity_full_name: detailFullName,
                         entity_picture_url: IMAGE_URL,
                         entity_url: 'https://wa.me/',

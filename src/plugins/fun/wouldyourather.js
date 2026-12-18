@@ -1,15 +1,19 @@
 /**
  * poll.js — Quick "would you rather" and this-or-that poll generator.
  *
- * Not a real poll with voting — generates a fun either/or question that
- * sparks group conversation. Users reply with their choice.
- *
- * .wouldyourather       — random question
- * .wouldyourather nsfw  — (filtered out, same as clean)
- *
- * This is a lightweight fun command — for actual polls use .poll.
  */
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: "Get a random \"Would You Rather\" question to spark group discussion.",
+  wouldRatherQuestion: "🤔 *WOULD YOU RATHER*\n\n{question}",
+  footerNexoraWouldRather: "NEXORA • Would You Rather",
+  labelAnother: "🔄 Another",
+  labelBall: "🎱 8-Ball",
+  labelTruth: "🤔 Truth",
+};
 
 const QUESTIONS = [
   'Have superpowers but everyone knows, or be a secret vigilante with no powers?',
@@ -38,19 +42,19 @@ export default {
   name: 'wouldyourather',
   aliases: ['wyr', 'thisorthat'],
   category: 'fun',
-  description: 'Get a random "Would You Rather" question to spark group discussion.',
+  description: TEXT.description,
   cooldown: 3000,
   execute: async ({ sock, m, prefix }) => {
     const p = prefix || '.';
     const question = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
 
     await mixedCard(sock, m.from, {
-      text: `🤔 *WOULD YOU RATHER*\n\n${question}`,
-      footer: 'NEXORA • Would You Rather',
+      text: fill(TEXT.wouldRatherQuestion, { question }),
+      footer: TEXT.footerNexoraWouldRather,
     }, [
-      { kind: 'action', label: '🔄 Another', cmd: `${p}wyr` },
-      { kind: 'action', label: '🎱 8-Ball', cmd: `${p}8ball Should I pick option A?` },
-      { kind: 'action', label: '🤔 Truth', cmd: `${p}truth` },
+      { kind: 'action', label: TEXT.labelAnother, cmd: `${p}wyr` },
+      { kind: 'action', label: TEXT.labelBall, cmd: `${p}8ball Should I pick option A?` },
+      { kind: 'action', label: TEXT.labelTruth, cmd: `${p}truth` },
     ], { quoted: m });
   }
 };
