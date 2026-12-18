@@ -53,6 +53,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 export const GENAI_BOT_JID = '867051314767696@bot'; // Meta AI
 export const FORWARD_ORIGIN_AI_BOT = 4;
+export const GENAI_BLOKS_VERSIONING_ID = 'b95615ba78ad09529ba5e8540450c3d35292592ccff1aaf72016b43cac22838b';
 
 const TAG_PREFIX = 'NIXEL.MessageBuilderV4.7-';
 const SIG_TAG = `${TAG_PREFIX}VerificationSignature.Metadata`;
@@ -438,8 +439,11 @@ export async function provenProof() {
  * @param {string} [opts.botJid]         forwardedAiBotMessageInfo.botJid
  * @param {string} [opts.disclaimer]     messageDisclaimerText
  * @param {object} [opts.proof]          buildProof() override
+ * @param {object} [opts.contextInfo]    richResponseMessage context overrides
  * @param {'raw'|'base64'} [opts.dataEncoding='raw']  unifiedResponse.data shape
  * @param {boolean} [opts.messageSecret=true]        inject a random 32-byte secret
+ * @param {object} [opts.botGroupMetadata]            group-only bot participant metadata
+ * @param {object} [opts.botRenderingConfigMetadata]  client rendering configuration
  */
 export function buildBotForwardedEnvelope({
   unified,
@@ -454,6 +458,9 @@ export function buildBotForwardedEnvelope({
   forwardOrigin = FORWARD_ORIGIN_AI_BOT,
   sharingScore,
   botResponseId: explicitBotResponseId,
+  botGroupMetadata,
+  botRenderingConfigMetadata,
+  contextInfo,
 } = {}) {
   const json = Buffer.isBuffer(unified) ? unified : Buffer.from(JSON.stringify(unified), 'utf8');
   // 'raw'   -> bytes of the UTF-8 JSON, exactly what a genuine Meta AI forward
@@ -490,6 +497,8 @@ export function buildBotForwardedEnvelope({
         ...(proof === null ? {} : { verificationMetadata: { proofs: [proof || buildProof()] } }),
         ...(mutation || {}),
       },
+      ...(botGroupMetadata ? { botGroupMetadata } : {}),
+      ...(botRenderingConfigMetadata ? { botRenderingConfigMetadata } : {}),
     },
     botForwardedMessage: {
       message: {
@@ -505,6 +514,7 @@ export function buildBotForwardedEnvelope({
             ...(botJid ? { forwardedAiBotMessageInfo: { botJid } } : {}),
             forwardOrigin,
             ...(sharingScore ? { botMessageSharingInfo: { forwardScore: sharingScore } } : {}),
+            ...(contextInfo || {}),
           },
         },
       },

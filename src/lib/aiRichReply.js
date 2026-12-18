@@ -30,7 +30,12 @@
 import { AIRich } from './NIXCODE.js';
 import capabilities from '../core/capabilities.js';
 import { sendLatexCard } from './richContent.js';
-import { buildProof } from './genaiRich.js';
+import {
+  buildBotForwardedEnvelope,
+  buildProof,
+  GENAI_BLOKS_VERSIONING_ID,
+  GENAI_BOT_JID,
+} from './genaiRich.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 
 export const MAX_TABLE_ROWS = 12;   // keep tables readable on device
@@ -510,11 +515,20 @@ export async function sendAIForwardedReply(sock, jid, quoted, { markdown } = {})
       { messageType: 2, messageText: 'All systems are operating normally.' },
       { messageType: 2, messageText: '[ UNSUPPORTED_TYPE - GenAIFollowUpSuggestionPillPrimitive]' },
     ];
-    const richResponse = {
-      messageType: 1,
+    const envelope = buildBotForwardedEnvelope({
+      unified: { response_id: responseId, sections },
+      botJid: GENAI_BOT_JID,
+      disclaimer: '',
+      proof: buildProof(),
+      dataEncoding: 'raw',
+      messageSecret: true,
       submessages,
-      unifiedResponse: {
-        data: Buffer.from(JSON.stringify({ response_id: responseId, sections })).toString('base64'),
+      botGroupMetadata: String(jid).endsWith('@g.us')
+        ? { participantsMetadata: [{ botFbid: '867051314767696' }] }
+        : undefined,
+      botRenderingConfigMetadata: {
+        bloksVersioningId: GENAI_BLOKS_VERSIONING_ID,
+        pixelDensity: 1.75,
       },
       contextInfo: {
         stanzaId,
@@ -523,13 +537,10 @@ export async function sendAIForwardedReply(sock, jid, quoted, { markdown } = {})
           conversation: quotedText,
           messageContextInfo: { messageSecret: quoteSecret },
         },
-        forwardingScore: 1,
-        isForwarded: true,
-        forwardedAiBotMessageInfo: { botJid: '867051314767696@bot' },
-        forwardOrigin: 4,
         quotedType: 0,
       },
-    };
+      botResponseId,
+    });
     const payload = {
       ...(String(jid).endsWith('@g.us') ? {
         senderKeyDistributionMessage: {
@@ -538,16 +549,7 @@ export async function sendAIForwardedReply(sock, jid, quoted, { markdown } = {})
             'Mwi0pOicBBCLARogHo3TSYlUfLE81MO1xg/RPf+aVpnHLXFkTLybEbpKZg0iIQVTO7034VkT2J/ugWznoE6LEzVfIl9AmbPhfD+crDtRCA==',
         },
       } : {}),
-      messageContextInfo: {
-        deviceListMetadata: {},
-        deviceListMetadataVersion: 2,
-        botMetadata: {
-          messageDisclaimerText: '',
-          botResponseId,
-          verificationMetadata: { proofs: [buildProof()] },
-        },
-      },
-      botForwardedMessage: { message: { richResponseMessage: richResponse } },
+      ...envelope,
     };
 
     // This intentionally uses the raw relay shape from the supplied snippet;
