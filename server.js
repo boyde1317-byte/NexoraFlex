@@ -7,6 +7,8 @@
 import 'dotenv/config';
 import './src/lib/runtimeDiagnostics.js';
 
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -21,6 +23,17 @@ import { config, configValidation } from './config/index.js';
 const app = express();
 const PORT = config.server.port;
 const HOST = config.server.host;
+
+function wipeSessionIfRequested() {
+  if (process.env.WIPE_SESSION_ON_BOOT !== 'true') return;
+  const sessionPath = path.resolve(config.sessionPath);
+  if (path.basename(sessionPath) !== 'session') {
+    throw new Error(`[SESSION WIPE] Refusing unsafe session path: ${sessionPath}`);
+  }
+  fs.rmSync(sessionPath, { recursive: true, force: true });
+  fs.mkdirSync(sessionPath, { recursive: true });
+  console.log(`[SESSION WIPE] Cleared ${sessionPath}`);
+}
 
 // ─── Security Middleware ─────────────────────────────────────────────────────
 app.use(helmet({
@@ -295,6 +308,7 @@ httpServer = app.listen(PORT, HOST, async () => {
     const { initThumbnail } = await import('./src/lib/enrichContext.js');
     await initThumbnail();
     await client.loadPlugins();
+    wipeSessionIfRequested();
     await connectToWhatsApp();
 
     // Automatic database backups — 24h snapshots, 7-day retention
