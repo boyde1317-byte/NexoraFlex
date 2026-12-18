@@ -11,6 +11,9 @@
   "scripts": {
     "postinstall": "node scripts/patch-libsignal.js",
     "start": "node server.js",
+    "scp:sync": "node scripts/scp-sync.mjs",
+    "scp:export": "node scripts/scp-sync.mjs export",
+    "test:scp": "node scripts/test-scp.mjs",
     "dev": "node --watch server.js",
     "build": "echo 'No build required for Nexora MD'",
     "clean": "rm -rf dist session",
@@ -26,6 +29,7 @@
     "baileys": "github:boyde1317-byte/baileys#v0.3.18-r27",
     "better-sqlite3": "^11.10.0",
     "chalk": "^5.4.1",
+    "cheerio": "^1.2.0",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.1",
