@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and
+  `.yts2`) now use the maintained Node-native `youtubei.js` client first,
+  with the hosted search route retained only as an outage fallback. Direct
+  audio/video downloads still use the media extractor because `youtubei.js`
+  is a search/metadata client, not a WhatsApp-ready transcoding pipeline.
+- `.dl` follows the same YouTube discovery path, and `.np` now resolves text
+  queries with YouTube.js before downloading the selected URL. `.tt` already
+  uses the dedicated TikTok extraction route and does not invoke `yt-dlp`.
 - `.quotelab retry` resends the 13 round-1 blank quote types (plus `list`,
   which fell between screenshots) with richer proto shapes: invoice note +
   attachment thumbnail, video scheduled call, bcall master key, full event

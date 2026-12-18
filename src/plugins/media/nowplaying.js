@@ -26,6 +26,7 @@ import capabilities from '../../core/capabilities.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
   isUrl,
+  youtubeSearch,
   whatsappAudioBuffer,
 } from '../../lib/downloader.js';
 import { readFile } from 'node:fs/promises';
@@ -100,10 +101,11 @@ async function resolveTrack({ m, args }) {
 
   if (!query) return null;
 
-  // yt-dlp owns search resolution AND the download, the same route .testplay
-  // and .dl take. The hosted helpers this used to call are why .np died with a
-  // backend error on a track .testplay downloaded fine.
-  const source = isUrl(query) ? query : `ytsearch1:${query}`;
+  // YouTube.js owns search resolution. The media extractor is used only after
+  // we have a concrete URL because this command needs a local MP3 buffer for
+  // WhatsApp and the rich card.
+  const source = isUrl(query) ? query : (await youtubeSearch(query))[0]?.url;
+  if (!source) throw new Error('YouTube search returned no playable result.');
   const download = await ytdlpDownload(source, { mode: 'audio' });
   let raw;
   try {

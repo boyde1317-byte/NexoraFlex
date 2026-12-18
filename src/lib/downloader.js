@@ -152,21 +152,30 @@ async function getJson(path, { timeout = DEFAULT_TIMEOUT, validate, maxRetries =
 
 /** YouTube search (used by .play / .ytmp4 without a direct URL). */
 export async function youtubeSearch(query) {
-  const data = await getJson(`/yts?url=${encodeURIComponent(query)}`);
-  const list = data?.all || data?.result || [];
-  if (!Array.isArray(list) || list.length === 0) throw new Error('No YouTube results found for that search.');
-  return list.map(v => ({
-    videoId: v.videoId,
-    url: v.url || (v.videoId ? `https://youtube.com/watch?v=${v.videoId}` : undefined),
-    title: v.title,
-    thumbnail: v.thumbnail,
-    // yt-search returns duration as {seconds, timestamp} — surface the
-    // display string ("3:16"), never the raw object ([object Object]
-    // leaked into every .play/.ytmp4 picker row + card header).
-    duration: v.duration?.timestamp || v.duration || v.timestamp,
-    views: v.views,
-    author: v.author?.name || v.author,
-  })).filter(v => v.url);
+  // Search is handled in-process by YouTube.js / InnerTube. This removes the
+  // brittle hosted /yts dependency from every search-driven command while
+  // keeping the old route as a short-lived outage fallback.
+  try {
+    const { youtubeJsSearch } = await import('./youtubejs.js');
+    return await youtubeJsSearch(query);
+  } catch (primaryError) {
+    try {
+      const data = await getJson(`/yts?url=${encodeURIComponent(query)}`);
+      const list = data?.all || data?.result || [];
+      if (!Array.isArray(list) || list.length === 0) throw new Error('No YouTube results found for that search.');
+      return list.map(v => ({
+        videoId: v.videoId,
+        url: v.url || (v.videoId ? `https://youtube.com/watch?v=${v.videoId}` : undefined),
+        title: v.title,
+        thumbnail: v.thumbnail,
+        duration: v.duration?.timestamp || v.duration || v.timestamp,
+        views: v.views,
+        author: v.author?.name || v.author,
+      })).filter(v => v.url);
+    } catch (fallbackError) {
+      throw new Error(`YouTube search failed: ${primaryError.message}; fallback: ${fallbackError.message}`);
+    }
+  }
 }
 
 /**
