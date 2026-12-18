@@ -16,6 +16,7 @@
     "test:scp": "node scripts/test-scp.mjs && node scripts/test-scp-message.mjs",
     "dev": "node --watch server.js",
     "build": "echo 'No build required for Nexora MD'",
+    "test:meta-rich": "node scripts/test-meta-rich-response.mjs",
     "clean": "rm -rf dist session",
     "lint": "eslint src/ --ext .js",
     "lint:fix": "eslint src/ --ext .js --fix",

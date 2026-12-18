@@ -365,23 +365,21 @@ export const baileysBridge = {
     // Build the messageContextInfo block. When options.aiMessage is true, attach
     // supportPayload so WA clients render the Meta AI badge on the message.
     const _buildContextInfo = (existing) => {
+      if (existing) return existing;
       const base = {
         deviceListMetadata:        {},
         deviceListMetadataVersion: 2,
         messageSecret:             randomBytes(32),
       };
-      const supportPayload = JSON.stringify({
+      if (options.aiMessage) {
+        base.supportPayload = JSON.stringify({
           version:                   2,
           is_ai_message:             true,
           should_show_system_message: true,
           ticket_id:                 randomBytes(16).toString('base64'),
         });
-      return {
-        ...base,
-        ...(existing || {}),
-        ...(existing?.messageSecret ? {} : { messageSecret: base.messageSecret }),
-        ...(options.aiMessage && !existing?.supportPayload ? { supportPayload } : {}),
-      };
+      }
+      return base;
     };
 
     // viewOnceMessage — real view-once sends
@@ -408,7 +406,6 @@ export const baileysBridge = {
         'stickerPackMessage',        // new in fork — sticker pack sends
         'lottieStickerMessage',      // new in fork — animated lottie stickers
         'pollResultSnapshotMessage', // new in fork — poll result snapshots
-        'botForwardedMessage',        // Meta AI rich-response bubbles
       ];
       const hasSecretRequiredType = SECRET_REQUIRED_KEYS.some(key => key in messageContent);
       if (hasSecretRequiredType) {
