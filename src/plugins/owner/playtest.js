@@ -83,7 +83,7 @@ export default {
       // and the lyric sheet is the fenced block the reference card shows.
       const displayText = [
         `\u2726 **NOW PLAYING** \u2726\n\n**\ud83c\udfb5 ${title}**\n\ud83c\udfa4 ${artist}\n\u23f1 ${download.duration || 'Unknown'}`,
-        `![${String(title).replace(/[\[\]()]/g, '')}](${audioResource})`,
+        `![${String(title).replace(/[()[\]]/g, '')}](${audioResource})`,
         `![Cover](${coverResource})`,
         `![Now Playing](${cardResource})`,
         lyricsBody ? `**\ud83c\udfb6 Lyrics**\n\n\`\`\`text\n${lyricsBody}\n\`\`\`` : null,

@@ -150,7 +150,7 @@ function fallbackText(track, lyrics) {
 const iso = (text) => `\u2068${text}\u2069`;
 
 /** Alt text inside `![...]` cannot carry brackets or parens. */
-const altText = (text) => String(text || '').replace(/[\[\]()]/g, '').trim();
+const altText = (text) => String(text || '').replace(/[()[\]]/g, '').trim();
 
 const safePart = (value) => String(value || 'track')
   .replace(/[^a-z0-9._-]+/gi, '_')
