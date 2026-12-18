@@ -21,44 +21,63 @@ function extractReply(data) {
   return typeof content === 'string' ? content.trim() : '';
 }
 
-async function requestMaika(prompt) {
-  // MaikaVerse currently publishes this client-safe key on its own homepage.
-  // Keep MAIKAVERSE_API_KEY as an override in case the public key changes.
-  const apiKey = String(process.env.MAIKAVERSE_API_KEY || PUBLIC_API_KEY).trim();
+function getErrorDetail(data, status) {
+  return String(data?.error?.message || data?.error || data?.message || `HTTP ${status}`);
+}
 
+function isInvalidApiKey(status, detail) {
+  if (status === 401) return true;
+  return /\b(?:invalid|expired|revoked|unknown)\b.{0,60}\b(?:gateway\s+)?api\s+key\b|\b(?:gateway\s+)?api\s+key\b.{0,60}\b(?:invalid|expired|revoked|unknown)\b/i.test(detail);
+}
+
+async function requestMaika(prompt) {
+  const configuredKey = String(process.env.MAIKAVERSE_API_KEY || '').trim();
+  const apiKeys = [...new Set([configuredKey, PUBLIC_API_KEY].filter(Boolean))];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: process.env.MAIKAVERSE_MODEL || DEFAULT_MODEL,
-        messages: [{ role: 'user', content: prompt }],
-        reasoning_effort: process.env.MAIKAVERSE_REASONING_EFFORT || 'none',
-      }),
-      signal: controller.signal,
-    });
+    for (let index = 0; index < apiKeys.length; index += 1) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKeys[index]}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: process.env.MAIKAVERSE_MODEL || DEFAULT_MODEL,
+          messages: [{ role: 'user', content: prompt }],
+          reasoning_effort: process.env.MAIKAVERSE_REASONING_EFFORT || 'none',
+        }),
+        signal: controller.signal,
+      });
 
-    const raw = await response.text();
-    let data;
-    try {
-      data = raw ? JSON.parse(raw) : {};
-    } catch {
-      throw new Error(`invalid JSON response (HTTP ${response.status})`);
+      const raw = await response.text();
+      let data;
+      try {
+        data = raw ? JSON.parse(raw) : {};
+      } catch {
+        throw new Error(`invalid JSON response (HTTP ${response.status})`);
+      }
+
+      if (!response.ok) {
+        const detail = getErrorDetail(data, response.status);
+        if (isInvalidApiKey(response.status, detail)) {
+          if (index + 1 < apiKeys.length) {
+            console.warn('[maika] configured API key rejected; retrying bundled fallback');
+            continue;
+          }
+          throw new Error('MaikaVerse rejected the API key. Set MAIKAVERSE_API_KEY to a current key from @MaikaRouterBot.');
+        }
+        throw new Error(detail.slice(0, 300));
+      }
+
+      const reply = extractReply(data);
+      if (!reply) throw new Error('MaikaVerse returned no answer');
+      return reply;
     }
 
-    if (!response.ok) {
-      const detail = data?.error?.message || data?.message || `HTTP ${response.status}`;
-      throw new Error(String(detail).slice(0, 300));
-    }
-
-    const reply = extractReply(data);
-    if (!reply) throw new Error('MaikaVerse returned no answer');
-    return reply;
+    throw new Error('MaikaVerse rejected the available API keys. Set MAIKAVERSE_API_KEY to a current key from @MaikaRouterBot.');
   } finally {
     clearTimeout(timer);
   }

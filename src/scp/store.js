@@ -19,6 +19,8 @@ export function openScpStore(dbPath = DEFAULT_PATH) {
       number TEXT,
       author TEXT,
       rating INTEGER,
+      image_url TEXT,
+      image_caption TEXT,
       content TEXT NOT NULL,
       excerpt TEXT NOT NULL DEFAULT '',
       content_hash TEXT NOT NULL,
@@ -48,12 +50,17 @@ export function openScpStore(dbPath = DEFAULT_PATH) {
     );
   `);
 
+  const pageColumns = new Set(db.pragma('table_info(pages)').map((column) => column.name));
+  if (!pageColumns.has('image_url')) db.exec('ALTER TABLE pages ADD COLUMN image_url TEXT');
+  if (!pageColumns.has('image_caption')) db.exec('ALTER TABLE pages ADD COLUMN image_caption TEXT');
+
   const upsert = db.prepare(`
-    INSERT INTO pages(url, slug, type, title, number, author, rating, content, excerpt, content_hash, source_updated_at, fetched_at, created_at, updated_at)
-    VALUES(@url, @slug, @type, @title, @number, @author, @rating, @content, @excerpt, @contentHash, @sourceUpdatedAt, @fetchedAt, @createdAt, @updatedAt)
+    INSERT INTO pages(url, slug, type, title, number, author, rating, image_url, image_caption, content, excerpt, content_hash, source_updated_at, fetched_at, created_at, updated_at)
+    VALUES(@url, @slug, @type, @title, @number, @author, @rating, @imageUrl, @imageCaption, @content, @excerpt, @contentHash, @sourceUpdatedAt, @fetchedAt, @createdAt, @updatedAt)
     ON CONFLICT(url) DO UPDATE SET
       slug=excluded.slug, type=excluded.type, title=excluded.title, number=excluded.number,
-      author=excluded.author, rating=excluded.rating, content=excluded.content, excerpt=excluded.excerpt,
+      author=excluded.author, rating=excluded.rating, image_url=excluded.image_url,
+      image_caption=excluded.image_caption, content=excluded.content, excerpt=excluded.excerpt,
       content_hash=excluded.content_hash, source_updated_at=excluded.source_updated_at,
       fetched_at=excluded.fetched_at, updated_at=excluded.updated_at
   `);
@@ -72,7 +79,7 @@ export function openScpStore(dbPath = DEFAULT_PATH) {
     upsertPage(page) {
       const now = new Date().toISOString();
       const result = db.transaction(() => {
-        upsert.run({ ...page, sourceUpdatedAt: page.sourceUpdatedAt || null, fetchedAt: page.fetchedAt || now, createdAt: page.createdAt || now, updatedAt: now });
+        upsert.run({ ...page, imageUrl: page.imageUrl || page.image_url || null, imageCaption: page.imageCaption || page.image_caption || null, sourceUpdatedAt: page.sourceUpdatedAt || null, fetchedAt: page.fetchedAt || now, createdAt: page.createdAt || now, updatedAt: now });
         const saved = pageByUrl.get(page.url);
         replaceTags.run(saved.id);
         for (const tag of new Set((page.tags || []).map(t => String(t).trim().toLowerCase()).filter(Boolean))) addTag.run(saved.id, tag);

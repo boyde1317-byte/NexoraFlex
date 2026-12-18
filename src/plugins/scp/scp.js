@@ -1,9 +1,71 @@
 import { scpStore } from '../../scp/store.js';
-import { syncSCP } from '../../scp/indexer.js';
+import { parseSCPPage, politeGet, syncSCP } from '../../scp/indexer.js';
+import { chunkSCPText, formatSCPHeader } from '../../scp/message.js';
 
 const userId = (m) => m.sender || m.participant || m.author || m.from;
 const pageLine = (p, i = 0) => `${i ? `${i}. ` : ''}${p.title}${p.number ? ` (${p.number})` : ''}\n${p.url}${p.tags?.length ? `\n#${p.tags.slice(0, 6).join(' #')}` : ''}`;
-const details = (p) => `*${p.title}*\n${p.url}\n\n${(p.excerpt || p.content || '').slice(0, 850)}${(p.content || '').length > 850 ? '…' : ''}\n\nRating: ${p.rating ?? 'unknown'} | Tags: ${p.tags?.slice(0, 8).join(', ') || 'none'}`;
+
+async function refreshPageFromSource(page) {
+  const parsed = parseSCPPage(await politeGet(page.url), page.url);
+  scpStore.upsertPage(parsed);
+  return scpStore.getByUrl(page.url) || {
+    ...page,
+    image_url: parsed.imageUrl,
+    image_caption: parsed.imageCaption,
+    content: parsed.content || page.content,
+    tags: parsed.tags?.length ? parsed.tags : page.tags,
+  };
+}
+
+async function sendRandomPage({ m, sock, page }) {
+  let currentPage = page;
+  if (!(currentPage.image_url || currentPage.imageUrl)) {
+    try {
+      currentPage = await refreshPageFromSource(currentPage);
+    } catch (error) {
+      console.warn('[SCP] source refresh for missing image failed:', error?.message || error);
+    }
+  }
+
+  let imageSent = false;
+  for (let attempt = 0; attempt < 2 && !imageSent; attempt += 1) {
+    const imageUrl = currentPage.image_url || currentPage.imageUrl;
+    if (!imageUrl) break;
+    try {
+      await sock.sendMessage(m.from, {
+        image: { url: imageUrl },
+        caption: formatSCPHeader(currentPage),
+      }, { quoted: m });
+      imageSent = true;
+    } catch (error) {
+      console.warn('[SCP] image delivery failed:', error?.message || error);
+      if (attempt === 0) {
+        try {
+          currentPage = await refreshPageFromSource(currentPage);
+        } catch (refreshError) {
+          console.warn('[SCP] image refresh failed:', refreshError?.message || refreshError);
+        }
+      }
+    }
+  }
+
+  if (!imageSent) {
+    return sock.sendMessage(m.from, {
+      text: 'I could not attach an image scraped from this SCP article, so I did not send a text-only entry. Try `.scp sync` to refresh the local index, then try again.',
+    }, { quoted: m });
+  }
+
+  const article = String(currentPage.content || currentPage.excerpt || '');
+  const chunks = chunkSCPText(article);
+  if (!chunks.length) {
+    return sock.sendMessage(m.from, { text: 'The SCP image was attached, but no article text is available in the local index.' });
+  }
+
+  for (let index = 0; index < chunks.length; index += 1) {
+    const part = chunks.length > 1 ? `*Full article · Part ${index + 1}/${chunks.length}*\n\n` : '*Full article*\n\n';
+    await sock.sendMessage(m.from, { text: `${part}${chunks[index]}` });
+  }
+}
 
 export default {
   name: 'scp',
@@ -24,7 +86,8 @@ export default {
     }
     if (sub === 'random') {
       const page = scpStore.random(['scp', 'tale', 'goi-format'].includes(rest?.toLowerCase()) ? rest.toLowerCase() : null);
-      return sock.sendMessage(m.from, { text: page ? details(page) : 'The SCP index is empty. An owner should run `.scp sync`.' }, { quoted: m });
+      if (!page) return sock.sendMessage(m.from, { text: 'The SCP index is empty. An owner should run `.scp sync`.' }, { quoted: m });
+      return sendRandomPage({ m, sock, page });
     }
     if (sub === 'tags') {
       const tags = scpStore.tags(60);

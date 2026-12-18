@@ -43,6 +43,25 @@ export function parseSCPPage(html, url) {
   const body = $('#page-content').clone();
   body.find('script,style,noscript,.page-tags,.footer-wikiwalk-nav,.licensebox,.creditRate').remove();
   const content = cleanText(body.text());
+  const imageBlock = body.find('.scp-image-block').first();
+  let imageElement = imageBlock.find('img').first();
+  if (!imageElement.length) imageElement = body.find('img').first();
+  const imageSource = imageElement.attr('src') || imageElement.attr('data-src') || imageElement.attr('data-original')
+    || $('meta[property="og:image"]').attr('content') || $('meta[name="twitter:image"]').attr('content');
+  let imageUrl = imageSource && !/^data:/i.test(imageSource) ? absoluteUrl(imageSource) : null;
+  if (imageUrl) {
+    try {
+      const parsedImageUrl = new URL(imageUrl);
+      if (!['http:', 'https:'].includes(parsedImageUrl.protocol)) imageUrl = null;
+      else {
+        parsedImageUrl.protocol = 'https:';
+        imageUrl = parsedImageUrl.href;
+      }
+    } catch {
+      imageUrl = null;
+    }
+  }
+  const imageCaption = cleanText(imageBlock.find('.scp-image-caption').text() || imageElement.attr('alt')) || null;
   const tags = [];
   $('.page-tags a, #page-tags a, a[href*="/system:page-tags/tag/"]').each((_, el) => {
     const tag = cleanText($(el).text()).replace(/^#/, '');
@@ -54,7 +73,7 @@ export function parseSCPPage(html, url) {
   const author = cleanText($('.creditRate, .author, .page-author').first().text()).replace(/^by\s+/i, '') || null;
   const slug = new URL(url).pathname.replace(/^\//, '') || url;
   const excerpt = content.slice(0, 400);
-  return { url, slug, type: classify(url, title), title: title || slug, number, author, rating: rating ? Number(rating) : null, content, excerpt, tags, contentHash: crypto.createHash('sha256').update(content).digest('hex') };
+  return { url, slug, type: classify(url, title), title: title || slug, number, author, rating: rating ? Number(rating) : null, imageUrl, imageCaption, content, excerpt, tags, contentHash: crypto.createHash('sha256').update(content).digest('hex') };
 }
 
 export async function discoverUrls({ limit = Number(process.env.SCP_PAGE_LIMIT || 100), includeNonScp = false } = {}) {
