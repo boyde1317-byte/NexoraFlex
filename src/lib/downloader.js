@@ -524,14 +524,69 @@ async function twitterViaFx(url) {
   };
 }
 
+/**
+ * Extract a TikTok video from the public page's hydration JSON.
+ *
+ * This is intentionally the first source: the hosted /ttdl mirrors can all
+ * return HTTP 200 with `{ status: true, video: [] }` when their upstream
+ * scraper is degraded. TikTok's own page still exposes a short-lived signed
+ * `playAddr` for public videos, so no third-party backend is needed here.
+ */
+async function tiktokViaWebPage(url) {
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml',
+    },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`TikTok page returned HTTP ${res.status}.`);
+  const html = await res.text();
+  const match = html.match(/<script[^>]*id=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!match) throw new Error('TikTok page did not include hydration data.');
+
+  let root;
+  try {
+    root = JSON.parse(match[1]);
+  } catch {
+    throw new Error('TikTok hydration data was invalid.');
+  }
+  const item = root?.__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct;
+  const video = item?.video;
+  const directVideo = video?.playAddr || video?.downloadAddr;
+  if (!directVideo) throw new Error('TikTok page did not expose a playable video.');
+
+  const author = item?.author?.uniqueId || item?.author?.nickname || null;
+  return {
+    images: [],
+    title: item?.desc || '',
+    author: author ? `@${String(author).replace(/^@/, '')}` : null,
+    thumbnail: video.cover || video.originCover || video.dynamicCover || null,
+    video: directVideo,
+    audio: null,
+  };
+}
+
 /** TikTok video → direct (no-watermark) video/audio links. */
 export async function tiktokDownload(url) {
-  const data = await getJson(`/ttdl?url=${encodeURIComponent(url)}`, {
-    // Require actual media, not just a success flag: a degraded host answers
-    // {status:true, video:[], audio:[]}, which used to satisfy the validator
-    // and end the host walk while healthy backends still had the video.
-    validate: (j) => !!((j?.video?.length) || (j?.audio?.length) || (j?.images?.length) || (j?.photos?.length)),
-  });
+  let pageError;
+  try {
+    return await tiktokViaWebPage(url);
+  } catch (err) {
+    pageError = err;
+  }
+
+  // Compatibility fallback for slideshows and pages where TikTok omits the
+  // public playAddr. The validator rejects the known degraded 200 response.
+  let data;
+  try {
+    data = await getJson(`/ttdl?url=${encodeURIComponent(url)}`, {
+      validate: (j) => !!((j?.video?.length) || (j?.audio?.length) || (j?.images?.length) || (j?.photos?.length)),
+    });
+  } catch (err) {
+    throw new Error(`TikTok extraction failed: ${pageError?.message || 'page source unavailable'}; backend fallback: ${err.message}`);
+  }
   const videos = data.video || [];
   const audios = data.audio || [];
   // Photo-post slideshows: the ttdl endpoint returns an image array for them.
