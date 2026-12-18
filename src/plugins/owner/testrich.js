@@ -1,5 +1,5 @@
 import { selectMenu } from '../../lib/interactiveKit.js';
-import { RICH_TESTS, runRichTest, runAllRichTests } from '../../lib/richTestKit.js';
+import { RICH_TESTS, runRichTest, runAllRichTests } from '../../tools/richTestKit.js';
 
 // Edit text here
 const TEXT = {

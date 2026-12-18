@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { richCodeCard } from '../../lib/interactiveKit.js';
-import { allCaptures, getCapture } from '../../lib/richSniffer.js';
+import { allCaptures, getCapture } from '../../tools/richSniffer.js';
 
 // Edit text here
 const TEXT = {
@@ -13,7 +13,7 @@ import {
   shortNameFor,
   snippetDirectory,
   snippetFileName,
-} from '../../lib/sniffSnippet.js';
+} from '../../tools/richSniffer.js';
 
 export default {
   name: 'savesniffs',

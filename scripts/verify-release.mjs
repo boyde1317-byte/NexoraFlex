@@ -696,7 +696,7 @@ await check('galaxy bar plugin is registered and sends the carrier', async () =>
 
 await check('galaxy bar probes are shared by .galaxybar and .testrich', async () => {
   const bar = await import(join(root, 'src/lib/galaxyBar.js'));
-  const kit = await import(join(root, `src/lib/richTestKit.js?t=${Date.now()}`));
+  const kit = await import(join(root, `src/tools/richTestKit.js?t=${Date.now()}`));
 
   const ids = bar.BAR_PROBES.map((p) => p.id);
   assert(ids.length === 8, `probe series has ${ids.length} entries`);
@@ -1968,7 +1968,7 @@ await check('core message modules still import', async () => {
     'src/core/serializer.js',
     'src/handlers/message.js',
     'src/lib/interactiveKit.js',
-    'src/lib/richTestKit.js',
+    'src/tools/richTestKit.js',
     'src/plugins/owner/testa2ui.js',
   ];
   for (const mod of mods) {

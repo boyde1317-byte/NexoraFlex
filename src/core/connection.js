@@ -34,7 +34,7 @@ import { connectionMonitor } from './connectionMonitor.js';
 import { filterCrashPayloads } from './payloadSanitizer.js';
 import { getLinkedBotPhones } from './sessionManager.js';
 import { bindCrmStore } from '../lib/crmStore.js';
-import { bindRichSniffer } from '../lib/richSniffer.js';
+import { bindRichSniffer } from '../tools/richSniffer.js';
 import { installAudioStickerDecoder, installAudioStickerExtension } from '../lib/soundSticker.js';
 
 const __filename = fileURLToPath(import.meta.url);

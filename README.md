@@ -89,7 +89,7 @@ Under the hood: 469 registered commands loaded from 484 files under `src/plugins
 - 44 commands: YouTube (audio + video, with thumbnail pickers), TikTok, Facebook, Instagram, X, Spotify, Pinterest, APKs, Threads, Douyin, MediaFire, Telegram sticker packs — plus `.download`, a smart auto-detecting downloader that routes any pasted URL to the right handler
 
 ### 🗂️ CRM & Message Archive
-- Every inbound message can be archived to SQLite (`better-sqlite3`): `src/lib/crmStore.js` (contacts, threads, media blobs), `src/lib/retrieveStore.js`, `src/lib/richSniffer.js`
+- Every inbound message can be archived to SQLite (`better-sqlite3`): `src/lib/crmStore.js` (contacts, threads, media blobs), `src/lib/retrieveStore.js`, `src/tools/richSniffer.js`
 - Owner commands: `.crm`, `.crm3`, `.crm3js`, `.crm4`, `.runcrm` — search contacts, dump threads, re-send archived media
 - The archive is what makes `.vv` (view-once reveal) and quoted-media downloads work when WhatsApp strips the original payload
 

@@ -64,7 +64,7 @@ const {
   eventLogPath,
   captureFromContent,
   findQuotedContext,
-} = await import('../src/lib/richSniffer.js');
+} = await import('../src/tools/richSniffer.js');
 
 // fork proto (locally linked) for true encode/decode round-trips
 const { proto } = await import('baileys/WAProto/index.js');

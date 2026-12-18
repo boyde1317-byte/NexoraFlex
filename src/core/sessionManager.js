@@ -55,7 +55,7 @@ import { copyResultCard } from '../lib/interactiveKit.js';
 import { handleMessage } from '../handlers/message.js';
 import { handleGroupParticipantsUpdate } from '../handlers/group.js';
 import { filterCrashPayloads } from './payloadSanitizer.js';
-import { bindRichSniffer } from '../lib/richSniffer.js';
+import { bindRichSniffer } from '../tools/richSniffer.js';
 import { bindCrmStore } from '../lib/crmStore.js';
 
 const logger = pino({ level: 'silent' });

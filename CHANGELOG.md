@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   generated from the plain name/creator in `config/brand.js`. Fixed the
   missing English `private_mode` message (English chats previously got a
   wrong fallback reply).
+- Reduced `src/lib` from 112 files to 51 by merging tiny/cluster helpers
+  into domain modules (`text.js`, `ai.js`, `cards.js`, `stickers.js`,
+  `media.js`, `guard.js`, `services.js`, and similar) and moving the rich
+  probe/sniffer kits to `src/tools/`. Pure moves: exports and behavior
+  unchanged, big protocol files (`waUtils`, `interactiveKit`, `NIXCODE`,
+  `downloader`) kept separate.
 
 ### Added
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and

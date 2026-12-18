@@ -20,14 +20,14 @@ import {
   readEventLog,
   clearEventLog,
   eventLogPath,
-} from '../../lib/richSniffer.js';
+} from '../../tools/richSniffer.js';
 import {
   buildJavascriptSource,
   extractCodeSnippet,
   shortNameFor,
   snippetDirectory,
   snippetFileName,
-} from '../../lib/sniffSnippet.js';
+} from '../../tools/richSniffer.js';
 
 export default {
   name: 'sniff',

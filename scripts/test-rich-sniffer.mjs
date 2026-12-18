@@ -68,7 +68,7 @@ const {
   extractRichPayload,
   decodeUnifiedData,
   analyzeUnified,
-} = await import('../src/lib/richSniffer.js');
+} = await import('../src/tools/richSniffer.js');
 
 // ── Build the synthetic Meta-AI-style payload ───────────────────────────────
 
