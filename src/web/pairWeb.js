@@ -34,6 +34,7 @@ import crypto from 'crypto';
 import rateLimit from 'express-rate-limit';
 import { config } from '../../config/index.js';
 import brand from '../../config/brand.js';
+import { ALPHA_LOGO_DATA_URI } from './alphaLogo.js';
 import {
   MAX_EXTRA_SESSIONS,
   listSessions,
@@ -216,7 +217,7 @@ function pairPage() {
 <style>
   :root {
     --bg: #05070d; --ink: #eaf2f7; --mut: #8b96a8; --dim: #5c6877;
-    --em: #22e584; --em2: #2dd4bf; --card: rgba(255,255,255,.035);
+    --em: #35e5ff; --em2: #8b5cf6; --card: rgba(255,255,255,.035);
     --line: rgba(255,255,255,.09); --danger: #f87171;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -231,8 +232,8 @@ function pairPage() {
   /* ── atmosphere ──────────────────────────────────────────── */
   .bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
   .orb { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .55; }
-  .orb.a { width: 480px; height: 480px; background: #0e3b2e; top: -160px; left: -120px; animation: drift 14s ease-in-out infinite alternate; }
-  .orb.b { width: 420px; height: 420px; background: #12253f; bottom: -140px; right: -120px; animation: drift 17s ease-in-out infinite alternate-reverse; }
+  .orb.a { width: 480px; height: 480px; background: #0a2e3d; top: -160px; left: -120px; animation: drift 14s ease-in-out infinite alternate; }
+  .orb.b { width: 420px; height: 420px; background: #241245; bottom: -140px; right: -120px; animation: drift 17s ease-in-out infinite alternate-reverse; }
   .grid { position: absolute; inset: 0;
     background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
                       linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
@@ -256,6 +257,10 @@ function pairPage() {
 
   /* ── hero ────────────────────────────────────────────────── */
   .hero { text-align: left; margin-bottom: 1.6rem; }
+  .logo-float { display: block; width: 148px; height: 148px; margin: 0 auto 1.1rem; border-radius: 28px;
+    box-shadow: 0 24px 60px rgba(53,229,255,.22), 0 8px 30px rgba(139,92,246,.28);
+    animation: suspense 5s ease-in-out infinite; }
+  @keyframes suspense { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
   .hero h1 {
     font-family: "Space Grotesk", sans-serif; font-size: 2.05rem; line-height: 1.14;
     font-weight: 700; letter-spacing: -.02em;
@@ -405,7 +410,7 @@ function pairPage() {
     <div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
         <path d="M4 20V4l16 8-16 8z" fill="url(#g)"/><defs>
-        <linearGradient id="g" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#22e584"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
+        <linearGradient id="g" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#35e5ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
       </svg>
       NEXORA<span>ALPHA</span>
     </div>
@@ -413,6 +418,7 @@ function pairPage() {
   </nav>
 
   <header class="hero">
+    <img class="logo-float" src="${ALPHA_LOGO_DATA_URI}" alt="NEXORA ALPHA">
     <h1>Pair WhatsApp<br><em>in 60 seconds.</em></h1>
     <p>No installs, no QR scanning, no tech skills. You type a number, we hand you the code.</p>
     <div class="stats">
