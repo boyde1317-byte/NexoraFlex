@@ -24,6 +24,7 @@
  *   await sock.sendMessage(jid, { text, contextInfo: ctx }, { quoted: m });
  */
 
+import { ALPHA_FULLTEXT_HEADER_JPEG } from '../menu/alphaFulltextHeader.js';
 import { buildFakeNewsletterQuote } from './waUtils.js';
 import { ASSET_URLS } from '../assets/assetUrls.js';
 import { config } from '../../config/index.js';
@@ -47,7 +48,8 @@ export async function initThumbnail() {
   if (_thumbnailBuffer) return _thumbnailBuffer;
   if (_thumbnailFetching) return _thumbnailFetching;
 
-  const url = config.adReply?.thumbnailUrl || ASSET_URLS.thumbnail;
+  if (!config.adReply?.thumbnailUrl) { _thumbnailBuffer = ALPHA_FULLTEXT_HEADER_JPEG; return _thumbnailBuffer; }
+  const url = config.adReply.thumbnailUrl;
   _thumbnailFetching = (async () => {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
