@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { buildTextMenu } from '../../menu/formatter.js';
 import { collectMenuData } from '../../menu/collector.js';
-import { ALPHA_HEADER_JPEG } from '../../menu/alphaHeader.js';
+import { ALPHA_FULLTEXT_HEADER_JPEG } from '../../menu/alphaFulltextHeader.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import brand from '../../../config/brand.js';
 
@@ -38,7 +38,7 @@ export default {
                 degreesLongitude: 0,
                 name: 'NEXORA ALPHA',
                 address: TEXT.headerAddress,
-                jpegThumbnail: ALPHA_HEADER_JPEG,
+                jpegThumbnail: ALPHA_FULLTEXT_HEADER_JPEG,
               },
             },
             body: { text },
