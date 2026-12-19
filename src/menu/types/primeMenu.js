@@ -46,13 +46,12 @@ export const primeMenu = {
     const cats = Object.keys(menuData.categories || {});
     const byCat = buildCategoryIndex();
 
-    const body = [
+    const body = 'Λ';
+    const footer = [
       `╭┈┈⬡「 *BOT INFO* 」`,
       `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
       `┃ ✧ UPTIME : ${menuData.uptime}   ✧ COMMANDS : ${menuData.totalCommands}`,
       `╰┈┈┈┈┈┈┈┈⬡`,
-    ].join('\n');
-    const footer = [
       `👤 USER INFO`,
       `├ Name : ${name}`,
       `└ Access : ${access}`,
