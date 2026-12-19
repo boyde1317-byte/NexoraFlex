@@ -12,8 +12,9 @@ import menu2Menu from './types/menu2Menu.js';
 import dashboardSelectMenu from './types/dashboardSelect.js';
 import canvasvidMenu from './types/canvasvidMenu.js';
 import a2uiWidgetMenu from './types/a2uiWidgetMenu.js';
+import primeMenu from './types/primeMenu.js';
 
-// Registered styles 1-8, in order.
+// Registered styles 1-9, in order.
 menuManager.register(zapoMenu);
 menuManager.register(product);
 menuManager.register(commandDirectory);
@@ -22,6 +23,7 @@ menuManager.register(menu2Menu);
 menuManager.register(dashboardSelectMenu);
 menuManager.register(canvasvidMenu);
 menuManager.register(a2uiWidgetMenu);
+menuManager.register(primeMenu);
 
 export const showMenu = async (sock, m, customKey = null) => {
   const menuData = await collectMenuData(sock, m);
