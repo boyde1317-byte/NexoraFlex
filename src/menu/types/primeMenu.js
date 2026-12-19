@@ -20,7 +20,7 @@ const TEXT = {
   pairingPortal: '🌐 Nexora Pairing Portal',
   explore: '🧭 Explore Commands',
   channel: '📣 Official Channel',
-  footer: 'Relax and live 🗽',
+  footer: 'Λ NEXORA ALPHA',
 };
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
@@ -47,14 +47,11 @@ export const primeMenu = {
       `╭┈┈⬡「 *BOT INFO* 」`,
       `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
       `┃ ✧ UPTIME : ${menuData.uptime}   ✧ USERS : ${menuData.users}`,
-      `┃ ✧ GROUPS : ${menuData.groups}`,
       `╰┈┈┈┈┈┈┈┈⬡`,
       `${greeting}, *${name}!*`,
       `👤 USER INFO`,
       `├ Name : ${name}`,
       `└ Access : ${menuData.role}`,
-      '─────────────────',
-      `📌 Choose a category below`,
     ].join('\n');
 
     const rows = [...byCat.entries()].map(([cat, cmds]) => ({
