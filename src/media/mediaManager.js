@@ -188,7 +188,7 @@ export const mediaManager = {
       // when attached to a binary audio send.
       const quote = quotedMessage || buildFakeNewsletterQuote({
         newsletterName: 'NEXORA MD Updates',
-        caption: 'NEXORA menu audio',
+        caption: 'Λ NEXORA ALPHA',
       });
       console.log(`[MEDIA MANAGER] Sending menu audio: ${audioPath} (ptt: false, quoted newsletter)`);
       return await sock.sendMessage(jid, payload, { quoted: quote });
