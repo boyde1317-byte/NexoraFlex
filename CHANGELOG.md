@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   relays its card by hand). `mixedCard` URL buttons now open as an
   in-app webview instead of `cta_url`, except WhatsApp links
   (wa.me/channel/invite) and explicit `useWebview: false`.
+- `.mixedcard` (alias `.testmixedcard`, owner-only) test card sending one
+  `mixedCard` with action, url/webview, WhatsApp-link, copy, call,
+  reminder, and external-url buttons.
 
 ### Added
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and
