@@ -82,6 +82,8 @@ export const primeMenu = {
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
       offerCode: 'ALPHA',
       offerExpiry: Date.now() + (7 * 24 * 60 * 60 * 1000),
+      optionText: TEXT.browse,
+      optionTitle: fill(TEXT.welcome, { name }),
       buttons: [
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
