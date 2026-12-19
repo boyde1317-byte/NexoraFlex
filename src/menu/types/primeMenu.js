@@ -85,7 +85,6 @@ export const primeMenu = {
       optionText: TEXT.browse,
       optionTitle: fill(TEXT.welcome, { name }),
       buttons: [
-        { text: TEXT.browse, sections: [{ title: fill(TEXT.welcome, { name }), rows }] },
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
         { text: TEXT.explore, id: `${p}fulltext` },
