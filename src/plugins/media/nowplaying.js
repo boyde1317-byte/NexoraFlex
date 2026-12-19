@@ -231,7 +231,7 @@ async function sendJarvisCard({ sock, m, jid, track, lyrics, art }) {
 
 export default {
   name: 'nowplaying',
-  aliases: ['np', 'nowplay', 'musiccard'],
+  aliases: ['np', 'nowplay'],
   category: 'media',
   description: TEXT.description,
   cooldown: 15000,

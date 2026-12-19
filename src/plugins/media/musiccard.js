@@ -24,7 +24,7 @@ function parseBrief(text) {
 
 export default {
   name: 'musiccard',
-  aliases: ['mcard', 'nowplaying'],
+  aliases: ['mcard'],
   category: 'media',
   description: TEXT.description,
   cooldown: 8000,

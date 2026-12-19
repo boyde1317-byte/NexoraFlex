@@ -72,7 +72,7 @@ export function buildLabelMessage({ label = '', admin = false, deleting = false 
 
 export default {
   name: 'label',
-  aliases: ['tag', 'setlabel'],
+  aliases: ['setlabel'],
   category: 'group',
   description: TEXT.description,
   permissions: { groupOnly: true, owner: true },
