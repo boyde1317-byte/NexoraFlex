@@ -14,7 +14,7 @@ const TEXT = {
   description: 'Nexora Prime — best of menus 1-8: offer banner, dashboard, category picker, receipt footer',
   offer: '🎁 Free Premium',
   counts: '{commands} commands • {categories} categories',
-  browse: '📄 View Categories',
+  browse: 'View Categories',
   welcome: '👋 Welcome, {name} — what are we doing today?',
   contactDev: '📞 Contact Dev',
   pairingPortal: '🌐 Nexora Pairing Portal',
@@ -85,7 +85,7 @@ export const primeMenu = {
       optionText: TEXT.browse,
       optionTitle: fill(TEXT.welcome, { name }),
       buttons: [
-        { text: TEXT.browse, sections: [{ title: fill(TEXT.welcome, { name }), rows }] },
+        { text: TEXT.browse, icon: 'DOCUMENT', sections: [{ title: fill(TEXT.welcome, { name }), rows }] },
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
         { text: TEXT.explore, id: `${p}fulltext` },
