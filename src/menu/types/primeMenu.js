@@ -34,7 +34,8 @@ export const primeMenu = {
   renderer: async ({ sock, m, menuData }) => {
     const p = menuData.prefix || '.';
     const identity = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
-    const name = identity?.username || menuData.pushName || identity?.number || 'friend';
+    const rawName = identity?.username || identity?.pushName || menuData.pushName;
+    const name = rawName && !/^\d+$/.test(rawName) ? rawName : 'friend';
     const hour = new Date().getHours();
     const greeting = hour < 12 ? strings.menu.greetingMorning
       : hour < 17 ? strings.menu.greetingAfternoon : strings.menu.greetingEvening;
