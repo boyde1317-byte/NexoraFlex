@@ -192,6 +192,31 @@ export async function youtubeSearch(query) {
  * loader.to links are short-lived, same as the old ymcdn tokens — callers
  * already buffer immediately, which is why we kept that contract.
  */
+async function youtubeViaYtultra(url) {
+  const res = await fetch('https://api.ytultra.com/ikool/youtube/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`ytultra HTTP ${res.status}`);
+  const data = (await res.json())?.data;
+  const medias = (data?.medias || []).filter((m) => m.url && !m.locked);
+  const mp4 = medias.filter((m) => m.format?.includes('.mp4'))
+    .sort((a, b) => parseInt(b.quality) - parseInt(a.quality))[0]?.url;
+  const mp3 = medias.find((m) => m.format?.includes('.m4a'))?.url
+    || medias.find((m) => m.format?.includes('.weba'))?.url;
+  if (!mp3 && !mp4) throw new Error('ytultra returned no unlocked media');
+  return {
+    title: data.title?.split('\n')[0] || data.title,
+    author: null,
+    thumbnail: data.imageUrl,
+    duration: Number(data.duration) || null,
+    mp3, mp4,
+    source: 'ytultra',
+  };
+}
+
 export async function youtubeDownload(url, { preferMp4 = false } = {}) {
   const reasons = [];
 
@@ -218,6 +243,14 @@ export async function youtubeDownload(url, { preferMp4 = false } = {}) {
   } catch (err) {
     if (err.code === 'BOT_CHECK') botCheck = true;
     reasons.push(`yt-dlp: ${err.message}`);
+  }
+
+  // ── Source 1.5: ytultra (hosted, alive 2026-12-19) ───────────────────
+  try {
+    const via = await youtubeViaYtultra(url);
+    return { ...via, mp4: preferMp4 ? (via.mp4 || via.mp3) : via.mp4 };
+  } catch (err) {
+    reasons.push(`ytultra: ${err.message}`);
   }
 
   // ── Source 2: tioo family (alive again if their extractor recovers) ───
@@ -568,6 +601,30 @@ async function tiktokViaWebPage(url) {
   };
 }
 
+async function tiktokViaTikwm(url) {
+  const res = await fetch('https://www.tikwm.com/api/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ url, hd: '1' }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`tikwm HTTP ${res.status}`);
+  const json = await res.json();
+  const d = json?.data;
+  if (json?.code !== 0 || !d) throw new Error(json?.msg || 'tikwm failed');
+  const images = d.images || [];
+  const video = d.hdplay || d.play || null;
+  if (!video && !images.length) throw new Error('tikwm returned no media');
+  return {
+    images,
+    title: d.title || '',
+    author: d.author?.unique_id ? `@${d.author.unique_id}` : null,
+    thumbnail: d.cover || d.origin_cover || null,
+    video,
+    audio: d.music || null,
+  };
+}
+
 /** TikTok video → direct (no-watermark) video/audio links. */
 export async function tiktokDownload(url) {
   let pageError;
@@ -575,6 +632,11 @@ export async function tiktokDownload(url) {
     return await tiktokViaWebPage(url);
   } catch (err) {
     pageError = err;
+  }
+  try {
+    return await tiktokViaTikwm(url);
+  } catch (err) {
+    pageError = new Error(`${pageError?.message}; tikwm: ${err.message}`);
   }
 
   // Compatibility fallback for slideshows and pages where TikTok omits the
