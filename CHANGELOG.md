@@ -41,6 +41,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `sock.relayMessage`, titled header, `messageVersion: 1`, expiration
   context/attributes, biz node, no persona quote); the `sendInteractive`
   route did not paint on device.
+- `mixedCard` `kind: 'webview'` now renders as declarative `cta_url`:
+  `open_webview` inside production mixedCard drops the whole message on
+  device (`.webviewtest` at 2 and 3 buttons). Hand-built test cards keep
+  real webview.
 - `mixedCard` reverted to the old declarative card (`_send` /
   `sendNativeFlow`, `cta_url` URL buttons, persona quote); the hand-built
   relay versions did not paint on device.
