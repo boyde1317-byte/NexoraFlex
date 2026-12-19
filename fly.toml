@@ -17,7 +17,7 @@ primary_region = 'iad'
   # Absolute URL of this deployment — used for in-app webview links to the
   # bot's own pages (the /pair page on .pair). FLY_APP_NAME would also work,
   # but an explicit value survives a rename and non-Fly hosts.
-  PUBLIC_BASE_URL = 'https://nexoraflex.fly.dev'
+  PUBLIC_BASE_URL = 'https://nexoraflex-production.up.railway.app'
   SESSION_PATH = '/app/data/session'
 
 [[mounts]]
