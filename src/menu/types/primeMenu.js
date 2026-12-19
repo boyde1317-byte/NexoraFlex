@@ -84,9 +84,10 @@ export const primeMenu = {
       if (!res.ok) throw new Error(`banner ${res.status}`);
       const banner = await sharp(Buffer.from(await res.arrayBuffer()))
         .resize({ width: 1024 }).jpeg({ quality: 80 }).toBuffer();
-      ({ imageMessage: headerImage } = await prepareWAMessageMedia(
+      const { imageMessage } = await prepareWAMessageMedia(
         { image: banner }, { upload: sock.waUploadToServer },
-      ));
+      );
+      headerImage = { ...imageMessage, jpegThumbnail: CROWN_JPEG_THUMBNAIL };
     } catch (err) {
       console.warn('[primeMenu] banner upload failed, crown header:', err.message);
     }
