@@ -1,4 +1,5 @@
 // Card builders and senders.
+import { ALPHA_FULLTEXT_HEADER_JPEG } from '../menu/alphaFulltextHeader.js';
 import crypto from 'crypto';
 import { generateWAMessageFromContent } from 'baileys';
 import { baileysBridge } from '../core/baileysBridge.js';
@@ -43,14 +44,14 @@ export async function sendInfoCard(
   opts = {}
 ) {
   const quoteMessage = opts.quoted;
-  const thumbUrl = thumbnail || ASSET_URLS.thumbnail;
+  const thumbUrl = thumbnail || ALPHA_FULLTEXT_HEADER_JPEG;
   const cardTitle = title || brand.name;
 
   // ── Download thumbnail buffer for product quote ────────────────────────
   let thumbBuf = null;
   try {
-    const res = await fetch(thumbUrl, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) thumbBuf = Buffer.from(await res.arrayBuffer());
+    if (Buffer.isBuffer(thumbUrl)) thumbBuf = thumbUrl;
+    else { const res = await fetch(thumbUrl, { signal: AbortSignal.timeout(8000) }); if (res.ok) thumbBuf = Buffer.from(await res.arrayBuffer()); }
   } catch (_) {}
 
   // ── Build product quote (productMessage in reply bar) ──────────────────
