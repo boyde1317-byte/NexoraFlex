@@ -217,35 +217,86 @@ async function youtubeViaYtultra(url) {
   };
 }
 
+const YTDOWN = 'https://ytdownloader.tech';
+const YTDOWN_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/147 Mobile Safari/537.36',
+  Origin: YTDOWN,
+  Referer: YTDOWN + '/',
+};
+
+async function ytdownPrepare(meta, body) {
+  const views = meta.prepared?.views || {};
+  const key = body.media === 'video' ? `video:${body.formatId}`
+    : body.media === 'm4a' ? `m4a:${body.formatId}` : `audio:${body.formatId}`;
+  const cached = views[key];
+  if (cached && (cached.url || cached.saveUrl || cached.token)) return cached;
+  const start = await fetch(YTDOWN + '/api/prepare', {
+    method: 'POST',
+    headers: { ...YTDOWN_HEADERS, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(60000),
+  }).then((r) => r.json()).catch(() => null);
+  if (!start?.job) return null;
+  if (start.status === 'ready') return start;
+  for (let i = 0; i < 16; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const poll = await fetch(YTDOWN + '/api/prepare?job=' + encodeURIComponent(start.job), {
+      headers: YTDOWN_HEADERS, signal: AbortSignal.timeout(30000),
+    }).then((r) => r.json()).catch(() => null);
+    if (poll?.status === 'ready') return poll;
+  }
+  return null;
+}
+
+const ytdownLink = (v) => v?.url || (v?.saveUrl ? YTDOWN + v.saveUrl : null);
+
+async function youtubeViaYtdown(url) {
+  let meta = null;
+  for (let i = 0; i < 3 && !meta; i++) {
+    if (i) await new Promise((r) => setTimeout(r, i * 2500));
+    const res = await fetch(YTDOWN + '/api/resolve', {
+      method: 'POST',
+      headers: { ...YTDOWN_HEADERS, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(60000),
+    });
+    const data = await res.json().catch(() => null);
+    if (res.status === 200 && data?.videoId) meta = data;
+    else if (res.status !== 503) throw new Error(data?.error || `ytdown resolve HTTP ${res.status}`);
+  }
+  if (!meta) throw new Error('ytdown server busy');
+  const fmt = (meta.video || []).filter((f) => f.height <= 720).sort((a, b) => b.height - a.height)[0];
+  const [videoView, audioView] = await Promise.all([
+    fmt ? ytdownPrepare(meta, { videoId: meta.videoId, formatId: fmt.formatId, media: 'video' }) : null,
+    meta.mp3 ? ytdownPrepare(meta, { videoId: meta.videoId, formatId: meta.mp3.formatId, media: 'audio', title: meta.title, artist: meta.channel }) : null,
+  ]);
+  const mp4 = ytdownLink(videoView);
+  const mp3 = audioView?.token
+    ? `${YTDOWN}/api/mp3?token=${encodeURIComponent(audioView.token)}&bitrate=128`
+    : ytdownLink(audioView);
+  if (!mp3 && !mp4) throw new Error('ytdown prepared no media');
+  return {
+    title: meta.title,
+    author: meta.channel,
+    thumbnail: `https://i.ytimg.com/vi/${meta.videoId}/hq720.jpg`,
+    duration: meta.durationSeconds,
+    mp3, mp4,
+    source: 'ytdown',
+  };
+}
+
 export async function youtubeDownload(url, { preferMp4 = false } = {}) {
   const reasons = [];
 
-  // ── Source 1: yt-dlp (self-hosted, already in the image) ─────────────
-  // Every keyless hosted extractor died (see src/lib/ytdlp.js), so the
-  // self-hosted extractor leads instead of trailing. Without YouTube cookies
-  // a datacenter IP gets the bot check, which is reported, not hidden.
-  let botCheck = false;
+  // ── Source 1: ytdownloader.tech (server-side prepare, alive 2026-12-19)
   try {
-    const { ytdlpExtract } = await import('./ytdlp.js');
-    const out = await ytdlpExtract(url);
-    if (out.mp3 || out.mp4) {
-      return {
-        title: out.title,
-        author: out.author,
-        thumbnail: out.thumbnail,
-        duration: out.duration,
-        mp4: preferMp4 ? (out.mp4 || out.mp3) : out.mp4,
-        mp3: out.mp3,
-        source: out.usedCookies ? 'yt-dlp (cookies)' : 'yt-dlp',
-      };
-    }
-    reasons.push('yt-dlp: no downloadable stream');
+    const via = await youtubeViaYtdown(url);
+    return { ...via, mp4: preferMp4 ? (via.mp4 || via.mp3) : via.mp4 };
   } catch (err) {
-    if (err.code === 'BOT_CHECK') botCheck = true;
-    reasons.push(`yt-dlp: ${err.message}`);
+    reasons.push(`ytdown: ${err.message}`);
   }
 
-  // ── Source 1.5: ytultra (hosted, alive 2026-12-19) ───────────────────
+  // ── Source 2: ytultra (hosted, alive 2026-12-19) ───────────────────
   try {
     const via = await youtubeViaYtultra(url);
     return { ...via, mp4: preferMp4 ? (via.mp4 || via.mp3) : via.mp4 };
@@ -279,10 +330,7 @@ export async function youtubeDownload(url, { preferMp4 = false } = {}) {
   if (viaLoader) return { ...viaLoader, source: 'loader.to' };
   reasons.push('loader.to: requires an API key');
 
-  const hint = botCheck
-    ? ' YouTube is demanding a signed-in session for this server. Add cookies once: fly secrets set YOUTUBE_COOKIES_B64="$(base64 -w0 cookies.txt)"'
-    : '';
-  throw new Error(`Couldn't extract that video — ${reasons.join('; ')}.${hint}`);
+  throw new Error(`Couldn't extract that video — ${reasons.join('; ')}`);
 }
 
 /**
@@ -297,35 +345,8 @@ export async function youtubeDownload(url, { preferMp4 = false } = {}) {
  */
 export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = {}) {
   const reasons = [];
-  let botCheck = false;
 
-  try {
-    const { ytdlpDownload, cleanupDownload } = await import('./ytdlp.js');
-    const dl = await ytdlpDownload(url, { mode: 'audio' });
-    try {
-      if (dl.sizeBytes > maxBytes) {
-        throw new Error(`that track is ${(dl.sizeBytes / 1024 / 1024).toFixed(0)} MB — too heavy to send`);
-      }
-      const { readFile } = await import('node:fs/promises');
-      const buffer = await readFile(dl.file);
-      return {
-        buffer,
-        mimetype: 'audio/mpeg',
-        title: dl.title,
-        author: dl.author,
-        thumbnail: dl.thumbnail,
-        duration: dl.duration,
-        source: 'yt-dlp',
-      };
-    } finally {
-      await cleanupDownload(dl.dir);
-    }
-  } catch (err) {
-    if (err.code === 'BOT_CHECK') botCheck = true;
-    reasons.push(`yt-dlp: ${err.message}`);
-  }
-
-  // Hosted route fallback (tioo / loader.to) with the old expiry retry.
+  // Hosted scrapers (ytdown / ytultra) with the old expiry retry. (tioo / loader.to) with the old expiry retry.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const data = await youtubeDownload(url);
@@ -346,10 +367,7 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
     }
   }
 
-  const hint = botCheck
-    ? ' YouTube wants a signed-in session for this server — add cookies with fly secrets set YOUTUBE_COOKIES_B64.'
-    : '';
-  throw new Error(`${reasons.join('; ') || 'extraction failed'}${hint}`);
+  throw new Error(reasons.join('; ') || 'extraction failed');
 }
 
 /**
@@ -366,39 +384,8 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
  */
 export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = {}) {
   const reasons = [];
-  let botCheck = false;
 
-  try {
-    const { ytdlpDownload, cleanupDownload } = await import('./ytdlp.js');
-    const dl = await ytdlpDownload(url, { mode: 'video' });
-    try {
-      if (dl.sizeBytes > maxBytes) {
-        throw new Error(`that video is ${(dl.sizeBytes / 1024 / 1024).toFixed(0)} MB — too heavy to send over WhatsApp`);
-      }
-      const { readFile } = await import('node:fs/promises');
-      const raw = await readFile(dl.file);
-      // yt-dlp can still hand back VP9/AV1 when a video has no avc1 rendition;
-      // WhatsApp refuses those with "something is wrong with the video file".
-      const playable = await whatsappVideoBuffer(raw, 'video/mp4');
-      return {
-        buffer: playable.buffer,
-        mimetype: playable.mimetype,
-        transcoded: playable.transcoded,
-        title: dl.title,
-        author: dl.author,
-        thumbnail: dl.thumbnail,
-        duration: dl.duration,
-        source: 'yt-dlp',
-      };
-    } finally {
-      await cleanupDownload(dl.dir);
-    }
-  } catch (err) {
-    if (err.code === 'BOT_CHECK') botCheck = true;
-    reasons.push(`yt-dlp: ${err.message}`);
-  }
-
-  // Hosted route fallback (tioo / loader.to) with the old expiry retry.
+  // Hosted scrapers (ytdown / ytultra) with the old expiry retry. (tioo / loader.to) with the old expiry retry.
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const data = await youtubeDownload(url, { preferMp4: true });
@@ -419,10 +406,7 @@ export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = 
     }
   }
 
-  const hint = botCheck
-    ? ' YouTube wants a signed-in session for this server — add cookies with fly secrets set YOUTUBE_COOKIES_B64.'
-    : '';
-  throw new Error(`${reasons.join('; ') || 'extraction failed'}${hint}`);
+  throw new Error(reasons.join('; ') || 'extraction failed');
 }
 
 /**
