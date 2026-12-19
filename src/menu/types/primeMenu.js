@@ -1,7 +1,6 @@
 import { baileysBridge } from '../../core/baileysBridge.js';
 import { buildFakeProductQuote } from '../../lib/waUtils.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
-import { buildReceiptListing } from './yonoMenu.js';
 import { toSmallcaps } from '../../lib/text.js';
 import { pairPageUrl } from '../../lib/brand.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
@@ -16,7 +15,7 @@ const TEXT = {
   browse: '📂 Browse Categories',
   contactDev: '📞 Contact Dev',
   pairingPortal: '🌐 Nexora Pairing Portal',
-  menuStyles: '🎨 Menu Styles',
+  explore: '🧭 Explore Commands',
   channel: '📣 Official Channel',
   footer: 'Relax and live 🗽',
 };
@@ -61,8 +60,6 @@ export const primeMenu = {
       description: cmds.slice(0, 4).map(c => c.name).join(', ') + (cmds.length > 4 ? ` … +${cmds.length - 4}` : ''),
     }));
 
-    const { footer: receipt } = buildReceiptListing(menuData.categories, p);
-
     const fakeProductQuote = buildFakeProductQuote({
       title: menuData.botName,
       description: brand.description || `${brand.name} by ${brand.creator}`,
@@ -74,7 +71,7 @@ export const primeMenu = {
 
     return await baileysBridge.sendNativeFlow(sock, m.from, {
       text: body,
-      footer: `${TEXT.footer}\n\n${receipt}`,
+      footer: TEXT.footer,
       image: CROWN_JPEG_THUMBNAIL,
       title: menuData.botName,
       offerText: TEXT.offer,
@@ -87,7 +84,7 @@ export const primeMenu = {
         { text: TEXT.browse, sections: [{ title: toSmallcaps(strings.menu.categories), rows }] },
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
-        { text: TEXT.menuStyles, id: `${p}menulist` },
+        { text: TEXT.explore, id: `${p}fulltext` },
         { text: TEXT.channel, url: CHANNEL_URL },
       ],
     }, { quoted: fakeProductQuote });
