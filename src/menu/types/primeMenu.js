@@ -69,7 +69,16 @@ export const primeMenu = {
     }));
 
     const fakeProductQuote = buildFakeProductQuote({
-      title: menuData.botName,
+      adReply: {
+        title: menuData.botName,
+        body: brand.description || `${brand.name} by ${brand.creator}`,
+        sourceUrl: CHANNEL_URL,
+        mediaType: 1,
+        renderLargerThumbnail: true,
+        thumbnail: adThumb,
+        thumbnailUrl: ASSET_URLS.menuBanner,
+        originalImageUrl: ASSET_URLS.menuBanner,
+      },
       description: brand.description || `${brand.name} by ${brand.creator}`,
       currencyCode: 'BTC',
       priceAmount1000: 100000000,
@@ -77,23 +86,29 @@ export const primeMenu = {
       jpegThumbnail: CROWN_JPEG_THUMBNAIL,
     });
 
-    let headerImage = CROWN_JPEG_THUMBNAIL;
+    let adThumb = CROWN_JPEG_THUMBNAIL;
     try {
       const res = await fetch(ASSET_URLS.menuBanner);
       if (!res.ok) throw new Error(`banner ${res.status}`);
-      const banner = await sharp(Buffer.from(await res.arrayBuffer()))
-        .resize({ width: 1024 }).jpeg({ quality: 80 }).toBuffer();
-      // Buffer form: bridge uploads to WhatsApp CDN and builds the thumbnail.
-      headerImage = banner;
+      adThumb = await sharp(Buffer.from(await res.arrayBuffer()))
+        .resize({ width: 640 }).jpeg({ quality: 75 }).toBuffer();
     } catch (err) {
-      console.warn('[primeMenu] banner upload failed, crown header:', err.message);
+      console.warn('[primeMenu] banner fetch failed, crown thumb:', err.message);
     }
 
     return await baileysBridge.sendNativeFlow(sock, m.from, {
       text: body,
       footer: TEXT.footer,
-      image: headerImage,
-      title: menuData.botName,
+      adReply: {
+        title: menuData.botName,
+        body: brand.description || `${brand.name} by ${brand.creator}`,
+        sourceUrl: CHANNEL_URL,
+        mediaType: 1,
+        renderLargerThumbnail: true,
+        thumbnail: adThumb,
+        thumbnailUrl: ASSET_URLS.menuBanner,
+        originalImageUrl: ASSET_URLS.menuBanner,
+      },
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
       offerCode: 'NEXORA-FREE',
