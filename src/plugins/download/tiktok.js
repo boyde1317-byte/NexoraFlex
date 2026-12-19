@@ -20,7 +20,7 @@ const TEXT = {
   tikTokVideo: '🎬 *TikTok Video*',
   titleLineResult: '{titleLine}\n{detailLine}',
   tikTokVideoTitle: 'TikTok Video',
-  noWatermark: TEXT.noWatermark,
+  noWatermark: 'No watermark',
 };
 
 export default {

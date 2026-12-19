@@ -9,6 +9,11 @@ import {
   multiImageCard, gridTableCard, dynamicTableCard,
 } from '../../lib/interactiveKit.js';
 
+// Edit text here
+const TEXT = {
+  description: 'Test all interactive message types via a native WA list picker.',
+};
+
 async function runQuickReply(sock, m, prefix) {
   const p = prefix || '.';
   await actionCard(sock, m.from, {

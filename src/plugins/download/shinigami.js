@@ -37,7 +37,7 @@ const TEXT = {
   mangaSearchTitle: 'MANGA SEARCH',
   pageSubtitle: 'Page {page}/{totalPages}',
   resultsTitle: 'Results',
-  chooseChapter: TEXT.chooseChapter,
+  chooseChapter: 'Choose a chapter',
   chooseManga: TEXT.chooseManga,
   officialSource: 'Official source • {language}',
 };

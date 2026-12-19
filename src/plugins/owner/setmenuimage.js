@@ -33,7 +33,7 @@ export default {
     const period = String(args?.[0] || '').toLowerCase();
     const sourceArg = args?.slice(1).join(' ').trim();
     const activeStyle = menuManager.getActiveMenu();
-    const styleId = activeStyle.id;
+    const styleId = activeStyle?.id ?? 1;
 
     if (PERIODS.includes(period) && sourceArg) {
       const isUrl = /^https?:\/\//i.test(sourceArg);
@@ -48,11 +48,11 @@ export default {
       const current = imageConfig.getStyleConfig(styleId);
       imageConfig.setStyleConfig(styleId, { timeAware: { ...(current.timeAware || {}), [period]: sourceArg } });
       imageManager.clearCache(styleId);
-      return await m.reply.success(fill(TEXT.setPeriodMenuImage, { period: period, name: activeStyle.name }));
+      return await m.reply.success(fill(TEXT.setPeriodMenuImage, { period: period, name: activeStyle?.name || 'menu' }));
     }
 
     if (!m.quoted) {
-      return await m.reply.error(fill(TEXT.replyImageUsePrefix, { prefix: p, name: activeStyle.name }));
+      return await m.reply.error(fill(TEXT.replyImageUsePrefix, { prefix: p, name: activeStyle?.name || 'menu' }));
     }
 
     const qType = m.quoted.type;
@@ -66,7 +66,7 @@ export default {
       const buffer = await m.quoted.download();
       if (!buffer) return await m.reply.error(TEXT.failedDownloadImageBuffer);
       await imageManager.saveRepliedImage(styleId, buffer, mimetype, PERIODS.includes(period) ? period : null);
-      return await m.reply.success(fill(TEXT.savedValueImageActive, { value: PERIODS.includes(period) ? `*${period} ` : '', name: activeStyle.name }));
+      return await m.reply.success(fill(TEXT.savedValueImageActive, { value: PERIODS.includes(period) ? `*${period} ` : '', name: activeStyle?.name || 'menu' }));
     } catch (err) {
       console.error('Failed to save menu style image:', err);
       return await m.reply.error(fill(TEXT.errorSavingImageAsset, { error: err.message }));
