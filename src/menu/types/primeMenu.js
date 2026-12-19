@@ -4,6 +4,7 @@ import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js
 import { toSmallcaps } from '../../lib/text.js';
 import { pairPageUrl } from '../../lib/brand.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
+import { ALPHA_HEADER_JPEG } from '../alphaHeader.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';
 
@@ -73,7 +74,7 @@ export const primeMenu = {
     return await baileysBridge.sendNativeFlow(sock, m.from, {
       text: body,
       footer: TEXT.footer,
-      image: CROWN_JPEG_THUMBNAIL,
+      image: ALPHA_HEADER_JPEG,
       title: menuData.botName,
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
