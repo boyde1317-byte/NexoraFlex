@@ -26,7 +26,7 @@ const TEXT = {
   allCategories: 'All Categories',
   allCategoriesButton: '⬅️ {label}',
   fullMenu: 'Full Menu',
-  fullMenuButton: '📜 {label}',
+  fullMenuButton: '🏠 Back to main menu',
   commandRow: '▸ *{name}*{description}',
   infoTitle: '{botName} • {name}',
   none: 'none',
