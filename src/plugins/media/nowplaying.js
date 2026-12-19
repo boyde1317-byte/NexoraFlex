@@ -2,11 +2,10 @@ import capabilities from '../../core/capabilities.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import {
   isUrl,
+  youtubeAudioBuffer,
   youtubeSearch,
   whatsappAudioBuffer,
 } from '../../lib/downloader.js';
-import { readFile } from 'node:fs/promises';
-import { cleanupDownload, ytdlpDownload } from '../../lib/ytdlp.js';
 import { lookupLyrics, parseTrack } from '../../lib/webApis.js';
 import { buildNowPlayingArt } from '../../lib/media.js';
 import { prepareWAMessageMedia } from 'baileys';
@@ -101,13 +100,10 @@ async function resolveTrack({ m, args }) {
   // WhatsApp and the rich card.
   const source = isUrl(query) ? query : (await youtubeSearch(query))[0]?.url;
   if (!source) throw new Error(TEXT.youTubeSearchReturnedNo);
-  const download = await ytdlpDownload(source, { mode: 'audio' });
-  let raw;
-  try {
-    raw = await readFile(download.file);
-  } finally {
-    await cleanupDownload(download.dir);
-  }
+  // youtubeAudioBuffer leads with yt-dlp, then falls back to hosted
+  // extractors (ytultra) when YouTube bot-checks the server IP.
+  const download = await youtubeAudioBuffer(source);
+  const raw = download.buffer;
 
   // mp3 straight out of yt-dlp is already native, but anything else still gets
   // the container check before WhatsApp sees it.
