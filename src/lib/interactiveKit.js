@@ -289,7 +289,12 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
   const buttons = cap(specs.map(s => {
     const icon = s.icon;
     switch (s.kind) {
-      case 'url':         return { text: s.label, url: s.url || s.value || '', ...(icon ? { icon } : {}) };
+      case 'url': {
+        const url = s.url || s.value || '';
+        const webview = s.useWebview !== false && /^https?:\/\//i.test(url)
+          && !/(^|\.)(wa\.me|whatsapp\.com)(\/|$)/i.test(url.replace(/^https?:\/\//i, ''));
+        return { text: s.label, url, ...(webview ? { useWebview: true } : {}), ...(icon ? { icon } : {}) };
+      }
       case 'copy':        return { text: s.label, copy: s.value, ...(icon ? { icon } : {}) };
       case 'call':        return { text: s.label, call: s.phone, ...(icon ? { icon } : {}) };
       case 'action':      return { text: s.label, id: s.cmd, ...(icon ? { icon } : {}) };
