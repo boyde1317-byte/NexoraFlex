@@ -32,6 +32,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   follow-up and other replies) painting on device, though the
   `.mixedcard` test card itself painted. Explicit `kind: 'webview'`
   remains available per caller.
+- `mixedCard` is now fully hand-built: every button is a `nativeButtons`
+  payload and the card relays via `sendInteractive`, never through the
+  fork's declarative native-flow map. URL buttons open as webview again
+  (except WhatsApp links / `useWebview: false`, which stay hand-built
+  `cta_url`).
 - `.remind` confirmation now relays its `cta_reminder` button hand-built
   like `.test2`/`.reminder` (shared `nativeButtons` helper); routing it
   through `mixedCard` sent bare text with no button on device.
