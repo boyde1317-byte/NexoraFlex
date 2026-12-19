@@ -38,6 +38,10 @@ export const primeMenu = {
     const hour = new Date().getHours();
     const greeting = hour < 12 ? strings.menu.greetingMorning
       : hour < 17 ? strings.menu.greetingAfternoon : strings.menu.greetingEvening;
+    const isOwner = await Promise.resolve(m.isOwner).catch(() => false);
+    const access = isOwner ? '👑 Owner — full control'
+      : menuData.role === 'Premium' ? '💎 Premium — all commands unlocked'
+      : '👤 Member — standard commands';
     const cats = Object.keys(menuData.categories || {});
     const byCat = buildCategoryIndex();
 
@@ -51,7 +55,7 @@ export const primeMenu = {
       `${greeting}, *${name}!*`,
       `👤 USER INFO`,
       `├ Name : ${name}`,
-      `└ Access : ${menuData.role}`,
+      `└ Access : ${access}`,
     ].join('\n');
 
     const rows = [...byCat.entries()].map(([cat, cmds]) => ({
