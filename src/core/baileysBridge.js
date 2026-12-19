@@ -1315,7 +1315,7 @@ export const baileysBridge = {
           try {
             const sharp = (await import('sharp')).default;
             jpegThumbnail = await sharp(buf)
-              .resize(300, 300, { fit: 'cover', position: 'center' })
+              .resize(300, 300, { fit: 'inside' })
               .jpeg()
               .toBuffer();
           } catch {
