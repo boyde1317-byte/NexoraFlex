@@ -91,9 +91,6 @@ const rawButton = (btn, icon) => ({
   ...(icon ? { icon } : {}),
 });
 
-const isWhatsAppUrl = (url) =>
-  /^https?:\/\/([^/]+\.)?(wa\.me|whatsapp\.com)(\/|$)/i.test(url || '');
-
 /**
  * Swap the caller's { quoted: m } for the rotating AI-persona quote so
  * interactive cards carry the same rich header as text replies (the default
@@ -292,14 +289,13 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
   const buttons = cap(specs.map(s => {
     const icon = s.icon;
     switch (s.kind) {
-      // URL buttons open as a webview sheet, except WhatsApp links
-      // (wa.me / channel / invite) and explicit useWebview: false.
+      // URL buttons stay declarative cta_url: converting them to hand-built
+      // open_webview stopped production cards (.play follow-up and other
+      // replies) painting on device, even though the .mixedcard test card
+      // painted. Explicit kind:'webview' remains available per caller.
       case 'url': {
         const url = s.url || s.value || '';
-        if (s.useWebview === false || !/^https?:\/\//i.test(url) || isWhatsAppUrl(url)) {
-          return { text: s.label, url, ...(icon ? { icon } : {}) };
-        }
-        return rawButton(nativeButtons.openWebview(s.title || s.label || 'Open', url), icon);
+        return { text: s.label, url, ...(icon ? { icon } : {}) };
       }
       case 'copy':        return { text: s.label, copy: s.value, ...(icon ? { icon } : {}) };
       case 'call':        return { text: s.label, call: s.phone, ...(icon ? { icon } : {}) };

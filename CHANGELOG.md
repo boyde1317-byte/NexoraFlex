@@ -27,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `.mixedcard` (alias `.testmixedcard`, owner-only) test card sending one
   `mixedCard` with action, url/webview, WhatsApp-link, copy, call,
   reminder, and external-url buttons.
+- Reverted `mixedCard` URL buttons to declarative `cta_url`: the
+  hand-built `open_webview` conversion stopped production cards (`.play`
+  follow-up and other replies) painting on device, though the
+  `.mixedcard` test card itself painted. Explicit `kind: 'webview'`
+  remains available per caller.
 - `.remind` confirmation now relays its `cta_reminder` button hand-built
   like `.test2`/`.reminder` (shared `nativeButtons` helper); routing it
   through `mixedCard` sent bare text with no button on device.
