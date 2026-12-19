@@ -3,6 +3,7 @@ import { buildFakeProductQuote } from '../../lib/waUtils.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
 import { toSmallcaps } from '../../lib/text.js';
 import { pairPageUrl } from '../../lib/brand.js';
+import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import { ALPHA_HEADER_JPEG } from '../alphaHeader.js';
 import brand from '../../../config/brand.js';
@@ -32,7 +33,8 @@ export const primeMenu = {
 
   renderer: async ({ sock, m, menuData }) => {
     const p = menuData.prefix || '.';
-    const name = menuData.pushName || 'there';
+    const identity = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
+    const name = identity?.username || menuData.pushName || identity?.number || 'friend';
     const hour = new Date().getHours();
     const greeting = hour < 12 ? strings.menu.greetingMorning
       : hour < 17 ? strings.menu.greetingAfternoon : strings.menu.greetingEvening;
@@ -40,13 +42,12 @@ export const primeMenu = {
     const byCat = buildCategoryIndex();
 
     const body = [
-      `*${menuData.botName}*`,
       fill(TEXT.counts, { commands: menuData.totalCommands, categories: cats.length }),
       '─────────────────',
       `╭┈┈⬡「 *BOT INFO* 」`,
-      `┃ ✧ NAME : ${menuData.botName}   ✧ MODE : PUBLIC`,
+      `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
       `┃ ✧ UPTIME : ${menuData.uptime}   ✧ USERS : ${menuData.users}`,
-      `┃ ✧ PREFIX : ${p}   ✧ GROUPS : ${menuData.groups}`,
+      `┃ ✧ GROUPS : ${menuData.groups}`,
       `╰┈┈┈┈┈┈┈┈⬡`,
       `${greeting}, *${name}!*`,
       `👤 USER INFO`,
@@ -63,7 +64,7 @@ export const primeMenu = {
     }));
 
     const fakeProductQuote = buildFakeProductQuote({
-      title: menuData.botName,
+      title: 'NEXORA ALPHA',
       description: brand.description || `${brand.name} by ${brand.creator}`,
       currencyCode: 'BTC',
       priceAmount1000: 100000000,
@@ -75,15 +76,15 @@ export const primeMenu = {
       text: body,
       footer: TEXT.footer,
       image: ALPHA_HEADER_JPEG,
-      title: menuData.botName,
+      title: 'NEXORA ALPHA',
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
       offerCode: 'NEXORA-FREE',
       offerExpiry: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60),
       optionText: TEXT.browse,
-      optionTitle: fill(TEXT.welcome, { name: menuData.pushName || 'friend' }),
+      optionTitle: fill(TEXT.welcome, { name }),
       buttons: [
-        { text: TEXT.browse, sections: [{ title: fill(TEXT.welcome, { name: menuData.pushName || 'friend' }), rows }] },
+        { text: TEXT.browse, sections: [{ title: fill(TEXT.welcome, { name }), rows }] },
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
         { text: TEXT.explore, id: `${p}fulltext` },
