@@ -1,4 +1,5 @@
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { ALPHA_HEADER_JPEG } from '../../menu/alphaHeader.js';
 import { buildCategoryIndex, matchCategory, categoryEmoji, titleize } from '../../lib/commandDirectory.js';
 
 // Edit text here
@@ -29,7 +30,7 @@ export default {
       '',
       ...cmds.map(c => `▸ \`${p}${c.name}\`${c.description ? ` — ${c.description}` : ''}`),
     ].join('\n');
-    await mixedCard(sock, m.from, { text, footer: TEXT.footer }, [
+    await mixedCard(sock, m.from, { text, footer: TEXT.footer, image: ALPHA_HEADER_JPEG, title: 'NEXORA ALPHA' }, [
       { kind: 'action', label: TEXT.backMain, cmd: `${p}menu` },
     ], { quoted: m });
   },
