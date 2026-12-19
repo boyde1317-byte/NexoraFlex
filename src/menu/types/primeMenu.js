@@ -77,7 +77,7 @@ export const primeMenu = {
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
       offerCode: 'NEXORA-FREE',
-      offerExpiry: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60),
+      offerExpiry: Date.now() + (7 * 24 * 60 * 60 * 1000),
       optionText: TEXT.browse,
       optionTitle: fill(TEXT.welcome, { name }),
       buttons: [

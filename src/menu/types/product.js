@@ -63,7 +63,7 @@ export const productMenu = {
         offerText:  TEXT.offer,
         offerUrl:   brand.contact?.link || 'https://wa.me/moonson3',
         offerCode:  'NEXORA-FREE',
-        offerExpiry: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60), // expires in 7 days
+        offerExpiry: Date.now() + (7 * 24 * 60 * 60 * 1000), // ms, expires in 7 days
         buttons: [
           { text: `💬 ${toSmallcaps(TEXT.contactDeveloper)}`, url: brand.contact?.link || 'https://wa.me/moonson3' },
           { text: `🤖 ${toSmallcaps(TEXT.systemStats)}`,       id:   `${menuData.prefix}menu` },
