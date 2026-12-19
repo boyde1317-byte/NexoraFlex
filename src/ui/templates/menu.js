@@ -71,9 +71,6 @@ export const menuTemplate = (menuData) => {
   const lines = [];
   const prefix = menuData.prefix || '.';
 
-  lines.push(DIVIDER);
-  lines.push(`  ${displayName(menuData.botName || brand.name)} ${toSmallcaps(TEXT.assistant)} - ${now.getFullYear()}`);
-  lines.push(DIVIDER);
 
   const who = menuData.pushName || menuData.userName || TEXT.there;
   const role = menuData.role || strings.menu.roleMember;

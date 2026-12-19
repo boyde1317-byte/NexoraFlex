@@ -8,7 +8,7 @@ import brand from '../../../config/brand.js';
 // Edit text here
 const TEXT = {
   description: 'Shows the complete command list with the crown header.',
-  headerAddress: 'Bot Wa Multi Device',
+  headerAddress: 'Λ',
 };
 
 export default {
@@ -21,7 +21,9 @@ export default {
   execute: async ({ sock, m }) => {
     const menuData = collectMenuData(sock, m);
     const identity = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
-    menuData.pushName = identity?.username || menuData.pushName || identity?.number || 'friend';
+    const rawName = identity?.username || identity?.pushName || menuData.pushName;
+    menuData.pushName = rawName && !/^\d+$/.test(rawName) ? rawName : 'friend';
+    if (await Promise.resolve(m.isOwner).catch(() => false)) menuData.role = '👑 Owner';
     menuData.botName = 'NEXORA ALPHA';
     const text = buildTextMenu(menuData);
     const jid = m.from || m.key?.remoteJid || m.chat;
