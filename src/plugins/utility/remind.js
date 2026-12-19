@@ -25,6 +25,8 @@ const TEXT = {
   message9: 'Start with a duration like `30m`, `2h`, `1d` — then the text. Example: `{prefix}remind 15m Stretch`.',
   message10: 'Add a message: `{prefix}remind 15m Stretch`.',
   label: '🔔 Also on my phone',
+  cancelLabel: '❌ Cancel phone reminder',
+  listLabel: '📋 My reminders',
   message11: '❯ *Message:* {text}\n❯ *Fires in:* {value}\n❯ *ID:* `{id}`\n\n_I\'ll ping you here when it\'s time — even if I restart in between._',
   message12: '⏰ REMINDER SET',
   footer2: '{botName} Reminders',
@@ -125,7 +127,11 @@ export default {
           body: { text: cardText },
           footer: { text: fill(TEXT.footer2, { botName: brand.name }) },
           nativeFlowMessage: {
-            buttons: [btn.ctaReminder(TEXT.label, reminder.id)],
+            buttons: [
+              btn.ctaReminder(TEXT.label, reminder.id),
+              btn.ctaCancelReminder(TEXT.cancelLabel, reminder.id),
+              btn.quickReply(TEXT.listLabel, `${p}remind list`),
+            ],
             messageVersion: 1,
           },
           contextInfo: { expiration: 7776000, disappearingMode: { initiator: 0 } },
