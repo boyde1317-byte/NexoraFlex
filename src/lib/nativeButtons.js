@@ -1,6 +1,11 @@
 // Hand-built native-flow buttons. Each helper returns the exact
 // { name, buttonParamsJson } shape .test2 relays by hand, so callers can
 // share the payloads without adapting them to a declarative button map.
+//
+// Device rule (moonson, 2026-12-19): exotic buttons (cta_reminder,
+// send_location, address_message, mpm, galaxy, ...) do not paint alone.
+// Always send them alongside companion buttons; a lone exotic button is
+// silently dropped and the card renders as bare text.
 
 const button = (name, params) => ({ name, buttonParamsJson: JSON.stringify(params) });
 
