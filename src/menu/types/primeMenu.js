@@ -46,7 +46,7 @@ export const primeMenu = {
     const cats = Object.keys(menuData.categories || {});
     const byCat = buildCategoryIndex();
 
-    const body = 'Λ';
+    const body = '\u200b';
     const footer = [
       `╭┈┈⬡「 *BOT INFO* 」`,
       `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
