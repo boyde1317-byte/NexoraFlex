@@ -31,10 +31,13 @@ export default {
           footer: { text: TEXT.footer },
           nativeFlowMessage: {
             buttons: [
-              btn.sendLocation(),
-              btn.ctaUrl('🌐 Repo', 'https://github.com/boyde1317-byte/NexoraFlex'),
               btn.quickReply(TEXT.ping, `${p}ping`),
               btn.quickReply(TEXT.menu, `${p}menu`),
+              btn.ctaUrl('🌐 Repo', 'https://github.com/boyde1317-byte/NexoraFlex'),
+              btn.ctaCopy('📋 Copy Repo', 'https://github.com/boyde1317-byte/NexoraFlex'),
+              btn.ctaReminder('⏰ Reminder', 'sendloc-test'),
+              btn.sendLocation(),
+              btn.addressMessage(),
             ],
             messageVersion: 1,
           },
