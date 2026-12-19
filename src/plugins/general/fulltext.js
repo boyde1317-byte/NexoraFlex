@@ -25,6 +25,7 @@ export default {
     menuData.pushName = rawName && !/^\d+$/.test(rawName) ? rawName : 'friend';
     if (await Promise.resolve(m.isOwner).catch(() => false)) menuData.role = '👑 Owner';
     menuData.botName = 'NEXORA ALPHA';
+    menuData.ownerName = 'moonson';
     const text = buildTextMenu(menuData);
     const jid = m.from || m.key?.remoteJid || m.chat;
 
