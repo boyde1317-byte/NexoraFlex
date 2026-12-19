@@ -1,6 +1,4 @@
-import { readFile } from 'node:fs/promises';
-
-const RESPONSE_IMAGE = new URL('../../media/nexora-response.jpg', import.meta.url);
+import { ALPHA_FULLTEXT_HEADER_JPEG } from '../menu/alphaFulltextHeader.js';
 
 export const DEFAULT_RESPONSE_MODE = 'documentMessage';
 
@@ -74,7 +72,7 @@ export function buildDocumentResponseContext(jid) {
 
 let responseImagePromise;
 async function getResponseImage() {
-  responseImagePromise ||= readFile(RESPONSE_IMAGE);
+  responseImagePromise ||= Promise.resolve(ALPHA_FULLTEXT_HEADER_JPEG);
   return responseImagePromise;
 }
 
