@@ -41,8 +41,19 @@ export default {
         '└-------○',
       ].join('\n');
       buttons = [
-        btn.quickReply('⬅️ All Categories', `${p}fulltext`),
-        btn.quickReply('🏠 Menu', `${p}menu`),
+        btn.singleSelect({
+          title: `⚡ ${cat} commands`,
+          sections: [{
+            title: `${categoryEmoji(cat)} ${cat} (${cmds.length})`,
+            rows: cmds.map(c => ({
+              id: `${p}${c.name}`,
+              title: `${p}${c.name}`,
+              description: c.description || '',
+            })),
+          }],
+        }),
+        btn.quickReply('⬅️ Back to categories', `${p}fulltext`),
+        btn.quickReply('🏠 Back to main menu', `${p}menu`),
       ];
     } else {
       const head = buildTextMenu(menuData).split('┌-------○')[0].trimEnd();
