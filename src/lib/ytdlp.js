@@ -79,7 +79,10 @@ function cookieArgs() {
   return p ? ['--cookies', path.resolve(p)] : [];
 }
 
-const ANONYMOUS_CLIENTS = ['tv_embedded', 'android_vr', 'web_safari'];
+// tv_embedded was removed from yt-dlp in 2026.01.31 and the Dockerfile
+// installs latest, so pinning it breaks every anonymous download.
+// Default clients first (yt-dlp maintains that list), then current fallbacks.
+const ANONYMOUS_CLIENTS = ['tv_samsung', 'visionos', 'web_embedded'];
 
 function anonymousClientArgs(client) {
   return ['--extractor-args', `youtube:player_client=${client}`];
@@ -265,13 +268,19 @@ export async function ytdlpExtract(url, { timeoutMs = 90000 } = {}) {
 export async function ytdlpDownload(url, { mode = 'audio', maxHeight = 720, timeoutMs = 240000, tmpRoot = '/tmp' } = {}) {
   const workdir = await mkdtemp(path.join(tmpRoot, 'nexora-yt-'));
   const cookiePath = resolveCookiePath();
+  // Mirror ytdlpExtract: default clients first, then fallbacks. Downloads
+  // used to pin a single client, so one removed/bot-checked client killed
+  // every download command while extraction still worked.
+  const attempts = cookiePath ? [null] : [null, ...ANONYMOUS_CLIENTS];
+  let lastError;
+  for (const client of attempts) {
   const args = [
     '--no-warnings',
     '--ignore-config',
     '--no-playlist',
     '--no-progress',
     '--socket-timeout', '20',
-    ...(cookiePath ? cookieArgs() : anonymousClientArgs(ANONYMOUS_CLIENTS[0])),
+    ...(cookiePath ? cookieArgs() : client ? anonymousClientArgs(client) : []),
   ];
 
   let ext;
@@ -332,9 +341,16 @@ export async function ytdlpDownload(url, { mode = 'audio', maxHeight = 720, time
       ...meta,
     };
   } catch (err) {
-    await rm(workdir, { recursive: true, force: true }).catch(() => {});
-    throw err;
+    lastError = err;
+    if (err.code === 'NO_BINARY' || err.code === 'TIMEOUT') break;
+    // Clear partials so the next client starts clean.
+    for (const f of await readdir(workdir).catch(() => [])) {
+      await rm(path.join(workdir, f), { force: true }).catch(() => {});
+    }
   }
+  }
+  await rm(workdir, { recursive: true, force: true }).catch(() => {});
+  throw lastError || tagged('EXTRACT_FAILED', 'yt-dlp could not extract that video');
 }
 
 /** Remove the working directory a download created. */
