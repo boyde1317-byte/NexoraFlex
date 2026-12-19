@@ -71,6 +71,7 @@
  *   import { mixedCard, selectMenu, richTableCard, copyResultCard } from '../lib/interactiveKit.js'
  */
 
+import crypto from 'node:crypto';
 import capabilities from '../core/capabilities.js';
 import { baileysBridge } from '../core/baileysBridge.js';
 import { aiQuoted } from './ai.js';
@@ -280,13 +281,13 @@ export async function copyResultCard(sock, jid, { text, footer, copyLabel = 'ðŸ“
  */
 export async function mixedCard(sock, jid, content, specs, opts = {}) {
   // Full hand-built card: every button is a nativeButtons payload and the
-  // interactiveMessage is relayed by hand (sendInteractive), never routed
+  // interactiveMessage is relayed by hand exactly like .test2, never routed
   // through the fork's declarative sendMessage native-flow map. Routing
   // hand-built buttons through that map dropped them on device (.remind
   // bare text, .play follow-up stopped painting); .test2's hand-built
   // relay is the proven shape.
-  const raw = (name, params) => ({ name, params: JSON.stringify(params) });
-  const fromHelper = (btn) => ({ name: btn.name, params: btn.buttonParamsJson });
+  const raw = (name, params) => ({ name, buttonParamsJson: JSON.stringify(params) });
+  const fromHelper = (btn) => btn;
   const isWhatsAppUrl = (url) =>
     /^https?:\/\/([^/]+\.)?(wa\.me|whatsapp\.com)(\/|$)/i.test(url || '');
 
@@ -327,29 +328,60 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       case 'amazonLink':  return raw('cta_amazon_link', { display_text: s.label, ...(s.amazonLink || {}) });
       case 'deleteMessage': return raw('cta_delete_message', { display_text: s.label, ...(s.deleteMessage || {}) });
       case 'target':      return raw('target', { display_text: s.label, ...(s.targetCta || {}) });
-      case 'custom':      return { name: s.name, params: s.paramsJson };
+      case 'custom':      return { name: s.name, buttonParamsJson: s.paramsJson };
       default:            return fromHelper(nativeButtons.quickReply(s.label, s.cmd));
     }
   }));
 
   const media = content.image || content.thumbnail;
-  const header = (content.title || content.subtitle || media || content.video)
-    ? {
-        title: content.title || '',
-        subtitle: content.subtitle || '',
-        ...(media ? { image: media } : {}),
-        ...(content.video ? { video: content.video } : {}),
-      }
-    : undefined;
+  const header = {
+    title: content.title || 'NEXORA MD',
+    subtitle: content.subtitle || '',
+  };
+  if (media) {
+    header.imageMessage = await baileysBridge._uploadImageMessage(sock, jid, media, opts);
+    header.hasMediaAttachment = true;
+  }
+  if (content.video) {
+    header.videoMessage = await baileysBridge._uploadVideoMessage(sock, jid, content.video, opts);
+    header.hasMediaAttachment = true;
+  }
 
+  // Relay exactly like .test2: direct sock.relayMessage, messageSecret,
+  // titled header, messageVersion 1, expiration context + attributes, biz
+  // native-flow node. No quoted/persona strip: .test2 carries none, and
+  // the sendInteractive path (generateWAMessageFromContent + folded fake
+  // quote + no messageVersion/header/expiration) did not paint on device.
   try {
-    return await baileysBridge.sendInteractive(sock, jid, {
-      body: content.text || '',
-      footer: content.footer || '',
-      header,
-      buttons,
-      contextInfo: content.contextInfo || opts.contextInfo,
-    }, personaQuoted(opts));
+    return await sock.relayMessage(
+      jid,
+      {
+        messageContextInfo: { messageSecret: crypto.randomBytes(32) },
+        interactiveMessage: {
+          header,
+          body: { text: content.text || '' },
+          footer: { text: content.footer || '' },
+          nativeFlowMessage: { buttons, messageVersion: 1 },
+          contextInfo: {
+            expiration: 7776000,
+            disappearingMode: { initiator: 0 },
+            ...(content.contextInfo || opts.contextInfo || {}),
+          },
+        },
+      },
+      {
+        additionalAttributes: { expiration: '7776000' },
+        additionalNodes: [{
+          tag: 'biz',
+          attrs: {},
+          content: [{
+            tag: 'interactive',
+            attrs: { type: 'native_flow', v: '1' },
+            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+          }],
+        }],
+      },
+    );
   } catch (err) {
     console.warn('[interactiveKit.mixedCard] hand-built relay failed, plain-text fallback:', err.message);
     return sock.sendMessage(jid, { text: content.text || '' }, personaQuoted(opts));

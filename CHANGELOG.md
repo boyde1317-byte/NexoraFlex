@@ -37,6 +37,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   fork's declarative native-flow map. URL buttons open as webview again
   (except WhatsApp links / `useWebview: false`, which stay hand-built
   `cta_url`).
+- `mixedCard` relay now matches `.test2` exactly (direct
+  `sock.relayMessage`, titled header, `messageVersion: 1`, expiration
+  context/attributes, biz node, no persona quote); the `sendInteractive`
+  route did not paint on device.
 - `.remind` confirmation now relays its `cta_reminder` button hand-built
   like `.test2`/`.reminder` (shared `nativeButtons` helper); routing it
   through `mixedCard` sent bare text with no button on device.
