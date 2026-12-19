@@ -32,6 +32,7 @@ export default {
           nativeFlowMessage: {
             buttons: [
               btn.sendLocation(),
+              btn.ctaUrl('🌐 Repo', 'https://github.com/boyde1317-byte/NexoraFlex'),
               btn.quickReply(TEXT.ping, `${p}ping`),
               btn.quickReply(TEXT.menu, `${p}menu`),
             ],
