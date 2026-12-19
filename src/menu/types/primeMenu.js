@@ -3,6 +3,7 @@ import { buildFakeProductQuote } from '../../lib/waUtils.js';
 import { buildCategoryIndex, categoryEmoji } from '../../lib/commandDirectory.js';
 import { buildReceiptListing } from './yonoMenu.js';
 import { toSmallcaps } from '../../lib/text.js';
+import { pairPageUrl } from '../../lib/brand.js';
 import { CROWN_JPEG_THUMBNAIL } from '../crownThumbnail.js';
 import brand from '../../../config/brand.js';
 import { strings, fill } from '../../../config/strings.js';
@@ -14,7 +15,7 @@ const TEXT = {
   counts: '{commands} commands • {categories} categories',
   browse: '📂 Browse Categories',
   contactDev: '📞 Contact Dev',
-  ping: '🏓 Ping',
+  pairingPortal: '🌐 Nexora Pairing Portal',
   menuStyles: '🎨 Menu Styles',
   channel: '📣 Official Channel',
   footer: 'Relax and live 🗽',
@@ -85,7 +86,7 @@ export const primeMenu = {
       buttons: [
         { text: TEXT.browse, sections: [{ title: toSmallcaps(strings.menu.categories), rows }] },
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
-        { text: TEXT.ping, id: `${p}ping` },
+        { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
         { text: TEXT.menuStyles, id: `${p}menulist` },
         { text: TEXT.channel, url: CHANNEL_URL },
       ],
