@@ -19,6 +19,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   probe/sniffer kits to `src/tools/`. Pure moves: exports and behavior
   unchanged, big protocol files (`waUtils`, `interactiveKit`, `NIXCODE`,
   `downloader`) kept separate.
+- Hand-built native-flow buttons from `.test2` now have shared helpers in
+  `src/lib/nativeButtons.js` (exact same wire payloads; `.test2` still
+  relays its card by hand). `mixedCard` URL buttons now open as an
+  in-app webview instead of `cta_url`, except WhatsApp links
+  (wa.me/channel/invite) and explicit `useWebview: false`.
 
 ### Added
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and

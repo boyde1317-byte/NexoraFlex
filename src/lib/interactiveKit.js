@@ -75,6 +75,7 @@ import capabilities from '../core/capabilities.js';
 import { baileysBridge } from '../core/baileysBridge.js';
 import { aiQuoted } from './ai.js';
 import { buildAdReplyContext } from './waUtils.js';
+import { nativeButtons } from './nativeButtons.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Internal helpers
@@ -82,6 +83,16 @@ import { buildAdReplyContext } from './waUtils.js';
 
 /** WA nativeFlow allows a max of 10 buttons per message. */
 const cap = (arr) => arr.slice(0, 10);
+
+// Hand-built buttons (nativeButtons) ride the fork's raw passthrough.
+const rawButton = (btn, icon) => ({
+  name: btn.name,
+  paramsJson: btn.buttonParamsJson,
+  ...(icon ? { icon } : {}),
+});
+
+const isWhatsAppUrl = (url) =>
+  /^https?:\/\/([^/]+\.)?(wa\.me|whatsapp\.com)(\/|$)/i.test(url || '');
 
 /**
  * Swap the caller's { quoted: m } for the rotating AI-persona quote so
@@ -281,8 +292,15 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
   const buttons = cap(specs.map(s => {
     const icon = s.icon;
     switch (s.kind) {
-      // Core buttons
-      case 'url':         return { text: s.label, url: s.url, ...(s.useWebview != null ? { useWebview: s.useWebview } : {}), ...(icon ? { icon } : {}) };
+      // URL buttons open as a webview sheet, except WhatsApp links
+      // (wa.me / channel / invite) and explicit useWebview: false.
+      case 'url': {
+        const url = s.url || s.value || '';
+        if (s.useWebview === false || !/^https?:\/\//i.test(url) || isWhatsAppUrl(url)) {
+          return { text: s.label, url, ...(icon ? { icon } : {}) };
+        }
+        return rawButton(nativeButtons.openWebview(s.title || s.label || 'Open', url), icon);
+      }
       case 'copy':        return { text: s.label, copy: s.value, ...(icon ? { icon } : {}) };
       case 'call':        return { text: s.label, call: s.phone, ...(icon ? { icon } : {}) };
       case 'action':      return { text: s.label, id: s.cmd, ...(icon ? { icon } : {}) };
@@ -307,12 +325,10 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       // Reminder CTAs: display_text only — the exact payload .test2 proves on
       // device. The fork's declarative mapping would attach reminder_id/
       // reminder_title/reminder_time, which the client does not expect.
-      case 'reminder':    return { name: 'cta_reminder', paramsJson: JSON.stringify({ display_text: s.label }) };
-      case 'cancelReminder': return { name: 'cta_cancel_reminder', paramsJson: JSON.stringify({ display_text: s.label }) };
-      // open_webview has no declarative case in the fork's map, so this rides
-      // the raw { name, paramsJson } passthrough (never gated) with the same
-      // payload .test2 proves on-device.
-      case 'webview':     return { name: 'open_webview', paramsJson: JSON.stringify({ title: s.title || s.label || 'Open', link: { in_app_webview: s.inApp !== false, url: s.url } }) };
+      case 'reminder':    return rawButton(nativeButtons.ctaReminder(s.label), icon);
+      case 'cancelReminder': return rawButton(nativeButtons.ctaCancelReminder(s.label), icon);
+      case 'webview':     return rawButton(
+        nativeButtons.openWebview(s.title || s.label || 'Open', s.url, s.inApp !== false), icon);
       case 'openChat':    return { text: s.label, openChat: s.openChat, ...(icon ? { icon } : {}) };
       case 'schedule':    return { text: s.label, schedule: s.schedule, ...(icon ? { icon } : {}) };
       case 'amazonLink':  return { text: s.label, amazonLink: s.amazonLink, ...(icon ? { icon } : {}) };

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { nativeButtons as btn } from '../../lib/nativeButtons.js';
 
 // Edit text here
 const TEXT = {
@@ -7,6 +8,7 @@ const TEXT = {
 
 const DEV_NUMBER = '233554213856';
 const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
+const PRODUCT_ID = '8816262248471474';
 
 export default {
   name: 'test2',
@@ -28,121 +30,77 @@ export default {
           footer: { text: 'NEXORA MD - All Buttons Complete' },
           nativeFlowMessage: {
             buttons: [
-              // === QUICK REPLY ===
-              { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '⚡ Quick Reply Menu', id: '.menu' }) },
-              { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🏓 Quick Reply Ping', id: '.ping' }) },
-              { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 Quick Reply Owner', id: '.owner' }) },
-
-              // === URL / CTA ===
-              { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: '📢 GitHub Repo', url: REPO_URL, merchant_url: REPO_URL }) },
-              { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: '👑 Developer', url: 'https://wa.me/moonson3', merchant_url: 'https://wa.me/moonson3' }) },
-              { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: '🌐 Website', url: 'https://github.com', merchant_url: 'https://github.com' }) },
-
-              // === WEBVIEW ===
-              { name: 'open_webview', buttonParamsJson: JSON.stringify({ title: 'Open WebView', link: { in_app_webview: true, url: REPO_URL } }) },
-
-              // === COPY ===
-              { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: '📋 Copy Dev Number', copy_code: `+${DEV_NUMBER}` }) },
-              { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: '📋 Copy Repo', copy_code: REPO_URL }) },
-              { name: 'cta_copy', buttonParamsJson: JSON.stringify({ display_text: '📋 Copy Script', copy_code: 'NEXORA MD' }) },
-
-              // === CALL ===
-              { name: 'cta_call', buttonParamsJson: JSON.stringify({ display_text: '📞 Call Owner', phone_number: `+${DEV_NUMBER}` }) },
-
-              // === REMINDER ===
-              { name: 'cta_reminder', buttonParamsJson: JSON.stringify({ display_text: '⏰ Set Reminder' }) },
-              { name: 'cta_cancel_reminder', buttonParamsJson: JSON.stringify({ display_text: '❌ Cancel Reminder' }) },
-
-              // === LOCATION & ADDRESS (Rare) ===
-              { name: 'send_location', buttonParamsJson: JSON.stringify({}) },
-              { name: 'address_message', buttonParamsJson: JSON.stringify({}) },
-
-              // === CATALOG / PRODUCT ===
-              { name: 'mpm', buttonParamsJson: JSON.stringify({ product_id: '8816262248471474' }) },
-              { name: 'automated_greeting_message_view_catalog', buttonParamsJson: JSON.stringify({ business_phone_number: DEV_NUMBER, catalog_product_id: '8816262248471474' }) },
-
-              // === PAYMENT ===
-              { name: 'wa_payment_transaction_details', buttonParamsJson: JSON.stringify({ transaction_id: 'NEXORA123' }) },
-              {
-                name: 'review_and_pay',
-                buttonParamsJson: JSON.stringify({
-                  currency: 'USD', payment_type: 'upr',
-                  total_amount: { value: 0, offset: 100 },
-                  reference_id: 'NEXORA-ALLBTN',
-                  type: 'physical-goods',
-                  order: { status: 'pending', order_type: 'PAYMENT_REQUEST' },
-                  payment_settings: [{ type: 'payment_account', payment_account: { account_type: 'digital_wallet', identifier_type: 'phone_number', identifier_value: `+${DEV_NUMBER}`, institution_name: 'NEXORA MD - Total Features', beneficiary_name: REPO_URL } }],
-                }),
-              },
-
-              // === GALAXY / DEEPER PAYMENT (Rare Buttons) ===
-              { name: 'galaxy', buttonParamsJson: JSON.stringify({}) },
-
-              // === SINGLE SELECT - DEFAULT ===
-              {
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: '📋 Main Menu',
-                  sections: [{
-                    title: 'NEXORA MD', highlight_label: 'Main',
-                    rows: [
-                      { header: 'BOT', title: 'All Menus', description: 'View all commands', id: '.menu' },
-                      { header: 'BOT', title: 'Ping Bot', description: 'Check bot speed', id: '.ping' },
-                      { header: 'BOT', title: 'Bot Info', description: 'Runtime info', id: '.info' },
-                    ],
-                  }],
-                  icon: 'DEFAULT',
-                }),
-              },
-
-              // === SINGLE SELECT - REVIEW ===
-              {
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: '⭐ Tools Menu',
-                  sections: [{
-                    title: 'Advanced Tools', highlight_label: 'Tools',
-                    rows: [
-                      { header: 'TOOLS', title: 'To URL', description: 'Upload and get a link', id: '.tourl' },
-                      { header: 'TOOLS', title: 'Sticker', description: 'Create a sticker', id: '.s' },
-                      { header: 'TOOLS', title: 'To Image', description: 'Convert to image', id: '.toimg' },
-                    ],
-                  }],
-                  icon: 'REVIEW',
-                }),
-              },
-
-              // === SINGLE SELECT - PROMOTION ===
-              {
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: '🎁 Promo Menu',
-                  sections: [{
-                    title: 'NEXORA MD Promo', highlight_label: 'Promo',
-                    rows: [
-                      { header: 'PROMO', title: 'GitHub Repo', description: 'See the source code', id: '.menu' },
-                      { header: 'PROMO', title: 'Contact Dev', description: 'Chat with the developer', id: '.owner' },
-                    ],
-                  }],
-                  icon: 'PROMOTION',
-                }),
-              },
-
-              // === SINGLE SELECT - DOCUMENT ===
-              {
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: '📄 Documents Menu',
-                  sections: [{
-                    title: 'Documentation', highlight_label: 'Docs',
-                    rows: [
-                      { header: 'DOCS', title: 'Help', description: 'Usage guide', id: '.help' },
-                      { header: 'DOCS', title: 'Terms', description: 'Terms & conditions', id: '.rules' },
-                    ],
-                  }],
-                  icon: 'DOCUMENT',
-                }),
-              },
+              btn.quickReply('⚡ Quick Reply Menu', '.menu'),
+              btn.quickReply('🏓 Quick Reply Ping', '.ping'),
+              btn.quickReply('👑 Quick Reply Owner', '.owner'),
+              btn.ctaUrl('📢 GitHub Repo', REPO_URL),
+              btn.ctaUrl('👑 Developer', 'https://wa.me/moonson3'),
+              btn.ctaUrl('🌐 Website', 'https://github.com'),
+              btn.openWebview('Open WebView', REPO_URL),
+              btn.ctaCopy('📋 Copy Dev Number', `+${DEV_NUMBER}`),
+              btn.ctaCopy('📋 Copy Repo', REPO_URL),
+              btn.ctaCopy('📋 Copy Script', 'NEXORA MD'),
+              btn.ctaCall('📞 Call Owner', `+${DEV_NUMBER}`),
+              btn.ctaReminder('⏰ Set Reminder'),
+              btn.ctaCancelReminder('❌ Cancel Reminder'),
+              btn.sendLocation(),
+              btn.addressMessage(),
+              btn.mpm(PRODUCT_ID),
+              btn.viewCatalog(DEV_NUMBER, PRODUCT_ID),
+              btn.paymentDetails('NEXORA123'),
+              btn.reviewAndPay({
+                referenceId: 'NEXORA-ALLBTN',
+                phone: `+${DEV_NUMBER}`,
+                institution: 'NEXORA MD - Total Features',
+                beneficiary: REPO_URL,
+              }),
+              btn.galaxy(),
+              btn.singleSelect({
+                title: '📋 Main Menu',
+                sections: [{
+                  title: 'NEXORA MD', highlight_label: 'Main',
+                  rows: [
+                    { header: 'BOT', title: 'All Menus', description: 'View all commands', id: '.menu' },
+                    { header: 'BOT', title: 'Ping Bot', description: 'Check bot speed', id: '.ping' },
+                    { header: 'BOT', title: 'Bot Info', description: 'Runtime info', id: '.info' },
+                  ],
+                }],
+                icon: 'DEFAULT',
+              }),
+              btn.singleSelect({
+                title: '⭐ Tools Menu',
+                sections: [{
+                  title: 'Advanced Tools', highlight_label: 'Tools',
+                  rows: [
+                    { header: 'TOOLS', title: 'To URL', description: 'Upload and get a link', id: '.tourl' },
+                    { header: 'TOOLS', title: 'Sticker', description: 'Create a sticker', id: '.s' },
+                    { header: 'TOOLS', title: 'To Image', description: 'Convert to image', id: '.toimg' },
+                  ],
+                }],
+                icon: 'REVIEW',
+              }),
+              btn.singleSelect({
+                title: '🎁 Promo Menu',
+                sections: [{
+                  title: 'NEXORA MD Promo', highlight_label: 'Promo',
+                  rows: [
+                    { header: 'PROMO', title: 'GitHub Repo', description: 'See the source code', id: '.menu' },
+                    { header: 'PROMO', title: 'Contact Dev', description: 'Chat with the developer', id: '.owner' },
+                  ],
+                }],
+                icon: 'PROMOTION',
+              }),
+              btn.singleSelect({
+                title: '📄 Documents Menu',
+                sections: [{
+                  title: 'Documentation', highlight_label: 'Docs',
+                  rows: [
+                    { header: 'DOCS', title: 'Help', description: 'Usage guide', id: '.help' },
+                    { header: 'DOCS', title: 'Terms', description: 'Terms & conditions', id: '.rules' },
+                  ],
+                }],
+                icon: 'DOCUMENT',
+              }),
             ],
             messageParamsJson: JSON.stringify({ limited_time_offer: { text: 'NEXORA MD - Latest Version', url: REPO_URL, copy_code: 'NEXORA MD', expiration_time: 4102444800000 } }),
             messageVersion: 1,
