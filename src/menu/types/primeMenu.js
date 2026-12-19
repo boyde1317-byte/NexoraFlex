@@ -12,7 +12,7 @@ const TEXT = {
   description: 'Nexora Prime — best of menus 1-8: offer banner, dashboard, category picker, receipt footer',
   offer: '🎁 Free Premium Access — Expires Soon',
   counts: '{commands} commands • {categories} categories',
-  browse: '📂 Browse Categories',
+  browse: '🚀 Start Here',
   contactDev: '📞 Contact Dev',
   pairingPortal: '🌐 Nexora Pairing Portal',
   explore: '🧭 Explore Commands',
