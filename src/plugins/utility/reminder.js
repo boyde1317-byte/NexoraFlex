@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
+import { nativeButtons as btn } from '../../lib/nativeButtons.js';
 
 // Edit text here
 const TEXT = {
@@ -39,14 +40,8 @@ export default {
           footer: { text: fill(TEXT.text, { botName: brand.name }) },
           nativeFlowMessage: {
             buttons: [
-              {
-                name: 'cta_reminder',
-                buttonParamsJson: JSON.stringify({ display_text: TEXT.message3 }),
-              },
-              {
-                name: 'cta_cancel_reminder',
-                buttonParamsJson: JSON.stringify({ display_text: TEXT.message4 }),
-              },
+              btn.ctaReminder(TEXT.message3),
+              btn.ctaCancelReminder(TEXT.message4),
             ],
             messageVersion: 1,
           },

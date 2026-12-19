@@ -1,5 +1,7 @@
 import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/services.js';
-import { richTableCard, mixedCard } from '../../lib/interactiveKit.js';
+import crypto from 'node:crypto';
+import { richTableCard } from '../../lib/interactiveKit.js';
+import { nativeButtons as btn } from '../../lib/nativeButtons.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
 
@@ -105,25 +107,42 @@ export default {
     const { reminder } = res;
     await m.react('⏰');
 
-    // Rich confirmation card. The native cta_reminder CTA pins the same
-    // reminder to the user's device clock on top of the in-chat ping, so the
-    // reminder lives in the remind command instead of only the bot's timer.
-    // One button only: the native cta_reminder CTA. No quick-reply pills on
-    // this card — the confirmation should read as a reminder, not a menu.
-    // display_text only (see interactiveKit's reminder kind); the extra
-    // id/title/time params are what a silently-dropped button looks like.
-    const buttons = deviceReminderEnabled()
-      ? [{ kind: 'reminder', label: TEXT.label }]
-      : [];
-
     const cardText =
       fill(TEXT.message11, { text, value: formatDuration(ms), id: reminder.id });
 
-    if (!buttons.length) {
-      // Button disabled (.remind toggle off) — nothing to render, so don't
-      // send an empty nativeFlow card.
+    if (!deviceReminderEnabled()) {
       return await m.reply.info(cardText, TEXT.message12);
     }
-    return await mixedCard(sock, m.from, { text: cardText, footer: fill(TEXT.footer2, { botName: brand.name }) }, buttons, { quoted: m });
+
+    // Hand-built like .test2/.reminder: routing cta_reminder through
+    // mixedCard sent bare text with no button on device.
+    return await sock.relayMessage(
+      m.from,
+      {
+        messageContextInfo: { messageSecret: crypto.randomBytes(32) },
+        interactiveMessage: {
+          header: { title: TEXT.message12, subtitle: TEXT.label },
+          body: { text: cardText },
+          footer: { text: fill(TEXT.footer2, { botName: brand.name }) },
+          nativeFlowMessage: {
+            buttons: [btn.ctaReminder(TEXT.label)],
+            messageVersion: 1,
+          },
+          contextInfo: { expiration: 7776000, disappearingMode: { initiator: 0 } },
+        },
+      },
+      {
+        additionalAttributes: { expiration: '7776000' },
+        additionalNodes: [{
+          tag: 'biz',
+          attrs: {},
+          content: [{
+            tag: 'interactive',
+            attrs: { type: 'native_flow', v: '1' },
+            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+          }],
+        }],
+      },
+    );
   },
 };

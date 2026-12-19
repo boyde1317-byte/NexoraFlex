@@ -27,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `.mixedcard` (alias `.testmixedcard`, owner-only) test card sending one
   `mixedCard` with action, url/webview, WhatsApp-link, copy, call,
   reminder, and external-url buttons.
+- `.remind` confirmation now relays its `cta_reminder` button hand-built
+  like `.test2`/`.reminder` (shared `nativeButtons` helper); routing it
+  through `mixedCard` sent bare text with no button on device.
 
 ### Added
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and
