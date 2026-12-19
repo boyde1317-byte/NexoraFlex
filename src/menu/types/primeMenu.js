@@ -69,7 +69,7 @@ export const primeMenu = {
     }));
 
     const fakeProductQuote = buildFakeProductQuote({
-      image: headerImage,
+      image,
       title: menuData.botName,
       description: brand.description || `${brand.name} by ${brand.creator}`,
       currencyCode: 'BTC',
@@ -90,10 +90,10 @@ export const primeMenu = {
       console.warn('[primeMenu] banner upload failed, crown header:', err.message);
     }
 
-    return await baileysBridge.sendNativeFlow(sock, m.from, {
+    const send = (image) => baileysBridge.sendNativeFlow(sock, m.from, {
       text: body,
       footer: TEXT.footer,
-      image: headerImage,
+      image,
       title: menuData.botName,
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
@@ -109,6 +109,12 @@ export const primeMenu = {
         { text: TEXT.channel, url: CHANNEL_URL },
       ],
     }, { quoted: fakeProductQuote });
+    try {
+      return await send(headerImage);
+    } catch (err) {
+      console.error('[primeMenu] banner header failed, crown retry:', err.message);
+      return await send(CROWN_JPEG_THUMBNAIL);
+    }
   },
 };
 
