@@ -209,7 +209,7 @@ function pairPage() {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${brand.name} — Pair WhatsApp in 60 seconds</title>
+<title>NEXORA ALPHA — Pair WhatsApp in 60 seconds</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
@@ -407,7 +407,7 @@ function pairPage() {
         <path d="M4 20V4l16 8-16 8z" fill="url(#g)"/><defs>
         <linearGradient id="g" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#22e584"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
       </svg>
-      ${brand.name}<span>MD</span>
+      NEXORA<span>ALPHA</span>
     </div>
     <span class="pulse"><i></i>all systems live</span>
   </nav>
@@ -416,9 +416,9 @@ function pairPage() {
     <h1>Pair WhatsApp<br><em>in 60 seconds.</em></h1>
     <p>No installs, no QR scanning, no tech skills. You type a number, we hand you the code.</p>
     <div class="stats">
-      <span class="chip" id="slots">checking slots…</span>
+      <span class="chip" id="slots">instant pairing code</span>
       <span class="chip"><b>100%</b> free</span>
-      <span class="chip">codes never expire your session</span>
+      <span class="chip">unlink anytime from your phone</span>
     </div>
   </header>
 
@@ -469,7 +469,7 @@ function pairPage() {
     <p class="phase-title">You're linked.</p>
     <p class="success-num" id="success-num"></p>
     <div class="next">
-      Your number is now running <b>${brand.name}</b> as its own bot. Try it now:
+      Your number is now running <b>NEXORA ALPHA</b> as its own bot. Try it now:
       send <span class="kbd">.menu</span> in any group you're in, or in a chat with yourself.
       Commands start with <span class="kbd">.</span> <span class="kbd">!</span> or <span class="kbd">/</span>.
     </div>
@@ -487,7 +487,7 @@ function pairPage() {
     </div>
   </div>
 
-  <p class="footer">${brand.name} v${brand.version} • free web pairing<br>
+  <p class="footer">NEXORA ALPHA v${brand.version} • free web pairing<br>
   Only pair a number <b>you own</b> — pairing someone else's number without consent can get the session banned.</p>
 </div>
 
@@ -551,8 +551,7 @@ function pairPage() {
   fetch('/pair/api/slots').then(function (r) { return r.json(); }).then(function (d) {
     var el = $('slots');
     if (!d.enabled) { el.textContent = 'pairing paused'; el.classList.add('full'); return; }
-    if (d.free === 0) { el.innerHTML = 'all <b>' + d.max + '</b> slots full right now'; el.classList.add('full'); }
-    else el.innerHTML = '<b>' + d.free + '</b> of ' + d.max + ' slots free';
+    if (d.free === 0) { el.textContent = 'pairing is full right now — try again soon'; el.classList.add('full'); }
     if (d.mode === 'request') {
       var steps = $('steps');
       steps.children[1].innerHTML = 'An admin reviews your request — usually within minutes. Keep this page open.';
