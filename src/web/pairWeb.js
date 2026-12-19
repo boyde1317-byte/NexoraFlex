@@ -257,7 +257,7 @@ function pairPage() {
 
   /* ── hero ────────────────────────────────────────────────── */
   .hero { text-align: left; margin-bottom: 1.6rem; }
-  .logo-float { display: block; width: 210px; height: 210px; margin: 0 auto 1.1rem; filter: drop-shadow(0 24px 44px rgba(53,229,255,.35)) drop-shadow(0 8px 24px rgba(139,92,246,.4));
+  .logo-float { display: block; width: 260px; height: auto; margin: 0 auto 1.1rem; filter: drop-shadow(0 24px 44px rgba(53,229,255,.35)) drop-shadow(0 8px 24px rgba(139,92,246,.4));
     animation: suspense 5s ease-in-out infinite; }
   @keyframes suspense { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
   .hero h1 {
