@@ -3,18 +3,18 @@ import { mixedCard } from '../../lib/interactiveKit.js';
 // Edit text here
 const TEXT = {
   description: 'Owner-only test card for mixedCard button kinds.',
-  body: '🧪 *MIXED CARD TEST*\n\nOne card, mixed button kinds:\naction, url (webview), WhatsApp link, webview, copy, call, reminder, and external url.',
+  body: '🧪 *MIXED CARD TEST*\n\nOne card, mixed button kinds:\naction, url, WhatsApp link, webview, copy, call, reminder, and channel link.',
   footer: 'NEXORA MD • mixedCard',
   ping: '🏓 Ping',
   menu: '📋 Menu',
-  repoWebview: '🌐 Repo (webview)',
+  repoUrl: '🌐 Repo (url)',
   chatDev: '💬 Chat Dev',
   portfolio: '🖥️ Portfolio',
   copyRepo: '📋 Copy Repo',
   callDev: '📞 Call Dev',
   reminder: '⏰ Reminder',
   cancelReminder: '❌ Cancel Reminder',
-  repoBrowser: '↗️ Repo (browser)',
+  channel: '📢 Channel',
 };
 
 const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
@@ -34,14 +34,14 @@ export default {
     }, [
       { kind: 'action', label: TEXT.ping, cmd: `${p}ping` },
       { kind: 'action', label: TEXT.menu, cmd: `${p}menu` },
-      { kind: 'url', label: TEXT.repoWebview, url: REPO_URL },
+      { kind: 'url', label: TEXT.repoUrl, url: REPO_URL },
       { kind: 'url', label: TEXT.chatDev, url: 'https://wa.me/moonson3' },
       { kind: 'webview', label: TEXT.portfolio, title: 'moonson', url: 'https://moonson-portfolio.fly.dev/' },
       { kind: 'copy', label: TEXT.copyRepo, value: REPO_URL },
       { kind: 'call', label: TEXT.callDev, phone: '+233554213856' },
       { kind: 'reminder', label: TEXT.reminder },
       { kind: 'cancelReminder', label: TEXT.cancelReminder },
-      { kind: 'url', label: TEXT.repoBrowser, url: REPO_URL, useWebview: false },
+      { kind: 'url', label: TEXT.channel, url: 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326' },
     ], { quoted: m });
   },
 };
