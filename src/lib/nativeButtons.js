@@ -6,6 +6,9 @@
 // send_location, address_message, mpm, galaxy, ...) do not paint alone.
 // Always send them alongside companion buttons; a lone exotic button is
 // silently dropped and the card renders as bare text.
+// .sendloc, same day: send_location first in a 4-button stack did not
+// paint; 6th of 7 (quick replies, cta_url, copy, reminder before it,
+// address_message after) painted. Position vs stack size not isolated.
 
 const button = (name, params) => ({ name, buttonParamsJson: JSON.stringify(params) });
 
