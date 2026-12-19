@@ -14,7 +14,7 @@ const TEXT = {
   description: 'Nexora Prime — best of menus 1-8: offer banner, dashboard, category picker, receipt footer',
   offer: '🎁 Free Premium',
   counts: '{commands} commands • {categories} categories',
-  browse: '🚀 Start Here',
+  browse: '📄 View Categories',
   welcome: '👋 Welcome, {name} — what are we doing today?',
   contactDev: '📞 Contact Dev',
   pairingPortal: '🌐 Nexora Pairing Portal',
@@ -59,7 +59,7 @@ export const primeMenu = {
     ].join('\n');
 
     const rows = [...byCat.entries()].map(([cat, cmds]) => ({
-      id: `${p}help ${cat}`,
+      id: `${p}menucat ${cat}`,
       title: `${categoryEmoji(cat)} ${toSmallcaps(cat)} (${cmds.length})`,
       description: cmds.slice(0, 4).map(c => c.name).join(', ') + (cmds.length > 4 ? ` … +${cmds.length - 4}` : ''),
     }));
