@@ -70,7 +70,8 @@ export function publicBaseUrl() {
   const render = trimBase(process.env.RENDER_EXTERNAL_URL);
   if (/^https?:\/\//i.test(render)) return render;
 
-  return '';
+  // Default deployment — env above still wins on any other host.
+  return 'https://nexoraflex.fly.dev';
 }
 
 export function publicUrl(path = '/') {
