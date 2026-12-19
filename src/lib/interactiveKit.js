@@ -319,8 +319,8 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       case 'reviewAndPay': return raw('cta_review_and_pay', { display_text: s.label, ...(s.reviewAndPay || {}) });
       case 'paymentVerification': return raw('cta_payment_verification', { display_text: s.label, ...(s.paymentVerification || {}) });
       case 'subscribe':   return raw('cta_subscribe', { display_text: s.label, ...(s.subscribe || {}) });
-      case 'reminder':    return fromHelper(nativeButtons.ctaReminder(s.label));
-      case 'cancelReminder': return fromHelper(nativeButtons.ctaCancelReminder(s.label));
+      case 'reminder':    return fromHelper(nativeButtons.ctaReminder(s.label, s.reminder?.id || s.id));
+      case 'cancelReminder': return fromHelper(nativeButtons.ctaCancelReminder(s.label, s.cancelReminder?.id || s.id));
       case 'webview':     return fromHelper(
         nativeButtons.openWebview(s.title || s.label || 'Open', s.url, s.inApp !== false));
       case 'openChat':    return raw('cta_open_chat', { display_text: s.label, ...(s.openChat || {}) });

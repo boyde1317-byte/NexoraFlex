@@ -17,9 +17,9 @@ export const nativeButtons = {
 
   ctaCall: (label, phone) => button('cta_call', { display_text: label, phone_number: phone }),
 
-  ctaReminder: (label) => button('cta_reminder', { display_text: label }),
+  ctaReminder: (label, id) => button('cta_reminder', { display_text: label, ...(id ? { id } : {}) }),
 
-  ctaCancelReminder: (label) => button('cta_cancel_reminder', { display_text: label }),
+  ctaCancelReminder: (label, id) => button('cta_cancel_reminder', { display_text: label, ...(id ? { id } : {}) }),
 
   sendLocation: () => button('send_location', {}),
 
