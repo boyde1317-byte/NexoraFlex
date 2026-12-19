@@ -18,6 +18,7 @@ const TEXT = {
   reminder: '⏰ Reminder',
   cancelReminder: '❌ Cancel Reminder',
   channel: '📢 Channel',
+  watch: '▶️ Watch on YouTube',
 };
 
 const REPO_URL = 'https://github.com/boyde1317-byte/NexoraFlex';
@@ -51,6 +52,7 @@ export default {
               btn.ctaReminder(TEXT.reminder, 'mixedcard-test'),
               btn.ctaCancelReminder(TEXT.cancelReminder, 'mixedcard-test'),
               btn.ctaUrl(TEXT.channel, 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326'),
+              btn.openWebview(TEXT.watch, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
             ],
             messageVersion: 1,
           },
