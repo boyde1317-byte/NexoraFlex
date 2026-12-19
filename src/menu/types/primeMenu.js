@@ -12,7 +12,7 @@ import { strings, fill } from '../../../config/strings.js';
 // Edit text here
 const TEXT = {
   description: 'Nexora Prime — best of menus 1-8: offer banner, dashboard, category picker, receipt footer',
-  offer: '🎁 Free Premium Access — Expires Soon',
+  offer: '🎁 Free Premium',
   counts: '{commands} commands • {categories} categories',
   browse: '🚀 Start Here',
   welcome: '👋 Welcome, {name} — what are we doing today?',
@@ -80,7 +80,7 @@ export const primeMenu = {
       title: 'NEXORA ALPHA',
       offerText: TEXT.offer,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
-      offerCode: 'NEXORA-FREE',
+      offerCode: 'ALPHA',
       offerExpiry: Date.now() + (7 * 24 * 60 * 60 * 1000),
       optionText: TEXT.browse,
       optionTitle: fill(TEXT.welcome, { name }),
