@@ -106,11 +106,8 @@ export default {
       // user copy a URL out of WhatsApp. Skipped when the deployment has no
       // known public base URL (see lib/brand.js).
       const webPair = pairPageUrl();
-      if (!webPair) {
-        return await m.reply.info(usage, TEXT.pairSession, { skipResponseMode: true });
-      } // replyFn defaults to the rotating AI-persona quote (src/lib/ai.js)
       return await mixedCard(sock, m.from, { text: usage, footer: TEXT.nexoraPairing }, [
-        { kind: 'webview', label: TEXT.pairFromBrowser, url: webPair, title: TEXT.pairNumber },
+        ...(webPair ? [{ kind: 'webview', label: TEXT.pairFromBrowser, url: webPair, title: TEXT.pairNumber }] : []),
         { kind: 'action',  label: TEXT.linkedSessions,       cmd: `${p}sessions` },
       ], { quoted: m });
     }
