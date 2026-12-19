@@ -74,22 +74,15 @@ export const menuTemplate = (menuData) => {
 
   const who = menuData.pushName || menuData.userName || TEXT.there;
   const role = menuData.role || strings.menu.roleMember;
-  lines.push(`${toSmallcaps(fill(strings.menu.hiUser, { name: who }))} | *${role}* !!, ${greetingFor(now.getHours())}`);
-  lines.push(`${toSmallcaps(strings.menu.howCanHelp)} 🍃`);
-  lines.push('');
-
-  lines.push(`   \`${toSmallcaps(TEXT.profile)}\``);
-  lines.push(`     ▸ ${toSmallcaps(TEXT.username)}   : \`${who}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.status)}     : 💎 \`${role}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.prefix)}     : \`${prefix}\``);
-  lines.push('');
-
-  lines.push(`   \`${toSmallcaps(TEXT.system)}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.botName)}   : \`${displayName(menuData.botName || brand.name)}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.owner)}      : \`${ownerName}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.version)}    : \`v${brand.version}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.commands)}   : \`${menuData.totalCommands || 0}\``);
-  lines.push(`     ▸ ${toSmallcaps(strings.menu.uptime)}     : \`${runtime}\``);
+  lines.push(BLOCK_TOP(boldSans('Λ NEXORA ALPHA')));
+  lines.push(`| ${greetingFor(now.getHours())}, ${who}`);
+  lines.push(`| ${toSmallcaps(strings.menu.status)} : ${role}`);
+  lines.push(`| ${toSmallcaps(strings.menu.prefix)} : ${prefix}`);
+  lines.push(`| ${toSmallcaps(strings.menu.owner)} : ${ownerName}`);
+  lines.push(`| ${toSmallcaps(strings.menu.version)} : v${brand.version}`);
+  lines.push(`| ${toSmallcaps(strings.menu.commands)} : ${menuData.totalCommands || 0}`);
+  lines.push(`| ${toSmallcaps(strings.menu.uptime)} : ${runtime}`);
+  lines.push(BLOCK_BOTTOM);
   lines.push('');
 
   lines.push(`┌-------○ 「 🤖 ${boldSans(TEXT.legend)} 」`);
