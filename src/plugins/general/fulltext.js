@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { buildTextMenu } from '../../menu/formatter.js';
 import { collectMenuData } from '../../menu/collector.js';
-import { CROWN_JPEG_THUMBNAIL } from '../../menu/crownThumbnail.js';
+import { ALPHA_HEADER_JPEG } from '../../menu/alphaHeader.js';
+import { resolveDisplayIdentity } from '../../lib/identity.js';
 import brand from '../../../config/brand.js';
 
 // Edit text here
@@ -18,7 +19,10 @@ export default {
   cooldown: 2000,
 
   execute: async ({ sock, m }) => {
-    const menuData = collectMenuData(sock);
+    const menuData = collectMenuData(sock, m);
+    const identity = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
+    menuData.pushName = identity?.username || menuData.pushName || identity?.number || 'friend';
+    menuData.botName = 'NEXORA ALPHA';
     const text = buildTextMenu(menuData);
     const jid = m.from || m.key?.remoteJid || m.chat;
 
@@ -32,9 +36,9 @@ export default {
               locationMessage: {
                 degreesLatitude: 0,
                 degreesLongitude: 0,
-                name: brand.name,
+                name: 'NEXORA ALPHA',
                 address: TEXT.headerAddress,
-                jpegThumbnail: CROWN_JPEG_THUMBNAIL,
+                jpegThumbnail: ALPHA_HEADER_JPEG,
               },
             },
             body: { text },
