@@ -28,7 +28,7 @@ export default {
     const text = [
       `${categoryEmoji(cat)} *${titleize(cat).toUpperCase()}* — ${cmds.length} commands`,
       '',
-      ...cmds.map(c => `▸ \`${p}${c.name}\`${c.description ? ` — ${c.description}` : ''}`),
+      ...cmds.map(c => `▸ \`${p}${c.name}\``),
     ].join('\n');
     await mixedCard(sock, m.from, { text, footer: TEXT.footer, image: ALPHA_HEADER_JPEG, title: 'NEXORA ALPHA' }, [
       { kind: 'action', label: TEXT.backMain, cmd: `${p}menu` },
