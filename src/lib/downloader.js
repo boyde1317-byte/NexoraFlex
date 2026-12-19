@@ -349,7 +349,7 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
   const hint = botCheck
     ? ' YouTube wants a signed-in session for this server — add cookies with fly secrets set YOUTUBE_COOKIES_B64.'
     : '';
-  throw new Error(`${reasons[0] || 'extraction failed'}${hint}`);
+  throw new Error(`${reasons.join('; ') || 'extraction failed'}${hint}`);
 }
 
 /**
@@ -422,7 +422,7 @@ export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = 
   const hint = botCheck
     ? ' YouTube wants a signed-in session for this server — add cookies with fly secrets set YOUTUBE_COOKIES_B64.'
     : '';
-  throw new Error(`${reasons[0] || 'extraction failed'}${hint}`);
+  throw new Error(`${reasons.join('; ') || 'extraction failed'}${hint}`);
 }
 
 /**
