@@ -18,6 +18,7 @@ import { assetManager } from './src/assets/assetManager.js';
 import { db } from './src/database/db.js';
 import brand from './config/brand.js';
 import { pairRouter } from './src/web/pairWeb.js';
+import { ALPHA_LOGO_DATA_URI } from './src/web/alphaLogo.js';
 import { config, configValidation } from './config/index.js';
 import { strings, fill } from './config/strings.js';
 
@@ -145,11 +146,11 @@ app.get('/', (req, res) => {
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>${brand.name}</title>
+      <title>NEXORA ALPHA</title>
       <style>
         body {
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          background-color: #0c0f12;
+          background: radial-gradient(600px 400px at 15% 0%, rgba(53,229,255,.14), transparent 60%), radial-gradient(600px 400px at 85% 100%, rgba(139,92,246,.16), transparent 60%), #090d14;
           color: #f1f5f9;
           display: flex;
           align-items: center;
@@ -167,17 +168,17 @@ app.get('/', (req, res) => {
           max-width: 500px;
           width: 90%;
         }
-        h1 { color: #25d366; margin-bottom: 1rem; font-size: 2rem; font-weight: 700; }
+        h1 { background: linear-gradient(90deg,#35e5ff,#8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 1rem; font-size: 2rem; font-weight: 700; }
         p { color: #94a3b8; font-size: 1.05rem; line-height: 1.6; margin: 0.5rem 0; }
         .status-badge {
           display: inline-block;
-          background-color: #1b2622;
-          color: #10b981;
+          background-color: rgba(53,229,255,.08);
+          color: #35e5ff;
           padding: 0.4rem 1rem;
           border-radius: 50px;
           font-weight: 600;
           font-size: 0.9rem;
-          border: 1px solid #065f46;
+          border: 1px solid rgba(139,92,246,.45);
           margin-top: 1.5rem;
         }
         .version { color: #475569; font-size: 0.8rem; margin-top: 1rem; }
@@ -185,14 +186,15 @@ app.get('/', (req, res) => {
     </head>
     <body>
       <div class="container">
-        <h1>${brand.name}</h1>
+        <img src="${ALPHA_LOGO_DATA_URI}" alt="NEXORA ALPHA" style="width:260px;max-width:80%;height:auto;filter:drop-shadow(0 24px 44px rgba(53,229,255,.35)) drop-shadow(0 8px 24px rgba(139,92,246,.4));animation:suspense 5s ease-in-out infinite;">
+        <style>@keyframes suspense{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-14px) rotate(1deg)}}</style>
+        <h1>NEXORA ALPHA</h1>
         <p>${brand.description}</p>
         <p>${fill(TEXT.createdBy, { creator: brand.creator, core: brand.core })}</p>
-        <p><strong>${TEXT.note}</strong> ${TEXT.pairingNote}</p>
         <div class="status-badge">${fill(TEXT.statusReady, { core: brand.core })}</div>
         <a href="/pair" style="
           display:inline-block;margin-top:1.25rem;padding:0.7rem 1.6rem;
-          background-color:#25d366;color:#06130a;font-weight:700;
+          background:linear-gradient(90deg,#35e5ff,#8b5cf6);color:#06121a;font-weight:700;
           border-radius:10px;text-decoration:none;font-size:0.95rem;
         ">${TEXT.pairButton}</a>
         <p class="version">${fill(TEXT.versionLine, { version: brand.version, node: process.version })}</p>
