@@ -71,7 +71,6 @@
  *   import { mixedCard, selectMenu, richTableCard, copyResultCard } from '../lib/interactiveKit.js'
  */
 
-import crypto from 'node:crypto';
 import capabilities from '../core/capabilities.js';
 import { baileysBridge } from '../core/baileysBridge.js';
 import { aiQuoted } from './ai.js';
@@ -84,6 +83,13 @@ import { nativeButtons } from './nativeButtons.js';
 
 /** WA nativeFlow allows a max of 10 buttons per message. */
 const cap = (arr) => arr.slice(0, 10);
+
+// Hand-built buttons (nativeButtons) ride the fork's raw passthrough.
+const rawButton = (btn, icon) => ({
+  name: btn.name,
+  paramsJson: btn.buttonParamsJson,
+  ...(icon ? { icon } : {}),
+});
 
 /**
  * Swap the caller's { quoted: m } for the rotating AI-persona quote so
@@ -280,112 +286,43 @@ export async function copyResultCard(sock, jid, { text, footer, copyLabel = '�
  * ], { quoted: m });
  */
 export async function mixedCard(sock, jid, content, specs, opts = {}) {
-  // Full hand-built card: every button is a nativeButtons payload and the
-  // interactiveMessage is relayed by hand exactly like .test2, never routed
-  // through the fork's declarative sendMessage native-flow map. Routing
-  // hand-built buttons through that map dropped them on device (.remind
-  // bare text, .play follow-up stopped painting); .test2's hand-built
-  // relay is the proven shape.
-  const raw = (name, params) => ({ name, buttonParamsJson: JSON.stringify(params) });
-  const fromHelper = (btn) => btn;
-  const isWhatsAppUrl = (url) =>
-    /^https?:\/\/([^/]+\.)?(wa\.me|whatsapp\.com)(\/|$)/i.test(url || '');
-
   const buttons = cap(specs.map(s => {
+    const icon = s.icon;
     switch (s.kind) {
-      // URL buttons open as a webview sheet, except WhatsApp links
-      // (wa.me / channel / invite) and explicit useWebview: false.
-      case 'url': {
-        const url = s.url || s.value || '';
-        if (s.useWebview === false || !/^https?:\/\//i.test(url) || isWhatsAppUrl(url)) {
-          return fromHelper(nativeButtons.ctaUrl(s.label, url));
-        }
-        return fromHelper(nativeButtons.openWebview(s.title || s.label || 'Open', url));
-      }
-      case 'copy':        return fromHelper(nativeButtons.ctaCopy(s.label, s.value));
-      case 'call':        return fromHelper(nativeButtons.ctaCall(s.label, s.phone));
-      case 'action':      return fromHelper(nativeButtons.quickReply(s.label, s.cmd));
-      case 'location':    return raw('cta_request_location', { display_text: s.label });
-      case 'phone':       return raw('cta_request_phone', { display_text: s.label });
-      case 'sendLocation': return fromHelper(nativeButtons.sendLocation());
-      case 'address':     return fromHelper(nativeButtons.addressMessage());
-      case 'copyAddress': return raw('cta_copy_address', { display_text: s.label, ...(s.copyAddress || {}) });
-      case 'flow':        return raw('flow', { display_text: s.label, ...(s.flow || {}) });
-      case 'signIn':      return raw('cta_sign_in', { display_text: s.label, ...(s.signIn || {}) });
-      case 'signUp':      return raw('cta_sign_up', { display_text: s.label, ...(s.signUp || {}) });
-      case 'signContract': return raw('cta_sign_contract', { display_text: s.label, ...(s.signContract || {}) });
-      case 'payment':     return raw('cta_payment', { display_text: s.label, ...(s.payment || {}) });
-      case 'completePayment': return raw('cta_complete_payment', { display_text: s.label, ...(s.completePayment || {}) });
-      case 'reviewAndPay': return raw('cta_review_and_pay', { display_text: s.label, ...(s.reviewAndPay || {}) });
-      case 'paymentVerification': return raw('cta_payment_verification', { display_text: s.label, ...(s.paymentVerification || {}) });
-      case 'subscribe':   return raw('cta_subscribe', { display_text: s.label, ...(s.subscribe || {}) });
-      case 'reminder':    return fromHelper(nativeButtons.ctaReminder(s.label, s.reminder?.id || s.id));
-      case 'cancelReminder': return fromHelper(nativeButtons.ctaCancelReminder(s.label, s.cancelReminder?.id || s.id));
-      case 'webview':     return fromHelper(
-        nativeButtons.openWebview(s.title || s.label || 'Open', s.url, s.inApp !== false));
-      case 'openChat':    return raw('cta_open_chat', { display_text: s.label, ...(s.openChat || {}) });
-      case 'schedule':    return raw('cta_schedule', { display_text: s.label, ...(s.schedule || {}) });
-      case 'amazonLink':  return raw('cta_amazon_link', { display_text: s.label, ...(s.amazonLink || {}) });
-      case 'deleteMessage': return raw('cta_delete_message', { display_text: s.label, ...(s.deleteMessage || {}) });
-      case 'target':      return raw('target', { display_text: s.label, ...(s.targetCta || {}) });
-      case 'custom':      return { name: s.name, buttonParamsJson: s.paramsJson };
-      default:            return fromHelper(nativeButtons.quickReply(s.label, s.cmd));
+      case 'url':         return { text: s.label, url: s.url || s.value || '', ...(icon ? { icon } : {}) };
+      case 'copy':        return { text: s.label, copy: s.value, ...(icon ? { icon } : {}) };
+      case 'call':        return { text: s.label, call: s.phone, ...(icon ? { icon } : {}) };
+      case 'action':      return { text: s.label, id: s.cmd, ...(icon ? { icon } : {}) };
+      case 'location':    return { text: s.label, location: true, ...(icon ? { icon } : {}) };
+      case 'phone':       return { text: s.label, phone: true, ...(icon ? { icon } : {}) };
+      case 'sendLocation': return { text: s.label, sendLocation: s.location || true, ...(icon ? { icon } : {}) };
+      case 'address':     return { text: s.label, address: true, addressTitle: s.addressTitle, addressDescription: s.addressDescription, addressForm: s.addressForm, ...(icon ? { icon } : {}) };
+      case 'copyAddress': return { text: s.label, copyAddress: s.copyAddress, ...(icon ? { icon } : {}) };
+      case 'flow':        return { text: s.label, flow: s.flow, ...(icon ? { icon } : {}) };
+      case 'signIn':      return { text: s.label, signIn: s.signIn, ...(icon ? { icon } : {}) };
+      case 'signUp':      return { text: s.label, signUp: s.signUp, ...(icon ? { icon } : {}) };
+      case 'signContract': return { text: s.label, signContract: s.signContract, ...(icon ? { icon } : {}) };
+      case 'payment':     return { text: s.label, payment: s.payment, ...(icon ? { icon } : {}) };
+      case 'completePayment': return { text: s.label, completePayment: s.completePayment, ...(icon ? { icon } : {}) };
+      case 'reviewAndPay': return { text: s.label, reviewAndPay: s.reviewAndPay, ...(icon ? { icon } : {}) };
+      case 'paymentVerification': return { text: s.label, paymentVerification: s.paymentVerification, ...(icon ? { icon } : {}) };
+      case 'subscribe':   return { text: s.label, subscribe: s.subscribe, ...(icon ? { icon } : {}) };
+      // Reminder CTAs: display_text (+ id when given) via the shared
+      // hand-built payload, riding the fork's raw passthrough.
+      case 'reminder':    return rawButton(nativeButtons.ctaReminder(s.label, s.reminder?.id || s.id), icon);
+      case 'cancelReminder': return rawButton(nativeButtons.ctaCancelReminder(s.label, s.cancelReminder?.id || s.id), icon);
+      case 'webview':     return rawButton(
+        nativeButtons.openWebview(s.title || s.label || 'Open', s.url, s.inApp !== false), icon);
+      case 'openChat':    return { text: s.label, openChat: s.openChat, ...(icon ? { icon } : {}) };
+      case 'schedule':    return { text: s.label, schedule: s.schedule, ...(icon ? { icon } : {}) };
+      case 'amazonLink':  return { text: s.label, amazonLink: s.amazonLink, ...(icon ? { icon } : {}) };
+      case 'deleteMessage': return { text: s.label, deleteMessage: s.deleteMessage, ...(icon ? { icon } : {}) };
+      case 'target':      return { text: s.label, targetCta: s.targetCta, ...(icon ? { icon } : {}) };
+      case 'custom':      return { name: s.name, paramsJson: s.paramsJson };
+      default:            return { text: s.label, id: s.cmd, ...(icon ? { icon } : {}) };
     }
   }));
-
-  const media = content.image || content.thumbnail;
-  const header = {
-    title: content.title || 'NEXORA MD',
-    subtitle: content.subtitle || '',
-  };
-  if (media) {
-    header.imageMessage = await baileysBridge._uploadImageMessage(sock, jid, media, opts);
-    header.hasMediaAttachment = true;
-  }
-  if (content.video) {
-    header.videoMessage = await baileysBridge._uploadVideoMessage(sock, jid, content.video, opts);
-    header.hasMediaAttachment = true;
-  }
-
-  // Relay exactly like .test2: direct sock.relayMessage, messageSecret,
-  // titled header, messageVersion 1, expiration context + attributes, biz
-  // native-flow node. No quoted/persona strip: .test2 carries none, and
-  // the sendInteractive path (generateWAMessageFromContent + folded fake
-  // quote + no messageVersion/header/expiration) did not paint on device.
-  try {
-    return await sock.relayMessage(
-      jid,
-      {
-        messageContextInfo: { messageSecret: crypto.randomBytes(32) },
-        interactiveMessage: {
-          header,
-          body: { text: content.text || '' },
-          footer: { text: content.footer || '' },
-          nativeFlowMessage: { buttons, messageVersion: 1 },
-          contextInfo: {
-            expiration: 7776000,
-            disappearingMode: { initiator: 0 },
-            ...(content.contextInfo || opts.contextInfo || {}),
-          },
-        },
-      },
-      {
-        additionalAttributes: { expiration: '7776000' },
-        additionalNodes: [{
-          tag: 'biz',
-          attrs: {},
-          content: [{
-            tag: 'interactive',
-            attrs: { type: 'native_flow', v: '1' },
-            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
-          }],
-        }],
-      },
-    );
-  } catch (err) {
-    console.warn('[interactiveKit.mixedCard] hand-built relay failed, plain-text fallback:', err.message);
-    return sock.sendMessage(jid, { text: content.text || '' }, personaQuoted(opts));
-  }
+  return _send(sock, jid, { ...content, buttons }, opts);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

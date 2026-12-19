@@ -3,11 +3,11 @@ import { mixedCard } from '../../lib/interactiveKit.js';
 // Edit text here
 const TEXT = {
   description: 'Owner-only test card for mixedCard button kinds.',
-  body: '🧪 *MIXED CARD TEST*\n\nOne card, mixed button kinds:\naction, url (webview), WhatsApp link, webview, copy, call, reminder, and channel link.',
+  body: '🧪 *MIXED CARD TEST*\n\nOne card, mixed button kinds:\naction, url, WhatsApp link, webview, copy, call, reminder, and channel link.',
   footer: 'NEXORA MD • mixedCard',
   ping: '🏓 Ping',
   menu: '📋 Menu',
-  repoUrl: '🌐 Repo (webview)',
+  repoUrl: '🌐 Repo (url)',
   chatDev: '💬 Chat Dev',
   portfolio: '🖥️ Portfolio',
   copyRepo: '📋 Copy Repo',
