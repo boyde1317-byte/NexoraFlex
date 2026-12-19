@@ -24,23 +24,12 @@ export default {
     const cat = matchCategory((args[0] || '').toLowerCase(), byCat);
     if (!cat) return m.reply(TEXT.unknown);
     const cmds = byCat.get(cat);
-    const sections = [];
-    for (let i = 0; i < cmds.length; i += 25) {
-      sections.push({
-        title: `${categoryEmoji(cat)} ${titleize(cat)} ${i + 1}-${Math.min(i + 25, cmds.length)}`,
-        rows: cmds.slice(i, i + 25).map(c => ({
-          id: `${p}${c.name}`,
-          title: `${p}${c.name}`,
-          description: String(c.description || '').slice(0, 60),
-        })),
-      });
-    }
-    await mixedCard(sock, m.from, {
-      text: `${categoryEmoji(cat)} *${titleize(cat).toUpperCase()}* — ${cmds.length} commands\n\nTap below and pick a command to run it.`,
-      footer: TEXT.footer,
-    }, [
-      { kind: 'custom', name: 'single_select', paramsJson: JSON.stringify({ title: TEXT.picker, sections }) },
-      { kind: 'action', label: TEXT.backCategories, cmd: `${p}menu` },
+    const text = [
+      `${categoryEmoji(cat)} *${titleize(cat).toUpperCase()}* — ${cmds.length} commands`,
+      '',
+      ...cmds.map(c => `▸ \`${p}${c.name}\`${c.description ? ` — ${c.description}` : ''}`),
+    ].join('\n');
+    await mixedCard(sock, m.from, { text, footer: TEXT.footer }, [
       { kind: 'action', label: TEXT.backMain, cmd: `${p}menu` },
     ], { quoted: m });
   },
