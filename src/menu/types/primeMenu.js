@@ -46,15 +46,16 @@ export const primeMenu = {
     const byCat = buildCategoryIndex();
 
     const body = [
-      fill(TEXT.counts, { commands: menuData.totalCommands, categories: cats.length }),
-      '─────────────────',
       `╭┈┈⬡「 *BOT INFO* 」`,
       `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
-      `┃ ✧ UPTIME : ${menuData.uptime}   ✧ USERS : ${menuData.users}`,
+      `┃ ✧ UPTIME : ${menuData.uptime}   ✧ COMMANDS : ${menuData.totalCommands}`,
       `╰┈┈┈┈┈┈┈┈⬡`,
+    ].join('\n');
+    const footer = [
       `👤 USER INFO`,
       `├ Name : ${name}`,
       `└ Access : ${access}`,
+      TEXT.footer,
     ].join('\n');
 
     const rows = [...byCat.entries()].map(([cat, cmds]) => ({
@@ -74,15 +75,13 @@ export const primeMenu = {
 
     return await baileysBridge.sendNativeFlow(sock, m.from, {
       text: body,
-      footer: TEXT.footer,
+      footer,
       image: ALPHA_HEADER_JPEG,
       title: 'NEXORA ALPHA',
       offerText: `${greeting}, ${name}!`,
       offerUrl: brand.contact?.link || 'https://wa.me/moonson3',
       offerCode: 'ALPHA',
       offerExpiry: Date.now() + (7 * 24 * 60 * 60 * 1000),
-      optionText: TEXT.browse,
-      optionTitle: fill(TEXT.welcome, { name }),
       buttons: [
         { text: TEXT.contactDev, url: brand.contact?.link || 'https://wa.me/moonson3' },
         { text: TEXT.pairingPortal, url: pairPageUrl(), useWebview: true },
