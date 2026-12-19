@@ -554,7 +554,7 @@ export async function serialize(rawMessage, sock) {
   //   m.reply(text, { contextInfo: customContextInfo }) // uses caller's contextInfo
   //   m.reply(text, { skipAdReply: true })               // force-skip the card
   const replyFn = async (text, options = {}) => {
-    const { contextInfo, skipAdReply, skipPill, _quoteKind, ...sendOptions } = options;
+    const { contextInfo, skipAdReply, skipPill, skipResponseMode, _quoteKind, ...sendOptions } = options;
     message._replyCount = (message._replyCount || 0) + 1;
 
     // ── Auto-box: frame every non-trivial reply in the menu identity ──
@@ -579,7 +579,7 @@ export async function serialize(rawMessage, sock) {
       }
     }
 
-    const responseMode = getResponseMode(db);
+    const responseMode = skipResponseMode ? 'default' : getResponseMode(db);
     if (responseMode === 'documentMessage') {
       return await sendDocumentResponse(sock, message.from, text, {
         contextInfo: finalContextInfo,

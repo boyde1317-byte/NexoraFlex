@@ -107,7 +107,7 @@ export default {
       // known public base URL (see lib/brand.js).
       const webPair = pairPageUrl();
       if (!webPair) {
-        return await m.reply.info(usage, TEXT.pairSession);
+        return await m.reply.info(usage, TEXT.pairSession, { skipResponseMode: true });
       } // replyFn defaults to the rotating AI-persona quote (src/lib/ai.js)
       return await mixedCard(sock, m.from, { text: usage, footer: TEXT.nexoraPairing }, [
         { kind: 'webview', label: TEXT.pairFromBrowser, url: webPair, title: TEXT.pairNumber },
@@ -128,10 +128,11 @@ export default {
           return await m.reply(
             fill(TEXT.openingPairingChannel, { phone: raw.replace(/[^0-9]/g, ''), note: (postingToDm
               ? TEXT.pairingCodeDm
-              : TEXT.pairingCodeHere) })
+              : TEXT.pairingCodeHere) }),
+            { skipResponseMode: true }
           );
         } catch (err) {
-          return await m.reply.error(fill(TEXT.pairingFailedErr, { err: err.message || err }));
+          return await m.reply.error(fill(TEXT.pairingFailedErr, { err: err.message || err }), { skipResponseMode: true });
         }
       });
     }
@@ -144,18 +145,20 @@ export default {
     try {
       ({ req } = addPairRequest(raw, { dmJid, chatJid: m.from, name }));
     } catch (err) {
-      return await m.reply.error(fill(TEXT.pairingRequestRejectedErr, { err: err.message || err }));
+      return await m.reply.error(fill(TEXT.pairingRequestRejectedErr, { err: err.message || err }), { skipResponseMode: true });
     }
     const phone = (req && req.phone) || raw.replace(/[^0-9]/g, '');
 
     const delivered = await sendApprovalCard({ phone, dmJid, chatJid: m.from, name });
     if (!delivered) {
       return await m.reply.error(
-        fill(TEXT.requestFiledButOwner, { prefix: p })
+        fill(TEXT.requestFiledButOwner, { prefix: p }),
+        { skipResponseMode: true }
       );
     }
     return await m.reply.success(
-      fill(TEXT.pairingRequestSentPhone, { phone: phone })
+      fill(TEXT.pairingRequestSentPhone, { phone: phone }),
+      { skipResponseMode: true }
     );
   },
 };
