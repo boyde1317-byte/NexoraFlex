@@ -311,11 +311,11 @@ export async function mixedCard(sock, jid, content, specs, opts = {}) {
       // hand-built payload, riding the fork's raw passthrough.
       case 'reminder':    return rawButton(nativeButtons.ctaReminder(s.label, s.reminder?.id || s.id), icon);
       case 'cancelReminder': return rawButton(nativeButtons.ctaCancelReminder(s.label, s.cancelReminder?.id || s.id), icon);
-      // Webview kind renders as declarative cta_url: open_webview inside
-      // production mixedCard drops the whole message on device (proven by
-      // .webviewtest at 2 and 3 buttons, 2026-12-19). Hand-built cards
-      // (.test2/.mixedcard) still use real open_webview via nativeButtons.
-      case 'webview':     return { text: s.label, url: s.url, ...(icon ? { icon } : {}) };
+      // Webview kind uses the fork's declarative useWebview flag: raw
+      // open_webview passthrough inside production mixedCard drops the
+      // whole message on device (.webviewtest, 2 and 3 buttons,
+      // 2026-12-19). Hand-built cards keep real open_webview.
+      case 'webview':     return { text: s.label, url: s.url, useWebview: true, ...(icon ? { icon } : {}) };
       case 'openChat':    return { text: s.label, openChat: s.openChat, ...(icon ? { icon } : {}) };
       case 'schedule':    return { text: s.label, schedule: s.schedule, ...(icon ? { icon } : {}) };
       case 'amazonLink':  return { text: s.label, amazonLink: s.amazonLink, ...(icon ? { icon } : {}) };
