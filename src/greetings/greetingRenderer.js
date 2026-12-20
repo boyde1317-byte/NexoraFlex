@@ -164,7 +164,8 @@ export const greetingRenderer = {
         mentionJid: userJid
       };
 
-      const activeStyleId = greetingConfig.getStyle();
+      const groupStyle = db.getGroup(jid)?.welcomeStyle;
+      const activeStyleId = [1,2,3,4,5].includes(groupStyle) ? groupStyle : greetingConfig.getStyle();
       const style = STYLES[activeStyleId] || welcome1;
 
       let payload = null;

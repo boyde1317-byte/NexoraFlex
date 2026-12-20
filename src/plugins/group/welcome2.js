@@ -55,7 +55,7 @@ export default {
 
     const action = (args[0] || '').toLowerCase();
     if (action === 'on') {
-      db.setGroup(m.from, { welcomeEnabled: true });
+      db.setGroup(m.from, { welcomeEnabled: true, welcomeStyle: 2 });
       return await m.reply(fill(TEXT.message, { botName: brand.name }));
     }
     if (action === 'off') {
