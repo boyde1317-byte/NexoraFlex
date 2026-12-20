@@ -10,6 +10,7 @@ import { welcome5 } from './greetingStyles/welcome5.js';
 import { db } from '../database/db.js';
 import { mentionLabel, resolveMentionJid } from '../lib/text.js';
 import { strings, fill } from '../../config/strings.js';
+import { resolveDisplayIdentity } from '../lib/identity.js';
 
 // Edit text here
 const TEXT = { thisGroup: 'this group' };
@@ -144,7 +145,12 @@ export const greetingRenderer = {
 
       const groupName = metadata.subject || TEXT.thisGroup;
       const memberCount = metadata.participants ? metadata.participants.length : 1;
-      const userMention = mentionLabel(userJid);
+      let userMention = mentionLabel(userJid);
+      if (userMention === '@member') {
+        const identity = await resolveDisplayIdentity(sock, userJid, jid).catch(() => null);
+        if (identity?.username) userMention = `@${identity.username}`;
+        else if (identity?.number) userMention = `@${identity.number}`;
+      }
       const userNumber = userMention.slice(1);
 
       const profilePicUrl = await this.getUserProfilePic(sock, userJid);
