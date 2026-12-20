@@ -19,7 +19,7 @@ export default {
   cooldown: 10000,
   execute: async ({ m }) => {
     try {
-      const { stdout } = await run('du', ['-h', '-d', '2', '/app/data'], { timeout: 60000 });
+      const { stdout } = await run('du', ['-h', '-d', '2', '-a', '/app/data'], { timeout: 60000 });
       const rows = stdout.trim().split('\n')
         .map(l => { const [size, path] = l.split('\t'); return { size, path }; })
         .filter(r => r.path !== '/app/data');
