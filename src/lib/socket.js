@@ -64,6 +64,19 @@ export function getBotScope(sock) {
   return value || 'main';
 }
 
+// Cooldowns must not leak between linked accounts: scope by socket
+// instance as well as phone, so two sessions never share a key even
+// if their phone/scope strings collide.
+const cooldownScopes = new WeakMap();
+let cooldownScopeSeq = 0;
+export function getCooldownScope(sock) {
+  if (!sock || typeof sock !== 'object') return getBotScope(sock);
+  if (!cooldownScopes.has(sock)) {
+    cooldownScopes.set(sock, `${getBotScope(sock)}#${++cooldownScopeSeq}`);
+  }
+  return cooldownScopes.get(sock);
+}
+
 // --- deviceCache: per-sender last-seen device metadata (for .device) ---
 // Observed from real traffic: ':N' device index (0 = primary phone,
 // N>0 = linked device), msg-id prefix, sender-key/deviceListMetadata presence.

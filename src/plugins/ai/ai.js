@@ -17,7 +17,7 @@ import aictlCommand from '../owner/aictl.js';
 import { TOOL_DECLARATIONS, executeToolCall } from '../../lib/aiTools.js';
 import { db } from '../../database/db.js';
 import { addGroupRule, applyGroupAction, clearGroupRules, formatGroupRules } from '../../lib/ai.js';
-import { getBotScope } from '../../lib/socket.js';
+import { getBotScope, getCooldownScope } from '../../lib/socket.js';
 import { buildBrandContactQuote } from '../../lib/brand.js';
 import {
   startAiSession,
@@ -531,7 +531,7 @@ async function useGroupAutomationTool({ m, sock, action }) {
 
 async function useWhatsAppControlTool({ m, sock, client, prefix, action }) {
   const cooldownMs = aictlCommand.cooldown || 2000;
-  const cooldownKey = `${getBotScope(sock)}:${m.sender}_aictl`;
+  const cooldownKey = `${getCooldownScope(sock)}:${m.sender}_aictl`;
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);
@@ -565,7 +565,7 @@ async function useSoundStickerTool({ m, sock, client, prefix, intent }) {
   else return m.reply(TEXT.iCanMakeSound);
 
   const cooldownMs = saudioCommand.cooldown || 8000;
-  const cooldownKey = `${getBotScope(sock)}:${m.sender}_saudio`;
+  const cooldownKey = `${getCooldownScope(sock)}:${m.sender}_saudio`;
   const lastUsed = client?.cooldowns?.get(cooldownKey);
   if (lastUsed && Date.now() - lastUsed < cooldownMs) {
     const seconds = Math.max(0.1, (cooldownMs - (Date.now() - lastUsed)) / 1000).toFixed(1);

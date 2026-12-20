@@ -73,7 +73,7 @@ import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/ai.js';
-import { getBotScope } from '../lib/socket.js';
+import { getBotScope, getCooldownScope } from '../lib/socket.js';
 import { canAutoReplyInGroup, isAddressedToBot } from '../lib/ai.js';
 import {
   getActiveAiSession,
@@ -637,7 +637,7 @@ try {
       const publicMode = db.getSettings().publicMode ?? config.publicMode;
       const userBanned = db.getUser(sender)?.banned;
       const groupBanned = isGroupMsg && db.getGroup(jid)?.isBanned;
-      const cooldownKey = `${botScope}:${sender}_${downloadCommand.name}`;
+      const cooldownKey = `${getCooldownScope(sock)}:${sender}_${downloadCommand.name}`;
       const lastUsed = client.cooldowns.get(cooldownKey);
       const cooldownMs = downloadCommand.cooldown ?? DEFAULT_COOLDOWN_MS;
 
@@ -745,7 +745,7 @@ try {
         }
 
         // Per-command cooldown, mirroring the typed-command guard below.
-        const stickerCooldownKey = `${botScope}:${sender}_${resolvedName}`;
+        const stickerCooldownKey = `${getCooldownScope(sock)}:${sender}_${resolvedName}`;
         const stickerCooldownMs = command.cooldown ?? DEFAULT_COOLDOWN_MS;
         const stickerLastUsed = client.cooldowns.get(stickerCooldownKey);
         if (stickerLastUsed && Date.now() - stickerLastUsed < stickerCooldownMs) {
@@ -1049,7 +1049,7 @@ try {
     }
   }
 
-  const cooldownKey = `${botScope}:${sender}_${resolvedName}`;
+  const cooldownKey = `${getCooldownScope(sock)}:${sender}_${resolvedName}`;
   const cooldownMs = command.cooldown ?? DEFAULT_COOLDOWN_MS;
   const lastUsed = client.cooldowns.get(cooldownKey);
 
