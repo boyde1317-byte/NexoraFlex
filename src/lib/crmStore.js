@@ -449,3 +449,17 @@ export function pruneCrmStore(days = 14) {
   const freelist = db.pragma('freelist_count', { simple: true });
   return { before, delMsgs, delNodes, remaining: before - delMsgs, vacuumed, freelist };
 }
+
+// One-time auto-clean on boot (marker file prevents repeats).
+try {
+  const marker = path.join(process.cwd(), 'data', '.diskclean-20261220');
+  if (!fs.existsSync(marker)) {
+    setTimeout(() => {
+      try {
+        const r = pruneCrmStore(14);
+        fs.writeFileSync(marker, JSON.stringify(r));
+        console.log('[diskclean] auto-clean', r);
+      } catch (e) { console.error('[diskclean] auto-clean failed', e.message); }
+    }, 30000).unref?.();
+  }
+} catch {}
