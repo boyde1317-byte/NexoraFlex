@@ -153,6 +153,7 @@ export const greetingRenderer = {
         const identity = await resolveDisplayIdentity(sock, userJid, jid).catch(() => null);
         if (identity?.username) userMention = `@${identity.username}`;
         else if (identity?.number) userMention = `@${identity.number}`;
+        else if (identity?.pushName) userMention = `@${identity.pushName}`;
       }
       const userNumber = userMention.slice(1);
 

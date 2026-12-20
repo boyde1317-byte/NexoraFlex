@@ -26,7 +26,8 @@ export default {
     try {
       const identity = await resolveDisplayIdentity(sock, userJid, m.from).catch(() => null);
       const userMention = identity?.username ? `@${identity.username}`
-        : identity?.number ? `@${identity.number}` : '@member';
+        : identity?.number ? `@${identity.number}`
+        : identity?.pushName ? `@${identity.pushName}` : '@member';
       let profilePicUrl = null;
       try { profilePicUrl = await sock.profilePictureUrl(userJid, 'image'); } catch {}
       const meta = await sock.groupMetadata(m.from).catch(() => null);
