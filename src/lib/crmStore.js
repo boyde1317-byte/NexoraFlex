@@ -46,9 +46,9 @@ import { proto, generateWAMessage, generateWAMessageFromContent, generateMessage
 const dbPath = path.join(process.cwd(), 'data', 'crmdb.db');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('synchronous = NORMAL');
-db.pragma('busy_timeout = 5000');
+try { db.pragma('journal_mode = WAL'); } catch { try { db.pragma('journal_mode = DELETE'); } catch {} }
+try { db.pragma('synchronous = NORMAL'); } catch {}
+try { db.pragma('busy_timeout = 5000'); } catch {}
 db.exec(`CREATE TABLE IF NOT EXISTS messages (rowid INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, chat TEXT NOT NULL, sender TEXT, timestamp INTEGER, data BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat);
 CREATE INDEX IF NOT EXISTS idx_messages_id ON messages(id);
@@ -456,10 +456,13 @@ export function pruneCrmStore(days = 14) {
 
 // One-time auto-clean on boot (marker file prevents repeats).
 try {
-  const marker = path.join(process.cwd(), 'data', '.diskclean-20261220b');
+  const marker = path.join(process.cwd(), 'data', '.diskclean-20261220c');
   if (!fs.existsSync(marker)) {
     setTimeout(() => {
       try {
+        for (const f of ['richsniff-events.log']) {
+          try { fs.truncateSync(path.join(process.cwd(), 'data', f), 0); } catch {}
+        }
         const r = pruneCrmStore(14);
         fs.writeFileSync(marker, JSON.stringify(r));
         console.log('[diskclean] auto-clean', r);
