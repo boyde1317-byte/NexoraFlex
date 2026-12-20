@@ -28,6 +28,44 @@ export const bloks = {
   row(children) {
     return { id: uid('row'), component: 'Row', children: children.map(c => c.id), _kids: children };
   },
+  image(url, variant = 'mediumFeature', fit = 'cover') {
+    return { id: uid('img'), component: 'Image', url, variant, fit };
+  },
+  icon(name) { return { id: uid('icon'), component: 'Icon', name }; },
+  video(url) { return { id: uid('vid'), component: 'Video', url }; },
+  audio(url, description = '') { return { id: uid('aud'), component: 'AudioPlayer', url, description }; },
+  divider(axis = 'horizontal') { return { id: uid('div'), component: 'Divider', axis }; },
+  button(label, action, variant = 'primary') {
+    const child = bloks.text(label);
+    return { id: uid('btn'), component: 'Button', child: child.id, variant, action, _kids: [child] };
+  },
+  textField(label, value = '', variant = 'shortText') {
+    return { id: uid('field'), component: 'TextField', label, value, variant };
+  },
+  checkBox(label, value = false) { return { id: uid('chk'), component: 'CheckBox', label, value }; },
+  choicePicker(label, options, value = []) {
+    return { id: uid('choice'), component: 'ChoicePicker', label, options, value };
+  },
+  slider(label, min = 0, max = 100, value = 50) {
+    return { id: uid('slider'), component: 'Slider', label, min, max, value };
+  },
+  dateTime(label, value = '') {
+    return { id: uid('dt'), component: 'DateTimeInput', label, value, enableDate: true, enableTime: true };
+  },
+  list(children, direction = 'vertical') {
+    return { id: uid('list'), component: 'List', children: children.map(c => c.id), direction, _kids: children };
+  },
+  tabs(tabs) {
+    // tabs: [{ title, child }]
+    const kids = tabs.map(t => t.child);
+    return { id: uid('tabs'), component: 'Tabs',
+      tabs: tabs.map(t => ({ title: t.title, child: t.child.id })), _kids: kids };
+  },
+  modal(triggerLabel, content) {
+    const trigger = bloks.button(triggerLabel, { event: { name: 'open' } });
+    return { id: uid('modal'), component: 'Modal', trigger: trigger.id, content: content.id, _kids: [trigger, content] };
+  },
+
   // Raw component escape hatch: bloks.raw('Button', { label: 'Tap' })
   raw(component, props = {}) {
     return { id: uid(component.toLowerCase()), component, ...props };
