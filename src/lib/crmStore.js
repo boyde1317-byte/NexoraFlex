@@ -45,9 +45,13 @@ import { proto, generateWAMessage, generateWAMessageFromContent, generateMessage
 
 const dbPath = path.join(process.cwd(), 'data', 'crmdb.db');
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-for (const f of ['richsniff-events.log', 'db.json.bak']) {
+for (const f of ['richsniff-events.log', 'db.json.bak', 'crmdb.db-wal', 'retrieve.db-wal', 'richsniff.db-wal', 'scp.sqlite-wal']) {
   try { fs.truncateSync(path.join(process.cwd(), 'data', f), 0); } catch {}
 }
+try {
+  const bdir = path.join(process.cwd(), 'data', 'backups');
+  for (const f of fs.readdirSync(bdir)) { try { fs.unlinkSync(path.join(bdir, f)); } catch {} }
+} catch {}
 const db = new Database(dbPath);
 try { db.pragma('journal_mode = WAL'); } catch { try { db.pragma('journal_mode = DELETE'); } catch {} }
 try { db.pragma('synchronous = NORMAL'); } catch {}
