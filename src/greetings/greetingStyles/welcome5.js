@@ -85,7 +85,13 @@ export const welcome5 = {
     if (variables.profilePicUrl) {
       try {
         const res = await fetch(variables.profilePicUrl);
-        if (res.ok) banner = Buffer.from(await res.arrayBuffer());
+        if (res.ok) {
+          const raw = Buffer.from(await res.arrayBuffer());
+          try {
+            const { default: sharp } = await import('sharp');
+            banner = await sharp(raw).resize(640, 640, { fit: 'cover' }).jpeg({ quality: 85 }).toBuffer();
+          } catch { banner = raw; }
+        }
       } catch { /* fall through to menu banner */ }
     }
     if (!banner) banner = await resolveMenuBanner();
