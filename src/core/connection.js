@@ -552,7 +552,7 @@ export async function connectToWhatsApp() {
 
   // ── Anti-call ────────────────────────────────────────────────────────────
   sock.ev.on('call', async (calls) => {
-    if (!config.features?.antiCall || !db.getSettings().anticall) return;
+    if (!config.features?.antiCall || !db.getSessionSettings(sock).anticall) return;
     for (const call of calls) {
       if (call.status !== 'offer') continue;
       try {

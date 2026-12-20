@@ -36,11 +36,11 @@ export default {
     const valid = !requested || ['document', 'documentmessage', 'default', 'contact', 'quoted', 'quotedcards', 'cards', 'order', 'ordercard', 'order-card', 'catalog', 'catalogcard'].includes(requested);
 
     if (selected && valid) {
-      db.setSettings({ responseMode: selected });
+      db.setSessionSettings(sock, { responseMode: selected });
       return m.reply(fill(TEXT.done, { mode: modeStatus(selected) }));
     }
 
-    const current = getResponseMode(db);
+    const current = getResponseMode(db, sock);
     return selectMenu(sock, m.from, {
       text: fill(TEXT.intro, { mode: modeStatus(current), botName: brand.name }),
       footer: TEXT.footer,

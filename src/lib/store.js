@@ -61,8 +61,8 @@ function normalizePrefixes(value) {
   )];
 }
 
-export function getPrefixSettings() {
-  const saved = db.getSettings()?.prefix;
+export function getPrefixSettings(sock) {
+  const saved = (sock ? db.getSessionSettings(sock) : db.getSettings())?.prefix;
   const hasSavedSetting = Array.isArray(saved);
   const prefixes = hasSavedSetting ? normalizePrefixes(saved) : normalizePrefixes(config.prefix);
   const noPrefix = hasSavedSetting && prefixes.length === 0;

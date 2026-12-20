@@ -19,20 +19,20 @@ export default {
   description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
-  execute: async ({ m, args, db }) => {
+  execute: async ({ m, args, db, sock }) => {
     const scope = (args[0] || '').toLowerCase();
     const isChatScope = scope === 'here' || scope === 'chat' || scope === 'current';
     const word = (isChatScope ? args[1] : args[0] || '').toLowerCase();
     let want;
     if (ENABLE_WORDS.has(word)) want = true;
     else if (DISABLE_WORDS.has(word)) want = false;
-    const settings = db.getSettings();
+    const settings = db.getSessionSettings(sock);
     const overrides = settings.autoReadChats && typeof settings.autoReadChats === 'object'
       ? { ...settings.autoReadChats }
       : {};
     if (isChatScope && ['reset', 'default', 'global'].includes(word)) {
       delete overrides[m.from];
-      db.setSettings({ autoReadChats: overrides });
+      db.setSessionSettings(sock, { autoReadChats: overrides });
       return m.reply(TEXT.autoReadResetChat);
     }
     const current = isChatScope
@@ -43,11 +43,11 @@ export default {
     const enable = want !== undefined ? want : !current;
     if (isChatScope) {
       overrides[m.from] = enable;
-      db.setSettings({ autoReadChats: overrides });
+      db.setSessionSettings(sock, { autoReadChats: overrides });
       return m.reply(fill(TEXT.autoReadStateChat, { state: enable ? 'ON' : 'OFF' }));
     }
 
-    db.setSettings({ autoRead: enable });
+    db.setSessionSettings(sock, { autoRead: enable });
     if (enable) {
       return m.reply(TEXT.globalAutoReadChats);
     }

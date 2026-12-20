@@ -579,7 +579,7 @@ export async function serialize(rawMessage, sock) {
       }
     }
 
-    const responseMode = skipResponseMode ? 'default' : getResponseMode(db);
+    const responseMode = skipResponseMode ? 'default' : getResponseMode(db, sock);
     if (responseMode === 'documentMessage') {
       return await sendDocumentResponse(sock, message.from, text, {
         contextInfo: finalContextInfo,

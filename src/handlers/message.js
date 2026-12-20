@@ -308,7 +308,7 @@ try {
   const sender = m.sender;
   const botScope = getBotScope(sock);
   const isGroupMsg = m.isGroup;
-  const prefixSettings = getPrefixSettings();
+  const prefixSettings = getPrefixSettings(sock);
   const commandInput = parseCommandInput(body, prefixSettings);
   const candidateCommandName = commandInput?.text.trim().split(/\s+/)[0]?.toLowerCase();
   const resolvedCandidate = candidateCommandName
@@ -360,7 +360,7 @@ try {
   // Auto-read — a chat-specific override wins over the global setting. The
   // `.autoread here on|off` command writes these overrides; chats without an
   // override use the global `.autoread on|off` value (or config default).
-  const autoReadSettings = db.getSettings();
+  const autoReadSettings = db.getSessionSettings(sock);
   const chatOverrides = autoReadSettings.autoReadChats;
   const hasChatOverride = chatOverrides && Object.prototype.hasOwnProperty.call(chatOverrides, jid);
   const shouldAutoRead = hasChatOverride

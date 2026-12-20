@@ -46,8 +46,8 @@ export function normalizeResponseMode(value) {
   return MODE_ALIASES.get(raw.toLowerCase()) || DEFAULT_RESPONSE_MODE;
 }
 
-export function getResponseMode(db) {
-  return normalizeResponseMode(db?.getSettings?.()?.responseMode);
+export function getResponseMode(db, sock) {
+  return normalizeResponseMode((sock && db?.getSessionSettings ? db.getSessionSettings(sock) : db?.getSettings?.())?.responseMode);
 }
 
 export function buildDocumentResponseContext(jid) {

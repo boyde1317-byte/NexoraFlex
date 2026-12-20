@@ -93,7 +93,7 @@ export default {
     }
 
     const enable = sub === 'on';
-    db.setSettings({ anticall: enable });
+    db.setSessionSettings(sock, { anticall: enable });
 
     const resultText = enable
       ? TEXT.antiCallEnabledIncoming

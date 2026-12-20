@@ -80,10 +80,10 @@ export default {
       if (isGroupFeature) return !!db.getGroup(m.from)[type];
       if (isUserFeature) return !!db.getUser(m.sender).autolevelup;
       const settings = db.getSettings();
-      if (type === 'autoread') return settings.autoRead ?? false;
+      if (type === 'autoread') return db.getSessionSettings(sock).autoRead ?? false;
       if (type === 'public') return db.getSessionSettings(sock).publicMode ?? true;
-      if (type === 'gconly') return !!settings.gconly;
-      if (type === 'anticall') return !!settings.anticall;
+      if (type === 'gconly') return !!db.getSessionSettings(sock).gconly;
+      if (type === 'anticall') return !!db.getSessionSettings(sock).anticall;
       return false;
     };
     const isEnable = want !== undefined ? want : !readCurrent();
@@ -93,13 +93,13 @@ export default {
     } else if (isUserFeature) {
       db.setUser(m.sender, { autolevelup: isEnable });
     } else if (type === 'autoread') {
-      db.setSettings({ autoRead: isEnable });
+      db.setSessionSettings(sock, { autoRead: isEnable });
     } else if (type === 'public') {
       db.setSessionSettings(sock, { publicMode: isEnable });
     } else if (type === 'gconly') {
-      db.setSettings({ gconly: isEnable });
+      db.setSessionSettings(sock, { gconly: isEnable });
     } else if (type === 'anticall') {
-      db.setSettings({ anticall: isEnable });
+      db.setSessionSettings(sock, { anticall: isEnable });
     }
 
     const scope = isOwnerFeature ? TEXT.scopeBot : isUserFeature ? TEXT.scopeYou : TEXT.scopeChat;

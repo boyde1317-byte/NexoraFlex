@@ -34,8 +34,8 @@ export default {
   description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
-  execute: async ({ m, args }) => {
-    const current = getPrefixSettings();
+  execute: async ({ m, args, sock }) => {
+    const current = getPrefixSettings(sock);
     const trigger = current.noPrefix ? '' : current.displayPrefix;
     const command = `${trigger}prefix`;
     const input = args[0]?.toLowerCase();
@@ -61,21 +61,21 @@ export default {
 
     if (input === 'toggle') {
       const next = current.noPrefix ? ['.'] : [];
-      db.setSettings({ prefix: next });
+      db.setSessionSettings(sock, { prefix: next });
       return await m.reply.success(current.noPrefix
         ? TEXT.prefixEnabledCommandsCan
         : TEXT.prefixRequirementDisabledCommands);
     }
 
     if (NO_PREFIX_WORDS.has(input)) {
-      db.setSettings({ prefix: [] });
+      db.setSessionSettings(sock, { prefix: [] });
       return await m.reply.success(
         TEXT.prefixRequirementDisabledCommands2
       );
     }
 
     if (input === 'reset') {
-      db.setSettings({ prefix: DEFAULT_PREFIXES });
+      db.setSessionSettings(sock, { prefix: DEFAULT_PREFIXES });
       return await m.reply.success(TEXT.prefixesResetDefaults);
     }
 
@@ -92,7 +92,7 @@ export default {
       return await m.reply.error(fill(TEXT.usageCommandSymbolNone, { command: command }));
     }
 
-    db.setSettings({ prefix: uniquePrefixes });
+    db.setSessionSettings(sock, { prefix: uniquePrefixes });
     return await m.reply.success(
       fill(TEXT.commandPrefixesUpdatedList, { list: uniquePrefixes.map(prefix => `\`${prefix}\``).join(', ') })
     );
