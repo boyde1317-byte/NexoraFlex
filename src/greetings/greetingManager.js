@@ -3,10 +3,23 @@ import { greetingRenderer } from './greetingRenderer.js';
 import { messageFormatter } from '../ui/messageFormatter.js';
 import { mentionLabel, resolveMentionJid } from '../lib/text.js';
 import { sendAdminAlert } from './adminAlert.js';
+import { resolveDisplayIdentity } from '../lib/identity.js';
 import { strings, fill } from '../../config/strings.js';
 
 // Edit text here
 const TEXT = { thisGroup: 'this group' };
+
+async function userLabel(sock, jid, groupJid) {
+  let label = mentionLabel(jid);
+  if (label === '@member' || label === '@') {
+    const id = await resolveDisplayIdentity(sock, jid, groupJid).catch(() => null);
+    if (id?.username) label = `@${id.username}`;
+    else if (id?.number) label = `@${id.number}`;
+    else if (id?.pushName) label = `@${id.pushName}`;
+    else label = '@member';
+  }
+  return label;
+}
 
 export const greetingManager = {
   async handleJoin(sock, jid, userJid) {
@@ -38,7 +51,7 @@ export const greetingManager = {
       const groupName = metadata.subject || TEXT.thisGroup;
       for (const userJid of userJids) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const text = fill(strings.greetings.promotion, { user: mentionLabel(resolvedJid), group: groupName });
+        const text = fill(strings.greetings.promotion, { user: await userLabel(sock, resolvedJid, jid), group: groupName });
         // Quoted synthetic group-invite card, not a bare text line.
         await sendAdminAlert(sock, jid, {
           text: messageFormatter.info(text, strings.greetings.promotionTitle),
@@ -58,7 +71,7 @@ export const greetingManager = {
       const groupName = metadata.subject || TEXT.thisGroup;
       for (const userJid of userJids) {
         const resolvedJid = await resolveMentionJid(sock, userJid, jid);
-        const text = fill(strings.greetings.demotion, { group: groupName });
+        const text = fill(strings.greetings.demotion, { user: await userLabel(sock, resolvedJid, jid), group: groupName });
         await sendAdminAlert(sock, jid, {
           text: messageFormatter.info(text, strings.greetings.demotionTitle),
           resolvedJid,
