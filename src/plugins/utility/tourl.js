@@ -298,13 +298,6 @@ export default {
       );
     }
 
-    // Media present + no host/auto arg → show the provider picker and stash
-    // the media for the follow-up command.
-    if (!forcedHost && !special) {
-      stashPending(m, target);
-      await sendProviderPicker(sock, m);
-      return;
-    }
 
     await withReactionStatus(m, async () => {
       // NOTE: `sock` (the Baileys socket) has no `downloadMediaMessage` method —
@@ -331,43 +324,30 @@ export default {
       const filename = `nexora_${Date.now()}.${ext}`;
 
       const tryOrder = forcedHost ? [forcedHost] : HOST_ORDER;
-      const failures = [];
-      let hostKey = null;
-      let uploadResult = null;
-
-      for (const key of tryOrder) {
+      const results = await Promise.all(tryOrder.map(async key => {
         try {
-          uploadResult = await HOSTS[key].upload(buffer, filename, mime, { time: litterboxTime });
-          hostKey = key;
-          break;
+          const r = await HOSTS[key].upload(buffer, filename, mime, { time: litterboxTime });
+          return { key, ...r };
         } catch (err) {
-          failures.push(`${HOSTS[key].label}: ${err.message}`);
+          return { key, error: err.message };
         }
+      }));
+      const ok = results.filter(r => r.url);
+      if (!ok.length) {
+        throw new Error(fill(TEXT.failed2, { value: results.map(r => `${HOSTS[r.key].label}: ${r.error}`).join('\n') }));
       }
-
-      if (!uploadResult) {
-        throw new Error(fill(TEXT.failed2, { value: failures.join('\n') }));
-      }
-
       const lines = [
         fill(TEXT.message11, { type: target.type.replace('Message', '') }),
         fill(TEXT.message12, { value: (buffer.length / 1024).toFixed(1) }),
-        fill(TEXT.message13, { value: HOSTS[hostKey].label }),
-        fill(TEXT.message14, { url: uploadResult.url }),
-        ``,
-        `_${uploadResult.note}_`,
+        '',
+        ...results.map(r => r.url
+          ? `🌐 *${HOSTS[r.key].label}*\n${r.url}\n_${r.note}_`
+          : `❌ *${HOSTS[r.key].label}* — ${r.error}`),
       ];
-      if (failures.length) {
-        lines.push('', fill(TEXT.failed3, { length: failures.length }));
-      }
-
       const output = asciiBuilder.box(TEXT.title10, lines);
-      // Uploaded links are exactly what an in-app webview is for: preview the
-      // file without leaving WhatsApp, or copy the URL. mixedCard falls back
-      // to plain text on its own if the device cannot render the buttons.
       await mixedCard(sock, m.from, { text: output, footer: fill(TEXT.footer2, { botName: brand.name }) }, [
-        { kind: 'webview', label: TEXT.label8, url: uploadResult.url, title: TEXT.title11 },
-        { kind: 'copy',    label: TEXT.label9,    value: uploadResult.url },
+        { kind: 'webview', label: TEXT.label8, url: ok[0].url, title: TEXT.title11 },
+        { kind: 'copy', label: TEXT.label9, value: ok[0].url },
       ], { quoted: m, contextInfo: buildEnrichedContextInfo() });
     });
   }
