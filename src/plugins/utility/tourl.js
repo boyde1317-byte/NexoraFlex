@@ -169,11 +169,60 @@ const HOSTS = {
       return { url, note: TEXT.message5 };
     },
   },
+  quax: {
+    label: 'Qu.ax (30 days)',
+    async upload(buffer, filename, mime) {
+      const form = new FormData();
+      form.append('files[]', new Blob([buffer], { type: mime }), filename);
+      const res = await fetch('https://qu.ax/upload.php', { method: 'POST', body: form, signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error(`Qu.ax returned ${res.status}.`);
+      const json = await res.json().catch(() => null);
+      const url = json?.files?.[0]?.url;
+      if (!url) throw new Error('Qu.ax rejected the upload.');
+      return { url, note: 'Expires in ~30 days.' };
+    },
+  },
+
+  pone: {
+    label: 'Pone (permanent)',
+    async upload(buffer, filename, mime) {
+      const form = new FormData();
+      form.append('files[]', new Blob([buffer], { type: mime }), filename);
+      const res = await fetch('https://pone.rs/upload.php?output=json', {
+        method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' },
+      });
+      if (!res.ok) throw new Error(`Pone returned ${res.status}.`);
+      const json = await res.json().catch(() => null);
+      const url = json?.files?.[0]?.url;
+      if (!url) throw new Error('Pone rejected the upload.');
+      return { url, note: TEXT.message };
+    },
+  },
+
+  top4top: {
+    label: 'Top4top (permanent)',
+    async upload(buffer, filename, mime) {
+      const form = new FormData();
+      form.append('file_0_', new Blob([buffer], { type: mime }), filename);
+      form.append('submitr', '[ رفع الملفات ]');
+      const res = await fetch('https://top4top.io/index.php', {
+        method: 'POST', body: form, signal: AbortSignal.timeout(30000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10)' },
+      });
+      if (!res.ok) throw new Error(`Top4top returned ${res.status}.`);
+      const html = await res.text();
+      const url = html.match(/https:\/\/[a-z0-9-]+\.top4top\.io\/[^"'\s]+/)?.[0];
+      if (!url) throw new Error('Top4top rejected the upload.');
+      return { url, note: TEXT.message };
+    },
+  },
+
 };
 
 // Default try order when no host is forced: permanent/reliable first, then
 // temporary CDNs, tmpfiles last (shortest-lived).
-const HOST_ORDER = ['catbox', 'litterbox', 'cdn', 'uguu', 'tmpfiles'];
+const HOST_ORDER = ['catbox', 'pone', 'quax', 'top4top', 'litterbox', 'cdn', 'uguu', 'tmpfiles'];
 
 // When `.tourl` is sent on media WITHOUT a host, we show a provider picker.
 // Tapping a pill dispatches `.tourl <host>` as a NEW message — which no longer
