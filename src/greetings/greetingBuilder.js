@@ -12,8 +12,9 @@ export const greetingBuilder = {
   buildText(template, variables) {
     if (!template) return '';
     const now = new Date();
-    return fill(template, {
-      user: variables.userMention || `@${variables.userNumber}`,
+    const mention = variables.userMention || `@${variables.userNumber}`;
+    let text = fill(template.replace(/@user\b/g, '{user}'), {
+      user: mention,
       group: variables.groupName || TEXT.theGroup,
       memberCount: variables.memberCount || '1',
       date: now.toLocaleDateString(),
@@ -21,6 +22,10 @@ export const greetingBuilder = {
       botName: config.botName || brand.name,
       channel: channelPrivilegeBlock(variables.prefix || config.prefix?.[0] || '.'),
     });
+    // Saved templates sometimes carry the mention twice (@user + {user}).
+    const esc = mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`${esc}(\\s*,\\s*|\\s+)${esc}`, 'g'), mention);
+    return text;
   }
 };
 
