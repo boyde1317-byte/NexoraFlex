@@ -30,7 +30,7 @@ export default {
   cooldown: 2000,
   execute: async ({ m, sock, db, prefix }) => {
     const p = prefix || '.';
-    db.setSettings({ publicMode: true });
+    db.setSessionSettings(sock, { publicMode: true });
 
     // Single message: branded externalAdReply thumbnail + quick-reply buttons
     // together, same visual as tagall.js's thumbnail but with actions attached.

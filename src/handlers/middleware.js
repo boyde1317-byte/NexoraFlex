@@ -290,7 +290,7 @@ export async function permissionCheck(ctx, next) {
 
   // 2. Private mode guard
   const dbInst = ctx.db || db;
-  const publicMode = dbInst.getSettings?.().publicMode ?? ctx.config?.publicMode ?? config.publicMode;
+  const publicMode = (dbInst.getSessionSettings ? dbInst.getSessionSettings(ctx.sock) : dbInst.getSettings?.()).publicMode ?? ctx.config?.publicMode ?? config.publicMode;
   if (!publicMode && !ownerCheck) {
     if (typeof ctx.reply?.warn === 'function') {
       await ctx.reply.warn(getLocalizedResponse('private_mode', ctx.lang));

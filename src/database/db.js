@@ -251,6 +251,22 @@ export const db = {
     return _data.settings;
   },
 
+  // Per-linked-session settings (silentMode/publicMode): keyed by bot number
+  // so .privatemode/.self on one session never affect the others.
+  _sessionKey(sock) {
+    return String(sock?.user?.id || sock?.user?.jid || '').split(':')[0].split('@')[0].replace(/\D/g, '') || 'main';
+  },
+  getSessionSettings(sock) {
+    const s = this.getSettings();
+    return { ...s, ...(s.sessions?.[this._sessionKey(sock)] || {}) };
+  },
+  setSessionSettings(sock, data) {
+    const s = this.getSettings();
+    const key = this._sessionKey(sock);
+    s.sessions = { ...(s.sessions || {}), [key]: { ...(s.sessions?.[key] || {}), ...data } };
+    this.save();
+  },
+
   setSettings(data) {
     if (!_data.settings) _data.settings = {};
     _data.settings = { ...this.getSettings(), ...data };

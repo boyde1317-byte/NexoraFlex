@@ -636,7 +636,7 @@ try {
     const downloadCommand = downloadUrl && client.commands.get('download');
     if (downloadCommand) {
       const isOwner = await m.isOwner;
-      const publicMode = db.getSettings().publicMode ?? config.publicMode;
+      const publicMode = db.getSessionSettings(sock).publicMode ?? config.publicMode;
       const userBanned = db.getUser(sender)?.banned;
       const groupBanned = isGroupMsg && db.getGroup(jid)?.isBanned;
       const cooldownKey = `${getCooldownScope(sock)}:${sender}_${downloadCommand.name}`;
@@ -697,7 +697,7 @@ try {
         const stickerOwner = await m.isOwner;
         // Silent (private) mode — the owner keeps full use; everyone else
         // gets nothing at all, not even a denial.
-        if (db.getSettings().silentMode && !stickerOwner) return;
+        if (db.getSessionSettings(sock).silentMode && !stickerOwner) return;
         const stickerPerms = command.permissions || {};
         const stickerOwnerOnly = stickerPerms.owner ?? command.ownerOnly ?? false;
         const stickerGroupOnly = stickerPerms.groupOnly ?? command.groupOnly ?? false;
@@ -709,7 +709,7 @@ try {
           await m.reply(getRandomResponse('owner_only'));
           return;
         }
-        const stickerPublicMode = db.getSettings().publicMode ?? config.publicMode;
+        const stickerPublicMode = db.getSessionSettings(sock).publicMode ?? config.publicMode;
         if (!stickerPublicMode && !stickerOwner && !command.requestable) {
           await m.reply.warn(getLocalizedResponse('private_mode', stickerLang));
           return;
@@ -815,7 +815,7 @@ try {
     // `.ai` keeps conversation context, but never grants permission to answer
     // unrelated group traffic. Passive group replies require a mention or a
     // reply to the bot, even when a session is still active.
-    const casualAiAllowed = !db.getSettings().silentMode || await m.isOwner;
+    const casualAiAllowed = !db.getSessionSettings(sock).silentMode || await m.isOwner;
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;
@@ -917,7 +917,7 @@ try {
   // else gets nothing at all — no command runs, no denial, no "did you
   // mean", no group custom command. (The owner's own .privatemode toggle
   // is the way back out.)
-  if (db.getSettings().silentMode && !(await m.isOwner)) return;
+  if (db.getSessionSettings(sock).silentMode && !(await m.isOwner)) return;
 
   if (!command) {
     // ── Group custom commands (.setcmd) ─────────────────────────────────
@@ -1000,7 +1000,7 @@ try {
 
   // 2. Private mode guard — publicMode can be toggled at runtime via .self/.public
   // and is persisted in the database, so it must win over the static config default.
-  const publicMode = db.getSettings().publicMode ?? config.publicMode;
+  const publicMode = db.getSessionSettings(sock).publicMode ?? config.publicMode;
   // requestable commands are exempt from private mode: they only FILE a
   // request (e.g. .pair) that the super owner must still approve — the
   // approval commands themselves stay owner-gated.

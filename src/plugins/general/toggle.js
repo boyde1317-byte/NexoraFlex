@@ -35,7 +35,7 @@ export default {
   category: 'general',
   description: TEXT.description,
   cooldown: 2000,
-  execute: async ({ m, args, prefix, resolvedName, isOwner, db }) => {
+  execute: async ({ m, args, prefix, resolvedName, isOwner, db, sock }) => {
     const p = prefix || '.';
     const invoked = String(resolvedName || 'toggle').toLowerCase();
 
@@ -81,7 +81,7 @@ export default {
       if (isUserFeature) return !!db.getUser(m.sender).autolevelup;
       const settings = db.getSettings();
       if (type === 'autoread') return settings.autoRead ?? false;
-      if (type === 'public') return settings.publicMode ?? true;
+      if (type === 'public') return db.getSessionSettings(sock).publicMode ?? true;
       if (type === 'gconly') return !!settings.gconly;
       if (type === 'anticall') return !!settings.anticall;
       return false;
@@ -95,7 +95,7 @@ export default {
     } else if (type === 'autoread') {
       db.setSettings({ autoRead: isEnable });
     } else if (type === 'public') {
-      db.setSettings({ publicMode: isEnable });
+      db.setSessionSettings(sock, { publicMode: isEnable });
     } else if (type === 'gconly') {
       db.setSettings({ gconly: isEnable });
     } else if (type === 'anticall') {

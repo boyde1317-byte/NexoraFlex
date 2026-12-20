@@ -17,15 +17,15 @@ export default {
   description: TEXT.description,
   cooldown: 2000,
   permissions: { owner: true },
-  execute: async ({ m, args, db }) => {
+  execute: async ({ m, args, db, sock }) => {
     const word = (args[0] || '').toLowerCase();
     let want;
     if (ENABLE_WORDS.has(word)) want = true;
     else if (DISABLE_WORDS.has(word)) want = false;
     // No on/off word: flip the current value.
-    const current = !!db.getSettings().silentMode;
+    const current = !!db.getSessionSettings(sock).silentMode;
     const enable = want !== undefined ? want : !current;
-    db.setSettings({ silentMode: enable });
+    db.setSessionSettings(sock, { silentMode: enable });
     if (enable) {
       return m.reply(TEXT.privateModeAmCompletely);
     }
