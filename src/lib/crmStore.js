@@ -430,7 +430,10 @@ export function pruneCrmStore(days = 14) {
   const before = db.prepare('SELECT COUNT(*) c FROM messages').get().c;
   const delMsgs = db.prepare('DELETE FROM messages WHERE timestamp < ?').run(cutoff).changes;
   const delNodes = db.prepare('DELETE FROM nodes WHERE created_at < ?').run(cutoff).changes;
-  db.exec('VACUUM');
   db.pragma('wal_checkpoint(TRUNCATE)');
-  return { before, delMsgs, delNodes, remaining: before - delMsgs };
+  let vacuumed = true;
+  try { db.exec('VACUUM'); db.pragma('wal_checkpoint(TRUNCATE)'); }
+  catch { vacuumed = false; }
+  const freelist = db.pragma('freelist_count', { simple: true });
+  return { before, delMsgs, delNodes, remaining: before - delMsgs, vacuumed, freelist };
 }
