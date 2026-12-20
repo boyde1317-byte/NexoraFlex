@@ -800,7 +800,7 @@ export function buildFakePollQuote({ name, options = ['Yes', 'Not yet', 'No'], s
  * paths are included, so the card is decorative and cannot trigger a download.
  */
 export function buildFakeStickerPackQuote({ packId, name, publisher, description, stickers = ['😀', '🔥', '✨'] } = {}) {
-  const brandText = '𝗡𝗘𝗫𝗢𝗥𝗔 𝗠𝗗'
+  const brandText = '𝗡𝗘𝗫𝗢𝗥𝗔 𝗔𝗟𝗣𝗛𝗔'
   const packStickers = stickers.map((emoji, index) => ({
     fileName: `nexora-${index + 1}.webp`,
     emojis: [String(emoji)],
@@ -816,7 +816,7 @@ export function buildFakeStickerPackQuote({ packId, name, publisher, description
       stickerPackMessage: {
         stickerPackId: packId || 'nexora-fake-pack',
         name: name || brandText,
-        publisher: publisher || 'NEXORA MD',
+        publisher: publisher || brandText,
         packDescription: description || brandText,
         stickers: packStickers,
         stickerPackSize: packStickers.length,
