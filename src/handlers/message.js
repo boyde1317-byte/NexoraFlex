@@ -734,8 +734,8 @@ try {
         // Global volume limiter, mirroring the typed-command guard below.
         // Without it, sticker spam could dodge the per-user/chat ceiling.
         if (!stickerOwner) {
-          const stickerUserOk = checkRateLimit(`u:${botScope}:${sender}`, RATE_MAX_USER);
-          const stickerChatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
+          const stickerUserOk = checkRateLimit(`u:${getCooldownScope(sock)}:${sender}`, RATE_MAX_USER);
+          const stickerChatOk = checkRateLimit(`c:${getCooldownScope(sock)}:${jid}`, RATE_MAX_CHAT);
           if (!stickerUserOk || !stickerChatOk) {
             try {
               await m.reply.warn(strings.common.rateLimited);
@@ -1039,8 +1039,8 @@ try {
   // Global volume limiter — caps total command throughput per user/chat
   // (per-command cooldowns alone can be dodged by cycling commands).
   if (!ownerCheck) {
-    const userOk = checkRateLimit(`u:${botScope}:${sender}`, RATE_MAX_USER);
-    const chatOk = checkRateLimit(`c:${botScope}:${jid}`, RATE_MAX_CHAT);
+    const userOk = checkRateLimit(`u:${getCooldownScope(sock)}:${sender}`, RATE_MAX_USER);
+    const chatOk = checkRateLimit(`c:${getCooldownScope(sock)}:${jid}`, RATE_MAX_CHAT);
     if (!userOk || !chatOk) {
       try {
         await m.reply.warn(strings.common.rateLimited);
