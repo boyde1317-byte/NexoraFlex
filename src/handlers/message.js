@@ -23,6 +23,7 @@ import {
 import { getDisplayName } from '../lib/text.js';
 import { getChatLanguage, getLocalizedResponse } from '../lib/i18n.js';
 import { strings, fill } from '../../config/strings.js';
+import { maybeBadgeReaction } from '../lib/badgeRealtime.js';
 
 // Edit text here
 const TEXT = {
@@ -372,6 +373,7 @@ try {
   // AI group automations are owner-configured, allowlisted rules. Evaluation
   // is fire-and-forget so a leave/autoread action can never block moderation
   // or ordinary command handling for the current message.
+  maybeBadgeReaction(sock, m).catch(() => {});
   if (isGroupMsg) {
     evaluateGroupRules({ db, sock, jid, sender, body, rawMessage, fromMe: m.fromMe }).catch((error) => {
       console.error('[AI GROUP RULE] evaluator error:', error.message || error);
