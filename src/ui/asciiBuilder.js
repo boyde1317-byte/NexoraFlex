@@ -32,7 +32,7 @@ const slimBox = (title, lines = [], opts = {}) => {
     const s = String(line);
     out.push(s.trim().length ? `│ ${s}` : '│');
   }
-  out.push('╰───╯');
+  out.push('╰─────────────────');
   return out.join('\n');
 };
 
