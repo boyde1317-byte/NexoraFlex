@@ -36,6 +36,17 @@ export default {
     }
 
     const qKey = m.quoted.key || {};
+    const deleteCommand = async () => {
+      try {
+        if (m.key?.fromMe) {
+          await sock.sendMessage(m.from, { delete: { remoteJid: m.from, fromMe: true, id: m.key.id } });
+        } else if (typeof sock.chatModify === 'function') {
+          await sock.chatModify({ deleteForMe: { deleteMedia: false,
+            key: { remoteJid: m.from, fromMe: false, id: m.key.id, ...(m.key.participant ? { participant: m.key.participant } : {}) },
+            timestamp: Math.floor((m.timestamp || Date.now()) / 1000) } }, m.from);
+        }
+      } catch {}
+    };
     const isBotMessage = qKey.fromMe === true;
     try {
       if (isBotMessage) {
@@ -47,7 +58,8 @@ export default {
             id: qKey.id,
           },
         }, { quoted: m });
-        return; // silent success — the deletion IS the confirmation
+        await deleteCommand();
+        return;
       }
 
       // Someone else's message — delete it only from this session's view.
@@ -77,7 +89,7 @@ export default {
           timestamp,
         },
       }, m.from);
-      // silent success — the local deletion is the confirmation
+      await deleteCommand();
     } catch (err) {
       await m.reply.error(fill(TEXT.failed, { value: err.message || TEXT.note }));
     }
