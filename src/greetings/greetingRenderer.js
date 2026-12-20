@@ -75,6 +75,9 @@ export const greetingRenderer = {
       }
       return greetingConfig.getEnabled();
     } else {
+      if (typeof groupData.goodbyeEnabled === 'boolean') {
+        return groupData.goodbyeEnabled;
+      }
       if (typeof groupData.goodbye === 'boolean') {
         return groupData.goodbye;
       }
@@ -164,7 +167,7 @@ export const greetingRenderer = {
         mentionJid: userJid
       };
 
-      const groupStyle = db.getGroup(jid)?.welcomeStyle;
+      const groupStyle = isWelcome ? db.getGroup(jid)?.welcomeStyle : db.getGroup(jid)?.goodbyeStyle;
       const activeStyleId = [1,2,3,4,5].includes(groupStyle) ? groupStyle : greetingConfig.getStyle();
       const style = STYLES[activeStyleId] || welcome1;
 
