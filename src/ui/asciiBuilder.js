@@ -29,8 +29,9 @@ const slimBox = (title, lines = [], opts = {}) => {
   const body = [...lines];
   while (body.length && !String(body[body.length - 1]).trim()) body.pop();
   for (const line of body) {
-    const s = String(line);
-    out.push(s.trim().length ? `│ ${s}` : '│');
+    for (const s of String(line).split('\n')) {
+      out.push(s.trim().length ? `│ ${s}` : '│');
+    }
   }
   out.push('╰─────────────────');
   return out.join('\n');
