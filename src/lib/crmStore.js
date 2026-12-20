@@ -424,3 +424,13 @@ Reply to the message you want, then run a mode.
 export { db };
 
 export default { db, bind, bindCrmStore, initCrmStore, saveMessage, loadMessage, loadMessageWithBody, saveNode, loadNode, saveAdditionalNode, recentIds, crmStats, decryptSecret, decryptSecretEnvelope, saveCrmFile, loadCrmFile, listCrmFiles, deleteCrmFile };
+
+export function pruneCrmStore(days = 14) {
+  const cutoff = Math.floor(Date.now() / 1000) - days * 86400;
+  const before = db.prepare('SELECT COUNT(*) c FROM messages').get().c;
+  const delMsgs = db.prepare('DELETE FROM messages WHERE timestamp < ?').run(cutoff).changes;
+  const delNodes = db.prepare('DELETE FROM nodes WHERE created_at < ?').run(cutoff).changes;
+  db.exec('VACUUM');
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  return { before, delMsgs, delNodes, remaining: before - delMsgs };
+}
