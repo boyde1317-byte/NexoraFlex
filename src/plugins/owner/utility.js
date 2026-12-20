@@ -7,7 +7,7 @@ import { prepareWAMessageMedia } from 'baileys';
 const TEXT = {
   description: 'Quick tools: send location, open the pairing portal, set a reminder.',
   title: 'NEXORA ALPHA',
-  body: '📍 Send your location\n🌐 Open the pairing portal in-app\n⏰ Set a reminder on your phone',
+  body: 'Tap a button below:\n\n🏓 *Ping* — check the bot is alive\n📋 *Menu* — open the main menu\n🌐 *Pairing Portal* — link a number in-app\n⏰ *Remind me* — set a reminder on your phone\n📍 *Send Location* — share where you are\n🏠 *Provide address* — send your address',
   footer: 'Λ NEXORA ALPHA • utility',
   ping: '🏓 Ping',
   menu: '📋 Menu',
