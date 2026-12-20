@@ -811,6 +811,18 @@ export const baileysBridge = {
     optionText, optionTitle,
   }, options = {}) {
     if (dim) ({ body: text, footer } = greyCopy(text, footer));
+    // All http(s) URL buttons open in the in-app webview by default;
+    // WhatsApp hands off externally when it can't render inline.
+    // Exceptions stay native: wa.me/whatsapp.com, non-http, downloads,
+    // explicit useWebview:false.
+    buttons = (buttons || []).map(b => {
+      if (!b?.url || b.useWebview !== undefined) return b;
+      const url = String(b.url);
+      if (!/^https?:\/\//i.test(url)) return b;
+      if (/wa\.me|whatsapp\.com/i.test(url)) return b;
+      if (/\.(apk|zip|rar|7z|pdf|mp3|mp4|exe|dmg)(\?|#|$)/i.test(url)) return b;
+      return { ...b, useWebview: true };
+    });
     // Route through sock.sendMessage → generateWAMessageContent (nativeFlow path).
     //
     // Button format — use the fork's simple declarative style (prepareNativeFlowButtons).
