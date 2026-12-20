@@ -65,9 +65,14 @@ export default {
       // Someone else's message — delete for everyone (admin shape, as .del2),
       // fall back to delete-for-me if that fails.
       try {
-        await sock.sendMessage(m.from, {
-          delete: { remoteJid: m.from, fromMe: false, id: qKey.id, participant: qKey.participant },
-        });
+        // Raw REVOKE protocol message — sendMessage delete sometimes no-ops
+        // on LID participant keys.
+        await sock.relayMessage(m.from, {
+          protocolMessage: {
+            key: { remoteJid: m.from, fromMe: false, id: qKey.id, participant: qKey.participant },
+            type: 0,
+          },
+        }, {});
       } catch {
         const stored = sock.opts?.messageStore?.get(m.from)?.get(qKey.id);
         const timestamp = Number(stored?.messageTimestamp ?? m.quoted?.timestamp ?? Math.floor((m.timestamp || Date.now()) / 1000));
