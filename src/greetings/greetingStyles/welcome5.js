@@ -81,7 +81,14 @@ export const welcome5 = {
       : greetingConfig.getGoodbyeText();
     const text = greetingBuilder.buildText(template, variables);
 
-    const banner = await resolveMenuBanner();
+    let banner = null;
+    if (variables.profilePicUrl) {
+      try {
+        const res = await fetch(variables.profilePicUrl);
+        if (res.ok) banner = Buffer.from(await res.arrayBuffer());
+      } catch { /* fall through to menu banner */ }
+    }
+    if (!banner) banner = await resolveMenuBanner();
 
     return buildGreetingProductCard({ text, variables, isWelcome, banner, sock });
   },
