@@ -218,11 +218,33 @@ const HOSTS = {
     },
   },
 
+  github: {
+    label: 'GitHub (permanent)',
+    async upload(buffer, filename) {
+      const token = process.env.GITHUB_TOKEN;
+      const repo = process.env.TOURL_GITHUB_REPO || 'boyde1317-byte/NexoraFlex';
+      if (!token) throw new Error('GITHUB_TOKEN not set.');
+      const path = `uploads/${Date.now()}-${filename}`;
+      const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+        method: 'PUT',
+        signal: AbortSignal.timeout(30000),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ message: `tourl upload ${filename}`, content: buffer.toString('base64') }),
+      });
+      if (!res.ok) throw new Error(`GitHub returned ${res.status}.`);
+      return { url: `https://raw.githubusercontent.com/${repo}/main/${path}`, note: TEXT.message };
+    },
+  },
+
 };
 
 // Default try order when no host is forced: permanent/reliable first, then
 // temporary CDNs, tmpfiles last (shortest-lived).
-const HOST_ORDER = ['catbox', 'pone', 'quax', 'top4top', 'litterbox', 'cdn', 'uguu', 'tmpfiles'];
+const HOST_ORDER = ['catbox', 'pone', 'quax', 'top4top', 'litterbox', 'cdn', 'uguu', 'tmpfiles', 'github'];
 
 // When `.tourl` is sent on media WITHOUT a host, we show a provider picker.
 // Tapping a pill dispatches `.tourl <host>` as a NEW message — which no longer
