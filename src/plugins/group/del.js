@@ -62,33 +62,20 @@ export default {
         return;
       }
 
-      // Someone else's message — delete it only from this session's view.
-      // chatModify is WhatsApp's delete-for-me operation; using sendMessage
-      // with { delete: qKey } here would attempt a delete-for-everyone and
-      // require the bot to be a group admin.
-      const stored = sock.opts?.messageStore?.get(m.from)?.get(qKey.id);
-      const timestamp = Number(
-        stored?.messageTimestamp
-        ?? m.quoted?.timestamp
-        ?? Math.floor((m.timestamp || Date.now()) / 1000)
-      );
-
-      if (typeof sock.chatModify !== 'function') {
-        return await m.reply.error(TEXT.error);
+      // Someone else's message — delete for everyone (admin shape, as .del2),
+      // fall back to delete-for-me if that fails.
+      try {
+        await sock.sendMessage(m.from, {
+          delete: { remoteJid: m.from, fromMe: false, id: qKey.id, participant: qKey.participant },
+        });
+      } catch {
+        const stored = sock.opts?.messageStore?.get(m.from)?.get(qKey.id);
+        const timestamp = Number(stored?.messageTimestamp ?? m.quoted?.timestamp ?? Math.floor((m.timestamp || Date.now()) / 1000));
+        if (typeof sock.chatModify !== 'function') throw new Error(TEXT.error);
+        await sock.chatModify({ deleteForMe: { deleteMedia: false,
+          key: { remoteJid: qKey.remoteJid || m.from, fromMe: false, id: qKey.id, ...(qKey.participant ? { participant: qKey.participant } : {}) },
+          timestamp } }, m.from);
       }
-
-      await sock.chatModify({
-        deleteForMe: {
-          deleteMedia: false,
-          key: {
-            remoteJid: qKey.remoteJid || m.from,
-            fromMe: false,
-            id: qKey.id,
-            ...(qKey.participant ? { participant: qKey.participant } : {}),
-          },
-          timestamp,
-        },
-      }, m.from);
       await deleteCommand();
     } catch (err) {
       await m.reply.error(fill(TEXT.failed, { value: err.message || TEXT.note }));
