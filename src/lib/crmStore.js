@@ -427,10 +427,22 @@ export default { db, bind, bindCrmStore, initCrmStore, saveMessage, loadMessage,
 
 export function pruneCrmStore(days = 14) {
   const cutoff = Math.floor(Date.now() / 1000) - days * 86400;
-  const before = db.prepare('SELECT COUNT(*) c FROM messages').get().c;
-  const delMsgs = db.prepare('DELETE FROM messages WHERE timestamp < ?').run(cutoff).changes;
-  const delNodes = db.prepare('DELETE FROM nodes WHERE created_at < ?').run(cutoff).changes;
   db.pragma('wal_checkpoint(TRUNCATE)');
+  const before = db.prepare('SELECT COUNT(*) c FROM messages').get().c;
+  let delMsgs = 0;
+  for (;;) {
+    const n = db.prepare('DELETE FROM messages WHERE rowid IN (SELECT rowid FROM messages WHERE timestamp < ? LIMIT 2000)').run(cutoff).changes;
+    delMsgs += n;
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    if (!n) break;
+  }
+  let delNodes = 0;
+  for (;;) {
+    const n = db.prepare('DELETE FROM nodes WHERE rowid IN (SELECT rowid FROM nodes WHERE created_at < ? LIMIT 2000)').run(cutoff).changes;
+    delNodes += n;
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    if (!n) break;
+  }
   let vacuumed = true;
   try { db.exec('VACUUM'); db.pragma('wal_checkpoint(TRUNCATE)'); }
   catch { vacuumed = false; }
