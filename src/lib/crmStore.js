@@ -428,21 +428,25 @@ export default { db, bind, bindCrmStore, initCrmStore, saveMessage, loadMessage,
 export function pruneCrmStore(days = 14) {
   const cutoff = Math.floor(Date.now() / 1000) - days * 86400;
   db.pragma('wal_checkpoint(TRUNCATE)');
+  db.pragma('journal_mode = MEMORY');
+  db.pragma('synchronous = OFF');
   const before = db.prepare('SELECT COUNT(*) c FROM messages').get().c;
   let delMsgs = 0;
   for (;;) {
-    const n = db.prepare('DELETE FROM messages WHERE rowid IN (SELECT rowid FROM messages WHERE timestamp < ? LIMIT 2000)').run(cutoff).changes;
+    const n = db.prepare('DELETE FROM messages WHERE rowid IN (SELECT rowid FROM messages WHERE timestamp < ? LIMIT 200)').run(cutoff).changes;
     delMsgs += n;
     db.pragma('wal_checkpoint(TRUNCATE)');
     if (!n) break;
   }
   let delNodes = 0;
   for (;;) {
-    const n = db.prepare('DELETE FROM nodes WHERE rowid IN (SELECT rowid FROM nodes WHERE created_at < ? LIMIT 2000)').run(cutoff).changes;
+    const n = db.prepare('DELETE FROM nodes WHERE rowid IN (SELECT rowid FROM nodes WHERE created_at < ? LIMIT 200)').run(cutoff).changes;
     delNodes += n;
     db.pragma('wal_checkpoint(TRUNCATE)');
     if (!n) break;
   }
+  db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
   let vacuumed = true;
   try { db.exec('VACUUM'); db.pragma('wal_checkpoint(TRUNCATE)'); }
   catch { vacuumed = false; }
@@ -452,7 +456,7 @@ export function pruneCrmStore(days = 14) {
 
 // One-time auto-clean on boot (marker file prevents repeats).
 try {
-  const marker = path.join(process.cwd(), 'data', '.diskclean-20261220');
+  const marker = path.join(process.cwd(), 'data', '.diskclean-20261220b');
   if (!fs.existsSync(marker)) {
     setTimeout(() => {
       try {
