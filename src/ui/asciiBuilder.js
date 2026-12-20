@@ -26,11 +26,13 @@ const slimBox = (title, lines = [], opts = {}) => {
   const label = title ? `${accent} ${toSmallcaps(title)} ${accent}`.trim() : '';
   const out = [];
   out.push(title ? `╭─「 ${label} 」` : '╭─────────────────────╮');
-  for (const line of lines) {
+  const body = [...lines];
+  while (body.length && !String(body[body.length - 1]).trim()) body.pop();
+  for (const line of body) {
     const s = String(line);
     out.push(s.trim().length ? `│ ${s}` : '│');
   }
-  out.push('╰────────────────────╯');
+  out.push('╰───╯');
   return out.join('\n');
 };
 
