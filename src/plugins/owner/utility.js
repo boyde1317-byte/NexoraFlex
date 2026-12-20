@@ -7,7 +7,7 @@ import { prepareWAMessageMedia } from 'baileys';
 const TEXT = {
   description: 'Quick tools: send location, open the pairing portal, set a reminder.',
   title: 'NEXORA ALPHA',
-  body: 'Tap a button below:\n\n🏓 *Ping* — check the bot is alive\n📋 *Menu* — open the main menu\n🌐 *Pairing Portal* — link a number in-app\n⏰ *Remind me* — set a reminder on your phone\n📍 *Send Location* — share where you are\n🏠 *Provide address* — send your address',
+  body: 'Tap a button below:\n\n📋 *Menu* — open the main menu\n🌐 *Pairing Portal* — link a number in-app\n⏰ *Remind me* — set a reminder on your phone\n📍 *Send Location* — share where you are\n🏠 *Provide address* — send your address',
   footer: 'Λ NEXORA ALPHA • utility',
   ping: '🏓 Ping',
   menu: '📋 Menu',
@@ -41,7 +41,6 @@ export default {
           footer: { text: TEXT.footer },
           nativeFlowMessage: {
             buttons: [
-              btn.quickReply(TEXT.ping, `${p}ping`),
               btn.quickReply(TEXT.menu, `${p}menu`),
               btn.openWebview(TEXT.portal, 'https://nexoraflex-production.up.railway.app/pair'),
               btn.ctaReminder(TEXT.reminder, 'utility'),
