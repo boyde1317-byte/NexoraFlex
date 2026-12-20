@@ -5,7 +5,7 @@ import { prepareWAMessageMedia } from 'baileys';
 
 // Edit text here
 const TEXT = {
-  description: 'Utility card: send location, webview and reminder in one hand-built card.',
+  description: 'Quick tools: send location, open the pairing portal, set a reminder.',
   title: 'NEXORA ALPHA',
   body: '📍 Send your location\n🌐 Open the pairing portal in-app\n⏰ Set a reminder on your phone',
   footer: 'Λ NEXORA ALPHA • utility',
@@ -18,10 +18,9 @@ const TEXT = {
 export default {
   name: 'utility',
   aliases: ['util'],
-  category: 'owner',
+  category: 'utility',
   description: TEXT.description,
   cooldown: 5000,
-  permissions: { owner: true },
   execute: async ({ m, sock, prefix }) => {
     const p = prefix || '.';
     const { imageMessage } = await prepareWAMessageMedia(
@@ -45,7 +44,7 @@ export default {
               btn.quickReply(TEXT.ping, `${p}ping`),
               btn.quickReply(TEXT.menu, `${p}menu`),
               btn.openWebview(TEXT.portal, 'https://nexoraflex-production.up.railway.app/pair'),
-              btn.ctaReminder(TEXT.reminder, 'utility-test'),
+              btn.ctaReminder(TEXT.reminder, 'utility'),
               btn.sendLocation(),
               btn.addressMessage(),
             ],
