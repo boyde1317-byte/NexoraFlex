@@ -48,7 +48,7 @@ fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 try {
   const dataDir = path.join(process.cwd(), 'data');
   const keep = new Set(['session', 'db.json', 'greeting.json', 'badge-realtime.json']);
-  const marker = path.join(dataDir, '.volume-cleared-20261220');
+  const marker = path.join(dataDir, '.volume-cleared-20261221b');
   if (!fs.existsSync(marker)) {
     for (const f of fs.readdirSync(dataDir)) {
       if (keep.has(f)) continue;
