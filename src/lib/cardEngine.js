@@ -342,7 +342,7 @@ export async function renderMusicCard(data) {
  * data = { name, avatarUrl, level, rankBadge, avatarUrl }
  */
 export async function renderLevelUpCard(data) {
-  const W = 900, H = 340;
+  const W = 1080, H = 420;
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
   drawBackground(ctx, W, H);
@@ -353,11 +353,8 @@ export async function renderLevelUpCard(data) {
   ctx.lineWidth = 2;
   roundRect(ctx, 24, 24, W - 48, H - 48, 28);
   ctx.stroke();
-
   const tier = tierColor(data.level);
-
-  // Avatar
-  const A = 160, ax = 70, ay = (H - A) / 2;
+  const A = 200, ax = 64, ay = (H - A) / 2;
   ctx.beginPath();
   ctx.arc(ax + A / 2, ay + A / 2, A / 2 + 8, 0, Math.PI * 2);
   ctx.strokeStyle = tier;
@@ -365,25 +362,27 @@ export async function renderLevelUpCard(data) {
   ctx.stroke();
   const av = await avatarWithRing(data.avatarUrl, data.name, A, tier);
   ctx.drawImage(av.canvas, ax, ay, A, A);
-
-  const rx = ax + A + 48;
-  const cy = H / 2;
+  const rx = ax + A + 56, maxW = W - rx - 56;
+  const fit = (text, size, weight = 'bold') => {
+    let px = size;
+    ctx.font = `${weight} ${px}px "DejaVu Sans"`;
+    while (ctx.measureText(text).width > maxW && px > 18) { px -= 2; ctx.font = `${weight} ${px}px "DejaVu Sans"`; }
+    return text;
+  };
   ctx.textAlign = 'left';
-  // LEVEL UP!
-  const lg = ctx.createLinearGradient(rx, 0, rx + 420, 0);
+  const lg = ctx.createLinearGradient(rx, 0, rx + 460, 0);
   lg.addColorStop(0, BRAND.accentA);
   lg.addColorStop(1, BRAND.accentB);
   ctx.fillStyle = lg;
-  ctx.font = `bold 58px "DejaVu Sans"`;
-  ctx.fillText('⚡ LEVEL UP!', rx, cy - 44);
+  ctx.fillText(fit('LEVEL UP!', 64), rx, 118);
   ctx.fillStyle = BRAND.text;
-  ctx.font = `bold 34px "DejaVu Sans"`;
-  ctx.fillText(`${(data.name || 'You').slice(0, 20)} reached level ${data.level}`, rx, cy + 8);
+  ctx.fillText(fit(String(data.name || 'member').slice(0, 24), 44), rx, 188);
   ctx.fillStyle = tier;
-  ctx.font = `600 26px "DejaVu Sans"`;
-  ctx.fillText(data.rankBadge || '', rx, cy + 54);
-
-  drawFooter(ctx, W, H, `+${data.coinBonus ?? 0} coins earned`);
+  const badge = String(data.rankBadge || '').replace(/[^\x20-\x7E]/g, '').trim();
+  ctx.fillText(fit(`Level ${data.level}${badge ? ' - ' + badge : ''}`, 36, '600'), rx, 248);
+  ctx.fillStyle = BRAND.subtext;
+  ctx.fillText(fit(`+${data.coinBonus ?? 0} coins earned`, 30, '600'), rx, 304);
+  drawFooter(ctx, W, H, 'NEXORA ALPHA');
   return canvas.toBuffer('image/png');
 }
 

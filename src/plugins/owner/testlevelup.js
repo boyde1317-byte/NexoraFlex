@@ -18,7 +18,7 @@ export default {
   execute: async ({ m, sock, args }) => {
     const level = Math.max(1, parseInt(args[0]) || 5);
     const id = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
-    const name = String(id?.username || m.pushName || id?.label || 'member').replace(/^@/, '');
+    const name = String(m.pushName || id?.username || id?.label || 'member').replace(/^@/, '');
     let ppUrl = null;
     try { ppUrl = await sock.profilePictureUrl(m.sender, 'image'); } catch {}
     const badge = rankBadge(level);

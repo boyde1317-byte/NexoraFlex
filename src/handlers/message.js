@@ -143,7 +143,7 @@ export async function awardMessageXp(m, sock) {
     const progress = getLevelProgress(bonusResult.after.xp);
     const bar = progressBar(progress.xpIntoLevel, progress.nextLevelXp - progress.currentLevelXp, 10);
     const lvlId = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
-    const rawName = lvlId?.username || m.pushName || lvlId?.label || 'member';
+    const rawName = m.pushName || lvlId?.username || lvlId?.label || 'member';
     const name = String(rawName).replace(/^@/, '').trim() || 'member';
     const level = bonusResult.after.level;
     const badge = rankBadge(bonusResult.after.level);
