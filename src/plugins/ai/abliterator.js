@@ -1,5 +1,4 @@
 import { fill } from '../../../config/strings.js';
-import { buildAISystemPrompt } from '../../lib/aiRichReply.js';
 import { buildBrandContactQuote } from '../../lib/brand.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
@@ -42,7 +41,6 @@ export default {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({ model, messages: [
-          { role: 'system', content: buildAISystemPrompt(prompt) },
           ...(history.get(m.from) || []),
           { role: 'user', content: prompt },
         ] }),
