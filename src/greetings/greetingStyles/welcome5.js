@@ -58,7 +58,7 @@ export function buildGreetingProductCard({ text, variables = {}, isWelcome = tru
       productId: `NX-${isWelcome ? 'WELCOME' : 'GOODBYE'}-${Date.now().toString(36).toUpperCase()}`,
       title: title.slice(0, 120),
       description: String(text || title).slice(0, 400),
-      priceAmount1000: 1000,
+      priceAmount1000: 999000,
       currencyCode: PRODUCT_CURRENCY,
       productImageCount: 1,
       firstImageId: 'IMG-MENU-BANNER',
