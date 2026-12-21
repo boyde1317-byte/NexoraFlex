@@ -554,7 +554,7 @@ export async function serialize(rawMessage, sock) {
   //   m.reply(text, { contextInfo: customContextInfo }) // uses caller's contextInfo
   //   m.reply(text, { skipAdReply: true })               // force-skip the card
   const replyFn = async (text, options = {}) => {
-    const { contextInfo, skipAdReply, skipPill, skipResponseMode, _quoteKind, ...sendOptions } = options;
+    const { contextInfo, skipAdReply, skipPill, skipResponseMode, skipBox, _quoteKind, ...sendOptions } = options;
     message._replyCount = (message._replyCount || 0) + 1;
 
     // ── Auto-box: frame every non-trivial reply in the menu identity ──
@@ -562,7 +562,7 @@ export async function serialize(rawMessage, sock) {
     // (panel dividers present — menus, stat cards, explicit .box calls)
     // is never double-framed. The active command name becomes the box
     // header, so each framed reply carries a ✦ smallcaps title.
-    if (typeof text === 'string') {
+    if (typeof text === 'string' && !skipBox) {
       text = asciiBuilder.autoBox(text, { title: message._activeCommand || '' });
     }
 

@@ -46,7 +46,7 @@ export default {
         ? content.map(c => typeof c === 'string' ? c : c?.text || '').join('').trim()
         : String(content || '').trim();
       if (!text) return m.reply.error(TEXT.noAnswer);
-      return m.reply(text);
+      return m.reply(text, { skipBox: true });
     } catch (e) {
       return m.reply.error(fill(TEXT.failed, { error: e.message }));
     }
