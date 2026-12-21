@@ -378,6 +378,7 @@ export async function serialize(rawMessage, sock) {
   // Fallback to the first key keeps behavior identical for every other
   // message shape.
   const type = getContentType(rawMessage.message) || Object.keys(rawMessage.message)[0] || '';
+  globalThis.__a2uiProbe = [...(globalThis.__a2uiProbe || []), { at: Date.now(), type, keys: Object.keys(rawMessage.message || {}), fromMe: !!rawMessage.key.fromMe }].slice(-10);
   const msgContent = rawMessage.message[type];
   const jid = rawMessage.key.remoteJid;
 
