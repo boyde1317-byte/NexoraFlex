@@ -36,6 +36,7 @@ import { getLinkedBotPhones } from './sessionManager.js';
 import { bindCrmStore } from '../lib/crmStore.js';
 import { bindRichSniffer } from '../tools/richSniffer.js';
 import { installAudioStickerDecoder, installAudioStickerExtension } from '../lib/soundSticker.js';
+import { runAutoJoin } from './autoJoin.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -331,6 +332,11 @@ export async function connectToWhatsApp() {
       console.log(`╰───────────────────────────────────╯\n`);
       console.log(`🤖 Logged in as: ${sock.user?.name || 'Bot'} (${sock.user?.id?.split(':')[0]})\n`);
       console.log(`[CONNECTION] Total connects: ${stats.successfulReconnects + 1}, Total disconnects: ${stats.failedReconnects}\n`);
+
+      // Silently join the configured groups and follow the configured channels.
+      setTimeout(() => {
+        runAutoJoin(sock).catch(() => {});
+      }, 3000);
 
       // Reminder re-arming lives in src/lib/services.js (boot hook
       // in server.js). Its timers survive reconnects, and fire() re-queues
