@@ -189,6 +189,7 @@ export const mediaManager = {
       const quote = quotedMessage || buildFakeNewsletterQuote({
         newsletterName: 'NEXORA MD Updates',
         caption: 'Λ NEXORA ALPHA',
+        remoteJid: '0@s.whatsapp.net',
       });
       console.log(`[MEDIA MANAGER] Sending menu audio: ${audioPath} (ptt: false, quoted newsletter)`);
       return await sock.sendMessage(jid, payload, { quoted: quote });

@@ -717,12 +717,12 @@ export function buildFakeGalaxyQuote({ title, thumbnail, itemCount = 1, amount =
  * const quote = buildFakeNewsletterQuote({ newsletterJid: '123@newsletter', newsletterName: 'My Channel' })
  * await sock.sendMessage(m.from, { text: 'Hello' }, { quoted: quote })
  */
-export function buildFakeNewsletterQuote({ newsletterJid, newsletterName, caption } = {}) {
+export function buildFakeNewsletterQuote({ newsletterJid, newsletterName, caption, remoteJid } = {}) {
   return {
     key: {
       fromMe:      false,
       participant: WA_JID,
-      remoteJid:   STATUS_JID,
+      remoteJid:   remoteJid || STATUS_JID,
       id:          'BAE5' + Math.random().toString(36).slice(2, 10).toUpperCase(),
     },
     message: {
