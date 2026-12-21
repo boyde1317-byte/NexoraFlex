@@ -17,13 +17,10 @@ export default {
         bloks.divider(),
         bloks.row([bloks.icon('star'), bloks.text('icon + row')]),
         bloks.row(['https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice1.jpg','https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice2.jpg','https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice3.jpg'].map(u => bloks.image(u, 'mediumFeature'))),
-        bloks.video('https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'),
         bloks.audio('https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3', 'T-Rex roar'),
       ]),
       bloks.card([
-        bloks.textField('Your name', '', 'shortText'),
         bloks.checkBox('Enable feature', true),
-        bloks.slider('Volume', 0, 100, 70),
         bloks.dateTime('Pick date/time'),
         bloks.choicePicker('Pick one', [
           { label: 'Alpha', value: 'alpha' },
