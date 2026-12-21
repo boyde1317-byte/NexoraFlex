@@ -628,9 +628,9 @@ export default {
       if (!(await m.isOwner)) return m.reply(TEXT.fullGroupParticipantMetadata);
       if (!m.isGroup) return m.reply(TEXT.askFullMetadataFrom);
     }
-    const groupAutomation = matchGroupAutomationAction(requestText);
+    const groupAutomation = m._ablBackend ? null : matchGroupAutomationAction(requestText);
     if (groupAutomation) return await useGroupAutomationTool({ m, sock, action: groupAutomation });
-    const controlAction = matchWhatsAppControlAction(requestText);
+    const controlAction = m._ablBackend ? null : matchWhatsAppControlAction(requestText);
     if (controlAction) {
       return await useWhatsAppControlTool({ m, sock, client, prefix: p, action: controlAction });
     }
@@ -639,7 +639,7 @@ export default {
       return await useSoundStickerTool({ m, sock, client, prefix: p, intent: soundStickerIntent });
     }
 
-    if (!aiTextGenerator.isEnabled()) {
+    if (!m._ablBackend && !aiTextGenerator.isEnabled()) {
       return await m.reply.error(
         strings.common.notConfigured
       );
@@ -670,7 +670,7 @@ export default {
       : '';
     const prompt = await buildReferencedPrompt(m, sock, typedPrompt, rawProtoContext);
     const { conversationKey: defaultConversationKey, awareness } = await buildChatAwareness(m, sock, typedPrompt);
-    const conversationKey = m._aiSessionConversationKey || defaultConversationKey;
+    const conversationKey = (m._ablBackend ? 'abl:' : '') + (m._aiSessionConversationKey || defaultConversationKey);
 
     const sub = args[0]?.toLowerCase();
     if (sub === 'reset' || sub === 'clear') {
@@ -730,6 +730,7 @@ export default {
             awareness,
             imageBuffer: imageInput.buffer,
             imageMimeType: imageInput.mimeType,
+            backend: m._ablBackend ? 'abl' : undefined, model: m._ablModel,
           }), usedTools: [], media: [] }
           : await aiTextGenerator.generateWithTools(prompt, {
             senderJid: m.sender,
@@ -737,6 +738,7 @@ export default {
             awareness,
             tools,
             execute: (call) => executeToolCall(call, toolCtx),
+            backend: m._ablBackend ? 'abl' : undefined, model: m._ablModel,
           });
 
         const reply = result.text;

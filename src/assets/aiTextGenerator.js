@@ -48,14 +48,45 @@ function extractText(response) {
   return text;
 }
 
+
+async function ablChat(messages, { model, tools } = {}) {
+  const key = String(process.env.ABLITERATOR_API_KEY || '').trim();
+  if (!key) throw new Error('ABLITERATOR_API_KEY not set');
+  const res = await fetch('https://abliterator.ai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model: model || 'deepseek-v4.1-flash-abliterated', messages, ...(tools?.length ? { tools } : {}) }),
+    signal: AbortSignal.timeout(120000),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+  return data?.choices?.[0]?.message || {};
+}
+const histToMessages = (history) => history.map(h => ({
+  role: h.role === 'model' ? 'assistant' : 'user',
+  content: (h.parts || []).map(x => x.text || '').join(''),
+})).filter(x => x.content);
+const ctxBlock = (awareness) => awareness ? `\n\nCURRENT CHAT CONTEXT (JSON):\n${JSON.stringify(awareness)}` : '';
+
 export const aiTextGenerator = {
   isEnabled() {
     return hasApiKey();
   },
 
-  async generateText(prompt, { senderJid, conversationKey, awareness, imageBuffer, imageMimeType } = {}) {
-    const ai = getAiClient();
+  async generateText(prompt, { senderJid, conversationKey, awareness, imageBuffer, imageMimeType, backend, model } = {}) {
     const historyKey = conversationKey || senderJid;
+    if (backend === 'abl') {
+      const content = [{ type: 'text', text: prompt + ctxBlock(awareness) }];
+      if (Buffer.isBuffer(imageBuffer) && imageBuffer.length) {
+        content.push({ type: 'image_url', image_url: { url: `data:${imageMimeType || 'image/webp'};base64,${imageBuffer.toString('base64')}` } });
+      }
+      const msg = await ablChat([...histToMessages(historyKey ? getHistory(historyKey) : []), { role: 'user', content }], { model });
+      const reply = String(msg.content || '').trim();
+      if (!reply) throw new Error('Abliterator returned no answer');
+      if (historyKey) { pushHistory(historyKey, 'user', prompt); pushHistory(historyKey, 'model', reply); }
+      return reply;
+    }
+    const ai = getAiClient();
     console.log(`[AI TEXT GENERATOR] Generating chat response for prompt: "${prompt.slice(0, 80)}..."`);
 
     // Include prior turns for this explicit conversation scope only.
@@ -107,10 +138,31 @@ export const aiTextGenerator = {
    * and the loop feeds the results back until it answers in words.
    * Returns { text, usedTools }.
    */
-  async generateWithTools(prompt, { senderJid, conversationKey, awareness, tools = [], execute, maxRounds = 3 } = {}) {
-    const ai = getAiClient();
+  async generateWithTools(prompt, { senderJid, conversationKey, awareness, tools = [], execute, maxRounds = 3, backend, model } = {}) {
     const historyKey = conversationKey || senderJid;
     const history = historyKey ? getHistory(historyKey) : [];
+    if (backend === 'abl') {
+      const messages = [...histToMessages(history), { role: 'user', content: prompt + ctxBlock(awareness) }];
+      const usedTools = []; const mediaOut = [];
+      let msg = await ablChat(messages, { model, tools });
+      for (let round = 0; round < maxRounds && msg.tool_calls?.length; round += 1) {
+        messages.push(msg);
+        for (const tc of msg.tool_calls) {
+          let args = {}; try { args = JSON.parse(tc.function?.arguments || '{}'); } catch {}
+          let result;
+          try { result = await execute({ name: tc.function?.name, args }); }
+          catch (err) { result = { text: `Tool ${tc.function?.name} failed: ${err.message}` }; }
+          usedTools.push({ name: tc.function?.name, args, ok: !/failed/i.test(result?.text || '') });
+          if (result?.media) mediaOut.push(result.media);
+          messages.push({ role: 'tool', tool_call_id: tc.id, content: result?.text ?? '' });
+        }
+        msg = await ablChat(messages, { model, tools });
+      }
+      const reply = String(msg.content || '').trim() || 'I could not put that into words.';
+      if (historyKey) { pushHistory(historyKey, 'user', prompt); pushHistory(historyKey, 'model', reply); }
+      return { text: reply, usedTools, media: mediaOut };
+    }
+    const ai = getAiClient();
     const contents = [...history, { role: 'user', parts: [{ text: prompt }] }];
     const usedTools = [];
     const mediaOut = [];
