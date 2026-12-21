@@ -1294,7 +1294,7 @@ export function resolveThumbnail(imgData, fallback) {
 export function buildFakeEventInviteQuote({ title, caption } = {}) {
   const now = Math.floor(Date.now() / 1000);
   return {
-    key: { fromMe: false, participant: WA_JID, remoteJid: STATUS_JID, id: 'BAE5' + Math.random().toString(36).slice(2, 10).toUpperCase() },
+    key: { fromMe: false, participant: WA_JID, remoteJid: WA_JID, id: 'BAE5' + Math.random().toString(36).slice(2, 10).toUpperCase() },
     message: { eventInviteMessage: {
       eventId: 'NEXORA-' + Date.now(),
       eventTitle: title || '⚡ LEVEL UP',
