@@ -2,6 +2,7 @@ import { renderLevelUpCard } from '../../lib/cardEngine.js';
 import { rankBadge } from '../../economy/leveling.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
+import { buildFakeEventInviteQuote } from '../../lib/waUtils.js';
 
 // Edit text here
 const TEXT = {
@@ -28,6 +29,6 @@ export default {
     await mixedCard(sock, m.from, { text: '\u200b', image: card, footer: 'Λ NEXORA ALPHA' }, [
       { kind: 'action', label: '👤 View Profile', cmd: '.profile' },
       { kind: 'action', label: '🏆 Leaderboard', cmd: '.leaderboard' },
-    ], { quoted: m });
+    ], { quoted: m, rawQuoted: buildFakeEventInviteQuote({ title: `⚡ LEVEL ${level}`, caption: name }) });
   },
 };

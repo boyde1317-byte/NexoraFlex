@@ -818,6 +818,7 @@ export function buildFakeStickerPackQuote({ packId, name, publisher, description
         name: name || brandText,
         publisher: publisher || brandText,
         packDescription: description || brandText,
+        caption: name || brandText,
         stickers: packStickers,
         stickerPackSize: packStickers.length,
         stickerPackOrigin: 0,
@@ -1288,4 +1289,18 @@ export function resolveThumbnail(imgData, fallback) {
   if (imgData?.source?.startsWith('http')) return imgData.source;
   if (imgData?.buffer) return imgData.buffer;
   return fallback;
+}
+
+export function buildFakeEventInviteQuote({ title, caption } = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    key: { fromMe: false, participant: WA_JID, remoteJid: STATUS_JID, id: 'BAE5' + Math.random().toString(36).slice(2, 10).toUpperCase() },
+    message: { eventInviteMessage: {
+      eventId: 'NEXORA-' + Date.now(),
+      eventTitle: title || '⚡ LEVEL UP',
+      startTime: now, endTime: now + 3600,
+      caption: caption || 'NEXORA ALPHA',
+      isCanceled: false,
+    } },
+  };
 }

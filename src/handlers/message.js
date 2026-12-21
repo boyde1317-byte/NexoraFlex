@@ -71,6 +71,7 @@ import { getRandomResponse } from '../nexora-messages.js';
 import { suggestCommand } from '../lib/text.js';
 import { toSmallcaps } from '../lib/text.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
+import { buildFakeEventInviteQuote } from '../lib/waUtils.js';
 import { connectionMonitor } from '../core/connectionMonitor.js';
 import { isUrl } from '../lib/downloader.js';
 import { evaluateGroupRules } from '../lib/ai.js';
@@ -176,7 +177,7 @@ export async function awardMessageXp(m, sock) {
       }, [
         { kind: 'action', label: `👤 ${toSmallcaps(TEXT.viewProfile)}`, cmd: `${config.prefix?.[0] || '.'}profile` },
         { kind: 'action', label: '🏆 Leaderboard', cmd: `${config.prefix?.[0] || '.'}leaderboard` },
-      ], { quoted: m });
+      ], { quoted: m, rawQuoted: buildFakeEventInviteQuote({ title: `⚡ LEVEL ${level}`, caption: name }) });
       if (sentCard) return;
       await sock.sendMessage(m.from, { image: cardBuf }, { quoted: m });
       return;
