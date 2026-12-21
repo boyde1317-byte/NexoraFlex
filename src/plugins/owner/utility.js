@@ -42,7 +42,7 @@ export default {
           nativeFlowMessage: {
             buttons: [
               btn.quickReply(TEXT.menu, `${p}menu`),
-              btn.openWebview(TEXT.portal, 'https://nexoraflex-production.up.railway.app/pair'),
+              btn.openWebview(TEXT.portal, 'https://bot-nexora.cc.cd/pair'),
               btn.ctaReminder(TEXT.reminder, 'utility'),
               btn.sendLocation(),
             ],

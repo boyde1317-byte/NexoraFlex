@@ -71,7 +71,7 @@ export function publicBaseUrl() {
   if (/^https?:\/\//i.test(render)) return render;
 
   // Default deployment — env above still wins on any other host.
-  return 'https://nexoraflex-production.up.railway.app';
+  return 'https://bot-nexora.cc.cd';
 }
 
 export function publicUrl(path = '/') {
