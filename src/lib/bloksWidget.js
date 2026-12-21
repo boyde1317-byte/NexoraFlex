@@ -93,9 +93,17 @@ export const bloks = {
       },
     });
     const texts = [];
-    const collect = (n) => { if (n.component === 'Text') texts.push(n.text); (n._kids || []).forEach(collect); };
+    const collect = (n) => {
+      if (n.component === 'Text') texts.push(n.variant === 'h1' ? `*${n.text}*` : n.text);
+      else if (n.component === 'CheckBox') texts.push(`${n.value ? '☑' : '☐'} ${n.label}`);
+      else if (n.component === 'Slider') texts.push(`• ${n.label}: ${n.value}`);
+      else if (n.component === 'ChoicePicker') texts.push(`• ${n.label}: ${(n.options || []).map(o => o.label).join(' / ')}`);
+      else if (n.label) texts.push(`• ${n.label}`);
+      else if (n.description) texts.push(`• ${n.description}`);
+      (n._kids || []).forEach(collect);
+    };
     components.forEach(collect);
-    return { uuid, data, type: 'im_a2ui', fallback: fallback ?? texts.join('\n\n') };
+    return { uuid, data, type: 'im_a2ui', fallback: fallback ?? [...new Set(texts)].join('\n') };
   },
 };
 
