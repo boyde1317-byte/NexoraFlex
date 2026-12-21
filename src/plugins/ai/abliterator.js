@@ -2,7 +2,12 @@ import { fill } from '../../../config/strings.js';
 import { buildBrandContactQuote } from '../../lib/brand.js';
 import { baileysBridge } from '../../core/baileysBridge.js';
 
-const history = new Map();
+import fs from 'node:fs';
+import path from 'node:path';
+const HIST_FILE = path.join(process.cwd(), 'data', 'abl-history.json');
+const loadHist = () => { try { return new Map(Object.entries(JSON.parse(fs.readFileSync(HIST_FILE, 'utf8')))); } catch { return new Map(); } };
+const history = loadHist();
+const saveHist = () => { try { fs.mkdirSync(path.dirname(HIST_FILE), { recursive: true }); fs.writeFileSync(HIST_FILE, JSON.stringify(Object.fromEntries(history))); } catch {} };
 
 // Edit text here
 const TEXT = {
@@ -54,7 +59,7 @@ export default {
         : String(content || '').trim();
       if (!text) return m.reply.error(TEXT.noAnswer);
       const hist = [...(history.get(m.from) || []), { role: 'user', content: prompt }, { role: 'assistant', content: text }];
-      history.set(m.from, hist.slice(-12));
+      history.set(m.from, hist.slice(-12)); saveHist();
       try {
         await baileysBridge.relayMessage(sock, m.from, {
           interactiveMessage: {
