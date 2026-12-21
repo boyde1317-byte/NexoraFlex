@@ -27,11 +27,11 @@ import { maybeBadgeReaction } from '../lib/badgeRealtime.js';
 
 // Edit text here
 const TEXT = {
-  levelUpBody: '⚡ *{name}* reached level {level}',
+  levelUpBody: '🍻 _{name} leveled up',
   levelUpCaption: '⚡ *LEVEL UP*\n\n👤 {name}\n🏅 Level {level} · {badge}\n🪙 +{bonus} coins',
-  levelUpFooter: 'Λ NEXORA ALPHA',
+  levelUpFooter: 'Tap to view the full profile • © {botName}',
   viewProfile: 'View Profile',
-  levelUpFallback: '⚡ *LEVEL UP*\n\n👤 {user}\n🏅 Level {level} · {badge}\n🪙 +{bonus} coins',
+  levelUpFallback: '🎉 _{user} hit level {level}!_',
   viewOnceRescued: '👁️ *View-once rescued* — from {user}',
   viewOnceFailed: '👁️ *View-once from {user}* could not be saved ({error}). Type: {type}',
   warningRemoved: ' You have been removed.',
@@ -158,7 +158,7 @@ export async function awardMessageXp(m, sock) {
     try { ppUrl = await sock.profilePictureUrl(m.sender, 'image'); } catch (_) {}
 
     const bodyLines = [
-      fill(TEXT.levelUpBody, { name, level }),
+      fill(TEXT.levelUpBody, { name }),
     ];
     // Fork quirk: the native-flow header title only renders when header media
     // is attached. Without a profile picture the 🎉 line must live in the body.
@@ -207,7 +207,7 @@ export async function awardMessageXp(m, sock) {
     const levelId = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null);
     const levelChip = levelId.number ? `@${levelId.number}` : levelId.label;
     await m.reply(
-      fill(TEXT.levelUpFallback, { user: levelChip, level, badge, bonus: coinBonus }),
+      fill(TEXT.levelUpFallback, { user: levelChip, level }),
       { mentions: [m.sender] }
     );
   } catch (err) {
