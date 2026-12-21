@@ -17,7 +17,7 @@ const TEXT = {
   titleLeaderboard: "LEADERBOARD",
   titleCoinsLeaderboardPagePage: "🪙 COINS LEADERBOARD — PAGE {page}",
   titleXpLeaderboardPagePage: "✨ XP LEADERBOARD — PAGE {page}",
-  headerNumber: "Number",
+  headerNumber: "Name",
   headerRank: "Rank",
   pagePageTotalpagesCount: "Page {page}/{totalPages} • {count} users ranked",
   coinsPagePage: "🪙 COINS — PAGE {page}",
@@ -80,6 +80,10 @@ export default {
       const senderRank = entries.findIndex(e => e.number === senderNum);
 
       try {
+        const names = await Promise.all(pageEntries.map(async u => {
+          const id = await resolveDisplayIdentity(sock, u.jid, m.isGroup ? m.from : null).catch(() => null);
+          return id?.pushName || id?.username || (id?.number ? '@' + id.number : 'member');
+        }));
         const rows = pageEntries.map((u, i) => {
           const globalRank = startIdx + i;
           const badge  = rankBadge(u.level);
@@ -90,7 +94,7 @@ export default {
           const medal  = globalRank < 3 ? PLACE[globalRank] : `#${globalRank + 1}`;
           return [
             medal,
-            `+${u.number.slice(-6)}`,
+            names[i],
             `${badge} Lv${u.level}`,
             `${value}${isSelf}`,
           ];
@@ -122,7 +126,7 @@ export default {
         const value  = mode === 'coins' ? u.coins.toLocaleString() : u.xp.toLocaleString();
         const isSelf = u.number === senderNum ? ' ← you' : '';
         const medal  = globalRank < 3 ? PLACE[globalRank] : `${globalRank + 1}.`;
-        return `${medal} +${u.number.slice(-6).padStart(6)} ${badge} Lv${u.level}  ${label}: ${value}${isSelf}`;
+        return `${medal} ${badge} Lv${u.level}  ${label}: ${value}${isSelf}`;
       });
 
       if (senderRank >= 0 && (senderRank < startIdx || senderRank >= startIdx + PAGE_SIZE)) {
