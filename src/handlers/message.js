@@ -28,7 +28,7 @@ import { maybeBadgeReaction } from '../lib/badgeRealtime.js';
 // Edit text here
 const TEXT = {
   levelUpBody: '🍻 _{name} leveled up',
-  levelUpCaption: '✨ _{name} just hit level {level}_',
+  levelUpCaption: '⚡ *LEVEL UP*\n\n👤 {name}\n🏅 Level {level} · {badge}\n🪙 +{bonus} coins',
   levelUpFooter: 'Tap to view the full profile • © {botName}',
   viewProfile: 'View Profile',
   levelUpFallback: '🎉 _{user} hit level {level}!_',
@@ -142,7 +142,9 @@ export async function awardMessageXp(m, sock) {
 
     const progress = getLevelProgress(bonusResult.after.xp);
     const bar = progressBar(progress.xpIntoLevel, progress.nextLevelXp - progress.currentLevelXp, 10);
-    const name = await getDisplayName(sock, m.sender);
+    const lvlId = await resolveDisplayIdentity(sock, m.sender, m.isGroup ? m.from : null).catch(() => null);
+    const rawName = lvlId?.username || m.pushName || lvlId?.label || 'member';
+    const name = String(rawName).replace(/^@/, '').trim() || 'member';
     const level = bonusResult.after.level;
     const badge = rankBadge(bonusResult.after.level);
 
@@ -169,7 +171,8 @@ export async function awardMessageXp(m, sock) {
       });
       await sock.sendMessage(m.from, {
         image: cardBuf,
-        caption: fill(TEXT.levelUpCaption, { name, level }),
+        caption: fill(TEXT.levelUpCaption, { name, level, badge, bonus: coinBonus }),
+        mentions: [m.sender],
       }, { quoted: m });
       return;
     } catch (err) {
