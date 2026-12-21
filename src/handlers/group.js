@@ -121,9 +121,9 @@ export async function handleGroupParticipantsUpdate(update, sock) {
         await greetingManager.handleLeave(sock, groupJid, participant);
       }
     } else if (action === 'promote') {
-      await greetingManager.handlePromotion(sock, groupJid, participants);
+      await greetingManager.handlePromotion(sock, groupJid, participants.map(normaliseP).filter(Boolean));
     } else if (action === 'demote') {
-      await greetingManager.handleDemotion(sock, groupJid, participants);
+      await greetingManager.handleDemotion(sock, groupJid, participants.map(normaliseP).filter(Boolean));
     }
   } catch (err) {
     console.error('[GROUP] Error in handleGroupParticipantsUpdate:', err.message || err);
