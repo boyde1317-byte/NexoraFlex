@@ -16,7 +16,7 @@ export default {
         bloks.text('NEXORA ALPHA — all 18', 'h1'),
         bloks.divider(),
         bloks.row([bloks.icon('star'), bloks.text('icon + row')]),
-        bloks.row(['https://qu.ax/dmZ2T','https://qu.ax/g2MIU','https://qu.ax/xgMVQ'].map(u => bloks.image(u, 'mediumFeature'))),
+        bloks.row(['https://dl.tmpfiles.org/w7AihUrQL6NY/s1.jpg','https://dl.tmpfiles.org/wCAehHrMHznr/s2.jpg','https://dl.tmpfiles.org/w0AEhyr9H5Yn/s3.jpg'].map(u => bloks.image(u, 'mediumFeature'))),
         bloks.video('https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'),
         bloks.audio('https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3', 'T-Rex roar'),
       ]),
