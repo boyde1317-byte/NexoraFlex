@@ -1,6 +1,7 @@
 import { renderLevelUpCard } from '../../lib/cardEngine.js';
 import { rankBadge } from '../../economy/leveling.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
+import { mixedCard } from '../../lib/interactiveKit.js';
 
 // Edit text here
 const TEXT = {
@@ -24,7 +25,9 @@ export default {
     const badge = rankBadge(level);
     const bonus = 50;
     const card = await renderLevelUpCard({ name, avatarUrl: ppUrl, level, rankBadge: badge, coinBonus: bonus });
-    const caption = TEXT.caption.replace('{name}', name).replace('{level}', level).replace('{badge}', badge).replace('{bonus}', bonus);
-    await sock.sendMessage(m.from, { image: card, caption, mentions: [m.sender] }, { quoted: m });
+    await mixedCard(sock, m.from, { text: '\u200b', image: card, footer: 'Λ NEXORA ALPHA' }, [
+      { kind: 'action', label: '👤 View Profile', cmd: '.profile' },
+      { kind: 'action', label: '🏆 Leaderboard', cmd: '.leaderboard' },
+    ], { quoted: m });
   },
 };

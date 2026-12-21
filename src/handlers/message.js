@@ -169,11 +169,16 @@ export async function awardMessageXp(m, sock) {
       const cardBuf = await renderLevelUpCard({
         name, avatarUrl: ppUrl, level, rankBadge: badge, coinBonus,
       });
-      await sock.sendMessage(m.from, {
+      const sentCard = await mixedCard(sock, m.from, {
+        text: '\u200b',
         image: cardBuf,
-        caption: fill(TEXT.levelUpCaption, { name, level, badge, bonus: coinBonus }),
-        mentions: [m.sender],
-      }, { quoted: m });
+        footer: 'Λ NEXORA ALPHA',
+      }, [
+        { kind: 'action', label: `👤 ${toSmallcaps(TEXT.viewProfile)}`, cmd: `${config.prefix?.[0] || '.'}profile` },
+        { kind: 'action', label: '🏆 Leaderboard', cmd: `${config.prefix?.[0] || '.'}leaderboard` },
+      ], { quoted: m });
+      if (sentCard) return;
+      await sock.sendMessage(m.from, { image: cardBuf }, { quoted: m });
       return;
     } catch (err) {
       console.warn('[XP] level-up image card failed, falling back:', err.message);
