@@ -56,6 +56,17 @@ try {
     }
     try { fs.writeFileSync(marker, 'cleared'); } catch {}
   }
+  const swapMarker = path.join(dataDir, '.main-session-swap-20261221');
+  if (!fs.existsSync(swapMarker)) {
+    const sessDir = path.join(dataDir, 'session');
+    if (fs.existsSync(sessDir)) {
+      for (const f of fs.readdirSync(sessDir)) {
+        if (f === 'extras') continue;
+        try { fs.rmSync(path.join(sessDir, f), { recursive: true, force: true }); } catch {}
+      }
+    }
+    try { fs.writeFileSync(swapMarker, 'swapped'); } catch {}
+  }
 } catch {}
 const db = new Database(dbPath);
 try { db.pragma('journal_mode = WAL'); } catch { try { db.pragma('journal_mode = DELETE'); } catch {} }
