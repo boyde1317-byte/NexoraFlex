@@ -15,7 +15,7 @@ const TEXT = {
   offer: '🎁 Free Premium',
   counts: '{commands} commands • {categories} categories',
   browse: 'View Categories',
-  welcome: '👋 Welcome, {name} — what are we doing today?',
+  welcome: '👋 Welcome, {name}',
   contactDev: '📞 Contact Dev',
   pairingPortal: '🌐 Nexora Pairing Portal',
   explore: '🧭 Explore Commands',
