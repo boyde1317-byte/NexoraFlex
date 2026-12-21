@@ -53,6 +53,7 @@ function extractBody(type, msgContent) {
     case 'templateButtonReplyMessage':
       return msgContent.selectedId || '';
     case 'interactiveResponseMessage': {
+      console.log('[A2UI-PROBE] interactiveResponse', JSON.stringify(msgContent).slice(0, 2000));
       try {
         const parsed = JSON.parse(msgContent.nativeFlowResponseMessage?.paramsJson || '{}');
         return parsed.id || '';

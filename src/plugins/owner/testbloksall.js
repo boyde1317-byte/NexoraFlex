@@ -1,7 +1,7 @@
 import { bloks, sendBloksCard } from '../../lib/bloksWidget.js';
 
 // Edit text here
-const TEXT = { description: '15 bloksWidget components in one surface. Usage: .testbloksall' };
+const TEXT = { description: '13 bloksWidget components in one surface. Usage: .testbloksall' };
 
 export default {
   name: 'testbloksall',
@@ -13,7 +13,7 @@ export default {
   execute: async ({ m, sock }) => {
     const widget = bloks.surface([
       bloks.card([
-        bloks.text('NEXORA ALPHA — all 15', 'h1'),
+        bloks.text('NEXORA ALPHA — all 13', 'h1'),
         bloks.divider(),
         bloks.row([bloks.icon('star'), bloks.text('icon + row')]),
         bloks.row(['https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice1.jpg','https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice2.jpg','https://raw.githubusercontent.com/boyde1317-byte/Uploads/main/bloks/slice3.jpg'].map(u => bloks.image(u, 'mediumFeature'))),
@@ -21,7 +21,7 @@ export default {
       ]),
       bloks.card([
         bloks.checkBox('Enable feature', true),
-        bloks.button('Tap me', { event: { name: 'tap', context: { id: 'all15' } } }),
+        bloks.button('Tap me', { event: { name: 'tap', context: { id: 'all13' } } }),
       ]),
       bloks.list([
         bloks.text('List item 1'),
