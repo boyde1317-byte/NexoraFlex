@@ -1,0 +1,54 @@
+import { fill } from '../../../config/strings.js';
+
+// Edit text here
+const TEXT = {
+  description: 'Chat with Abliterator DeepSeek (default) or Kimi. Usage: .abl <question> | .abl kimi <question>',
+  ask: 'Ask something.\n\nExample:\n{prefix}abl explain quantum computing simply',
+  noKey: 'Abliterator API key not set. Owner: create one at abliterator.ai/keys and set ABLITERATOR_API_KEY.',
+  failed: 'Abliterator request failed: {error}',
+  noAnswer: 'Abliterator returned no answer',
+};
+
+const API_URL = 'https://abliterator.ai/v1/chat/completions';
+const MODELS = {
+  deepseek: 'deepseek-v4.1-flash-abliterated',
+  kimi: 'kimi-k3.1-pro-abliterated',
+};
+
+export default {
+  name: 'abliterator',
+  aliases: ['abl', 'abliterated'],
+  category: 'ai',
+  description: TEXT.description,
+  cooldown: 5000,
+  execute: async ({ m, args, prefix }) => {
+    const p = prefix || '.';
+    let model = MODELS.deepseek;
+    const words = [...args];
+    if (words[0] && MODELS[words[0].toLowerCase()]) {
+      model = MODELS[words.shift().toLowerCase()];
+    }
+    const prompt = String(words.join(' ') || m.quoted?.text || '').trim();
+    if (!prompt) return m.reply(fill(TEXT.ask, { prefix: p }));
+    const key = String(process.env.ABLITERATOR_API_KEY || '').trim();
+    if (!key) return m.reply.error(TEXT.noKey);
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+        signal: AbortSignal.timeout(120000),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      const content = data?.choices?.[0]?.message?.content;
+      const text = Array.isArray(content)
+        ? content.map(c => typeof c === 'string' ? c : c?.text || '').join('').trim()
+        : String(content || '').trim();
+      if (!text) return m.reply.error(TEXT.noAnswer);
+      return m.reply(text);
+    } catch (e) {
+      return m.reply.error(fill(TEXT.failed, { error: e.message }));
+    }
+  },
+};
