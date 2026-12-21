@@ -25,6 +25,14 @@ const TEXT = {
 
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7eSHf42Dcmdd3XA326';
 
+const CAT_DESC = {
+  owner: 'Bot control & settings', general: 'Everyday commands', utility: 'Tools & helpers',
+  group: 'Group management', download: 'Download media', media: 'Images, stickers & audio',
+  fun: 'Games & entertainment', economy: 'Coins, shop & rewards', rpg: 'Adventure & leveling',
+  ai: 'Chat & AI tools', anime: 'Anime & manga', channel: 'Channel tools', games: 'Mini games',
+  logomaker: 'Logo & text art', scp: 'SCP database', standby: 'Standby tools', web: 'Web search & info',
+};
+
 export const primeMenu = {
   id: 9,
   name: 'prime',
