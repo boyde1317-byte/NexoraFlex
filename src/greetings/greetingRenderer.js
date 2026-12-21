@@ -149,12 +149,10 @@ export const greetingRenderer = {
       const groupName = metadata.subject || TEXT.thisGroup;
       const memberCount = metadata.participants ? metadata.participants.length : 1;
       let userMention = mentionLabel(userJid);
-      if (userMention === '@member') {
-        const identity = await resolveDisplayIdentity(sock, userJid, jid).catch(() => null);
-        if (identity?.username) userMention = `@${identity.username}`;
-        else if (identity?.number) userMention = `@${identity.number}`;
-        else if (identity?.pushName) userMention = `@${identity.pushName}`;
-      }
+      const identity = await resolveDisplayIdentity(sock, userJid, jid).catch(() => null);
+      if (identity?.username) userMention = `@${identity.username}`;
+      else if (userMention === '@member' && identity?.number) userMention = `@${identity.number}`;
+      else if (userMention === '@member' && identity?.pushName) userMention = `@${identity.pushName}`;
       const userNumber = userMention.slice(1);
 
       const profilePicUrl = await this.getUserProfilePic(sock, userJid);
