@@ -60,8 +60,7 @@ export const primeMenu = {
 
     const rows = [...byCat.entries()].map(([cat, cmds]) => ({
       id: `${p}menucat ${cat}`,
-      title: `${categoryEmoji(cat)} ${toSmallcaps(cat)} (${cmds.length})`,
-      description: cmds.slice(0, 4).map(c => c.name).join(', ') + (cmds.length > 4 ? ` … +${cmds.length - 4}` : ''),
+      title: `${categoryEmoji(cat)} ${toSmallcaps(cat)} - ${cmds.length}`,
     }));
 
     const fakeProductQuote = buildFakeProductQuote({
