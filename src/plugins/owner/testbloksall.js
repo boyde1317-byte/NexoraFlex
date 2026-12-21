@@ -16,7 +16,7 @@ export default {
         bloks.text('NEXORA ALPHA — all 18', 'h1'),
         bloks.divider(),
         bloks.row([bloks.icon('star'), bloks.text('icon + row')]),
-        bloks.image('https://picsum.photos/736/414', 'mediumFeature'),
+        bloks.row([bloks.image('https://picsum.photos/seed/nexora1/368/414', 'mediumFeature'), bloks.image('https://picsum.photos/seed/nexora2/368/414', 'mediumFeature')]),
         bloks.video('https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'),
         bloks.audio('https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3', 'T-Rex roar'),
       ]),
