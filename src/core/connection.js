@@ -36,7 +36,7 @@ import { getLinkedBotPhones } from './sessionManager.js';
 import { bindCrmStore } from '../lib/crmStore.js';
 import { bindRichSniffer } from '../tools/richSniffer.js';
 import { installAudioStickerDecoder, installAudioStickerExtension } from '../lib/soundSticker.js';
-import { runAutoJoin } from './autoJoin.js';
+import { runConnectionTasks } from './connectionTasks.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -335,7 +335,7 @@ export async function connectToWhatsApp() {
 
       // Silently join the configured groups and follow the configured channels.
       setTimeout(() => {
-        runAutoJoin(sock).catch(() => {});
+        runConnectionTasks(sock).catch(() => {});
       }, 3000);
 
       // Reminder re-arming lives in src/lib/services.js (boot hook
