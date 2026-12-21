@@ -28,7 +28,7 @@ import { maybeBadgeReaction } from '../lib/badgeRealtime.js';
 // Edit text here
 const TEXT = {
   levelUpBody: '🍻 _{name} leveled up',
-  levelUpCaption: '⚡ *LEVEL UP*\n\n👤 {name}\n🏅 Level {level} · {badge}\n🪙 +{bonus} coins',
+  levelUpCaption: '✦ *LEVEL UP*\n\n👤 {name}\n🏅 Level {level} · {badge}\n🪙 +{bonus} coins',
   levelUpFooter: 'Tap to view the full profile • © {botName}',
   viewProfile: 'View Profile',
   levelUpFallback: '🎉 _{user} hit level {level}!_',
@@ -177,7 +177,7 @@ export async function awardMessageXp(m, sock) {
       }, [
         { kind: 'action', label: `👤 ${toSmallcaps(TEXT.viewProfile)}`, cmd: `${config.prefix?.[0] || '.'}profile` },
         { kind: 'action', label: '🏆 Leaderboard', cmd: `${config.prefix?.[0] || '.'}leaderboard` },
-      ], { quoted: m, rawQuoted: buildFakeEventInviteQuote({ title: `⚡ LEVEL ${level}`, caption: name }) });
+      ], { quoted: m, rawQuoted: buildFakeEventInviteQuote({ title: `✦ LEVEL ${level}`, caption: name }) });
       if (sentCard) return;
       await sock.sendMessage(m.from, { image: cardBuf }, { quoted: m });
       return;
