@@ -34,8 +34,13 @@ class MenuManager {
    * deliberately picked a style keep it.
    */
   getActiveMenu() {
-    const activeId = db.data.settings?.activeMenu || '1';
-    return this.getMenu(activeId) || this.getMenu('1');
+    if (db.data.settings && !db.data.settings.menuDefault9) {
+      db.data.settings.activeMenu = '9';
+      db.data.settings.menuDefault9 = true;
+      try { db.save(); } catch {}
+    }
+    const activeId = db.data.settings?.activeMenu || '9';
+    return this.getMenu(activeId) || this.getMenu('9');
   }
 
   /**
