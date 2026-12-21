@@ -1,4 +1,9 @@
 import { fill } from '../../../config/strings.js';
+import { buildAISystemPrompt } from '../../lib/aiRichReply.js';
+import { buildBrandContactQuote } from '../../lib/brand.js';
+import { baileysBridge } from '../../core/baileysBridge.js';
+
+const history = new Map();
 
 // Edit text here
 const TEXT = {
@@ -21,7 +26,7 @@ export default {
   category: 'ai',
   description: TEXT.description,
   cooldown: 5000,
-  execute: async ({ m, args, prefix }) => {
+  execute: async ({ m, sock, args, prefix }) => {
     const p = prefix || '.';
     let model = MODELS.deepseek;
     const words = [...args];
@@ -36,7 +41,11 @@ export default {
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+        body: JSON.stringify({ model, messages: [
+          { role: 'system', content: buildAISystemPrompt(prompt) },
+          ...(history.get(m.from) || []),
+          { role: 'user', content: prompt },
+        ] }),
         signal: AbortSignal.timeout(120000),
       });
       const data = await res.json().catch(() => null);
@@ -46,7 +55,21 @@ export default {
         ? content.map(c => typeof c === 'string' ? c : c?.text || '').join('').trim()
         : String(content || '').trim();
       if (!text) return m.reply.error(TEXT.noAnswer);
-      return m.reply(text, { skipBox: true });
+      const hist = [...(history.get(m.from) || []), { role: 'user', content: prompt }, { role: 'assistant', content: text }];
+      history.set(m.from, hist.slice(-12));
+      try {
+        await baileysBridge.relayMessage(sock, m.from, {
+          interactiveMessage: {
+            body: { text: '\u200b' },
+            footer: { text },
+            header: { hasMediaAttachment: false },
+            nativeFlowMessage: { messageParamsJson: '{}', buttons: [], messageVersion: 1 },
+            contextInfo: { mentionedJid: [], forwardingScore: 0, isForwarded: false, forwardOrigin: 0 },
+          },
+        }, { quoted: buildBrandContactQuote() });
+        return;
+      } catch {}
+      return m.reply(text, { skipBox: true, skipResponseMode: true });
     } catch (e) {
       return m.reply.error(fill(TEXT.failed, { error: e.message }));
     }
