@@ -226,6 +226,7 @@ app.get('/api/health', (req, res) => {
       lastOutgoingTime: connection.lastOutgoingTime,
       lastHealthyTime: connection.lastHealthyTime,
       lastHealthyAge: connection.lastHealthyAge,
+      a2uiProbe: globalThis.__a2uiProbe || null,
     },
     memory: {
       rssMb: Math.round(memUsage.rss / 1024 / 1024),
