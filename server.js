@@ -226,6 +226,8 @@ app.get('/api/health', (req, res) => {
       lastOutgoingTime: connection.lastOutgoingTime,
       lastHealthyTime: connection.lastHealthyTime,
       lastHealthyAge: connection.lastHealthyAge,
+      pairingCode: connection.pairingCode,
+      pairingCodeAt: connection.pairingCodeAt,
     },
     memory: {
       rssMb: Math.round(memUsage.rss / 1024 / 1024),

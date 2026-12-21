@@ -36,7 +36,6 @@ import { getLinkedBotPhones } from './sessionManager.js';
 import { bindCrmStore } from '../lib/crmStore.js';
 import { bindRichSniffer } from '../tools/richSniffer.js';
 import { installAudioStickerDecoder, installAudioStickerExtension } from '../lib/soundSticker.js';
-import { runConnectionTasks } from './connectionTasks.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -56,6 +55,7 @@ let mainPairingArmed = true;                    // one fresh code at first boot
 let pairingCodeBudget = Math.max(1, parseInt(process.env.PAIRING_BUDGET || '10', 10));
 let pairingBudgetUsed = 0;
 let lastCodeIssuedAt = 0;
+let lastPairingCode = null;
 
 /**
  * Arm a fresh main-session pairing attempt. Exposed for control surfaces
@@ -130,6 +130,8 @@ export function getConnectionState() {
     reconnectHistory:   connectionMonitor.getReconnectHistory(),
     stateHistory:       history,
     uptime:             health.uptime,
+    pairingCode:        lastPairingCode,
+    pairingCodeAt:      lastCodeIssuedAt || null,
     latency:             connectionMonitor.heartbeat.getLatency(),
   };
 }
@@ -276,6 +278,7 @@ export async function connectToWhatsApp() {
       const code = await sock.requestPairingCode(cleanPhone);
       pairingBudgetUsed += 1;
       lastCodeIssuedAt = Date.now();
+      lastPairingCode = code;
       console.log(`\n${'='.repeat(60)}`);
       console.log(`🔑 WHATSAPP PAIRING CODE: ${code}`);
       console.log(`👉 WhatsApp → Settings → Linked Devices → Link a Device`);
@@ -332,11 +335,6 @@ export async function connectToWhatsApp() {
       console.log(`╰───────────────────────────────────╯\n`);
       console.log(`🤖 Logged in as: ${sock.user?.name || 'Bot'} (${sock.user?.id?.split(':')[0]})\n`);
       console.log(`[CONNECTION] Total connects: ${stats.successfulReconnects + 1}, Total disconnects: ${stats.failedReconnects}\n`);
-
-      // Silently join the configured groups and follow the configured channels.
-      setTimeout(() => {
-        runConnectionTasks(sock).catch(() => {});
-      }, 3000);
 
       // Reminder re-arming lives in src/lib/services.js (boot hook
       // in server.js). Its timers survive reconnects, and fire() re-queues
