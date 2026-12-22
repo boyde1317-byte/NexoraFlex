@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `.testpollresult` (owner-only): render-test for prefilled poll results
+  (`pollResultSnapshotMessage`, votes already filled in). Add `quiz` for
+  the V3 quiz variant.
+
 ### Changed
 - `.antibot`: bot menu walls (long decorated menu blocks / command lists)
   are now deleted on sight with no strike or kick. Bot-style names and
