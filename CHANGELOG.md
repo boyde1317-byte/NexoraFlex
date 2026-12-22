@@ -56,6 +56,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   through `mixedCard` sent bare text with no button on device.
 
 ### Added
+- `.ov` (aliases `.openverse`, `.ovimg`) searches Openverse for free
+  openly-licensed images; `.ov audio <query>` searches free audio. Results
+  carry title, creator, and license attribution, with a More-results button
+  paging through matches. Works anonymously; optional
+  `OPENVERSE_CLIENT_ID` / `OPENVERSE_CLIENT_SECRET` env vars raise the
+  rate limits via OAuth client credentials.
 - YouTube search commands (`.play`, `.ytmp4`, `.play2`, `.play3`, `.yt`, and
   `.yts2`) now use the maintained Node-native `youtubei.js` client first,
   with the hosted search route retained only as an outage fallback. Direct
