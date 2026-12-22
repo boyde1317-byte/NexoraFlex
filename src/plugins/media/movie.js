@@ -5,7 +5,7 @@ import { strings, fill } from '../../../config/strings.js';
 // Edit text here
 const TEXT = {
   description: 'Lookup movie or series information.',
-  usage: 'Usage: `{prefix}movie <title>`',
+  usage: 'Usage: `{prefix}imdb <title>`',
   movieLookupTitle: 'MOVIE LOOKUP',
   noAwardsListed: 'No awards listed',
   dirCast: '🎬 *{title} ({year})*\n\n⭐ {imdbRating}/10 | ⏱️ {runtime} | 📅 {released}\n🎭 {genre}\n🎬 Dir: {director}\n🌟 Cast: {actors}\n🏆 {data}\n\n{plot}',
@@ -18,8 +18,8 @@ const TEXT = {
 };
 
 export default {
-  name: 'movie',
-  aliases: ['imdb', 'omdb'],
+  name: 'imdb',
+  aliases: ['omdb', 'movieinfo'],
   category: 'media',
   description: TEXT.description,
   cooldown: 5000,
@@ -62,8 +62,8 @@ export default {
           footer: TEXT.movieDbFooter,
         }, [
           { kind: 'action', label: TEXT.findSoundtrack,  cmd: `${prefix}play ${data.Title} soundtrack` },
-          { kind: 'action', label: TEXT.anotherMovie,   cmd: `${prefix}movie` },
-          { kind: 'action', label: TEXT.searchTv,       cmd: `${prefix}movie` },
+          { kind: 'action', label: TEXT.anotherMovie,   cmd: `${prefix}imdb` },
+          { kind: 'action', label: TEXT.searchTv,       cmd: `${prefix}imdb` },
         ], { quoted: m });
       } catch (_) {}
     } catch (err) {
