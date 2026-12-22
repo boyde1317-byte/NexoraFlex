@@ -8,9 +8,10 @@ dotenv.config();
  * module — never instantiate a separate client or call another AI provider
  * directly. This keeps API-key sourcing in exactly one place.
  *
- * All text and vision requests use Groq's OpenAI-compatible API. The
- * Gemini-shaped call surface is kept internally so existing consumers do not
- * need to change, but no Gemini or secondary-provider key is consulted.
+ * Text and vision requests use Groq's OpenAI-compatible API first, with
+ * Cerebras (same gpt-oss-120b model, much faster) as an automatic fallback
+ * when Groq fails and CEREBRAS_API_KEY is set. The Gemini-shaped call
+ * surface is kept internally so existing consumers do not need to change.
  */
 
 let aiClient = null;
@@ -36,16 +37,36 @@ const PROVIDERS = [
     resolveKey: () => process.env.GROQ_API_KEY || '',
     textModel: () => usableTextModel(process.env.GROQ_MODEL),
     visionModel: () => process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
+    mapModel: (model) => model,
+    fallbackModels: (primary, hasImage) => groqFallbackModels(primary, hasImage),
+  },
+  {
+    // Optional fallback: set CEREBRAS_API_KEY to enable. Cerebras serves the
+    // same gpt-oss-120b model as Groq's default, just without the openai/
+    // prefix, at far higher speed. Trial tier is only 5 req/min, so this is
+    // a rescue path when Groq is rate-limited, not the primary.
+    name: 'cerebras',
+    kind: 'openai-compat',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    resolveKey: () => process.env.CEREBRAS_API_KEY || '',
+    textModel: () => process.env.CEREBRAS_MODEL || 'gpt-oss-120b',
+    visionModel: () => process.env.CEREBRAS_VISION_MODEL || 'qwen-3.8-27b',
+    mapModel: (model, hasImage) => {
+      if (model === 'openai/gpt-oss-120b' || model === 'gpt-oss-120b') return 'gpt-oss-120b';
+      if (model === 'qwen/qwen3.8-27b' || model === 'qwen-3.8-27b') return 'qwen-3.8-27b';
+      return hasImage ? 'qwen-3.8-27b' : 'gpt-oss-120b';
+    },
+    fallbackModels: () => [],
   },
 ];
 
 export function hasApiKey() {
-  return !!PROVIDERS[0].resolveKey();
+  return PROVIDERS.some((provider) => !!provider.resolveKey());
 }
 
 export function getActiveProviderName() {
   if (workingProvider) return workingProvider.name;
-  return hasApiKey() ? PROVIDERS[0].name : null;
+  return PROVIDERS.find((provider) => provider.resolveKey())?.name || null;
 }
 
 /* ---------- Gemini-shape normalization (shared helpers) ---------- */
@@ -163,7 +184,7 @@ const providerClients = new Map();
  * Models to try after the primary one. Groq meters per model, so a separate
  * model usually still has headroom when the primary is rate limited.
  */
-function fallbackModels(primary, hasImage) {
+function groqFallbackModels(primary, hasImage) {
   const configured = String(process.env.GROQ_FALLBACK_MODELS || '').split(',').map((m) => m.trim()).filter(Boolean);
   const defaults = hasImage
     ? ['qwen/qwen3.8-27b', 'meta-llama/llama-4-scout-17b-16e-instruct']
@@ -179,9 +200,10 @@ function buildOpenAiCompatClient(provider) {
         const { messages, hasImage } = toOpenAiMessages(contents, config?.systemInstruction);
         // Legacy Gemini model names map to Groq's configured text/vision model.
         const requestedModel = (model || '').startsWith('gemini') ? '' : model;
-        const mappedModel = !requestedModel || RETIRED_TEXT_MODELS.has(requestedModel)
+        const rawModel = !requestedModel || RETIRED_TEXT_MODELS.has(requestedModel)
           ? (hasImage ? provider.visionModel() : provider.textModel())
           : requestedModel;
+        const mappedModel = provider.mapModel(rawModel, hasImage);
 
         const buildBody = (modelName) => {
           const body = { model: modelName, messages };
@@ -196,7 +218,7 @@ function buildOpenAiCompatClient(provider) {
 
         // Groq meters rate limits per model, so a 429 on the primary model is
         // recoverable: retry once on each fallback model before giving up.
-        const models = [mappedModel, ...fallbackModels(mappedModel, hasImage)];
+        const models = [mappedModel, ...provider.fallbackModels(mappedModel, hasImage)];
         let lastError;
         for (const modelName of models) {
           const res = await fetch(`${provider.baseUrl}/chat/completions`, {
@@ -250,19 +272,24 @@ export function getAiClient() {
 
         if (isImageGen) throw new Error(IMAGE_ONLY_MSG);
 
-        const provider = PROVIDERS[0];
-        if (!provider.resolveKey()) throw new Error('No AI provider configured. Set GROQ_API_KEY in .env.');
-        try {
-          const res = await clientFor(provider).models.generateContent(args);
-          if (workingProvider !== provider) {
-            workingProvider = provider;
-            console.log(`[AI CLIENT] Provider active: ${provider.name}`);
+        const providers = PROVIDERS.filter((provider) => provider.resolveKey());
+        if (!providers.length) throw new Error('No AI provider configured. Set GROQ_API_KEY (or CEREBRAS_API_KEY) in .env.');
+        let lastError;
+        for (const provider of providers) {
+          try {
+            const res = await clientFor(provider).models.generateContent(args);
+            if (workingProvider !== provider) {
+              workingProvider = provider;
+              console.log(`[AI CLIENT] Provider active: ${provider.name}`);
+            }
+            return res;
+          } catch (e) {
+            lastError = e;
+            if (providers.length > 1) console.warn(`[aiClient] ${provider.name} failed (${e.message}), trying next provider`);
           }
-          return res;
-        } catch (e) {
-          workingProvider = null;
-          throw e;
         }
+        workingProvider = null;
+        throw lastError;
       },
     },
   };

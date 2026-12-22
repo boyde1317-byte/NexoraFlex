@@ -56,6 +56,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   through `mixedCard` sent bare text with no button on device.
 
 ### Added
+- Cerebras fallback for `.ai`: when Groq fails (e.g. rate-limited) and
+  `CEREBRAS_API_KEY` is set, the shared AI client automatically retries on
+  Cerebras with the same gpt-oss-120b model (mapped from
+  `openai/gpt-oss-120b`). Groq stays primary; without the key nothing
+  changes.
 - `.ov` (aliases `.openverse`, `.ovimg`) searches Openverse for free
   openly-licensed images; `.ov audio <query>` searches free audio. Results
   carry title, creator, and license attribution, with a More-results button
