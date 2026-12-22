@@ -34,6 +34,11 @@ const TEXT = {
   latencyCard: '## ◈ Latency\n\n› Bot Ping : **{latency} ms**\n› API Ping : **{apiLatency} ms**\n› Status   : **{status}**',
   memoryCard: '## ◈ Memory\n\n› Used : **{used} / {total}**\n› Bar  : **{bar}** {pct}%',
   cpuCard: '## ◈ CPU\n\n› Model : {model}\n› Cores : **{cores}**\n› Load  : **{load}**',
+  pollTitle: '🏓 {botName} Ping',
+  pollLatency: 'Latency (ms)',
+  pollApi: 'API ping (ms)',
+  pollRam: 'RAM used (%)',
+  pollUptime: 'Uptime (min)',
 };
 
 const _fmtRam = (b) => {
@@ -127,7 +132,7 @@ export default {
   cooldown: 2000,
   execute: async ({ m, sock, args }) => {
     const styleArg = (args?.[0] || '').toLowerCase();
-    const style = ['html', 'card', 'rich', 'full', 'network', 'text', 'classic'].includes(styleArg)
+    const style = ['html', 'card', 'rich', 'full', 'network', 'text', 'classic', 'poll'].includes(styleArg)
       ? (styleArg === 'rich' ? 'card' : styleArg === 'classic' ? 'text' : styleArg)
       : 'html';
 
@@ -140,6 +145,31 @@ export default {
     else if (latency < 400) pool = 'ping_normal';
     else                    pool = 'ping_slow';
     const comment = getRandomResponse(pool, latency);
+
+    if (style === 'poll') {
+      try {
+        const t0 = performance.now();
+        await fetch('https://httpbin.org/get', { signal: AbortSignal.timeout(5000) }).catch(() => null);
+        const apiLatency = Math.round(performance.now() - t0);
+        const totalRam = os.totalmem();
+        const ramPct = Math.round(((totalRam - os.freemem()) / totalRam) * 100);
+        await sock.sendMessage(m.from, {
+          pollResult: {
+            name: fill(TEXT.pollTitle, { botName: brand.name }),
+            votes: [
+              { name: TEXT.pollLatency, voteCount: latency },
+              { name: TEXT.pollApi, voteCount: apiLatency },
+              { name: TEXT.pollRam, voteCount: ramPct },
+              { name: TEXT.pollUptime, voteCount: Math.floor(process.uptime() / 60) },
+            ],
+            pollType: 0,
+          },
+        }, { quoted: m });
+        return;
+      } catch (err) {
+        console.warn('[ping] poll tier failed, using classic ping:', err.message);
+      }
+    }
 
     // Full style exposes public-IP geolocation, so it stays opt-in.
     if (style === 'full' || style === 'network') {
@@ -161,7 +191,7 @@ export default {
       }
     }
 
-    if (style !== 'text' && capabilities.richResponse) {
+    if (style !== 'text' && style !== 'poll' && capabilities.richResponse) {
       try {
         const t0 = performance.now();
         await fetch('https://httpbin.org/get', { signal: AbortSignal.timeout(5000) }).catch(() => null);

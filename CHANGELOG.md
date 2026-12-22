@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `.ping poll`: ping results as a prefilled poll-results card — latency,
+  API ping, RAM % and uptime minutes as the vote counts. Falls back to
+  classic text ping if the poll send fails.
 - `.testpollresult` (owner-only): render-test for prefilled poll results
   (`pollResultSnapshotMessage`, votes already filled in). Add `quiz` for
   the V3 quiz variant.
