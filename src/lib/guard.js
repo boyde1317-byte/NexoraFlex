@@ -528,32 +528,18 @@ export function isBotName(name) {
   return BOT_NAME_RE.test(n) || BOT_MD_RE.test(n);
 }
 
-export function scoreBotMessage({ pushName, body, knownCommands }) {
-  const reasons = [];
-  let score = 0;
-
-  if (isBotName(pushName)) {
-    score += 4;
-    reasons.push(`name "${pushName}" matches bot patterns`);
-  }
-
+// A bot menu wall: the long decorated text block bots dump when someone
+// runs their menu command. Menu walls are deleted on sight, never struck:
+// the message is the problem, and a human quoting one should not collect
+// warnings toward a kick.
+export function isMenuWall(body) {
   const text = body || '';
-  if (text) {
-    const boxHits = (text.match(BOX_CHARS) || []).length;
-    if (boxHits >= 6) {
-      score += 2;
-      reasons.push(`decorated bot menu (${boxHits} box chars)`);
-    }
-
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    const cmdLines = lines.filter((l) => /^[.!$#*/]/.test(l)).length;
-    if (cmdLines >= 4 && /(menu|command|prefix|cmd)/i.test(text)) {
-      score += 2;
-      reasons.push(`command list (${cmdLines} command lines)`);
-    }
-  }
-
-  return { score, reasons };
+  if (!text) return false;
+  const boxHits = (text.match(BOX_CHARS) || []).length;
+  if (boxHits >= 6) return true;
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const cmdLines = lines.filter((l) => /^[.!$#*/]/.test(l)).length;
+  return cmdLines >= 4 && /(menu|command|prefix|cmd)/i.test(text);
 }
 
 const CMD_STREAK = new Map(); // `${jid}:${sender}` -> [timestamps]

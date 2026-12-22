@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- `.antibot`: bot menu walls (long decorated menu blocks / command lists)
+  are now deleted on sight with no strike or kick. Bot-style names and
+  foreign-command streaks (3 in 5 minutes) still earn strikes toward
+  removal, and admins stay fully exempt so they can use bots in the group
+  (whitelist a separate bot account an admin owns).
+### Changed
 - Simplified strings: common bot text now lives in plain English in
   `config/strings.js` (one string per key, `{placeholder}` values), and each
   plugin keeps its own wording in a `TEXT` block at the top of the file, so

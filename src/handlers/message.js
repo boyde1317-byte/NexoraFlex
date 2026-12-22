@@ -64,7 +64,7 @@ function antiwordRe(word) {
   }
   return re;
 }
-import { isBotName, scoreBotMessage, trackForeignCommand, resetBotTracker } from '../lib/guard.js';
+import { isBotName, isMenuWall, trackForeignCommand, resetBotTracker } from '../lib/guard.js';
 import { rememberDevice } from '../lib/socket.js';
 import { downloadMediaMessage } from 'baileys';
 import { getRandomResponse } from '../nexora-messages.js';
@@ -526,17 +526,13 @@ try {
             const known = new Set([...client.commands.keys()]);
             for (const [alias, primary] of client.aliases) { known.add(alias); known.add(primary); }
             const nameHit   = isBotName(rawMessage.pushName);
-            const sig       = scoreBotMessage({ pushName: rawMessage.pushName, body, knownCommands: known });
             const streaking = trackForeignCommand(jid, sender, body, known);
 
             // Identity tier: bot-style NAME. Names alone are weak
             // evidence (humans get named "*_MD" too), so this routes
             // through the shared strike system instead of an instant
-            // kick. Behavioral signals are scored below the same way.
+            // kick.
             if (nameHit) {
-              // A bot-style name alone is not proof — humans get named
-              // "*_MD" too. Route through the shared strike system so a
-              // false positive costs a warning, not membership.
               await strikeAndKick(sock, {
                 jid, sender, key: m.key,
                 reason: fill(TEXT.antiBotName, { name: rawMessage.pushName }),
@@ -545,23 +541,20 @@ try {
               return;
             }
 
-
-            let score = sig.score + (streaking ? 1 : 0);
-
-            // Borderline: corroborate with a profile-picture check (bots
-            // usually have no pfp). Only fetched when sync score is 2, so
-            // this adds at most one light lookup per borderline sender.
-            if (score === 2) {
-              try {
-                const pfp = await sock.profilePictureUrl?.(sender, 'url');
-                if (!pfp) score += 1;
-              } catch (_) { /* lookup failed — keep score */ }
+            // Menu wall: bots dump long decorated menu blocks. Delete
+            // the block only — no strike, no warning, no kick. Admins
+            // never reach here (exempt above), so admins can use bots.
+            if (isMenuWall(body)) {
+              await sock.sendMessage(jid, { delete: m.key }).catch(() => {});
+              return;
             }
 
-            if (score >= 3) {
+            // Foreign-command streak: 3 commands for another bot in
+            // 5 minutes strikes on its own.
+            if (streaking) {
               await strikeAndKick(sock, {
                 jid, sender, key: m.key,
-                reason: fill(TEXT.antiBotBehavior, { reasons: [...sig.reasons, ...(streaking ? ['foreign command streak'] : [])].join('; ') }),
+                reason: fill(TEXT.antiBotBehavior, { reasons: 'foreign command streak' }),
               });
               resetBotTracker(jid, sender);
               return;
