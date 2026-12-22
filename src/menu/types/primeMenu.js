@@ -31,6 +31,7 @@ const CAT_DESC = {
   fun: 'Games & entertainment', economy: 'Coins, shop & rewards', rpg: 'Adventure & leveling',
   ai: 'Chat & AI tools', anime: 'Anime & manga', channel: 'Channel tools', games: 'Mini games',
   logomaker: 'Logo & text art', scp: 'SCP database', standby: 'Standby tools', web: 'Web search & info',
+  developer: 'Hash, JSON, JWT & UUID',
 };
 
 export const primeMenu = {
