@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- `.translate` now replies casually: plain text quoting the original
+  message, translation only — no rich card, buttons, header or
+  progress message.
 - `.translate` is now AI-first: the AI detects the source language and
   translates to English by default (`.translate to spanish`,
   `.translate french <text>` still work). Google Translate is now only

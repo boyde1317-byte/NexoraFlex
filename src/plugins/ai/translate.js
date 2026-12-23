@@ -9,8 +9,6 @@
  */
 import { translateText } from '../../lib/downloader.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
-import { mixedCard } from '../../lib/interactiveKit.js';
-import { DownloadProgress } from '../../lib/downloader.js';
 import { getAiClient, hasApiKey } from '../../assets/aiClient.js';
 import { db } from '../../database/db.js';
 import { fill } from '../../../config/strings.js';
@@ -27,9 +25,6 @@ const TEXT = {
   aiReturnedNothing: "AI returned nothing.",
   transcriptionFailedStatus: "Transcription failed ({status}).",
   theVoiceNoteWas: "The voice note was silent.",
-  labelCopyTranslation: "📋 Copy Translation",
-  labelBackDetectedfrom: "🔁 Back to {detectedFrom}",
-  footerNexoraEngineTranslate: "NEXORA • {engine} Translate",
 };
 
 const GROQ_BASE = 'https://api.groq.com/openai/v1';
@@ -223,7 +218,6 @@ export default {
     let text = argText;
 
     // Voice-note reply: transcribe first
-    let transcribedFromVoice = false;
     if (!text && m.quoted) {
       const q = m.quoted;
       if (q.type === 'audioMessage' || q.type === 'pttMessage') {
@@ -234,7 +228,6 @@ export default {
         try {
           const buf = await q.download();
           text = await transcribeVoice(buf, groqKey);
-          transcribedFromVoice = true;
         } catch (err) {
           return await m.reply.error(fill(TEXT.couldnTranscribeVoiceNote, { error: (err.message) }));
         }
@@ -248,50 +241,30 @@ export default {
     }
 
     await withReactionStatus(m, async () => {
-      const progress = new DownloadProgress(sock, m.from, m);
-      await progress.start(`Translating to ${LANG_NAMES[targetLang] || targetLang}`);
       try {
         let result;
-        let engine = 'AI';
-        let detectedFrom = null;
         try {
           // AI primary: detects the source language, translates to target
           if (!hasApiKey()) throw new Error('AI not configured');
           const aiOut = await aiTranslateChunked(text, targetLang);
           result = aiOut.text;
-          detectedFrom = aiOut.from && aiOut.from !== targetLang ? aiOut.from : null;
         } catch (aiErr) {
           // AI down / unconfigured → Google fallback
           const out = await translateChunked(text, targetLang);
           result = out.text;
-          detectedFrom = out.from && out.from !== targetLang ? out.from : null;
-          engine = 'Google';
         }
 
-        await progress.done();
-
-        const fromLabel = detectedFrom
-          ? `${LANG_NAMES[detectedFrom] || detectedFrom.toUpperCase()} → `
-          : '';
-        const toLabel = LANG_NAMES[targetLang] || targetLang.toUpperCase();
-
-        const buttons = [
-          { kind: 'copy', label: TEXT.labelCopyTranslation, value: result },
-        ];
-        // Reverse-translate the RESULT back — only fits when short
-        if (detectedFrom && result.length <= 200) {
-          buttons.push({
-            kind: 'action',
-            label: fill(TEXT.labelBackDetectedfrom, { detectedFrom: (LANG_NAMES[detectedFrom] || detectedFrom.toUpperCase()) }),
-            cmd: `${p}translate ${detectedFrom} ${result.replace(/\n/g, ' ')}`,
-          });
-        }
-
-        const voiceNote = transcribedFromVoice ? '_Transcribed from a voice note._\n\n' : '';
-        await mixedCard(sock, m.from, {
-          text: `🌐 *${fromLabel}${toLabel}*\n\n${voiceNote}${result}`,
-          footer: fill(TEXT.footerNexoraEngineTranslate, { engine }),
-        }, buttons, { quoted: m });
+        // Casual direct reply: translation only, quoting the original
+        // message — no card, buttons, header or progress message.
+        const quotedOriginal = m.quoted?.message && Object.keys(m.quoted.message).length
+          ? { key: m.quoted.key, message: m.quoted.message }
+          : m;
+        await m.reply(result, {
+          quoted: quotedOriginal,
+          skipBox: true,
+          skipAdReply: true,
+          skipResponseMode: true,
+        });
       } catch (err) {
         await m.reply.error(fill(TEXT.translationFailedError, { error: (err.message) }));
         throw err;
