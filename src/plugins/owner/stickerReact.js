@@ -198,7 +198,7 @@ export default {
         const removed = resetReactionStickers();
         return m.reply.success(`Deleted ${removed} saved sticker reaction${removed === 1 ? '' : 's'}.`);
       }
-      if (sub === 'auto') return m.reply.warn('Automatic reactions are intentionally not enabled. Use *.rstc* on a specific replied-to message to avoid a global message hook.');
+      if (sub === 'auto') return m.reply.success('Automatic sticker reactions are ON — the bot reacts with a random saved sticker instead of emoji everywhere. Save stickers with *.rstc add*.');
       if (!sub || /^\d+$/.test(sub) || sub === 'random') return await sendReactions(sock, m, args);
       return m.reply.info(usage(prefix || '.'));
     } catch (error) {

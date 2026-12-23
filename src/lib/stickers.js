@@ -332,6 +332,59 @@ export function clearSentReactions() {
   writeReactionStore(store);
 }
 
+// --- automatic sticker reactions (replace emoji reactions everywhere) ---
+// Every bot emoji reaction (m.react, cosmetics lifecycle, direct
+// sock.sendMessage({ react }) in plugins) is intercepted at the socket
+// wrapper and routed here: a random saved .rstc sticker is annotated on
+// the target message instead. Emoji is only the fallback when no sticker
+// is saved or the annotation fails. An empty emoji (clear reaction)
+// stays a clear, and also removes the last auto sticker on that message.
+// Lifecycle reacts (processing -> success) replace the previous auto
+// sticker instead of stacking annotations.
+const lastAutoReaction = new Map(); // `${jid}:${parentId}` -> sent message id
+const MAX_AUTO_REACTION_KEYS = 500;
+
+export async function reactWithStickerOrEmoji(sock, jid, key, emoji, sendEmoji, deps = {}) {
+  const list = deps.listReactionStickers || listReactionStickers;
+  const annotate = deps.annotateSticker || annotateSticker;
+  const trackKey = key?.id ? `${jid}:${key.id}` : null;
+
+  const clearPrevious = async () => {
+    if (!trackKey || !lastAutoReaction.has(trackKey)) return;
+    const prevId = lastAutoReaction.get(trackKey);
+    lastAutoReaction.delete(trackKey);
+    try {
+      await sock.sendMessage(jid, { delete: { remoteJid: jid, fromMe: true, id: prevId } });
+    } catch (_) { /* already gone */ }
+  };
+
+  if (!emoji) {
+    await clearPrevious();
+    return sendEmoji();
+  }
+  let entries = [];
+  try { entries = list() || []; } catch (_) { entries = []; }
+  if (!entries.length || !key?.id) return sendEmoji();
+
+  const entry = entries[Math.floor(Math.random() * entries.length)];
+  try {
+    const webp = Buffer.from(entry.webpBase64, 'base64');
+    if (!webp.length) throw new Error('Saved sticker is empty');
+    const generated = await annotate(sock, jid, { parentKey: key, sticker: webp });
+    await clearPrevious();
+    if (trackKey && generated?.key?.id) {
+      if (lastAutoReaction.size >= MAX_AUTO_REACTION_KEYS) {
+        lastAutoReaction.delete(lastAutoReaction.keys().next().value);
+      }
+      lastAutoReaction.set(trackKey, generated.key.id);
+      try { trackSentReaction({ chat: jid, id: generated.key.id, parentId: key.id }); } catch (_) {}
+    }
+    return generated;
+  } catch (_) {
+    return sendEmoji();
+  }
+}
+
 // --- audio sticker link lookup (was audioStickerLink.js) ---
 // Two-hop lookup: quoted image -> its contextInfo.stanzaId -> the sound.
 // Quoted copies may lose contextInfo, so fall back to the CRM archive.

@@ -187,6 +187,18 @@ export function attachOutgoingTracker(sock) {
   try {
     const origSend = sock.sendMessage.bind(sock);
     sock.sendMessage = async (jid, content, options) => {
+      // Sticker reactions replace emoji reactions everywhere: any
+      // { react: { text, key } } send (m.react, cosmetics, direct plugin
+      // calls) becomes a saved .rstc sticker annotation, emoji fallback.
+      if (content && typeof content === 'object' && content.react && !options?.nexoraEmojiReact) {
+        try {
+          const { reactWithStickerOrEmoji } = await import('./stickers.js');
+          return await reactWithStickerOrEmoji(
+            sock, jid, content.react.key, content.react.text,
+            () => origSend(jid, content, options),
+          );
+        } catch (_) { /* fall through to the plain emoji reaction */ }
+      }
       const res = await origSend(jid, content, options);
       try {
         const skip = content && typeof content === 'object' && (content.delete || content.react);

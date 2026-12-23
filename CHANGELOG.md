@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- Sticker reactions replace emoji reactions everywhere: any bot reaction
+  (command lifecycle, plugin reacts) now annotates a random saved
+  `.rstc` sticker on the message, replacing the previous auto sticker
+  instead of stacking. Emoji is only the fallback when no sticker is
+  saved or the annotation fails; clearing a reaction removes the auto
+  sticker too.
 - `.dl` YouTube: if audio is sent instead of video it now says so —
   no more silent audio swap.
 - `.ytmp4` / `.dl` large videos: the 64 MB cap was ours, not the
