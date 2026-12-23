@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- `.antispam on/off/status` card: short friendly text and exactly one
+  button (the toggle back). No long explanation, no extra buttons.
 - `.ping` now defaults to the poll-results card (bare `.ping` = poll).
   Explicit styles unchanged: `.ping html`, `.ping card`, `.ping full`,
   `.ping text`. Poll failure still falls back to classic text ping.

@@ -4,17 +4,17 @@ import { fill } from '../../../config/strings.js';
 
 // Edit text here
 const TEXT = {
-  description: 'Smart anti-spam: per-sender flood waves, duplicate spam and virtex are deleted from the start, reported, and the sender kicked — even admins. Private chats are always protected (report + block).',
+  description: 'Keeps this group protected from spam.',
   onLabel: '✅ ON',
   offLabel: '❌ OFF',
-  text: '🛡️ *ANTI-SPAM PROTECTION*\n\nCurrent status: *{status}*\n\nPer-sender detection only — a busy group never triggers it. One person flooding in waves, repeating the same text, or sending virtex gets the whole wave deleted, reported, and kicked, even if admin.',
+  text: '🛡️ Anti-spam is currently *{status}*.\n\nThis group is protected — just chat normally. 🙂',
   footer: 'Protects against flood spam',
   title: '⚙️ Anti-Spam Settings ({status})',
   title2: 'Protection Control',
   title3: '✅ Enable Protection',
-  rowDescription: 'Delete wave + report + kick spammer (even admins)',
+  rowDescription: 'Keep this group protected',
   title4: '❌ Disable Protection',
-  rowDescription2: 'Allow unlimited message rate',
+  rowDescription2: 'Turn protection off',
   title5: '📊 Check Status',
   rowDescription3: 'Show current protection state',
   title6: 'Related Settings',
@@ -24,19 +24,17 @@ const TEXT = {
   rowDescription5: 'Sticker protection settings',
   onLabel2: '✅ Enabled',
   offLabel2: '❌ Disabled',
-  text2: '🛡️ *ANTI-SPAM STATUS*\n\nAnti-spam protection is currently *{status}* in this group.\n\n_Rules (per sender): 8+ msgs/10s, repeated waves, same text 4x, or virtex → delete from start + report + kick. Fast typing only warns._',
-  footer2: 'Spam waves are deleted and senders kicked.',
-  footer3: 'No flood limits in place.',
-  label: 'Disable Now',
-  label2: 'Enable Now',
-  label3: 'Group Info',
+  text2: '🛡️ Anti-spam is *{status}* in this group.\n\nAll good — just chat normally. 🙂',
+  footer2: 'This group is protected',
+  footer3: 'Protection is off',
+  label: 'Disable',
+  label2: 'Enable',
   title9: 'ANTI-SPAM',
-  result: '🔒 *Anti-spam protection ENABLED*\n\nFlood waves, duplicate spam and virtex from one sender are deleted from the start, reported to WhatsApp, and the sender kicked — even admins. Busy group chat is never mistaken for spam.',
-  result2: '🔓 *Anti-spam protection DISABLED*\n\nMembers may message at any rate.',
+  result: '🛡️ Anti-spam is on — this group is protected. 🙂',
+  result2: '🛡️ Anti-spam is off for this group.',
   footer4: 'Setting saved for this group',
-  label4: 'Disable Again',
-  label5: 'Re-enable',
-  label6: 'Anti-Sticker Settings',
+  label4: 'Disable',
+  label5: 'Enable',
   body: 'Setting saved',
 };
 
@@ -79,7 +77,6 @@ export default {
         footer: enabled ? TEXT.footer2 : TEXT.footer3,
       }, [
         { label: enabled ? TEXT.label : TEXT.label2, cmd: `${p}antispam ${enabled ? 'off' : 'on'}` },
-        { label: TEXT.label3,                               cmd: `${p}groupinfo` },
       ], { title: TEXT.title9, body: status, thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
     }
 
@@ -96,8 +93,6 @@ export default {
       footer: TEXT.footer4,
     }, [
       { label: enable ? TEXT.label4 : TEXT.label5, cmd: `${p}antispam ${enable ? 'off' : 'on'}` },
-      { label: TEXT.label6,                 cmd: `${p}antisticker` },
-      { label: TEXT.label3,                           cmd: `${p}groupinfo` },
     ], { title: TEXT.title9, body: TEXT.body, thumbnailUrl, originalImageUrl: thumbnailUrl }, { quoted: m });
   },
 };
