@@ -78,7 +78,9 @@ async function requestKitani(prompt) {
 
     if (!response.ok) {
       if (response.status === 429) throw new Error(TEXT.dailyLimit);
-      if (response.status === 401 || response.status === 403) throw new Error(TEXT.rejectedApiKey);
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(`${TEXT.rejectedApiKey} (HTTP ${response.status}: ${getErrorDetail(data, response.status).slice(0, 160)})`);
+      }
       throw new Error(getErrorDetail(data, response.status).slice(0, 300));
     }
 
