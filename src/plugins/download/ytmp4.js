@@ -1,6 +1,6 @@
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard, selectMenu } from '../../lib/interactiveKit.js';
-import { youtubeSearch, youtubeVideoBuffer, isUrl } from '../../lib/downloader.js';
+import { youtubeSearch, youtubeVideoFile, isUrl } from '../../lib/downloader.js';
 import { DownloadProgress } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
 
@@ -44,12 +44,12 @@ export default {
         const progress = new DownloadProgress(sock, m.from, m);
         await progress.start(TEXT.downloading);
         try {
-          // Download the file first and send the buffer — handing
+          // Download to a temp file first and send from disk — handing
           // WhatsApp a raw googlevideo URL let its servers fetch a
           // throttled, truncated copy that arrived with a title and
-          // thumbnail but wouldn't play. The helper caps at 64 MB and
-          // retries the hosted route when yt-dlp can't get it.
-          const video = await youtubeVideoBuffer(query);
+          // thumbnail but wouldn't play. No size cap; the file streams
+          // to /tmp so a large video never sits in RAM.
+          const video = await youtubeVideoFile(query);
 
           await progress.done(`✅ ${video.title || 'Video downloaded'}!`);
 
@@ -58,11 +58,15 @@ export default {
             video.author ? `👤 ${video.author}` : null,
           ].filter(Boolean).join('\n');
 
-          await sock.sendMessage(m.from, {
-            video: video.buffer,
-            mimetype: 'video/mp4',
-            caption: meta,
-          }, { quoted: m });
+          try {
+            await sock.sendMessage(m.from, {
+              video: { url: video.filePath },
+              mimetype: 'video/mp4',
+              caption: meta,
+            }, { quoted: m });
+          } finally {
+            await video.cleanup();
+          }
           return await mixedCard(sock, m.from, {
             text: TEXT.needItAsAudio,
             footer: TEXT.mdYouTubeVideoFooter,

@@ -14,12 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
-- `.dl` YouTube: uses the same lower-quality ladder, and if audio is
-  sent instead of video it now says so — no more silent audio swap.
-- `.ytmp4` large videos: when the 720p file exceeds the 64 MB cap it
-  now retries at 480p, then 360p, then 240p instead of failing with
-  "file too large". If even 240p is too large it says so plainly and
-  suggests `.ytmp3`.
+- `.dl` YouTube: if audio is sent instead of video it now says so —
+  no more silent audio swap.
+- `.ytmp4` / `.dl` large videos: the 64 MB cap was ours, not the
+  hosts' — removed. Videos stream to a temp file (no whole-file RAM
+  buffer) at best ≤720p quality; the 480/360/240p ladder now runs
+  only when a host or the disk itself rejects the size. The 48 MB
+  audio cap is gone too.
 - `.translate` now replies casually: plain text quoting the original
   message, translation only — no rich card, buttons, header or
   progress message.

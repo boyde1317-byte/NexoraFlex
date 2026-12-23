@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
-import { youtubeSearch, youtubeAudioBuffer, youtubeVideoBuffer } from '../../lib/downloader.js';
+import { youtubeSearch, youtubeAudioBuffer, youtubeVideoFile } from '../../lib/downloader.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here
@@ -187,12 +187,13 @@ export async function resolvePlay3Media(url, res) {
         mimetype: audio.mimetype || 'audio/mpeg',
       };
     }
-    const video = await youtubeVideoBuffer(url);
+    const video = await youtubeVideoFile(url);
     return {
       status: true,
       source: video.source || 'yt-dlp',
       title: video.title || TEXT.youTubeMediaTitle,
-      buffer: video.buffer,
+      filePath: video.filePath,
+      cleanup: video.cleanup,
       mimetype: video.mimetype || 'video/mp4',
     };
   } catch (err) {
@@ -437,8 +438,12 @@ export default {
           audioBuf = Buffer.from(await audioRes.arrayBuffer());
         }
         await sock.sendMessage(m.from, { audio: audioBuf, mimetype: result.mimetype || 'audio/mpeg', fileName: `${result.title}.mp3` }, { quoted: m });
-      } else if (result.buffer) {
-        await sock.sendMessage(m.from, { video: result.buffer, mimetype: result.mimetype || 'video/mp4', caption: fill(TEXT.md3, { title: result.title }) }, { quoted: m });
+      } else if (result.filePath) {
+        try {
+          await sock.sendMessage(m.from, { video: { url: result.filePath }, mimetype: result.mimetype || 'video/mp4', caption: fill(TEXT.md3, { title: result.title }) }, { quoted: m });
+        } finally {
+          if (result.cleanup) await result.cleanup();
+        }
       } else {
         await sock.sendMessage(m.from, { video: { url: result.download_url }, caption: fill(TEXT.md3, { title: result.title }), mimetype: 'video/mp4' }, { quoted: m });
       }

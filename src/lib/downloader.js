@@ -19,6 +19,13 @@
  *    particular response envelope
  */
 
+import { createWriteStream } from 'node:fs';
+import { mkdtemp, open, readFile, rm, statfs } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 // ── Backend endpoints ─────────────────────────────────────────────────────────
 // Primary + fallback backends for download commands. If the primary goes down,
 // we automatically retry on the fallback before surfacing the error.
@@ -348,7 +355,7 @@ export async function youtubeDownload(url, { preferMp4 = false, maxHeight = 720,
  *
  * @returns {Promise<{buffer,mimetype,title,author,thumbnail,duration,source}>}
  */
-export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = {}) {
+export async function youtubeAudioBuffer(url) {
   const reasons = [];
 
   // Hosted scrapers (ytdown / ytultra) with the old expiry retry. (tioo / loader.to) with the old expiry retry.
@@ -356,7 +363,7 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
     try {
       const data = await youtubeDownload(url);
       if (!data.mp3) throw new Error('no audio stream in the response');
-      const { buffer, mimetype } = await downloadMediaBuffer(data.mp3, { timeoutMs: 180000 });
+      const { buffer, mimetype } = await downloadMediaBuffer(data.mp3, { timeoutMs: 180000, maxBytes: 0 });
       if (!isPlausibleMedia(buffer)) throw new Error('the source returned something that is not audio');
       return {
         buffer,
@@ -376,36 +383,103 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
 }
 
 /**
- * YouTube URL → ready-to-send video buffer (≤720p mp4).
+ * Stream a media URL to a temp file on the container's ephemeral disk
+ * (/tmp — never the session volume). No size cap of our own: the only
+ * ceiling is actual free disk space (minus a small reserve), checked
+ * upfront from Content-Length and again while streaming. This keeps a
+ * 175MB+ video out of RAM entirely.
  *
- * Same reason as youtubeAudioBuffer: a googlevideo URL is IP-bound and
- * throttled, so handing it to WhatsApp as `{ video: { url } }` lets
- * WhatsApp's servers fetch a truncated copy — the message arrives with a
- * title and thumbnail but the file won't play ("something is wrong with
- * the video file"). Download the file first via yt-dlp (which ranges and
- * retries) and send the buffer instead.
- *
- * @returns {Promise<{buffer,mimetype,title,author,thumbnail,duration,source}>}
+ * @returns {Promise<{filePath,dir,sizeBytes,mimetype,cleanup}>}
  */
-export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = {}) {
+export async function downloadMediaToTempFile(url, { timeoutMs = 600000, ext = 'mp4' } = {}) {
+  const response = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+  });
+  if (!response.ok) {
+    throw new Error(`stream fetch failed (HTTP ${response.status})`);
+  }
+  const mimetype = (response.headers.get('content-type') || '').split(';')[0].trim() || 'application/octet-stream';
+  if (/^(text\/html|text\/plain|application\/json|application\/xml|text\/xml)/i.test(mimetype)) {
+    throw new Error(`stream returned ${mimetype} instead of media — the source is likely down or the link expired`);
+  }
+  if (!response.body) throw new Error('empty stream');
+
+  const dir = await mkdtemp(path.join(tmpdir(), 'nexora-dl-'));
+  const filePath = path.join(dir, `media.${ext}`);
+  const cleanup = () => rm(dir, { recursive: true, force: true }).catch(() => {});
+  try {
+    // Real ceiling only: free space on the temp filesystem.
+    let limit = Infinity;
+    try {
+      const fsStat = await statfs(dir);
+      limit = Number(fsStat.bavail) * Number(fsStat.bsize) - 32 * 1024 * 1024;
+    } catch (_) { /* statfs unavailable — stream without a pre-check */ }
+    const len = Number(response.headers.get('content-length') || 0);
+    if (len && len > limit) {
+      throw new Error(`not enough disk space for that file (${(len / 1024 / 1024).toFixed(1)} MB)`);
+    }
+    let sizeBytes = 0;
+    const counter = new Transform({
+      transform(chunk, _enc, cb) {
+        sizeBytes += chunk.length;
+        if (sizeBytes > limit) return cb(new Error('not enough disk space for that file'));
+        cb(null, chunk);
+      },
+    });
+    await pipeline(Readable.fromWeb(response.body), counter, createWriteStream(filePath));
+    if (!sizeBytes) throw new Error('empty stream');
+    return { filePath, dir, sizeBytes, mimetype, cleanup };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+}
+
+async function headBytes(filePath, n = 16) {
+  const fh = await open(filePath, 'r');
+  try {
+    const buf = Buffer.alloc(n);
+    const { bytesRead } = await fh.read(buf, 0, n, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+}
+
+// A host (or the disk) refusing the file's size is the ONLY reason to
+// drop a quality rung now — there is no size cap in our code.
+const HOST_SIZE_REJECT = /file too large|payload too large|HTTP 413|HTTP 416|range not satisfiable|not enough disk|ENOSPC/i;
+
+/**
+ * YouTube URL → ready-to-send video file (best ≤720p mp4, streamed to a
+ * temp file — no 64MB code cap, no whole-file RAM buffer). The quality
+ * ladder (720 -> 480 -> 360 -> 240) runs only when a host or the disk
+ * rejects the size. Caller MUST call cleanup() after sending.
+ *
+ * @returns {Promise<{filePath,sizeBytes,cleanup,mimetype,title,author,thumbnail,duration,quality,source}>}
+ */
+export async function youtubeVideoFile(url) {
   const reasons = [];
   const seen = new Set();
   const note = (msg) => { if (!seen.has(msg)) { seen.add(msg); reasons.push(msg); } };
-  let lastTooLargeMb = null;
 
-  // Quality ladder: a long video at 720p can be 170MB+, far over the cap.
-  // On "file too large" drop a rung (720 -> 480 -> 360 -> 240) instead of
-  // failing; other errors keep the old expiry retry at the same quality.
   for (const maxHeight of [720, 480, 360, 240]) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      let file = null;
       try {
-        const data = await youtubeDownload(url, { preferMp4: true, maxHeight, maxBytes });
+        const data = await youtubeDownload(url, { preferMp4: true, maxHeight });
         if (!data.mp4) throw new Error('no video stream in the response');
-        const { buffer, mimetype } = await downloadMediaBuffer(data.mp4, { timeoutMs: 180000, maxBytes });
-        if (!isPlausibleMedia(buffer)) throw new Error('the source returned something that is not video');
+        file = await downloadMediaToTempFile(data.mp4, { timeoutMs: 600000, ext: 'mp4' });
+        if (!isPlausibleMedia(await headBytes(file.filePath))) {
+          throw new Error('the source returned something that is not video');
+        }
         return {
-          buffer,
-          mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4',
+          filePath: file.filePath,
+          sizeBytes: file.sizeBytes,
+          cleanup: file.cleanup,
+          mimetype: file.mimetype.startsWith('video/') ? file.mimetype : 'video/mp4',
           title: data.title,
           author: data.author,
           thumbnail: data.thumbnail,
@@ -414,20 +488,34 @@ export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = 
           source: data.source || 'hosted',
         };
       } catch (err) {
-        const tooLarge = /file too large \(([\d.]+) MB/.exec(err.message || '');
-        if (tooLarge) {
-          lastTooLargeMb = tooLarge[1];
+        if (file) await file.cleanup();
+        if (HOST_SIZE_REJECT.test(err.message || '')) {
+          note(`hosted: ${err.message}`);
           break; // next quality rung down
         }
         note(`hosted: ${err.message}`);
+        if (attempt === 1 && maxHeight === 720) {
+          // Not a size problem — lower quality won't fix a dead resolver.
+          throw new Error(reasons.join('; ') || 'extraction failed');
+        }
       }
     }
   }
 
-  if (lastTooLargeMb) {
-    throw new Error(`That video is too large even at 240p (${lastTooLargeMb} MB, limit ${Math.round(maxBytes / 1024 / 1024)} MB). Try .ytmp3 for the audio, or a shorter video.`);
-  }
   throw new Error(reasons.join('; ') || 'extraction failed');
+}
+
+/**
+ * Back-compat wrapper: same as youtubeVideoFile but reads the file into
+ * a buffer. Prefer youtubeVideoFile — this puts the whole video in RAM.
+ */
+export async function youtubeVideoBuffer(url) {
+  const video = await youtubeVideoFile(url);
+  try {
+    return { ...video, buffer: await readFile(video.filePath) };
+  } finally {
+    await video.cleanup();
+  }
 }
 
 /**
@@ -1168,6 +1256,8 @@ export default {
   getLyrics,
   whatsappAudioBuffer,
   youtubeAudioBuffer,
+  youtubeVideoFile,
+  downloadMediaToTempFile,
   sniffIsVideo,
 };
 
@@ -1192,7 +1282,7 @@ export async function downloadMediaBuffer(url, { timeoutMs = 60000, maxBytes = 1
     throw new Error(`stream fetch failed (HTTP ${response.status})`);
   }
   const len = Number(response.headers.get('content-length') || 0);
-  if (len && len > maxBytes) {
+  if (maxBytes && len && len > maxBytes) {
     throw new Error(`file too large (${(len / 1024 / 1024).toFixed(1)} MB, limit ${(maxBytes / 1024 / 1024)} MB)`);
   }
   const mimetype = (response.headers.get('content-type') || '').split(';')[0].trim() || 'application/octet-stream';
@@ -1206,7 +1296,7 @@ export async function downloadMediaBuffer(url, { timeoutMs = 60000, maxBytes = 1
   }
   const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.length) throw new Error('empty stream');
-  if (buffer.length > maxBytes) throw new Error(`file too large (${(buffer.length / 1024 / 1024).toFixed(1)} MB)`);
+  if (maxBytes && buffer.length > maxBytes) throw new Error(`file too large (${(buffer.length / 1024 / 1024).toFixed(1)} MB)`);
   return { buffer, mimetype };
 }
 

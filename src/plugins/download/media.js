@@ -1,6 +1,6 @@
 import { withReactionStatus} from '../../lib/cosmetics.js';
 
-import { youtubeVideoBuffer, youtubeAudioBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
+import { youtubeVideoFile, youtubeAudioBuffer, tiktokDownload, instagramDownload, facebookDownload, twitterDownload, spotifyDownload, isUrl, downloadMediaBuffer, whatsappAudioBuffer, sniffIsVideo, pinterestPin } from '../../lib/downloader.js';
 import { DownloadProgress} from '../../lib/downloader.js';
 import { ytdlpDownload, cleanupDownload } from '../../lib/ytdlp.js';
 import { fill } from '../../../config/strings.js';
@@ -178,11 +178,12 @@ export default {
             // Auto mode falls back to audio when the video can't be had.
             let videoError = null;
             if (mode !== 'audio') {
+              let video = null;
               try {
-                const video = await youtubeVideoBuffer(url);
+                video = await youtubeVideoFile(url);
                 await progress.done(`✅ ${video.title || 'Video ready'}!`);
                 await sock.sendMessage(m.from, {
-                  video: video.buffer,
+                  video: { url: video.filePath },
                   mimetype: 'video/mp4',
                   caption: fill(TEXT.videoTitleResult, { videoTitle: video.title || TEXT.youTubeVideo, author: video.author ? `\n👤 ${video.author}` : '' }),
                 }, { quoted: m });
@@ -190,6 +191,8 @@ export default {
               } catch (err) {
                 if (mode === 'video') throw err; // explicit video request: fail loudly
                 videoError = err; // auto mode: audio below, but never silently
+              } finally {
+                if (video) await video.cleanup();
               }
             }
             // Audio path (mode 'audio', or auto fallback when video failed).
