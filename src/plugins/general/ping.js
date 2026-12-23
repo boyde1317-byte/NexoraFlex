@@ -11,7 +11,7 @@ import { strings, fill } from '../../../config/strings.js';
 
 // Edit text here
 const TEXT = {
-  description: 'Measures the response speed of the bot.',
+  description: 'Measures the response speed of the bot. Default: poll card. Styles: poll, html, card, full, text.',
   unavailable: 'Unavailable',
   unknown: 'Unknown',
   countryValue: '{country}{code}',
@@ -134,7 +134,7 @@ export default {
     const styleArg = (args?.[0] || '').toLowerCase();
     const style = ['html', 'card', 'rich', 'full', 'network', 'text', 'classic', 'poll'].includes(styleArg)
       ? (styleArg === 'rich' ? 'card' : styleArg === 'classic' ? 'text' : styleArg)
-      : 'html';
+      : 'poll';
 
     const start = Date.now();
     const sent = await sendFakeQuote(sock, m.from, TEXT.calculating, TEXT.pingLabel, { quoted: m });
