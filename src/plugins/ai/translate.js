@@ -1,7 +1,11 @@
 /**
- * translate.js — translation that actually works.
+ * translate.js — AI translation with language detection.
  *
- *   2. AI fallback via the multi-provider aiClient (Groq in practice)
+ *   1. AI primary via the multi-provider aiClient (Groq in practice):
+ *      detects the source language, translates to English by default
+ *      (or the language named: `.translate french`, `.translate to spanish`)
+ *   2. Google Translate fallback only if AI fails / is not configured
+ *   Quoted messages work like .ai sees them: text + media captions.
  */
 import { translateText } from '../../lib/downloader.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
@@ -13,8 +17,8 @@ import { fill } from '../../../config/strings.js';
 
 // Edit text here
 const TEXT = {
-  description: "Translate text or a replied voice note. Usage: .translate [lang] <text> — default target: English",
-  usagePrefixTranslateLang: "Usage: `{prefix}translate [lang] <text>`\n\nExamples:\n• `{prefix}translate fr Hello world` — translate to French\n• Reply to any message with `{prefix}translate fr`\n• Reply to a *voice note* with `{prefix}translate` — it transcribes first\n\nSupported: {value}",
+  description: "AI translate: detects the language, translates to English. Usage: .translate [to lang] <text> or reply to a message",
+  usagePrefixTranslateLang: "Usage: `{prefix}translate [to lang] <text>`\n\nExamples:\n• Reply to any message with `{prefix}translate` — AI detects the language, translates to English\n• `{prefix}translate to spanish` on a reply, or `{prefix}translate french Hello world`\n• Reply to a *voice note* with `{prefix}translate` — it transcribes first\n\nSupported: {value}",
   titleNexoraTranslate: "NEXORA • Translate",
   voiceNoteTranslationNeeds: "Voice-note translation is not set up yet — text translation still works without it.",
   couldnTranscribeVoiceNote: "Couldn't transcribe that voice note: {error}",
@@ -48,6 +52,51 @@ function resolveLang(arg) {
   if (!arg) return null;
   const a = arg.toLowerCase();
   return LANG_NAMES[a] ? a : (NAME_TO_CODE[a] || null);
+}
+
+/**
+ * Parse `.translate` args into { targetLang, text }.
+ * Forms: `` (quoted, detect -> English), `french`, `to spanish`, `en`,
+ * `fr Hello world`, `to french Hello world`, or bare text (-> English).
+ */
+export function parseTranslateArgs(args = []) {
+  const words = args.filter(Boolean);
+  if (words[0]?.toLowerCase() === 'to') {
+    const lang = resolveLang(words[1]);
+    if (lang) return { targetLang: lang, text: words.slice(2).join(' ').trim() };
+  }
+  const lang = resolveLang(words[0]);
+  if (lang) return { targetLang: lang, text: words.slice(1).join(' ').trim() };
+  return { targetLang: 'en', text: words.join(' ').trim() };
+}
+
+/** Text from a raw quotedMessage payload, unwrapping envelopes. */
+function rawMessageText(node, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 4) return '';
+  if (typeof node.conversation === 'string') return node.conversation;
+  const inner = node.extendedTextMessage?.text
+    || node.imageMessage?.caption
+    || node.videoMessage?.caption
+    || node.ptvMessage?.caption
+    || node.documentMessage?.caption
+    || node.documentWithCaptionMessage?.message?.documentMessage?.caption;
+  if (inner) return inner;
+  for (const wrap of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2',
+    'documentWithCaptionMessage', 'groupStatusMessageV2', 'spoilerMessage']) {
+    const text = rawMessageText(node[wrap]?.message, depth + 1);
+    if (text) return text;
+  }
+  return '';
+}
+
+/**
+ * Quoted text the way .ai sees it: serializer body (text or media
+ * caption), falling back to the raw quoted payload. Note the serializer
+ * exposes `body`, not `text` — reading q.text silently got nothing.
+ */
+export function extractQuotedText(q) {
+  if (!q) return '';
+  return (q.body || q.text || q.caption || rawMessageText(q.message) || '').trim();
 }
 
 /** Google gtx caps ~5000 URL-encoded chars — sentence-chunk long text.
@@ -84,9 +133,9 @@ async function translateChunked(text, targetLang) {
 }
 
 /**
- * AI fallback — model name in the proven provider-walk convention.
- * Asks for JSON so the source language is detected too; parses
- * leniently (plain text still accepted).
+ * AI translation (primary) — model name in the proven provider-walk
+ * convention. Asks for JSON so the source language is detected too;
+ * parses leniently (plain text still accepted).
  */
 async function aiTranslate(text, targetLang) {
   const ai = getAiClient();
@@ -94,7 +143,9 @@ async function aiTranslate(text, targetLang) {
   const res = await ai.models.generateContent({
     model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     contents:
-      `Translate the following text to ${to}. Preserve formatting and line breaks. ` +
+      `Detect the language of the following text and translate it to ${to}. ` +
+      `Preserve formatting, line breaks, emojis, names and links. ` +
+      `If it is already in ${to}, return it unchanged. ` +
       `Reply with ONLY a JSON object: {"from": "<detected ISO-639-1 code of the source language>", ` +
       `"text": "<the translation>"}.\n\n${text}`,
   });
@@ -111,6 +162,27 @@ async function aiTranslate(text, targetLang) {
     } catch { /* lenient — fall through to raw */ }
   }
   return { text: raw, from: null };
+}
+
+/** AI-translate long text in paragraph chunks, keeping detection. */
+async function aiTranslateChunked(text, targetLang) {
+  if (text.length <= 3000) return aiTranslate(text, targetLang);
+  const parts = text.split(/(\n{2,})/);
+  const chunks = [];
+  let cur = '';
+  for (const part of parts) {
+    if ((cur + part).length > 3000 && cur) { chunks.push(cur); cur = part; }
+    else cur += part;
+  }
+  if (cur) chunks.push(cur);
+  const out = { text: '', from: null };
+  for (const chunk of chunks.slice(0, 8)) {
+    if (!chunk.trim()) { out.text += chunk; continue; }
+    const r = await aiTranslate(chunk, targetLang);
+    out.text += r.text;
+    out.from ||= r.from || null;
+  }
+  return out;
 }
 
 /** Groq whisper STT for voice-note replies. */
@@ -147,15 +219,8 @@ export default {
       );
     }
 
-    let targetLang = 'en';
-    let text = '';
-    const resolved = resolveLang(args[0]);
-    if (resolved) {
-      targetLang = resolved;
-      text = args.slice(1).join(' ').trim();
-    } else {
-      text = args.join(' ').trim();
-    }
+    const { targetLang, text: argText } = parseTranslateArgs(args);
+    let text = argText;
 
     // Voice-note reply: transcribe first
     let transcribedFromVoice = false;
@@ -174,7 +239,7 @@ export default {
           return await m.reply.error(fill(TEXT.couldnTranscribeVoiceNote, { error: (err.message) }));
         }
       } else {
-        text = q.text || '';
+        text = extractQuotedText(q);
       }
     }
 
@@ -187,19 +252,20 @@ export default {
       await progress.start(`Translating to ${LANG_NAMES[targetLang] || targetLang}`);
       try {
         let result;
-        let engine = 'Google';
+        let engine = 'AI';
         let detectedFrom = null;
         try {
-          const out = await translateOnce(text, targetLang);
-          result = out.text;
-          detectedFrom = out.from && out.from !== targetLang ? out.from : null;
-        } catch (googleErr) {
-          // Google down / rate-limited → AI fallback (if configured)
-          if (!hasApiKey()) throw googleErr;
-          const aiOut = await aiTranslate(text, targetLang);
+          // AI primary: detects the source language, translates to target
+          if (!hasApiKey()) throw new Error('AI not configured');
+          const aiOut = await aiTranslateChunked(text, targetLang);
           result = aiOut.text;
           detectedFrom = aiOut.from && aiOut.from !== targetLang ? aiOut.from : null;
-          engine = 'AI';
+        } catch (aiErr) {
+          // AI down / unconfigured → Google fallback
+          const out = await translateChunked(text, targetLang);
+          result = out.text;
+          detectedFrom = out.from && out.from !== targetLang ? out.from : null;
+          engine = 'Google';
         }
 
         await progress.done();

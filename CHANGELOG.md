@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- `.translate` is now AI-first: the AI detects the source language and
+  translates to English by default (`.translate to spanish`,
+  `.translate french <text>` still work). Google Translate is now only
+  the fallback when AI fails or is not configured. Quoted messages are
+  read the way `.ai` sees them (text + image/video/document captions) —
+  quoted translation previously read a field the serializer never sets.
 - `.antispam on/off/status` card: short friendly text and exactly one
   button (the toggle back). No long explanation, no extra buttons.
 - `.ping` now defaults to the poll-results card (bare `.ping` = poll).
