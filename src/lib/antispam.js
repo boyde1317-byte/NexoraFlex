@@ -26,6 +26,23 @@ export const SPAM_LIMITS = {
   maxDepth: 14,             // raw message nesting
   maxNodes: 2000,           // raw message object/array nodes scanned
   maxArray: 512,            // mentions/options/buttons in one array
+  // Anticrash rules (from static payload-pack analysis 2026-12-23).
+  // Every cap sits outside WhatsApp's own legit limits.
+  maxForwardingScore: 1000, // legit forwarding caps far below this
+  maxThumbnailBytes: 100 * 1024, // legit thumbnails are a few KB
+  // Amount/price fields are usually minor units (cents): 1e9 minor is
+  // 10,000,000 major — no legit chat payment/order comes close.
+  maxAmount: 1e9,
+  maxMentions: 256,         // mentionedJid (+ nonJid/group mentions)
+  maxPollName: 1000,
+  maxPollOptions: 12,
+  maxPollOption: 500,
+  maxVcard: 10000,
+  maxContacts: 50,
+  maxStickers: 100,         // stickerPack stickers count
+  maxButtons: 10,           // interactive/nativeFlow buttons
+  maxParamsJson: 10000,
+  maxWrapperDepth: 3,       // viewOnce/ephemeral/quoted nesting
 };
 
 const tracker = new Map(); // `${jid}:${sender}` -> [{key, ts, hash}]
@@ -53,18 +70,54 @@ function hashBody(body) {
 const TEXT_KEY = /^(conversation|text|caption|title|body|footer|name|optionName|displayName|description|buttonText|selectedDisplayText|selectedId|vcard|pushName)$/i;
 const MEDIA_KEY = /^(imageMessage|videoMessage|audioMessage|documentMessage|stickerMessage|ptvMessage)$/;
 
+// Anticrash field checks (static payload analysis 2026-12-23): crash
+// packs abuse forwardingScore, impossible locations, giant thumbnails,
+// absurd payment amounts, fake mention arrays, poll/vcard/stickerPack/
+// button overflow and deep viewOnce/quoted wrapper nesting.
+const WRAPPER_KEY = /^(viewOnceMessage|viewOnceMessageV2|viewOnceMessageV2Extension|ephemeralMessage|quotedMessage)$/;
+const MENTION_KEY = /^(mentionedJid|nonJidMentions|groupMentions)$/;
+const THUMB_KEY = /^(jpegThumbnail|thumbnail|thumbnailBuffer|thumbnailEncSha256)$/i;
+const AMOUNT_KEY = /(amount|price|subtotal|grandTotal|totalAmount)/i;
+const POLL_KEY = /^poll(Creation|ResultSnapshot)Message/;
+
+// Proto int64 fields can arrive as Long-like {low, high} objects.
+function numericValue(value) {
+  if (typeof value === 'number') return value;
+  if (value && typeof value === 'object'
+    && typeof value.low === 'number' && typeof value.high === 'number') {
+    return value.high * 2 ** 32 + (value.low >>> 0);
+  }
+  return NaN;
+}
+
 export function inspectRawMessage(raw) {
   const texts = [];
   let totalLength = 0;
   let nodes = 0;
   let malformed = '';
   let mediaHash = '';
+  let mentions = 0;
+  // Supporting signals: suspicious alone, clear only combined. A fake
+  // quoted participant (0@ / status@broadcast) is one — Nexora itself
+  // sends fake quotes and legit forwards exist, so it never triggers
+  // alone; fake quote + any other anomaly does.
+  let fakeQuote = false;
+  let anomalies = 0;
   const seen = new Set();
-  const stack = [{ value: raw, depth: 0, key: '' }];
+  const stack = [{ value: raw, depth: 0, key: '', parentKey: '', wrap: 0 }];
   while (stack.length) {
-    const { value, depth, key } = stack.pop();
+    const { value, depth, key, parentKey, wrap } = stack.pop();
     if (value === null || value === undefined) continue;
     if (typeof value === 'string') {
+      if (THUMB_KEY.test(key) && value.length > SPAM_LIMITS.maxThumbnailBytes) {
+        malformed ||= 'malformed message';
+      } else if (/paramsJson$/i.test(key) && value.length > SPAM_LIMITS.maxParamsJson) {
+        malformed ||= 'malformed message';
+      } else if (/paramsJson$/i.test(key) && value.length > 2000) anomalies += 1;
+      if (key === 'vcard') {
+        if (value.length > SPAM_LIMITS.maxVcard) malformed ||= 'malformed message';
+        else if (value.length > 2000) anomalies += 1;
+      }
       if (TEXT_KEY.test(key) && value) {
         texts.push(value);
         totalLength += value.length;
@@ -73,7 +126,15 @@ export function inspectRawMessage(raw) {
     }
     if (typeof value === 'number') {
       if (!Number.isFinite(value)) malformed ||= 'malformed message';
-      else if (/fileLength|fileSize/i.test(key) && (value < 0 || value > 2e9)) malformed ||= 'malformed message';
+      else if (key === 'forwardingScore') {
+        if (value > SPAM_LIMITS.maxForwardingScore) malformed ||= 'malformed message';
+        else if (value > 127) anomalies += 1;
+      } else if (key === 'degreesLatitude' && Math.abs(value) > 90) malformed ||= 'malformed message';
+      else if (key === 'degreesLongitude' && Math.abs(value) > 180) malformed ||= 'malformed message';
+      else if (AMOUNT_KEY.test(key) || AMOUNT_KEY.test(parentKey)) {
+        if (value < 0 || value > SPAM_LIMITS.maxAmount) malformed ||= 'malformed message';
+        else if (value > 1e7) anomalies += 1;
+      } else if (/fileLength|fileSize/i.test(key) && (value < 0 || value > 2e9)) malformed ||= 'malformed message';
       else if (/^(width|height)$/i.test(key) && (value < 0 || value > 100000)) malformed ||= 'malformed message';
       else if (/seconds|duration/i.test(key) && (value < 0 || value > 1e7)) malformed ||= 'malformed message';
       continue;
@@ -87,17 +148,74 @@ export function inspectRawMessage(raw) {
       break;
     }
     if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+      if (THUMB_KEY.test(key) && value.length > SPAM_LIMITS.maxThumbnailBytes) {
+        malformed ||= 'malformed message';
+      } else if (THUMB_KEY.test(key) && value.length > 30 * 1024) anomalies += 1;
       if (/fileSha256/i.test(key) && value.length) {
         mediaHash ||= `m:${Buffer.from(value).toString('hex')}`;
       }
       continue;
     }
+    // Long-like int64 in a checked numeric field.
+    const asNumber = numericValue(value);
+    if (Number.isFinite(asNumber) && (key === 'forwardingScore' || AMOUNT_KEY.test(key)
+      || key === 'degreesLatitude' || key === 'degreesLongitude')) {
+      stack.push({ value: asNumber, depth, key, parentKey, wrap });
+      continue;
+    }
     if (Array.isArray(value)) {
       if (value.length > SPAM_LIMITS.maxArray) malformed ||= 'malformed message';
+      if (MENTION_KEY.test(key)) {
+        mentions += value.length;
+        if (mentions > SPAM_LIMITS.maxMentions) malformed ||= 'malformed message';
+        else if (mentions > 50) anomalies += 1;
+        // Note: ">50 mentions who are not group participants" is not
+        // checked — the handler has no participant list without an
+        // extra groupMetadata API call per message. The 256 cap plus
+        // anomaly combination covers the measured fake-mention packs.
+      }
+      if (/buttons$/i.test(key) && value.length > SPAM_LIMITS.maxButtons) {
+        malformed ||= 'malformed message';
+      }
+      if (key === 'stickers' && value.length > SPAM_LIMITS.maxStickers) {
+        malformed ||= 'malformed message';
+      }
+      if (key === 'contacts' && value.length > SPAM_LIMITS.maxContacts) {
+        malformed ||= 'malformed message';
+      }
+      if (THUMB_KEY.test(key) && value.length > SPAM_LIMITS.maxThumbnailBytes) {
+        malformed ||= 'malformed message';
+      }
       for (let i = Math.min(value.length, SPAM_LIMITS.maxArray) - 1; i >= 0; i -= 1) {
-        stack.push({ value: value[i], depth: depth + 1, key });
+        stack.push({ value: value[i], depth: depth + 1, key, parentKey: key, wrap });
       }
       continue;
+    }
+    const wrapDepth = WRAPPER_KEY.test(key) ? wrap + 1 : wrap;
+    if (wrapDepth > SPAM_LIMITS.maxWrapperDepth) malformed ||= 'malformed message';
+    if (key === 'contextInfo'
+      && (value.participant === '0@s.whatsapp.net' || value.remoteJid === 'status@broadcast')
+      && value.quotedMessage) {
+      fakeQuote = true;
+    }
+    if (POLL_KEY.test(key)) {
+      if (typeof value.name === 'string' && value.name.length > SPAM_LIMITS.maxPollName) {
+        malformed ||= 'malformed message';
+      }
+      const options = value.options || value.pollVotes;
+      if (Array.isArray(options)) {
+        if (options.length > SPAM_LIMITS.maxPollOptions) malformed ||= 'malformed message';
+        for (const opt of options.slice(0, SPAM_LIMITS.maxArray)) {
+          const optText = opt?.optionName ?? opt?.name;
+          if (typeof optText === 'string' && optText.length > SPAM_LIMITS.maxPollOption) {
+            malformed ||= 'malformed message';
+          }
+        }
+      }
+    }
+    if (key === 'stickerPackMessage' && Array.isArray(value.stickers)
+      && value.stickers.length > SPAM_LIMITS.maxStickers) {
+      malformed ||= 'malformed message';
     }
     if (MEDIA_KEY.test(key) && !mediaHash) {
       const sha = value.fileSha256;
@@ -112,9 +230,12 @@ export function inspectRawMessage(raw) {
     const entries = Object.entries(value);
     if (entries.length > 500) malformed ||= 'malformed message';
     for (let i = entries.length - 1; i >= 0; i -= 1) {
-      stack.push({ value: entries[i][1], depth: depth + 1, key: entries[i][0] });
+      stack.push({
+        value: entries[i][1], depth: depth + 1, key: entries[i][0], parentKey: key, wrap: wrapDepth,
+      });
     }
   }
+  if (!malformed && fakeQuote && anomalies > 0) malformed = 'malformed message';
   return { texts, totalLength, malformed, mediaHash };
 }
 

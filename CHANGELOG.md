@@ -14,6 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- Smart anti-spam anticrash rules from static crash-pack analysis:
+  forwardingScore, impossible location coordinates, giant thumbnails,
+  absurd payment amounts, fake mention arrays, poll/vcard/stickerPack/
+  button overflow and deep viewOnce/quoted wrapper nesting are now
+  malformed clear cases (delete from the start, report, block/kick).
+  A fake quoted participant counts only combined with another anomaly,
+  never alone.
 - Smart anti-spam hardened against malformed/crash messages: virtex is
   now scanned in every text field (captions, quoted, buttons, poll
   options), raw message shape is checked (absurd nesting, huge
