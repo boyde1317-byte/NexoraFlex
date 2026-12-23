@@ -14,6 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- Smart anti-spam hardened against malformed/crash messages: virtex is
+  now scanned in every text field (captions, quoted, buttons, poll
+  options), raw message shape is checked (absurd nesting, huge
+  mention/option arrays, impossible media numbers), repeated
+  stickers/media count as duplicate spam, and single-emoji repeats
+  flag at 6x. Same enforcement: delete from the start, report,
+  block/kick.
 - Smart anti-spam: per-sender detection only (a busy group never triggers
   it). Flood waves (8+ msgs/10s or repeated waves), duplicate spam (same
   text 4x) and virtex are deleted from the start of the wave, reported to

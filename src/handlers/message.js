@@ -532,7 +532,7 @@ try {
       if (guard.antispam) {
         const wl = Array.isArray(guard.antibot?.whitelist) ? guard.antibot.whitelist : [];
         if (!await spamExempt(m, sender, sock, wl)) {
-          const verdict = trackSpam(jid, sender, { key: m.key, body });
+          const verdict = trackSpam(jid, sender, { key: m.key, body, raw: rawMessage.message });
           if (verdict.level === 'clear') {
             await enforceSpam(sock, { jid, sender, verdict, isGroup: true });
             return;
@@ -617,7 +617,7 @@ try {
   if (!isGroupMsg && !m.fromMe && sender) {
     try {
       if (!await spamExempt(m, sender, sock)) {
-        const verdict = trackSpam(jid, sender, { key: m.key, body });
+        const verdict = trackSpam(jid, sender, { key: m.key, body, raw: rawMessage.message });
         if (verdict.level === 'clear') {
           await enforceSpam(sock, { jid, sender, verdict, isGroup: false });
           return;
