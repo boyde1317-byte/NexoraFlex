@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- `.dl` YouTube: uses the same lower-quality ladder, and if audio is
+  sent instead of video it now says so — no more silent audio swap.
 - `.ytmp4` large videos: when the 720p file exceeds the 64 MB cap it
   now retries at 480p, then 360p, then 240p instead of failing with
   "file too large". If even 240p is too large it says so plainly and

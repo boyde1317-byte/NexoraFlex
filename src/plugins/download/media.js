@@ -37,6 +37,8 @@ const TEXT = {
   timeoutAudio: 'WhatsApp timed out while sending the audio.',
   timeoutVideo: 'WhatsApp timed out while sending the video.',
   timeoutFile: 'WhatsApp timed out while sending the file.',
+  videoTooLargeAudio: '⚠️ Video too large to send — sending the audio instead 🎵',
+  videoFailedAudio: '⚠️ Could not get the video — sending the audio instead 🎵',
 };
 
 function detectPlatform(url) {
@@ -174,6 +176,7 @@ export default {
             // its own servers and Google throttles them, so the video
             // arrived with a title and thumbnail but wouldn't play.
             // Auto mode falls back to audio when the video can't be had.
+            let videoError = null;
             if (mode !== 'audio') {
               try {
                 const video = await youtubeVideoBuffer(url);
@@ -186,7 +189,7 @@ export default {
                 break;
               } catch (err) {
                 if (mode === 'video') throw err; // explicit video request: fail loudly
-                // auto mode: fall through to the audio path below
+                videoError = err; // auto mode: audio below, but never silently
               }
             }
             // Audio path (mode 'audio', or auto fallback when video failed).
@@ -195,6 +198,13 @@ export default {
             // yt-dlp still surfaced as "No audio stream available".
             const audio = await youtubeAudioBuffer(url);
             await progress.done(`✅ ${audio.title || 'Audio ready'}!`);
+            if (videoError) {
+              // Never swap video for audio silently (progress.done is a
+              // no-op, so this must be a real message).
+              await sock.sendMessage(m.from, {
+                text: /too large/i.test(videoError.message || '') ? TEXT.videoTooLargeAudio : TEXT.videoFailedAudio,
+              }, { quoted: m });
+            }
             await sock.sendMessage(m.from, {
               audio: audio.buffer,
               mimetype: audio.mimetype || 'audio/mpeg',
