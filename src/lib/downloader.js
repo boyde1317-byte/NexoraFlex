@@ -192,7 +192,7 @@ export async function youtubeSearch(query) {
  * loader.to links are short-lived, same as the old ymcdn tokens — callers
  * already buffer immediately, which is why we kept that contract.
  */
-async function youtubeViaYtultra(url) {
+async function youtubeViaYtultra(url, maxHeight = 720) {
   const res = await fetch('https://api.ytultra.com/ikool/youtube/download', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -202,7 +202,7 @@ async function youtubeViaYtultra(url) {
   if (!res.ok) throw new Error(`ytultra HTTP ${res.status}`);
   const data = (await res.json())?.data;
   const medias = (data?.medias || []).filter((m) => m.url && !m.locked);
-  const mp4 = medias.filter((m) => m.format?.includes('.mp4'))
+  const mp4 = medias.filter((m) => m.format?.includes('.mp4') && (parseInt(m.quality) || 0) <= maxHeight)
     .sort((a, b) => parseInt(b.quality) - parseInt(a.quality))[0]?.url;
   const mp3 = medias.find((m) => m.format?.includes('.m4a'))?.url
     || medias.find((m) => m.format?.includes('.weba'))?.url;
@@ -250,7 +250,7 @@ async function ytdownPrepare(meta, body) {
 
 const ytdownLink = (v) => v?.url || (v?.saveUrl ? YTDOWN + v.saveUrl : null);
 
-async function youtubeViaYtdown(url) {
+async function youtubeViaYtdown(url, maxHeight = 720, maxBytes = 0) {
   let meta = null;
   for (let i = 0; i < 3 && !meta; i++) {
     if (i) await new Promise((r) => setTimeout(r, i * 2500));
@@ -265,7 +265,12 @@ async function youtubeViaYtdown(url) {
     else if (res.status !== 503) throw new Error(data?.error || `ytdown resolve HTTP ${res.status}`);
   }
   if (!meta) throw new Error('ytdown server busy');
-  const fmt = (meta.video || []).filter((f) => f.height <= 720).sort((a, b) => b.height - a.height)[0];
+  // Size-aware when the resolver reports sizes: highest quality that fits.
+  const fmts = (meta.video || []).filter((f) => f.height <= maxHeight).sort((a, b) => b.height - a.height);
+  const fmt = (maxBytes && fmts.find((f) => {
+    const sz = Number(f.size || f.filesize || f.fileSize || f.contentLength || 0);
+    return sz > 0 && sz <= maxBytes;
+  })) || fmts[0];
   const [videoView, audioView] = await Promise.all([
     fmt ? ytdownPrepare(meta, { videoId: meta.videoId, formatId: fmt.formatId, media: 'video' }) : null,
     meta.mp3 ? ytdownPrepare(meta, { videoId: meta.videoId, formatId: meta.mp3.formatId, media: 'audio', title: meta.title, artist: meta.channel }) : null,
@@ -285,12 +290,12 @@ async function youtubeViaYtdown(url) {
   };
 }
 
-export async function youtubeDownload(url, { preferMp4 = false } = {}) {
+export async function youtubeDownload(url, { preferMp4 = false, maxHeight = 720, maxBytes = 0 } = {}) {
   const reasons = [];
 
   // ── Source 1: ytdownloader.tech (server-side prepare, alive 2026-12-19)
   try {
-    const via = await youtubeViaYtdown(url);
+    const via = await youtubeViaYtdown(url, maxHeight, maxBytes);
     return { ...via, mp4: preferMp4 ? (via.mp4 || via.mp3) : via.mp4 };
   } catch (err) {
     reasons.push(`ytdown: ${err.message}`);
@@ -298,7 +303,7 @@ export async function youtubeDownload(url, { preferMp4 = false } = {}) {
 
   // ── Source 2: ytultra (hosted, alive 2026-12-19) ───────────────────
   try {
-    const via = await youtubeViaYtultra(url);
+    const via = await youtubeViaYtultra(url, maxHeight);
     return { ...via, mp4: preferMp4 ? (via.mp4 || via.mp3) : via.mp4 };
   } catch (err) {
     reasons.push(`ytultra: ${err.message}`);
@@ -326,7 +331,7 @@ export async function youtubeDownload(url, { preferMp4 = false } = {}) {
   }
 
   // ── Source 3: loader.to two-step (needs an API key these days) ────────
-  const viaLoader = await loaderToDownload(url, preferMp4 ? '360' : 'mp3').catch(() => null);
+  const viaLoader = await loaderToDownload(url, preferMp4 ? String(Math.min(maxHeight, 720)) : 'mp3').catch(() => null);
   if (viaLoader) return { ...viaLoader, source: 'loader.to' };
   reasons.push('loader.to: requires an API key');
 
@@ -384,28 +389,44 @@ export async function youtubeAudioBuffer(url, { maxBytes = 48 * 1024 * 1024 } = 
  */
 export async function youtubeVideoBuffer(url, { maxBytes = 64 * 1024 * 1024 } = {}) {
   const reasons = [];
+  const seen = new Set();
+  const note = (msg) => { if (!seen.has(msg)) { seen.add(msg); reasons.push(msg); } };
+  let lastTooLargeMb = null;
 
-  // Hosted scrapers (ytdown / ytultra) with the old expiry retry. (tioo / loader.to) with the old expiry retry.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const data = await youtubeDownload(url, { preferMp4: true });
-      if (!data.mp4) throw new Error('no video stream in the response');
-      const { buffer, mimetype } = await downloadMediaBuffer(data.mp4, { timeoutMs: 180000, maxBytes });
-      if (!isPlausibleMedia(buffer)) throw new Error('the source returned something that is not video');
-      return {
-        buffer,
-        mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4',
-        title: data.title,
-        author: data.author,
-        thumbnail: data.thumbnail,
-        duration: data.duration,
-        source: data.source || 'hosted',
-      };
-    } catch (err) {
-      reasons.push(`hosted: ${err.message}`);
+  // Quality ladder: a long video at 720p can be 170MB+, far over the cap.
+  // On "file too large" drop a rung (720 -> 480 -> 360 -> 240) instead of
+  // failing; other errors keep the old expiry retry at the same quality.
+  for (const maxHeight of [720, 480, 360, 240]) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await youtubeDownload(url, { preferMp4: true, maxHeight, maxBytes });
+        if (!data.mp4) throw new Error('no video stream in the response');
+        const { buffer, mimetype } = await downloadMediaBuffer(data.mp4, { timeoutMs: 180000, maxBytes });
+        if (!isPlausibleMedia(buffer)) throw new Error('the source returned something that is not video');
+        return {
+          buffer,
+          mimetype: mimetype.startsWith('video/') ? mimetype : 'video/mp4',
+          title: data.title,
+          author: data.author,
+          thumbnail: data.thumbnail,
+          duration: data.duration,
+          quality: maxHeight,
+          source: data.source || 'hosted',
+        };
+      } catch (err) {
+        const tooLarge = /file too large \(([\d.]+) MB/.exec(err.message || '');
+        if (tooLarge) {
+          lastTooLargeMb = tooLarge[1];
+          break; // next quality rung down
+        }
+        note(`hosted: ${err.message}`);
+      }
     }
   }
 
+  if (lastTooLargeMb) {
+    throw new Error(`That video is too large even at 240p (${lastTooLargeMb} MB, limit ${Math.round(maxBytes / 1024 / 1024)} MB). Try .ytmp3 for the audio, or a shorter video.`);
+  }
   throw new Error(reasons.join('; ') || 'extraction failed');
 }
 
