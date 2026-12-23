@@ -14,6 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the V3 quiz variant.
 
 ### Changed
+- Smart anti-spam: per-sender detection only (a busy group never triggers
+  it). Flood waves (8+ msgs/10s or repeated waves), duplicate spam (same
+  text 4x) and virtex are deleted from the start of the wave, reported to
+  WhatsApp, and the sender kicked — even if admin (`.antispam` toggle).
+  Private chats are always protected: clear spam/virtex is reported and
+  the sender blocked. Fast human typing only earns a strike.
 - `.antibot`: bot menu walls (long decorated menu blocks / command lists)
   are now deleted on sight with no strike or kick. Bot-style names and
   foreign-command streaks (3 in 5 minutes) still earn strikes toward

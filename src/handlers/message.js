@@ -48,7 +48,26 @@ const TEXT = {
   execErrorHelp: '\n\n_Type `{prefix}help {command}` for usage info, or try again._',
 };
 import { rememberLocale } from '../lib/countryLanguage.js';
-import { strikeAndKick, isExempt, isFlooding, resetFlood, snitchRemember } from '../lib/guard.js';
+import { strikeAndKick, isExempt, snitchRemember } from '../lib/guard.js';
+import { trackSpam, resetSpam, enforceSpam } from '../lib/antispam.js';
+
+// Smart-antispam exemptions: owner, this bot, linked sessions, and the
+// shared antibot whitelist. Group admins are NOT exempt (moonson's rule:
+// a spamming admin still gets kicked). sessionManager imports this
+// handler, so linked phones are loaded dynamically to avoid a cycle.
+async function spamExempt(m, sender, sock, whitelist = []) {
+  if (m.fromMe || await m.isOwner) return true;
+  if (whitelist.includes(sender)) return true;
+  const num = String(sender).split('@')[0].split(':')[0];
+  const self = String(sock.user?.id || '').split('@')[0].split(':')[0];
+  if (num && num === self) return true;
+  try {
+    const { getLinkedBotPhones } = await import('../core/sessionManager.js');
+    return getLinkedBotPhones().includes(num);
+  } catch (_) {
+    return false;
+  }
+}
 import { rememberRetrievableMessage } from '../lib/retrieveStore.js';
 
 // Compiled antiword patterns, keyed by the raw banned word. Bounded at
@@ -505,17 +524,31 @@ try {
         });
       }
 
+      // ── Smart anti-spam: per-sender waves / duplicates / virtex ──
+      // Runs even for group admins (a spamming admin still gets kicked);
+      // owner/self/linked/whitelist exempt. Clear case deletes the whole
+      // wave from the start, reports, and kicks. Borderline fast human
+      // only earns a strike.
+      if (guard.antispam) {
+        const wl = Array.isArray(guard.antibot?.whitelist) ? guard.antibot.whitelist : [];
+        if (!await spamExempt(m, sender, sock, wl)) {
+          const verdict = trackSpam(jid, sender, { key: m.key, body });
+          if (verdict.level === 'clear') {
+            await enforceSpam(sock, { jid, sender, verdict, isGroup: true });
+            return;
+          }
+          if (verdict.level === 'borderline') {
+            await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiFlood });
+            resetSpam(jid, sender);
+            return;
+          }
+        }
+      }
+
       if (!exempt) {
         // ── Anti-sticker: non-admin stickers are deleted ──
         if (guard.antisticker && m.type === 'stickerMessage') {
           await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiSticker });
-          return;
-        }
-
-        // ── Anti-spam: flood control (sliding window) ──
-        if (guard.antispam && isFlooding(jid, sender)) {
-          await strikeAndKick(sock, { jid, sender, key: m.key, reason: TEXT.antiFlood });
-          resetFlood(jid, sender);
           return;
         }
 
@@ -575,6 +608,23 @@ try {
       }
     } catch (err) {
       console.error('[ANTIGUARD] Error in anti-guard suite:', err.message);
+    }
+  }
+
+  // ── Smart anti-spam (private): always on ─────────────────────────────
+  // Clear spam/virtex wave in DM: delete from the start, report, block.
+  // No reply to the spammer. Borderline fast typing is left alone.
+  if (!isGroupMsg && !m.fromMe && sender) {
+    try {
+      if (!await spamExempt(m, sender, sock)) {
+        const verdict = trackSpam(jid, sender, { key: m.key, body });
+        if (verdict.level === 'clear') {
+          await enforceSpam(sock, { jid, sender, verdict, isGroup: false });
+          return;
+        }
+      }
+    } catch (err) {
+      console.error('[ANTISPAM] Error in private anti-spam:', err.message);
     }
   }
 
