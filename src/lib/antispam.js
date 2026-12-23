@@ -110,12 +110,23 @@ export async function enforceSpam(sock, { jid, sender, verdict, isGroup }) {
     } catch (_) { /* already gone / no rights */ }
   }
 
+  // Report fallback chain (fork r27 spam-report socket): reportSpam
+  // needs a captured reporting_tag and throws without one, so fall back
+  // to reportContact, then reportUser. NEVER reportGroup — it leaves
+  // the group after success.
   let reported = false;
-  if (typeof sock.reportSpam === 'function') {
+  const reportTarget = isGroup ? jid : sender;
+  const attempts = [
+    () => sock.reportSpam?.(reportTarget, { maxMessages: 5 }),
+    () => sock.reportContact?.(sender, verdict.waveKeys),
+    () => sock.reportUser?.(sender, 'spam'),
+  ];
+  for (const attempt of attempts) {
+    if (reported) break;
     try {
-      const res = await sock.reportSpam(sender, { maxMessages: 5 });
-      reported = res?.success !== false;
-    } catch (_) { /* no reporting_tag captured etc. — never fake it */ }
+      const res = await attempt();
+      if (res !== undefined && res?.success !== false) reported = true;
+    } catch (_) { /* try next in chain — never fake a report */ }
   }
 
   const num = String(sender).split('@')[0].split(':')[0];
