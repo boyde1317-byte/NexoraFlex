@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `.ping` now defaults to the poll-results card (bare `.ping` = poll).
   Explicit styles unchanged: `.ping html`, `.ping card`, `.ping full`,
   `.ping text`. Poll failure still falls back to classic text ping.
+  Poll style sends only the card — no "Calculating latency..."
+  placeholder; latency is measured from the command message timestamp.
 - Smart anti-spam anticrash rules from static crash-pack analysis:
   forwardingScore, impossible location coordinates, giant thumbnails,
   absurd payment amounts, fake mention arrays, poll/vcard/stickerPack/

@@ -136,17 +136,16 @@ export default {
       ? (styleArg === 'rich' ? 'card' : styleArg === 'classic' ? 'text' : styleArg)
       : 'poll';
 
-    const start = Date.now();
-    const sent = await sendFakeQuote(sock, m.from, TEXT.calculating, TEXT.pingLabel, { quoted: m });
-    const latency = Date.now() - start;
-
-    let pool;
-    if (latency < 100)      pool = 'ping_fast';
-    else if (latency < 400) pool = 'ping_normal';
-    else                    pool = 'ping_slow';
-    const comment = getRandomResponse(pool, latency);
-
+    // Poll style sends exactly one message (the card) — no calculating
+    // placeholder. Latency = time from the command message's timestamp
+    // to now (delivery + processing), clamped to sane values.
     if (style === 'poll') {
+      const execStart = Date.now();
+      const msgTs = Number(m.timestamp) || 0;
+      const tsLatency = msgTs ? execStart - msgTs : -1;
+      const latency = tsLatency >= 0 && tsLatency <= 30000
+        ? Math.round(tsLatency)
+        : 0;
       try {
         const t0 = performance.now();
         await fetch('https://httpbin.org/get', { signal: AbortSignal.timeout(5000) }).catch(() => null);
@@ -157,7 +156,7 @@ export default {
           pollResult: {
             name: fill(TEXT.pollTitle, { botName: brand.name }),
             votes: [
-              { name: TEXT.pollLatency, voteCount: latency },
+              { name: TEXT.pollLatency, voteCount: latency || Math.max(1, Date.now() - execStart) },
               { name: TEXT.pollApi, voteCount: apiLatency },
               { name: TEXT.pollRam, voteCount: ramPct },
               { name: TEXT.pollUptime, voteCount: Math.floor(process.uptime() / 60) },
@@ -168,8 +167,21 @@ export default {
         return;
       } catch (err) {
         console.warn('[ping] poll tier failed, using classic ping:', err.message);
+        const pool = latency < 100 ? 'ping_fast' : latency < 400 ? 'ping_normal' : 'ping_slow';
+        await sock.sendMessage(m.from, { text: getRandomResponse(pool, latency) }, { quoted: m });
+        return;
       }
     }
+
+    const start = Date.now();
+    const sent = await sendFakeQuote(sock, m.from, TEXT.calculating, TEXT.pingLabel, { quoted: m });
+    const latency = Date.now() - start;
+
+    let pool;
+    if (latency < 100)      pool = 'ping_fast';
+    else if (latency < 400) pool = 'ping_normal';
+    else                    pool = 'ping_slow';
+    const comment = getRandomResponse(pool, latency);
 
     // Full style exposes public-IP geolocation, so it stays opt-in.
     if (style === 'full' || style === 'network') {
