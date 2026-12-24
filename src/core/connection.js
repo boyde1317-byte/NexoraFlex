@@ -44,6 +44,7 @@ const logger = pino({ level: 'silent' });
 
 
 let reconnectAttempts = 0;
+let badSessionStreak = 0;
 
 // ── Reliable main-session pairing ──────────────────────────────────────────
 // One code per "arm". Boot arms ONCE. Auto-reconnects never re-request a code
@@ -321,6 +322,7 @@ export async function connectToWhatsApp() {
 
     } else if (connection === 'open') {
       reconnectAttempts = 0;
+      badSessionStreak = 0;
       connectionMonitor.recordConnected(sock);
 
       const health  = connectionMonitor.getHealth();
@@ -386,9 +388,19 @@ export async function connectToWhatsApp() {
       }
 
       if (badSession) {
-        console.error('[CONNECTION] Bad session file detected. Delete session/ and re-pair.');
-        db.saveSync();
-        process.exit(1);
+        // 500 ack crashes looked like bad session twice (Dec 21 + 24) but a
+        // redeploy reconnected with the same session both times. Retry in
+        // process first; only exit after 5 straight bad-session closes.
+        badSessionStreak++;
+        if (badSessionStreak >= 5) {
+          console.error('[CONNECTION] Bad session 5x in a row. Exiting for host restart.');
+          db.saveSync();
+          process.exit(1);
+          return;
+        }
+        const delay = Math.min(30_000 * badSessionStreak, 180_000);
+        console.warn(`[CONNECTION] Bad session (${badSessionStreak}/5); preserving session, retry in ${delay / 1000}s.`);
+        setTimeout(connectToWhatsApp, delay);
         return;
       }
 
