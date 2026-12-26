@@ -1,8 +1,9 @@
 // Edit text here
 const TEXT = {
-  description: "Render-test fake order quote with image attached. Usage: .testorderquote",
+  description: "Render-test fake order quote thumbnail probes A/B/C. Usage: .testorderquote",
   title: "NEXORA MD",
-  body: "🧪 Order quote test — image attached as the small thumbnail on the side of the quote.",
+  probe: (label, detail, bytes) =>
+    `🧪 Order quote probe ${label} — ${detail} (thumbnail ${bytes} bytes). Image on the side?`,
   bodyNoImage: "🧪 Order quote test — brand image not found, sent without thumbnail.",
 };
 
@@ -25,6 +26,46 @@ function loadThumbnail() {
   return ALPHA_FULLTEXT_HEADER_JPEG?.length ? ALPHA_FULLTEXT_HEADER_JPEG : null;
 }
 
+// Real WhatsApp order thumbnails are tiny; the full-size logo (144KB)
+// painted no image in the quote strip, so probes resize it down.
+async function resizeThumbnail(buf, size) {
+  try {
+    const { default: sharp } = await import('sharp');
+    return await sharp(buf)
+      .resize(size, size, { fit: 'cover' })
+      .jpeg({ quality: 70 })
+      .toBuffer();
+  } catch (_) {
+    return buf; // fallback: original buffer, label still shows byte size
+  }
+}
+
+async function sendProbe(sock, jid, label, detail, thumbnail, extraOrderFields = {}) {
+  const quote = buildFakeOrderQuote({
+    title: TEXT.title,
+    orderTitle: TEXT.title,
+    itemCount: 1,
+    ...(thumbnail ? { thumbnail } : {}),
+  });
+  Object.assign(quote.message.orderMessage, extraOrderFields);
+  // Hand-relay like .quotelab: sendMessage({ quoted }) can drop/alter
+  // quote shapes in getContentType processing; relaying the
+  // extendedTextMessage keeps orderMessage + thumbnail intact.
+  return sock.relayMessage(jid, {
+    extendedTextMessage: {
+      text: thumbnail
+        ? TEXT.probe(label, detail, thumbnail.length)
+        : TEXT.bodyNoImage,
+      contextInfo: {
+        stanzaId: quote.key.id,
+        participant: quote.key.participant,
+        remoteJid: quote.key.remoteJid,
+        quotedMessage: quote.message,
+      },
+    },
+  }, {});
+}
+
 export default {
   name: 'testorderquote',
   aliases: ['orderquotetest'],
@@ -33,26 +74,17 @@ export default {
   permissions: { owner: true },
   cooldown: 3000,
   execute: async ({ m, sock }) => {
-    const thumbnail = loadThumbnail();
-    const quote = buildFakeOrderQuote({
-      title: TEXT.title,
-      orderTitle: TEXT.title,
-      itemCount: 1,
-      ...(thumbnail ? { thumbnail } : {}),
+    const original = loadThumbnail();
+    if (!original) return sendProbe(sock, m.from, 'A', 'no image', null);
+
+    const thumb100 = await resizeThumbnail(original, 100);
+    const thumb300 = await resizeThumbnail(original, 300);
+
+    await sendProbe(sock, m.from, 'A', '100x100 jpeg q70', thumb100);
+    await sendProbe(sock, m.from, 'B', '300x300 jpeg q70', thumb300);
+    await sendProbe(sock, m.from, 'C', '100x100 + amount GHS', thumb100, {
+      totalAmount1000: 1000,
+      totalCurrencyCode: 'GHS',
     });
-    // Hand-relay like .quotelab: sendMessage({ quoted }) can drop/alter
-    // quote shapes in getContentType processing; relaying the
-    // extendedTextMessage keeps orderMessage + thumbnail intact.
-    return sock.relayMessage(m.from, {
-      extendedTextMessage: {
-        text: thumbnail ? TEXT.body : TEXT.bodyNoImage,
-        contextInfo: {
-          stanzaId: quote.key.id,
-          participant: quote.key.participant,
-          remoteJid: quote.key.remoteJid,
-          quotedMessage: quote.message,
-        },
-      },
-    }, {});
   },
 };
