@@ -80,15 +80,16 @@ async function getExchangeRates() {
     return CURRENCY_CACHE.rates;
   }
 
-  const res = await fetch('https://api.exchangerate.host/latest?base=USD', {
+  const res = await fetch('https://allratestoday.com/api/compat/exchangerate-host/latest?base=USD', {
     signal: AbortSignal.timeout(10000),
   });
   const data = await res.json();
   if (!data.rates) throw new Error(TEXT.failed);
 
-  CURRENCY_CACHE.rates = data.rates;
+  // The base currency is not part of the response.
+  CURRENCY_CACHE.rates = { USD: 1, ...data.rates };
   CURRENCY_CACHE.timestamp = now;
-  return data.rates;
+  return CURRENCY_CACHE.rates;
 }
 
 export default {
