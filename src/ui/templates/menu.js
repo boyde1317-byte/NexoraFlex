@@ -25,8 +25,8 @@ const TEXT = {
 // only the brand name renders styled, a custom bot name stays plain.
 
 const DIVIDER = '━━━━━━━━⊱⋆⊰━━━━━━━━';
-const BLOCK_TOP = (name) => `┌-------○ 「 ୨ৎ ${name} 」`;
-const BLOCK_BOTTOM = '└-------○';
+const BLOCK_TOP = (name) => `╭┈┈⬡「 ${name} 」`;
+const BLOCK_BOTTOM = '╰┈┈⬡';
 
 // Mathematical bold-sans map for category headers.
 const BOLD_SANS = {
@@ -74,23 +74,27 @@ export const menuTemplate = (menuData) => {
 
   const who = menuData.pushName || menuData.userName || TEXT.there;
   const role = menuData.role || strings.menu.roleMember;
-  lines.push(BLOCK_TOP(boldSans('Λ NEXORA ALPHA')));
-  lines.push(`| ${greetingFor(now.getHours())}, ${who}`);
-  lines.push(`| ${toSmallcaps(strings.menu.status)} : ${role}`);
-  lines.push(`| ${toSmallcaps(strings.menu.prefix)} : ${prefix}`);
-  lines.push(`| ${toSmallcaps(strings.menu.owner)} : ${ownerName}`);
-  lines.push(`| ${toSmallcaps(strings.menu.version)} : v${brand.version}`);
-  lines.push(`| ${toSmallcaps(strings.menu.commands)} : ${menuData.totalCommands || 0}`);
-  lines.push(`| ${toSmallcaps(strings.menu.uptime)} : ${runtime}`);
+  lines.push('╔══════════════════╗');
+  lines.push(`   📦 *${toSmallcaps('NEXORA ALPHA')}*`);
+  lines.push('╚══════════════════╝');
+  lines.push('');
+  lines.push(BLOCK_TOP('📊 *ɪɴꜰᴏ*'));
+  lines.push(`┃ ◦ ${greetingFor(now.getHours())}, ${who}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.status)} : ${role}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.prefix)} : ${prefix}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.owner)} : ${ownerName}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.version)} : v${brand.version}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.commands)} : ${menuData.totalCommands || 0}`);
+  lines.push(`┃ ◦ ${toSmallcaps(strings.menu.uptime)} : ${runtime}`);
   lines.push(BLOCK_BOTTOM);
   lines.push('');
 
   lines.push(`┌-------○ 「 🤖 ${boldSans(TEXT.legend)} 」`);
-  lines.push(`| Ⓞ = ${toSmallcaps(TEXT.legendOwner)}`);
-  lines.push(`| ⓟ = ${toSmallcaps(TEXT.legendPremium)}`);
-  lines.push(`| Ⓥ = ${toSmallcaps(TEXT.legendVip)}`);
-  lines.push(`| Ⓛ = ${toSmallcaps(TEXT.legendLimit)}`);
-  lines.push(`| Ⓐ = ${toSmallcaps(TEXT.legendAdmin)}`);
+  lines.push(`┃ ◦ Ⓞ = ${toSmallcaps(TEXT.legendOwner)}`);
+  lines.push(`┃ ◦ ⓟ = ${toSmallcaps(TEXT.legendPremium)}`);
+  lines.push(`┃ ◦ Ⓥ = ${toSmallcaps(TEXT.legendVip)}`);
+  lines.push(`┃ ◦ Ⓛ = ${toSmallcaps(TEXT.legendLimit)}`);
+  lines.push(`┃ ◦ Ⓐ = ${toSmallcaps(TEXT.legendAdmin)}`);
   lines.push(BLOCK_BOTTOM);
   lines.push('');
 
@@ -99,17 +103,17 @@ export const menuTemplate = (menuData) => {
     const cmds = menuData.categories[cat] || [];
     if (!cmds.length) continue;
 
-    lines.push(BLOCK_TOP(boldSans(cat)));
-    for (const cmd of cmds) {
-      lines.push(`| \`${prefix}${cmd.name}\`${badgeFor(cmd)}`);
-    }
+    lines.push(BLOCK_TOP(`📌 *${toSmallcaps(cat)}*`));
+    cmds.forEach((cmd, i) => {
+      lines.push(`┃ ${i + 1}. ${prefix}${cmd.name}${badgeFor(cmd)}`);
+    });
     lines.push(BLOCK_BOTTOM);
     lines.push('');
   }
 
   lines.push(DIVIDER);
-  lines.push(`| ${channelPrivilegeLine(prefix)}`);
-  lines.push(`| ${toSmallcaps(fill(strings.menu.poweredBy, { creator: brand.creator }))}`);
+  lines.push(`┃ ◦ ${channelPrivilegeLine(prefix)}`);
+  lines.push(`┃ ◦ ${toSmallcaps(fill(strings.menu.poweredBy, { creator: brand.creator }))}`);
   lines.push(DIVIDER);
   lines.push(`> ${toSmallcaps(strings.menu.enjoyFeatures)}`);
 

@@ -57,13 +57,17 @@ export const primeMenu = {
 
     const body = '\u200b';
     const footer = [
-      `╭┈┈⬡「 *BOT INFO* 」`,
-      `┃ ✧ MODE : PUBLIC   ✧ PREFIX : ${p}`,
-      `┃ ✧ UPTIME : ${menuData.uptime}   ✧ COMMANDS : ${menuData.totalCommands}`,
-      `╰┈┈┈┈┈┈┈┈⬡`,
-      `👤 USER INFO`,
-      `├ Name : ${name}`,
-      `└ Access : ${access}`,
+      `╭┈┈⬡「 📊 *ɪɴꜰᴏ* 」`,
+      `┃ ◦ Mode: *PUBLIC*`,
+      `┃ ◦ Prefix: *${p}*`,
+      `┃ ◦ Uptime: *${menuData.uptime}*`,
+      `┃ ◦ Commands: *${menuData.totalCommands}*`,
+      `╰┈┈⬡`,
+      ``,
+      `╭┈┈⬡「 👤 *ᴜsᴇʀ* 」`,
+      `┃ ◦ Name: *${name}*`,
+      `┃ ◦ Access: ${access}`,
+      `╰┈┈⬡`,
       TEXT.footer,
     ].join('\n');
 
