@@ -58,7 +58,7 @@ const TEXT = {
   iCouldNotOpen: "I could not open that sticker image. It may have expired—try sending it again.",
   iCouldNotOpen2: "I could not open that quoted image. It may have expired—try sending it again.",
   contextWipedFreshStart: "🧹 Context wiped. Fresh start — ask me anything. ✦",
-  usagePrefixAiMessage: "Usage: `{prefix}ai <message>`\n\nExamples:\n• `{prefix}ai explain quantum computing simply`\n• `{prefix}ai write a haiku about coffee`\n• `{prefix}ai list my groups` (owner DM)\n• `{prefix}ai show info for group \"Exact group name\"`\n• `{prefix}ai here announce on` (current group; owner-only and requires the bot to be an admin)\n• `{prefix}ai make a sound sticker` (reply to a video)\n• `{prefix}ai pair this audio with my sticker` (reply to each item in turn)\n\n`{prefix}ai off` — disable auto-replies in this chat\n`{prefix}ai reset` — wipe context and start fresh",
+  usagePrefixAiMessage: 'Usage: `{prefix}ai <message>`',
   titleNexoraAiChat: "NEXORA • AI Chat",
   aiErrorError: "AI error: {error}",
   captionValue: "🎬 *{value}*",

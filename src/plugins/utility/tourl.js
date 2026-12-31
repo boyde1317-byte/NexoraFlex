@@ -51,7 +51,7 @@ const TEXT = {
   message7: 'Nothing to cancel — no pending media.',
   message8: 'TOURL',
   error11: 'Unknown host "{hostArg}".\n\nAvailable: {value}',
-  replyHint: 'Reply to or send any media with `{prefix}tourl` — you\'ll get a provider picker.\n\nSupported media: image, video, audio, sticker, document.\n\nSkip the picker:\n• `{prefix}tourl auto` — tries hosts in default order ({value})\n• `{prefix}tourl <host>` — force a host ({value2})\n• `{prefix}tourl litterbox <1h|12h|24h|72h>` — temp host with expiry',
+  replyHint: 'Reply to media with `{prefix}tourl`.',
   message9: 'MEDIA → URL',
   failed: 'Could not download the media. Try again.',
   tooBig: 'File too large. Maximum upload size is {max} MB.',

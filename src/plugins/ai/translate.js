@@ -16,7 +16,7 @@ import { fill } from '../../../config/strings.js';
 // Edit text here
 const TEXT = {
   description: "AI translate: detects the language, translates to English. Usage: .translate [to lang] <text> or reply to a message",
-  usagePrefixTranslateLang: "Usage: `{prefix}translate [to lang] <text>`\n\nExamples:\n• Reply to any message with `{prefix}translate` — AI detects the language, translates to English\n• `{prefix}translate to spanish` on a reply, or `{prefix}translate french Hello world`\n• Reply to a *voice note* with `{prefix}translate` — it transcribes first\n\nSupported: {value}",
+  usagePrefixTranslateLang: 'Usage: `{prefix}translate [lang] <text>` or reply to a message.',
   titleNexoraTranslate: "NEXORA • Translate",
   voiceNoteTranslationNeeds: "Voice-note translation is not set up yet — text translation still works without it.",
   couldnTranscribeVoiceNote: "Couldn't transcribe that voice note: {error}",

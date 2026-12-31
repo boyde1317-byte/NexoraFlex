@@ -1,6 +1,6 @@
 import { addReminder, listReminders, remove, clearReminders, formatDuration } from '../../lib/services.js';
 import crypto from 'node:crypto';
-import { richTableCard } from '../../lib/interactiveKit.js';
+import { tableCard } from '../../lib/interactiveKit.js';
 import { nativeButtons as btn } from '../../lib/nativeButtons.js';
 import { fill } from '../../../config/strings.js';
 import brand from '../../../config/brand.js';
@@ -20,7 +20,7 @@ const TEXT = {
   message5: 'Reminder `{id}` cancelled.',
   message6: '{n} reminder{value} cleared.',
   empty3: 'You had no active reminders.',
-  message7: '*Usage*\n• `{prefix}remind 30m Check the oven`\n• `{prefix}remind 2h30m Call mom`\n• `{prefix}remind 1d Submit the report`\n\n*Manage*\n• `{prefix}remind list` — pending reminders\n• `{prefix}remind cancel <ID>`\n• `{prefix}remind clear`\n\n_Reminders survive bot restarts; anything that comes due while I am offline is delivered up to 24h late._',
+  message7: 'Usage: `{prefix}remind 30m <text>`',
   message8: '⏰ REMIND',
   message9: 'Start with a duration like `30m`, `2h`, `1d` — then the text. Example: `{prefix}remind 15m Stretch`.',
   message10: 'Add a message: `{prefix}remind 15m Stretch`.',
@@ -70,7 +70,7 @@ export default {
       const list = listReminders(m.from);
       if (!list.length) return await m.reply.info(fill(TEXT.empty, { prefix: p }), TEXT.message);
       await m.react('⏰');
-      return await richTableCard(sock, m.from, {
+      return await tableCard(sock, m.from, {
         title: fill(TEXT.title, { length: list.length }),
         headers: ['#', TEXT.message2, TEXT.message3, TEXT.message4],
         rows: list.map((r, i) => [String(i + 1), r.text.length > 40 ? r.text.slice(0, 37) + '…' : r.text, formatDuration(r.triggerAt - Date.now()), r.id]),

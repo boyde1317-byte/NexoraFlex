@@ -55,7 +55,7 @@ const TEXT = {
   thatVideoHasNo: 'That video has no sound, so there is nothing to stick.',
   soundStickerSentS: '{botName}: sound sticker sent ({seconds}s).',
   thatIsAudioOn: 'That is audio on its own. Send an image as a reply to it, then reply to the image with `{prefix}saudio` to stitch them into one sticker.',
-  usage: '📢 *{botName} — Sound Stickers*\n\n• `{prefix}saudio` — reply to a video and it comes back as a sound sticker (video visuals up to {animatedMaxSeconds}s).\n• `{prefix}saudio get` — reply to a sound sticker and the sound comes back as audio.\n• `{prefix}saudio stitch` — send the sound, reply to it with the image, then reply to the image with this.\n\n• `{prefix}saudio pair` — reply to a separate sticker/image or audio; send the other half with the same command within 5 minutes.\n`{prefix}saudio vn` returns the sound as a voice note. Add a number to cap the track, e.g. `{prefix}saudio 8`.\nAliases: `{prefix}audiosticker`, `{prefix}asticker`.',
+  usage: 'Usage: reply to a video with `{prefix}saudio`.',
   quotedCopy: 'the quoted copy',
   archive: 'the archive',
   noStanzaId: 'no stanza id to look up',

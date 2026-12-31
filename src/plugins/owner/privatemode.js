@@ -1,10 +1,8 @@
 // Edit text here
 const TEXT = {
   description: "Toggle private (silent) mode. Usage: .privatemode on | .privatemode off",
-  privateModeAmCompletely: `🔒 *Private mode ON* — I am completely silent to everyone except you. You can still use me normally.
-
-Only you can turn it back off: *.privatemode off*`,
-  privateModeOffAnswer: "🔓 *Private mode OFF* — I answer commands again.",
+  privateModeAmCompletely: '🔒 *Private mode ON* — only you. Off: *.privatemode off*',
+  privateModeOffAnswer: "🔓 *Private mode OFF*",
 };
 
 const ENABLE_WORDS = new Set(['enable', 'on', 'true', '1']);

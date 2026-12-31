@@ -8,7 +8,7 @@ import brand from '../../../config/brand.js';
 // Edit text here
 const TEXT = {
   description: '📱 Disposable SMS numbers + live OTP feed. Usage: .tempnumber [list|otps|check]',
-  message2: '📱 *TEMP NUMBER*\n\nPublic throwaway SMS numbers — sign up without your real SIM.\n\n`{prefix}tempnumber list [country]` — get numbers\n`{prefix}tempnumber countries` — what\'s available\n`{prefix}tempnumber otps [filter]` — latest OTP feed\n`{prefix}tempnumber check <number>` — OTPs for one number\n\n_All numbers in the pool are currently 🇷🇺 Russia. Shared numbers: any OTP that lands is public — nothing important, ever._',
+  message2: '📱 *TEMP NUMBER*\n`{prefix}tempnumber list [country]`\n`{prefix}tempnumber <number>`',
   message3: '{botName} TEMP NUMBER',
   empty: 'No numbers matched "{value}".',
   empty2: 'No numbers available right now.',

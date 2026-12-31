@@ -5,7 +5,6 @@
 import { aiTextGenerator } from '../../assets/aiTextGenerator.js';
 import { withReactionStatus } from '../../lib/cosmetics.js';
 import { mixedCard } from '../../lib/interactiveKit.js';
-import { sendAIRichReply } from '../../lib/aiRichReply.js';
 import { DownloadProgress } from '../../lib/downloader.js';
 import { isUrl } from '../../lib/downloader.js';
 import { strings, fill } from '../../../config/strings.js';
@@ -13,7 +12,7 @@ import { strings, fill } from '../../../config/strings.js';
 // Edit text here
 const TEXT = {
   description: "Summarize text, a quoted message, or a URL. Usage: .summary [short|bullets] [text or URL]",
-  usagePrefixSummaryStyle: "Usage: `{prefix}summary [style] <text or URL>`\n\nStyles:\n• (none) — 3-5 sentence summary\n• `short` — 1-2 sentences\n• `bullets` — bullet points\n\nExamples:\n• `{prefix}summary` (reply to a message)\n• `{prefix}summary short https://example.com/article`\n• `{prefix}summary bullets <pasted text>`",
+  usagePrefixSummaryStyle: 'Usage: `{prefix}summary [short|bullets] <text or URL>`',
   titleNexoraSummary: "NEXORA • Summary",
   couldNotFetchUrl: "Could not fetch URL: {error}",
   couldNotExtractMeaningful: "Could not extract meaningful text from that URL.",
@@ -109,14 +108,7 @@ export default {
 
         const styleLabel = style === 'default' ? 'Summary' : style === 'short' ? 'TL;DR' : 'Key Points';
 
-        const richSent = await sendAIRichReply(sock, m.from, m, {
-          markdown: `## 📝 ${styleLabel.toUpperCase()}\n\n${reply}`,
-          tips:    [TEXT.footerNexoraSummarizer],
-          suggest: [`${p}summary`, '.menu'],
-          footer:  TEXT.footerNexoraSummarizer,
-        });
-        if (richSent) return;
-
+        
         await mixedCard(sock, m.from, {
           text: `📝 *${styleLabel.toUpperCase()}*\n\n${reply}`,
           footer: TEXT.footerNexoraSummarizer,

@@ -14,7 +14,7 @@ const TEXT = {
   video: 'Video',
   ready: '{downloadTitle} ready!',
   ytDlpCouldNot: 'yt-dlp could not download that URL',
-  usage: 'Usage: `{prefix}dl <url>` or send a URL by itself\n\nAuto-detects specialized routes for YouTube, TikTok, Instagram, Facebook, X/Twitter, Spotify, and Pinterest. YouTube search/metadata uses YouTube.js; direct media downloads use the appropriate media extractor. Every other public URL is passed to the generic supported-site catalog.\n\nExamples:\n• `{prefix}dl https://youtu.be/dQw4w9WgXcQ`\n• Send `https://youtu.be/dQw4wWgXcQ` by itself\n• `{prefix}dl audio https://youtube.com/watch?v=xxx` — force audio\n• `{prefix}dl https://example-video-site.com/video` — generic fallback',
+  usage: 'Usage: `{prefix}dl <url>`',
   smartDownloaderTitle: 'SMART DOWNLOADER',
   downloading: 'Downloading from {platform}',
   youTubeVideo: 'YouTube Video',

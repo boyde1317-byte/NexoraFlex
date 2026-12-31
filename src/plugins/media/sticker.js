@@ -20,7 +20,7 @@ const TEXT = {
   description: 'Convert image/video to sticker or rebrand a sticker, keeping a sound sticker\'s sound. Options: crop, emoji, custom pack name.',
   theSoundStickerImage: 'The sound sticker image could not be downloaded.',
   theSoundStickerAudio: 'The sound sticker audio could not be downloaded; it may have expired.',
-  noMediaFoundSend: '*No media found*\n\nSend an image, video, or sticker with `{prefix}sticker` as the caption, or reply to one.\n\n*Options:*\n• `{prefix}sticker` — create a full sticker\n• `{prefix}sticker crop` — circular crop for image/video\n• `{prefix}sticker 🎉` — add emoji category\n• `{prefix}sticker My Pack --author=Me` — rebrand with a custom pack and author',
+  noMediaFoundSend: '*No media* — send/reply image, video or sticker with `{prefix}sticker`. Pack: `{prefix}packname My Pack`',
   stickerLabFooter: 'NEXORA • Sticker Lab',
   listStickers: '📋 List Stickers',
   deleteSticker: '🗑️ Delete Sticker',
@@ -147,7 +147,7 @@ export default {
   category: 'media',
   description: TEXT.description,
   cooldown: 4000,
-  execute: async ({ sock, m, args, prefix }) => {
+  execute: async ({ sock, m, args, prefix, db }) => {
     const p = prefix || '.';
     const input = getInput(m);
 
@@ -162,8 +162,8 @@ export default {
     }
 
     const parsed = parseArgs(args);
-    const packName = parsed.packName || brand.name;
-    const authorName = parsed.authorName || brand.creator;
+    const packName = parsed.packName || db?.getSessionSettings(sock)?.stickerPack || brand.name;
+    const authorName = parsed.authorName || db?.getSessionSettings(sock)?.stickerAuthor || brand.creator;
     const isVideo = input.type === 'videoMessage';
     const isSoundSticker = input.type === 'soundStickerMessage';
     const isRebrand = input.type === 'stickerMessage' || isSoundSticker;
