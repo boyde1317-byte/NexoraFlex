@@ -594,6 +594,7 @@ export default {
   category: 'ai',
   description: TEXT.description,
   cooldown: 5000,
+  permissions: { owner: true },
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
