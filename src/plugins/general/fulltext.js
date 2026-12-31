@@ -24,8 +24,9 @@ export default {
     const rawName = identity?.username || identity?.pushName || menuData.pushName;
     menuData.pushName = rawName && !/^\d+$/.test(rawName) ? rawName : 'friend';
     if (await Promise.resolve(m.isOwner).catch(() => false)) menuData.role = '👑 Owner';
-    menuData.botName = 'NEXORA ALPHA';
-    menuData.ownerName = 'moonson';
+    menuData.botName = 'NEXORA';
+    const sessionPhone = (sock.user?.id || '').split(':')[0].split('@')[0];
+    menuData.ownerName = sessionPhone ? `@${sessionPhone}` : 'owner';
     const text = buildTextMenu(menuData);
     const jid = m.from || m.key?.remoteJid || m.chat;
 
@@ -39,7 +40,7 @@ export default {
               locationMessage: {
                 degreesLatitude: 0,
                 degreesLongitude: 0,
-                name: 'NEXORA ALPHA',
+                name: 'NEXORA',
                 address: TEXT.headerAddress,
                 jpegThumbnail: ALPHA_FULLTEXT_HEADER_JPEG,
               },
@@ -50,7 +51,7 @@ export default {
               stanzaId: m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase(),
               participant: m.sender,
               quotedMessage: { conversation: '.fulltext' },
-              mentionedJid: m.sender ? [m.sender] : [],
+              mentionedJid: [...new Set([m.sender, sessionPhone ? `${sessionPhone}@s.whatsapp.net` : null].filter(Boolean))],
               forwardingScore: 9,
               isForwarded: true,
             },
