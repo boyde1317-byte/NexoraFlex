@@ -8,7 +8,7 @@ const TEXT = {
 };
 export default {
   name: 'packname',
-  aliases: ['setpack', 'stickerpack'],
+  aliases: ['setpack', 'stickerpack', 'setpackname'],
   category: 'media',
   description: TEXT.description,
   cooldown: 2000,
