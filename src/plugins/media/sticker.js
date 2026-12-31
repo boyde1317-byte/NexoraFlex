@@ -54,6 +54,11 @@ function parseArgs(args) {
       result.authorName = arg.slice(9);
       continue;
     }
+    if (arg.startsWith('--') && arg.length > 2) {
+      result.authorName = arg.slice(2);
+      continue;
+    }
+    if (result.authorName) { result.authorName += ` ${arg}`; continue; }
     if (arg.startsWith('--pack=')) {
       result.packName = arg.slice(7);
       continue;

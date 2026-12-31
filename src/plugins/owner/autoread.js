@@ -5,8 +5,8 @@ const TEXT = {
   description: "Toggle auto-read globally or for this chat. Usage: .autoread here on | .autoread here off | .autoread here reset",
   autoReadResetChat: "👁️ *Auto-read reset for this chat* — it now follows the global setting.",
   autoReadStateChat: "👁️ *Auto-read {state} for this chat* — this chat now overrides the global setting.",
-  globalAutoReadChats: "👁️ *Global auto-read ON* — chats without a specific override will be marked as read.\nUse `.autoread here off` to disable it only here.",
-  globalAutoReadOff: "👁️ *Global auto-read OFF* — chats without a specific override will stay unread.\nUse `.autoread here on` to enable it only here.",
+  globalAutoReadChats: "👁️ *Auto-read ON*",
+  globalAutoReadOff: "👁️ *Auto-read OFF*",
 };
 
 const ENABLE_WORDS = new Set(['enable', 'on', 'true', '1']);
