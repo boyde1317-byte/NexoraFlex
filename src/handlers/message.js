@@ -23,6 +23,7 @@ import {
 import { getDisplayName } from '../lib/text.js';
 import { getChatLanguage, getLocalizedResponse } from '../lib/i18n.js';
 import { strings, fill } from '../../config/strings.js';
+import { maybeBadgeReaction } from '../lib/badgeRealtime.js';
 
 // Edit text here
 const TEXT = {
@@ -57,18 +58,9 @@ import { trackSpam, resetSpam, enforceSpam } from '../lib/antispam.js';
 async function spamExempt(m, sender, sock, whitelist = []) {
   if (m.fromMe || await m.isOwner) return true;
   if (whitelist.includes(sender)) return true;
-  let num = String(sender).split('@')[0].split(':')[0];
-  // LID senders hide the phone — resolve it, or our own companion
-  // session looks like a stranger and antispam kicks it (2026-12-25).
-  if (String(sender).endsWith('@lid')) {
-    try {
-      const id = await resolveDisplayIdentity(sock, sender, m.from);
-      if (id?.number) num = id.number;
-    } catch (_) {}
-  }
+  const num = String(sender).split('@')[0].split(':')[0];
   const self = String(sock.user?.id || '').split('@')[0].split(':')[0];
   if (num && num === self) return true;
-  if ((config.owner || []).map(String).includes(num)) return true;
   try {
     const { getLinkedBotPhones } = await import('../core/sessionManager.js');
     return getLinkedBotPhones().includes(num);
@@ -95,6 +87,7 @@ import { isBotName, isMenuWall, trackForeignCommand, resetBotTracker } from '../
 import { rememberDevice } from '../lib/socket.js';
 import { downloadMediaMessage } from 'baileys';
 import { getRandomResponse } from '../nexora-messages.js';
+import { suggestCommand } from '../lib/text.js';
 import { toSmallcaps } from '../lib/text.js';
 import { actionCard, mixedCard } from '../lib/interactiveKit.js';
 import { buildFakeEventInviteQuote } from '../lib/waUtils.js';
@@ -199,7 +192,7 @@ export async function awardMessageXp(m, sock) {
       const sentCard = await mixedCard(sock, m.from, {
         text: '\u200b',
         image: cardBuf,
-        footer: 'Λ NEXORA',
+        footer: 'Λ NEXORA ALPHA',
       }, [
         { kind: 'action', label: `👤 ${toSmallcaps(TEXT.viewProfile)}`, cmd: `${config.prefix?.[0] || '.'}profile` },
         { kind: 'action', label: '🏆 Leaderboard', cmd: `${config.prefix?.[0] || '.'}leaderboard` },
@@ -408,6 +401,7 @@ try {
   // AI group automations are owner-configured, allowlisted rules. Evaluation
   // is fire-and-forget so a leave/autoread action can never block moderation
   // or ordinary command handling for the current message.
+  maybeBadgeReaction(sock, m).catch(() => {});
   if (isGroupMsg) {
     evaluateGroupRules({ db, sock, jid, sender, body, rawMessage, fromMe: m.fromMe }).catch((error) => {
       console.error('[AI GROUP RULE] evaluator error:', error.message || error);
@@ -561,7 +555,7 @@ try {
         // ── Anti-bot: detect and remove bot accounts ──
         if (guard.antibot?.on) {
           const whitelist = Array.isArray(guard.antibot.whitelist) ? guard.antibot.whitelist : [];
-          if (!whitelist.includes(sender) && !await spamExempt(m, sender, sock, whitelist)) {
+          if (!whitelist.includes(sender)) {
             const known = new Set([...client.commands.keys()]);
             for (const [alias, primary] of client.aliases) { known.add(alias); known.add(primary); }
             const nameHit   = isBotName(rawMessage.pushName);
@@ -980,7 +974,8 @@ try {
   if (!command) {
     // ── Group custom commands (.setcmd) ─────────────────────────────────
     // Registry lookup missed — but a group admin may have DEFINED this
-    // name via .setcmd. Deliberate custom commands can never shadow built-ins (they only run here).
+    // name via .setcmd. Deliberate custom commands beat the fuzzy
+    // suggestion, and can never shadow built-ins (they only run here).
     // Execution is open to everyone in the group that defined them.
     if (isGroupMsg) {
       try {
@@ -997,13 +992,35 @@ try {
           );
           return;
         }
-      } catch (_) { /* custom command failed — fall through */ }
+      } catch (_) { /* custom command failed — fall through to suggestion */ }
     }
 
+    // ── "Did you mean?" fuzzy suggestion ──────────────────────────────
     const lang = getChatLanguage({ db, from: jid, isGroup: isGroupMsg, config });
-    await m.reply(
-      `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundHelp, { prefix })}`
-    );
+    // Instead of silently ignoring, suggest the closest command match.
+    // When a match is found, send an interactive button so the user can
+    // tap to run it directly — no retyping needed.
+    const allNames = [...client.commands.keys(), ...client.aliases.keys()];
+    const suggestion = suggestCommand(commandName, allNames);
+    if (suggestion) {
+      try {
+        await actionCard(sock, jid, {
+          text:   `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix, suggestion })}`,
+          footer: `${config.botName}`,
+        }, [
+          { label: fill(TEXT.runCommand, { prefix, suggestion }), cmd: `${prefix}${suggestion}` },
+          { label: TEXT.viewHelp, cmd: `${prefix}help` },
+        ], { quoted: rawMessage });
+      } catch (_) {
+        await m.reply(
+          `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundSuggestion, { prefix, suggestion })}`
+        );
+      }
+    } else {
+      await m.reply(
+        `${getLocalizedResponse('not_found', lang, `${prefix}${commandName}`)}\n\n${fill(strings.common.notFoundHelp, { prefix })}`
+      );
+    }
     return;
   }
 
