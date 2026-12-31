@@ -871,7 +871,7 @@ try {
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;
-    const activeAiSession = !m.fromMe && chatbotEnabled && casualAiAllowed
+    const activeAiSession = (!m.fromMe || sock._nexoraExtraSession) && chatbotEnabled && casualAiAllowed
       ? getActiveAiSession(botScope, jid)
       : null;
     const starterSession = activeAiSession
@@ -916,7 +916,7 @@ try {
         return;
       }
     }
-    if (chatbotEnabled && !m.fromMe && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed && groupAiAllowed) {
+    if (chatbotEnabled && (!m.fromMe || sock._nexoraExtraSession) && (body.trim() || m.type === 'stickerMessage') && casualAiAllowed && groupAiAllowed) {
       const aiCommand = client.commands.get('ai');
       if (aiCommand) {
         try {
