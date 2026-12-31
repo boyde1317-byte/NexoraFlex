@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { buildTextMenu } from '../../menu/formatter.js';
+import { buildTextMenuParts } from '../../menu/formatter.js';
 import { collectMenuData } from '../../menu/collector.js';
 import { ALPHA_FULLTEXT_HEADER_JPEG } from '../../menu/alphaFulltextHeader.js';
 import { resolveDisplayIdentity } from '../../lib/identity.js';
@@ -27,7 +27,7 @@ export default {
     menuData.botName = 'NEXORA';
     const sessionPhone = (sock.user?.id || '').split(':')[0].split('@')[0];
     menuData.ownerName = sessionPhone ? `@${sessionPhone}` : 'owner';
-    const text = buildTextMenu(menuData);
+    const { body, footer } = buildTextMenuParts(menuData);
     const jid = m.from || m.key?.remoteJid || m.chat;
 
     await sock.relayMessage(jid, {
@@ -45,7 +45,8 @@ export default {
                 jpegThumbnail: ALPHA_FULLTEXT_HEADER_JPEG,
               },
             },
-            body: { text },
+            body: { text: body },
+            footer: { text: footer },
             nativeFlowMessage: {},
             contextInfo: {
               stanzaId: m.key?.id || crypto.randomBytes(12).toString('hex').toUpperCase(),

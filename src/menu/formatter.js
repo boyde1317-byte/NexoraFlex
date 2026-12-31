@@ -20,9 +20,8 @@ export const getGreeting = () => {
 
 export const divider = '──────────────────';
 
-export const buildTextMenu = (menuData) => {
-  return menuTemplate(menuData);
-};
+export const buildTextMenu = (menuData) => menuTemplate(menuData).text;
+export const buildTextMenuParts = (menuData) => menuTemplate(menuData);
 
 export const buildCompactMenu = (menuData) => {
   const lines = [];

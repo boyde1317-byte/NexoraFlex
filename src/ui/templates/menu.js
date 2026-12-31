@@ -69,6 +69,7 @@ export const menuTemplate = (menuData) => {
   const runtime = menuData.runtime || menuData.uptime || '0s';
 
   const lines = [];
+  const footerLines = [];
   const prefix = menuData.prefix || '.';
 
 
@@ -89,7 +90,7 @@ export const menuTemplate = (menuData) => {
   lines.push(BLOCK_BOTTOM);
   lines.push('');
 
-  lines.push(`┌-------○ 「 🤖 ${boldSans(TEXT.legend)} 」`);
+  lines.push(BLOCK_TOP(`🤖 *${toSmallcaps(TEXT.legend)}*`));
   lines.push(`┃ ◦ Ⓞ = ${toSmallcaps(TEXT.legendOwner)}`);
   lines.push(`┃ ◦ ⓟ = ${toSmallcaps(TEXT.legendPremium)}`);
   lines.push(`┃ ◦ Ⓥ = ${toSmallcaps(TEXT.legendVip)}`);
@@ -103,21 +104,22 @@ export const menuTemplate = (menuData) => {
     const cmds = menuData.categories[cat] || [];
     if (!cmds.length) continue;
 
-    lines.push(BLOCK_TOP(`📌 *${toSmallcaps(cat)}*`));
+    footerLines.push(BLOCK_TOP(`📌 *${toSmallcaps(cat)}*`));
     cmds.forEach((cmd, i) => {
-      lines.push(`┃ ${i + 1}. ${prefix}${cmd.name}${badgeFor(cmd)}`);
+      footerLines.push(`┃ ${i + 1}. ${prefix}${cmd.name}${badgeFor(cmd)}`);
     });
-    lines.push(BLOCK_BOTTOM);
-    lines.push('');
+    footerLines.push(BLOCK_BOTTOM);
+    footerLines.push('');
   }
 
-  lines.push(DIVIDER);
-  lines.push(`┃ ◦ ${channelPrivilegeLine(prefix)}`);
-  lines.push(`┃ ◦ ${toSmallcaps(fill(strings.menu.poweredBy, { creator: brand.creator }))}`);
-  lines.push(DIVIDER);
-  lines.push(`> ${toSmallcaps(strings.menu.enjoyFeatures)}`);
+  footerLines.push(DIVIDER);
+  footerLines.push(`┃ ◦ ${channelPrivilegeLine(prefix)}`);
+  footerLines.push(`┃ ◦ ${toSmallcaps(fill(strings.menu.poweredBy, { creator: brand.creator }))}`);
+  footerLines.push(DIVIDER);
+  footerLines.push(`> ${toSmallcaps(strings.menu.enjoyFeatures)}`);
 
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
+  const clean = (a) => a.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd();
+  return { body: clean(lines), footer: clean(footerLines), text: clean([...lines, '', ...footerLines]) };
 };
 
 export default menuTemplate;
