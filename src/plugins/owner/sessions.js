@@ -1,5 +1,6 @@
 import { richTableCard } from '../../lib/interactiveKit.js';
 import { listSessions, MAX_EXTRA_SESSIONS } from '../../core/sessionManager.js';
+import { getSessionSystemReport } from '../../core/sessionSystem.js';
 import { fill } from '../../../config/strings.js';
 
 // Edit text here
@@ -22,7 +23,7 @@ const TEXT = {
 };
 
 export async function listAndSend(sock, m, prefix) {
-  let list = listSessions();
+  let list = getSessionSystemReport();
 
   // Privacy: a paired session's owner only sees their own session — the
   // full roster (every paired number) is for main-socket owners and the
@@ -44,11 +45,12 @@ export async function listAndSend(sock, m, prefix) {
       : s.status === 'reconnecting' ? TEXT.statusReconnecting
       : s.status === 'starting' ? TEXT.statusStarting
       : `⚪ ${s.status}${s.lastError ? ` (${s.lastError})` : ''}`,
+    s.health != null ? `${s.health}%` : '—',
   ]);
   try {
     return await richTableCard(sock, m.from, {
       title: TEXT.linkedSessions,
-      headers: [TEXT.headerName, TEXT.headerNumber, TEXT.headerStatus],
+      headers: [TEXT.headerName, TEXT.headerNumber, TEXT.headerStatus, 'Health'],
       rows,
       footer: fill(TEXT.nexoraCountMaxSessions, { count: list.length, max: MAX_EXTRA_SESSIONS }),
     }, { quoted: m });

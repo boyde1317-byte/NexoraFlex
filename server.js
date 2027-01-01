@@ -360,6 +360,8 @@ httpServer = app.listen(PORT, HOST, async () => {
     try {
       const { resumeExtraSessions } = await import('./src/core/sessionManager.js');
       await resumeExtraSessions();
+      const { startSessionSystem } = await import('./src/core/sessionSystem.js');
+      startSessionSystem();
     } catch (err) {
       console.warn('[STARTUP] Extra-session resume failed:', err.message || err);
     }
