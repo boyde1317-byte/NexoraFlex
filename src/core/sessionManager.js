@@ -468,7 +468,8 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
 
   // ── Incoming messages: same dispatch as the main connection ──────────────
   sock.ev.on('messages.upsert', async (chatUpdate) => {
-    if (chatUpdate.type !== 'notify') return;
+    if (chatUpdate.type !== 'notify' && chatUpdate.type !== 'append') return;
+    if (chatUpdate.type === 'append') chatUpdate.messages = chatUpdate.messages.filter(m => Date.now() - Number(m.messageTimestamp || 0) * 1000 < 300000);
     // Crash-payload gate: same drop policy as the main connection
     // (src/core/payloadSanitizer.js) — extras are equally targetable.
     const incoming = filterCrashPayloads(chatUpdate.messages, `+${phone}`);

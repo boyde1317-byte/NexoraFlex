@@ -128,9 +128,9 @@ process.on('SIGINT',  () => gracefulShutdown('SIGINT'));
 
 // ─── Global error safety nets ─────────────────────────────────────────────────
 process.on('uncaughtException', (err) => {
-  console.error('[CRITICAL] Uncaught Exception — saving DB then exiting:', err);
+  // One plugin/session error must not kill every paired session.
+  console.error('[CRITICAL] Uncaught Exception (kept alive):', err);
   try { db.saveSync(); } catch (_) {}
-  process.exit(1);
 });
 
 process.on('unhandledRejection', (reason) => {
@@ -324,6 +324,18 @@ httpServer = app.listen(PORT, HOST, async () => {
     await client.loadPlugins();
     wipeSessionIfRequested();
     await connectToWhatsApp();
+
+    // Auto-restart every few hours so a zombie socket never sits silent.
+    const restartHrs = Number(process.env.AUTO_RESTART_HOURS || 0);
+    if (restartHrs > 0) {
+      setTimeout(() => { console.log('[AUTO-RESTART] Scheduled restart'); process.exit(1); }, restartHrs * 3600 * 1000);
+      console.log(`[AUTO-RESTART] Next restart in ${restartHrs}h`);
+    }
+    // Restart only on real memory pressure, never on a clock.
+    setInterval(() => {
+      const rss = process.memoryUsage().rss;
+      if (rss > 1.2 * 1024 * 1024 * 1024) { console.log('[MEMORY] RSS', Math.round(rss/1048576), 'MB — restarting'); process.exit(1); }
+    }, 3600000).unref?.();
 
     // Automatic database backups — 24h snapshots, 7-day retention
     try {
