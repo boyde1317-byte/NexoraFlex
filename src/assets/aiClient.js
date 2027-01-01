@@ -209,6 +209,7 @@ function buildOpenAiCompatClient(provider) {
           const body = { model: modelName, messages };
           if (config?.maxOutputTokens) body.max_tokens = config.maxOutputTokens;
           if (typeof config?.temperature === 'number') body.temperature = config.temperature;
+          if (/gpt-oss|qwen3|deepseek-r1/.test(modelName)) body.reasoning_effort = config?.reasoningEffort || 'high';
           if (Array.isArray(config?.tools) && config.tools.length) {
             body.tools = config.tools;
             body.tool_choice = config.toolChoice || 'auto';

@@ -98,6 +98,7 @@ import { getBotScope, getCooldownScope } from '../lib/socket.js';
 import { canAutoReplyInGroup, isAddressedToBot } from '../lib/ai.js';
 import {
   getActiveAiSession,
+  clearAiSession,
   getAiSessionForSender,
   touchAiSession,
 } from '../lib/ai.js';
@@ -868,6 +869,13 @@ try {
     // unrelated group traffic. Passive group replies require a mention or a
     // reply to the bot, even when a session is still active.
     const casualAiAllowed = await m.isOwner; // AI chatbot is owner-only
+    // Plain-language stop: owner telling it to stop ends the session silently.
+    const STOP_AI = /^(\.ai\s+)?(stop|pause|end|off|shut up|be quiet|stop responding|stop replying|go away|leave me alone)[.!]*$/i;
+    if (casualAiAllowed && STOP_AI.test(body.trim())) {
+      clearAiSession(botScope, jid);
+      if (isGroupMsg) db.setGroup(jid, { chatbot: false }); else db.setUser(sender, { chatbot: false });
+      return;
+    }
     const chatbotEnabled = isGroupMsg
       ? db.getGroup(jid)?.chatbot
       : db.getUser(sender)?.chatbot;

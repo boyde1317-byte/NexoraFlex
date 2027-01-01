@@ -598,7 +598,7 @@ export default {
   execute: async ({ m, sock, args, prefix, client, rawMessage }) => {
     const p = prefix || '.';
     const requestText = args.join(' ').trim();
-    if (args.length === 1 && args[0]?.toLowerCase() === 'off') {
+    if (args.length === 1 && ['off','stop','end'].includes(args[0]?.toLowerCase())) {
       if (m.isGroup && !(await m.isOwner) && !(await m.isAdmin())) {
         return await m.reply.error(TEXT.onlyGroupAdminBot);
       }
