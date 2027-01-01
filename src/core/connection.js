@@ -214,7 +214,7 @@ export async function connectToWhatsApp() {
     markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: config.connectTimeoutMs || 60000,
-    keepAliveIntervalMs: config.keepAliveIntervalMs || 30000,
+    keepAliveIntervalMs: config.keepAliveIntervalMs || 15000,
     retryRequestDelayMs: 2000,
     // In-memory message store for retries and quoted message decryption.
     messageStore: new Map(),

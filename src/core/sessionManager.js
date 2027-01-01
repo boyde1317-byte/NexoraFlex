@@ -80,7 +80,7 @@ export const MAX_EXTRA_SESSIONS = MAX_SESSIONS;
 const PAIRING_WINDOW_MS = 3 * 60 * 1000;
 
 /** Reconnect backoff for already-linked sessions. */
-const RECONNECT_BASE_MS = 5000;
+const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 60000;
 const RECONNECT_MAX_ATTEMPTS = 10;
 
@@ -231,7 +231,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
     markOnlineOnConnect: true,
     syncFullHistory: false,
     connectTimeoutMs: 60000,
-    keepAliveIntervalMs: 30000,
+    keepAliveIntervalMs: 15000,
     retryRequestDelayMs: 2000,
     messageStore: new Map(),
     getMessage: async (key) => {
@@ -457,7 +457,7 @@ async function spawnSessionSocket(phone, phase, notifyJid) {
       const baseDelay = Math.min(RECONNECT_BASE_MS * Math.pow(2, attempts - 1), RECONNECT_MAX_MS);
       // ±25% jitter desynchronizes the fleet after a shared network blip
       const delay = Math.round(baseDelay * (0.75 + Math.random() * 0.5));
-      console.log(`[SESSION] +${phone} reconnect attempt ${attempts} in ${delay / 1000}s`);
+      console.log(`[SESSION] +${phone} dropped (status ${statusCode ?? 'unknown'}) reconnect attempt ${attempts} in ${delay / 1000}s`);
       setTimeout(() => {
         spawnSessionSocket(phone, 'resume', notifyJid).catch((err) => {
           console.error(`[SESSION] +${phone} reconnect failed:`, err.message || err);
